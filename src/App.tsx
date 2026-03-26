@@ -1434,17 +1434,19 @@ function App() {
   const infraLayoutVideoSourceCandidates = useMemo(() => {
     const basePath = import.meta.env.BASE_URL
     const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-    const relativePath = 'videos/layout.mp4'
+    const relativePaths = ['videos/layout.mp4', 'videos/iapd-web/video-3.mp4']
     const cacheBypassQuery = '?play=1'
 
-    return [
+    const candidates = relativePaths.flatMap((relativePath) => [
       `${normalizedBasePath}${relativePath}${cacheBypassQuery}`,
       `/${relativePath}${cacheBypassQuery}`,
       `${relativePath}${cacheBypassQuery}`,
       `${normalizedBasePath}${relativePath}`,
       `/${relativePath}`,
       relativePath,
-    ]
+    ])
+
+    return [...new Set(candidates)]
   }, [])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
@@ -4818,10 +4820,6 @@ function App() {
       return (
         <div className="panel section-panel section-design-toolkit">
           <h2>{t.sections.infraModels}</h2>
-          <p>AI catalog of resilient infrastructure models with realistic visuals, features, and Pakistan-specific implementation benefits.</p>
-          <p>
-            <strong>{preloadedInfraModels.length}</strong> Pakistan-focused resilience models are preloaded below. <strong>{Math.max(0, infraModels.length - preloadedInfraModels.length)}</strong> generated models are saved in this app and will appear automatically next time.
-          </p>
           <div className="infra-video-panel">
             <h3>NDMA-IAPD First Resilient Infrastructure Models – Official Overview</h3>
             <p>
@@ -4838,11 +4836,8 @@ function App() {
                   controls
                   autoPlay
                   playsInline
-                  controlsList="nodownload noremoteplayback"
-                  disablePictureInPicture
-                  onContextMenu={(event) => event.preventDefault()}
                   onError={handleInfraLayoutVideoLoadError}
-                  preload="metadata"
+                  preload="auto"
                 >
                   <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || infraLayoutVideoSrc} type="video/mp4" />
                   Your browser does not support the video tag.
