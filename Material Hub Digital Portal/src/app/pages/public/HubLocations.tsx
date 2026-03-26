@@ -4,12 +4,13 @@ import { GeoJSON, MapContainer, Marker, Popup, TileLayer, useMap } from "react-l
 import L from "leaflet";
 import { useLiveHubData } from "../../hooks/useLiveHubData";
 import type { FeatureCollection, Geometry } from "geojson";
+import pakistanAdm1GeoJsonUrl from "../../../data/pakistan-adm1.geojson?url";
 
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
-const PAKISTAN_GEOJSON_URL = "https://raw.githubusercontent.com/shanu222/Resilience360/main/src/data/pakistan-adm1.geojson";
+const PAKISTAN_GEOJSON_URL = pakistanAdm1GeoJsonUrl;
 
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,

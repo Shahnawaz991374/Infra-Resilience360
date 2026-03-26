@@ -183,12 +183,16 @@
         Balochistan: { earthquake: 'High', flood: 'Medium', infraRisk: 'High' },
         KP: { earthquake: 'High', flood: 'High', infraRisk: 'High' },
         GB: { earthquake: 'Very High', flood: 'Medium', infraRisk: 'High' },
+        AJK: { earthquake: 'Very High', flood: 'Medium', infraRisk: 'High' },
+        ICT: { earthquake: 'Medium', flood: 'Medium', infraRisk: 'Medium' },
       };
 
       function normalizeProvince(shapeName) {
         const key = String(shapeName || '').trim().toLowerCase();
         if (key === 'khyber pakhtunkhwa') return 'KP';
         if (key === 'gilgit baltistan') return 'GB';
+        if (key === 'azad kashmir') return 'AJK';
+        if (key === 'islamabad capital territory') return 'ICT';
         if (key === 'punjab') return 'Punjab';
         if (key === 'sindh') return 'Sindh';
         if (key === 'balochistan') return 'Balochistan';

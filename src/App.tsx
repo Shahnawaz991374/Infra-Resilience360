@@ -457,6 +457,8 @@ const provinceRisk: Record<string, { earthquake: string; flood: string; infraRis
   Balochistan: { earthquake: 'High', flood: 'Medium', infraRisk: 'High', landslide: 'Medium' },
   KP: { earthquake: 'High', flood: 'High', infraRisk: 'High', landslide: 'High' },
   GB: { earthquake: 'Very High', flood: 'Medium', infraRisk: 'High', landslide: 'High' },
+  AJK: { earthquake: 'Very High', flood: 'Medium', infraRisk: 'High', landslide: 'High' },
+  ICT: { earthquake: 'Medium', flood: 'Medium', infraRisk: 'Medium', landslide: 'Low' },
 }
 
 const pakistanCitiesByProvince: Record<string, string[]> = {
