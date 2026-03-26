@@ -320,67 +320,67 @@ const learnTrainingVideos: LearnTrainingVideo[] = [
     id: 'flood-barriers',
     title: 'Flood Protection & Barriers',
     summary: 'Practical barrier strategies and mitigation planning for flood-prone localities.',
-    fileName: '1-flood-protection-barriers-long-9-min.mp4',
+    fileName: '1-FLOOD PROTECTION & BARRIERS LONG (9 Min).mp4',
   },
   {
     id: 'monsoon-damages',
     title: 'Monsoon 2025 Damages in Pakistan',
     summary: 'Damage patterns from monsoon events and key infrastructure lessons.',
-    fileName: '2-monson-2025-damages-in-pakistan-fullforms.mp4',
+    fileName: '2. Monson 2025 Damages In Pakistan fullforms.mp4',
   },
   {
     id: 'global-best-practice',
     title: 'Global Best Practice',
     summary: 'Short global resilience examples relevant for local adaptation in Pakistan.',
-    fileName: '3-global-best-practice-3-min.mp4',
+    fileName: '3-Global BEST Practice (3 min).mp4',
   },
   {
     id: 'building-resilience-audit',
     title: 'Building Resilience through Infra Audit',
     summary: 'How to assess critical assets and prioritize safety upgrades.',
-    fileName: 'building-resilience-through-infra-audit.mp4',
+    fileName: 'Building resilience through infra audit.mp4',
   },
   {
     id: 'floodplain-recovery',
     title: 'Floodplains Resilient Recovery',
     summary: 'Recovery and rebuilding approaches for floodplain communities.',
-    fileName: 'floodplains-resilient-recovery.mp4',
+    fileName: 'Floodplains resilient recovery.mp4',
   },
   {
     id: 'infra-damages',
     title: 'Infrastructure Damages Overview',
     summary: 'Visual overview of common damage mechanisms and risk hotspots.',
-    fileName: 'infra-damages.mp4',
+    fileName: 'Infra damages.mp4',
   },
   {
     id: 'innovative-tech',
     title: 'Innovative Construction Technologies',
     summary: 'Construction technology options for safer and more durable infrastructure.',
-    fileName: 'innovative-construction-technologies-final.mp4',
+    fileName: 'Innovative Construction Technologies - Final.mp4',
   },
   {
     id: 'innovative-tech-sound',
     title: 'Innovative Construction Technologies (Sound Added)',
     summary: 'Audio-enhanced version for training sessions and classroom delivery.',
-    fileName: 'innovative-construction-technologies-sound-added.mp4',
+    fileName: 'Innovative Construction Technologies - sound added .mp4',
   },
   {
     id: 'modular-bridge',
     title: 'Modular Bridge Video Animation',
     summary: 'Modular bridge concept animation for rapid deployment and resilience.',
-    fileName: 'modular-bridge-video-animation-final.mp4',
+    fileName: 'Modular Bridge Video Animation Final.mp4',
   },
   {
     id: 'resilient-structures',
     title: 'Resilient Structures against EQ & Floods',
     summary: 'Integrated design principles for earthquake and flood resilience.',
-    fileName: 'resilient-structures-against-eq-floods-23-08-24.mp4',
+    fileName: 'Resilient Structures against EQ & Floods 23-08-24.mp4',
   },
   {
     id: 'stormwater-management',
     title: 'Stormwater Management & Permeable Pavement',
     summary: 'Drainage and permeable pavement techniques to reduce flooding impacts.',
-    fileName: 'stormwater-mgt-through-improved-drainage-and-permeable-pavement-tech.mp4',
+    fileName: 'Stormwater mgt through improved drainage and permeable pavement tech.mp4',
   },
   {
     id: 'arc-overview',
@@ -392,9 +392,24 @@ const learnTrainingVideos: LearnTrainingVideo[] = [
     id: 'video-3',
     title: 'Field Training Video 3',
     summary: 'Additional field-focused training module for local teams.',
-    fileName: 'video-3.mp4',
+    fileName: 'video 3.mp4',
   },
 ]
+
+const buildLearnVideoFileNameVariants = (fileName: string): string[] => {
+  const extensionMatch = /\.([a-z0-9]+)$/i.exec(fileName)
+  const extension = extensionMatch ? `.${extensionMatch[1].toLowerCase()}` : ''
+  const stem = extension ? fileName.slice(0, -extension.length) : fileName
+  const slugStem = stem
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+
+  const slugFileName = slugStem ? `${slugStem}${extension || '.mp4'}` : fileName
+  return [...new Set([fileName, slugFileName])]
+}
 
 const translations = {
   en: {
@@ -1416,17 +1431,21 @@ function App() {
 
     const basePath = import.meta.env.BASE_URL
     const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-    const relativePath = `videos/iapd-web/${activeLearnVideo.fileName}`
     const cacheBypassQuery = '?play=1'
+    const relativePaths = buildLearnVideoFileNameVariants(activeLearnVideo.fileName).map(
+      (candidateFileName) => `videos/iapd-web/${encodeURIComponent(candidateFileName)}`,
+    )
 
-    return [
+    const candidates = relativePaths.flatMap((relativePath) => [
       `${normalizedBasePath}${relativePath}${cacheBypassQuery}`,
       `/${relativePath}${cacheBypassQuery}`,
       `${relativePath}${cacheBypassQuery}`,
       `${normalizedBasePath}${relativePath}`,
       `/${relativePath}`,
       relativePath,
-    ]
+    ])
+
+    return [...new Set(candidates)]
   }, [activeLearnVideo])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
@@ -1472,46 +1491,12 @@ function App() {
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
       setLearnVideoPlaybackSrc('')
+      setLearnVideoSourceIndex(0)
       return
     }
 
-    let isCancelled = false
-    let objectUrl: string | null = null
-
-    const loadLearnVideo = async () => {
-      for (let index = 0; index < activeLearnVideoSourceCandidates.length; index += 1) {
-        const candidate = activeLearnVideoSourceCandidates[index]
-        if (!candidate) continue
-
-        try {
-          const response = await fetch(candidate, { cache: 'no-store' })
-          if (!response.ok) continue
-
-          const videoBlob = await response.blob()
-          if (isCancelled) return
-
-          objectUrl = URL.createObjectURL(videoBlob)
-          setLearnVideoSourceIndex(index)
-          setLearnVideoPlaybackSrc(objectUrl)
-          return
-        } catch {
-          continue
-        }
-      }
-
-      if (!isCancelled) {
-        setLearnVideoPlaybackSrc(activeLearnVideoSourceCandidates[0] ?? '')
-      }
-    }
-
-    void loadLearnVideo()
-
-    return () => {
-      isCancelled = true
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl)
-      }
-    }
+    setLearnVideoSourceIndex(0)
+    setLearnVideoPlaybackSrc(activeLearnVideoSourceCandidates[0] ?? '')
   }, [activeLearnVideoSourceCandidates, isLearnVideoVisible])
 
   useEffect(() => {
@@ -6291,7 +6276,7 @@ function App() {
             <div className="infra-video-panel learn-video-player-panel">
               <h3>Now Playing: {activeLearnVideo.title}</h3>
               <video
-                key={activeLearnVideo.fileName}
+                key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}`}
                 ref={learnVideoRef}
                 className="infra-layout-video learn-training-video"
                 controls
@@ -6303,7 +6288,7 @@ function App() {
                 onError={handleLearnVideoLoadError}
                 preload="metadata"
               >
-                <source src={learnVideoPlaybackSrc || activeLearnVideoSrc} type="video/mp4" />
+                <source src={activeLearnVideoSrc || learnVideoPlaybackSrc} type="video/mp4" />
                 Your browser does not support the video tag.
               </video>
               <div className="learn-video-player-actions">
