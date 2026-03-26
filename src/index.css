@@ -1859,6 +1859,27 @@ img {
   object-fit: cover;
 }
 
+.infra-model-board-wrap {
+  margin-top: 10px;
+}
+
+.infra-model-board-label {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #9fb6d2;
+  font-weight: 700;
+}
+
+.infra-model-board-image {
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.42);
+  background: rgba(15, 23, 42, 0.86);
+  max-height: 460px;
+  object-fit: contain;
+}
+
 .infra-model-insights-grid {
   margin-top: 14px;
   display: grid;

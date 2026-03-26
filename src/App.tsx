@@ -922,10 +922,35 @@ const infraModelImageModules = import.meta.glob('./assets/infra-models/*.{jpg,pn
   import: 'default',
 }) as Record<string, string>
 
-const getInfraModelImage = (id: string) =>
-  infraModelImageModules[`./assets/infra-models/${id}.jpg`] ??
-  infraModelImageModules[`./assets/infra-models/${id}.png`] ??
-  ''
+const infraModelBoardImageModules = import.meta.glob('./assets/infra-model-boards/*.{jpg,png}', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>
+
+const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+const resolveInfraModelAsset = (modules: Record<string, string>, directory: string, candidates: string[]) => {
+  const uniqueCandidates = [...new Set(candidates.filter((candidate) => candidate.trim().length > 0))]
+
+  for (const candidate of uniqueCandidates) {
+    const jpg = modules[`./assets/${directory}/${candidate}.jpg`]
+    const png = modules[`./assets/${directory}/${candidate}.png`]
+    if (png) return png
+    if (jpg) return jpg
+  }
+
+  return ''
+}
+
+const getInfraModelImage = (id: string, title?: string) =>
+  resolveInfraModelAsset(infraModelImageModules, 'infra-models', [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')])
+
+const getInfraModelBoardImage = (model: Pick<InfraModel, 'id' | 'title'>) =>
+  resolveInfraModelAsset(infraModelBoardImageModules, 'infra-model-boards', [
+    model.id,
+    toInfraModelSlug(model.id),
+    toInfraModelSlug(model.title),
+  ])
 
 const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
   const signature = `${model.id} ${model.title}`.toLowerCase()
@@ -1013,11 +1038,109 @@ const preloadedInfraModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
     features: ['Resilient command floor and communication core', 'Backup control power/water system', 'Integrated dispatch and shelter coordination room'],
     advantagesPakistan: ['Improves district incident coordination', 'Supports faster field deployment', 'Strengthens institutional resilience capacity'],
   },
+  {
+    id: 'bamboo-frame-wattle-daub',
+    title: 'Bamboo Frame with Wattle and Daub',
+    description: 'Low-carbon bamboo framing and wattle-daub walling adapted for resilient and affordable housing.',
+    features: ['Locally sourced bamboo structural frame', 'Lightweight walling system', 'Repair-friendly material workflow'],
+    advantagesPakistan: ['Suitable for low-cost rural housing', 'Lower embodied carbon than conventional masonry', 'Supports local construction skills'],
+  },
+  {
+    id: 'cement-bamboo-frame-structure',
+    title: 'Cement Bamboo Frame Structure',
+    description: 'Hybrid system combining bamboo framing with cement-stabilized components for added durability.',
+    features: ['Bamboo primary skeleton with stabilized finishes', 'Improved weather resistance', 'Lightweight lateral load behavior'],
+    advantagesPakistan: ['Useful for mixed climate zones', 'Faster construction than heavy systems', 'Balances durability and affordability'],
+  },
+  {
+    id: 'confined-concrete-block-masonry-structure',
+    title: 'Confined Concrete Block Masonry Structure',
+    description: 'Concrete block masonry strengthened by confinement elements to improve seismic and structural safety.',
+    features: ['Confined masonry detailing', 'Integrated tie and confinement members', 'Improved crack control under lateral loads'],
+    advantagesPakistan: ['Aligned with practical seismic safety upgrades', 'Scalable for peri-urban construction', 'Better life-safety performance'],
+  },
+  {
+    id: 'earthbag-masonry-structure',
+    title: 'Earthbag Masonry Structure',
+    description: 'Compacted earthbag walling approach for resilient, low-cost, and thermally efficient structures.',
+    features: ['Compacted soil bag wall units', 'Layered construction with confinement logic', 'Low-cost material strategy'],
+    advantagesPakistan: ['Cost-efficient for resource-constrained settings', 'Thermal comfort in hot regions', 'Community-build friendly approach'],
+  },
+  {
+    id: 'floating-amphibious-structure',
+    title: 'Floating Amphibious Structure',
+    description: 'Amphibious building concept designed to adapt to variable flood levels while maintaining habitability.',
+    features: ['Flood-responsive buoyant platform concept', 'Anchored guidance and stability system', 'Flexible utility routing for variable water levels'],
+    advantagesPakistan: ['Applicable in recurrent flood basins', 'Reduces prolonged displacement risk', 'Improves adaptive flood resilience'],
+  },
+  {
+    id: 'fly-ash-masonry-structure',
+    title: 'Fly Ash Masonry Structure',
+    description: 'Masonry system using fly-ash based units for improved material efficiency and lower environmental impact.',
+    features: ['Fly-ash masonry blocks', 'Consistent block geometry for quality control', 'Compatible with standard masonry workflows'],
+    advantagesPakistan: ['Promotes resource-efficient construction', 'Potentially lower material cost variability', 'Supports cleaner building practices'],
+  },
+  {
+    id: 'geogrid-reinforced-retaining-wall-structure',
+    title: 'Geogrid Reinforced Retaining Wall Structure',
+    description: 'Retaining wall system with geogrid reinforcement to improve slope and embankment stability.',
+    features: ['Geogrid soil reinforcement layers', 'Retained earth stability detailing', 'Drainage-integrated retaining strategy'],
+    advantagesPakistan: ['Useful for hilly and road corridor regions', 'Improves slope failure resistance', 'Supports transport network resilience'],
+  },
+  {
+    id: 'light-gauge-steel-house-structure',
+    title: 'Light Gauge Steel House Structure',
+    description: 'Prefabricated light-gauge steel framing approach for rapid and resilient housing delivery.',
+    features: ['Factory-friendly light steel sections', 'Fast dry construction sequence', 'Repeatable quality-controlled detailing'],
+    advantagesPakistan: ['Suitable for rapid reconstruction programs', 'Shorter on-site construction time', 'High consistency in structural components'],
+  },
+  {
+    id: 'loh-kaat-timber-house-structure',
+    title: 'Loh-Kaat Timber House Structure',
+    description: 'Traditional timber-focused house concept modernized for improved resilience and serviceability.',
+    features: ['Timber frame with resilient joints', 'Reduced mass structural approach', 'Context-adapted vernacular compatibility'],
+    advantagesPakistan: ['Leverages local building traditions', 'Potentially improved seismic response', 'Supports culturally compatible housing upgrades'],
+  },
+  {
+    id: 'pre-fabricated-house-structure',
+    title: 'Pre-Fabricated House Structure',
+    description: 'Modular prefabricated housing concept for quicker deployment and better construction consistency.',
+    features: ['Modular prefabricated components', 'Reduced on-site assembly complexity', 'Scalable repeatable layout system'],
+    advantagesPakistan: ['Ideal for post-disaster rapid housing', 'Improves construction speed and quality', 'Supports phased settlement rebuilding'],
+  },
+  {
+    id: 'raised-plinth-flood-resilient-house',
+    title: 'Raised Plinth Flood Resilient House',
+    description: 'Raised plinth residential model focused on flood-safe occupancy and protected service routing.',
+    features: ['Elevated plinth foundation strategy', 'Flood-adapted ingress and circulation', 'Protected service and utility layout'],
+    advantagesPakistan: ['Highly relevant for flood-prone settlements', 'Reduces routine inundation damage', 'Improves household recovery speed'],
+  },
+  {
+    id: 'rat-trap-bond-masonry-structure',
+    title: 'Rat Trap Bond Masonry Structure',
+    description: 'Rat-trap bond masonry model for material-efficient walling with improved thermal behavior.',
+    features: ['Rat-trap bond wall configuration', 'Reduced brick consumption', 'Lightweight cavity-based wall performance'],
+    advantagesPakistan: ['Cost-efficient wall construction option', 'Lower material intensity', 'Useful for climate-responsive housing'],
+  },
+  {
+    id: 'reinforced-adobe-brick-structure',
+    title: 'Reinforced Adobe Brick Structure',
+    description: 'Adobe brick structural concept upgraded with reinforcement details for enhanced resilience.',
+    features: ['Reinforced adobe wall strategy', 'Improved confinement and tie detailing', 'Locally available earth-based materials'],
+    advantagesPakistan: ['Supports safer traditional construction', 'Affordable for rural communities', 'Improves durability of earthen systems'],
+  },
+  {
+    id: 'timber-frame-lath-plaster',
+    title: 'Timber Frame with Lath and Plaster',
+    description: 'Lightweight timber frame system with lath and plaster infill adapted for resilient housing applications.',
+    features: ['Timber framing with light infill', 'Lath-plaster wall assembly', 'Maintainable and upgradable envelope'],
+    advantagesPakistan: ['Can reduce seismic inertial demands', 'Uses locally familiar methods', 'Supports incremental resilient upgrades'],
+  },
 ]
 
 const preloadedInfraModels: InfraModel[] = preloadedInfraModelSpecs.map((item) => ({
   ...item,
-  imageDataUrl: getInfraModelImage(item.id),
+  imageDataUrl: getInfraModelImage(item.id, item.title),
 }))
 
 const INFRA_MODELS_CACHE_KEY = 'r360-infra-models-cache-v1'
@@ -1418,6 +1541,10 @@ function App() {
   const selectedInfraModel = useMemo(
     () => infraModels.find((model) => model.id === selectedInfraModelId) ?? null,
     [infraModels, selectedInfraModelId],
+  )
+  const selectedInfraModelBoardImage = useMemo(
+    () => (selectedInfraModel ? getInfraModelBoardImage(selectedInfraModel) : ''),
+    [selectedInfraModel],
   )
 
   const openLearnVideoPlayer = useCallback((fileName: string) => {
@@ -5131,6 +5258,16 @@ function App() {
                   </header>
                   <p className="infra-model-detail-description">{selectedInfraModel.description}</p>
                   <img src={selectedInfraModel.imageDataUrl} alt={`${selectedInfraModel.title} AI visual`} className="retrofit-preview infra-model-preview-image" />
+                  {selectedInfraModelBoardImage ? (
+                    <div className="infra-model-board-wrap">
+                      <p className="infra-model-board-label">Model Board</p>
+                      <img
+                        src={selectedInfraModelBoardImage}
+                        alt={`${selectedInfraModel.title} board`}
+                        className="retrofit-preview infra-model-board-image"
+                      />
+                    </div>
+                  ) : null}
 
                 </article>
               ) : null}
