@@ -1851,7 +1851,27 @@ img {
   line-height: 1.52;
 }
 
+.infra-model-media-block {
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  background: rgba(15, 23, 42, 0.5);
+  padding: 12px;
+}
+
+.infra-model-side-by-side {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  align-items: stretch;
+}
+
+.infra-model-left-pane,
+.infra-model-right-pane {
+  min-width: 0;
+}
+
 .infra-model-preview-image {
+  width: 100%;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.42);
   background: rgba(15, 23, 42, 0.86);
@@ -1860,7 +1880,11 @@ img {
 }
 
 .infra-model-board-wrap {
-  margin-top: 10px;
+  margin-top: 0;
+  border-radius: 12px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.55);
+  padding: 10px 12px;
 }
 
 .infra-model-board-label {
@@ -1872,12 +1896,67 @@ img {
   font-weight: 700;
 }
 
-.infra-model-board-image {
+.infra-model-board-note {
+  margin: 0;
+  color: #c2d3e8;
+  font-size: 0.9rem;
+}
+
+.infra-model-board-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+
+.infra-model-board-preview {
+  margin-top: 10px;
+}
+
+.infra-model-board-preview summary {
+  cursor: pointer;
+  color: #bae6fd;
+  font-weight: 600;
+}
+
+.infra-model-board-preview[open] summary {
+  margin-bottom: 8px;
+}
+
+.infra-model-board-pdf {
+  width: 100%;
+  min-height: 460px;
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.42);
   background: rgba(15, 23, 42, 0.86);
-  max-height: 460px;
-  object-fit: contain;
+}
+
+.infra-model-board-link {
+  display: inline-flex;
+  margin-top: 0;
+  color: #7dd3fc;
+  font-weight: 600;
+  text-decoration: none;
+  border: 1px solid rgba(125, 211, 252, 0.42);
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: rgba(14, 30, 56, 0.8);
+}
+
+.infra-model-board-link:hover {
+  color: #bae6fd;
+  text-decoration: none;
+  border-color: rgba(186, 230, 253, 0.65);
+}
+
+.infra-model-board-link-secondary {
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.42);
+}
+
+.infra-model-board-link-secondary:hover {
+  color: #d1fae5;
+  border-color: rgba(167, 243, 208, 0.7);
 }
 
 .infra-model-insights-grid {
@@ -3510,6 +3589,14 @@ progress {
 
   .infra-model-insights-grid {
     grid-template-columns: 1fr;
+  }
+
+  .infra-model-side-by-side {
+    grid-template-columns: 1fr;
+  }
+
+  .infra-model-board-pdf {
+    min-height: 360px;
   }
 
   .design-toolkit-heading h2 {

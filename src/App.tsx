@@ -922,21 +922,63 @@ const infraModelImageModules = import.meta.glob('./assets/infra-models/*.{jpg,pn
   import: 'default',
 }) as Record<string, string>
 
-const infraModelBoardImageModules = import.meta.glob('./assets/infra-model-boards/*.{jpg,png}', {
+const infraModelBoardPdfModules = import.meta.glob('./assets/infra-model-board-pdfs/*.pdf', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>
+
+const infraModelNestedPdfModules = import.meta.glob('./assets/infra-models/**/*.pdf', {
   eager: true,
   import: 'default',
 }) as Record<string, string>
 
 const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-const resolveInfraModelAsset = (modules: Record<string, string>, directory: string, candidates: string[]) => {
+const resolveInfraModelAssetWithExtensions = (
+  modules: Record<string, string>,
+  directory: string,
+  candidates: string[],
+  extensions: string[],
+) => {
   const uniqueCandidates = [...new Set(candidates.filter((candidate) => candidate.trim().length > 0))]
 
   for (const candidate of uniqueCandidates) {
-    const jpg = modules[`./assets/${directory}/${candidate}.jpg`]
-    const png = modules[`./assets/${directory}/${candidate}.png`]
-    if (png) return png
-    if (jpg) return jpg
+    for (const extension of extensions) {
+      const asset = modules[`./assets/${directory}/${candidate}.${extension}`]
+      if (asset) return asset
+    }
+  }
+
+  return ''
+}
+
+const resolveInfraModelAsset = (modules: Record<string, string>, directory: string, candidates: string[]) =>
+  resolveInfraModelAssetWithExtensions(modules, directory, candidates, ['png', 'jpg'])
+
+const resolveInfraModelNestedPdfAsset = (modules: Record<string, string>, candidates: string[]) => {
+  const normalizedCandidates = new Set(
+    candidates
+      .map((candidate) => toInfraModelSlug(candidate))
+      .flatMap((candidate) => [candidate, candidate.replace(/-pk$/, '')])
+      .filter(Boolean),
+  )
+  if (normalizedCandidates.size === 0) return ''
+
+  for (const [path, asset] of Object.entries(modules)) {
+    const segments = path.split('/')
+    const fileName = segments.pop() ?? ''
+    const folderName = segments.pop() ?? ''
+    const withoutExt = fileName.replace(/\.pdf$/i, '')
+    const fileSlug = toInfraModelSlug(withoutExt)
+    const folderSlug = toInfraModelSlug(folderName)
+    if (
+      normalizedCandidates.has(fileSlug) ||
+      normalizedCandidates.has(fileSlug.replace(/-pk$/, '')) ||
+      normalizedCandidates.has(folderSlug) ||
+      normalizedCandidates.has(folderSlug.replace(/-pk$/, ''))
+    ) {
+      return asset
+    }
   }
 
   return ''
@@ -945,12 +987,22 @@ const resolveInfraModelAsset = (modules: Record<string, string>, directory: stri
 const getInfraModelImage = (id: string, title?: string) =>
   resolveInfraModelAsset(infraModelImageModules, 'infra-models', [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')])
 
-const getInfraModelBoardImage = (model: Pick<InfraModel, 'id' | 'title'>) =>
-  resolveInfraModelAsset(infraModelBoardImageModules, 'infra-model-boards', [
-    model.id,
-    toInfraModelSlug(model.id),
-    toInfraModelSlug(model.title),
-  ])
+const getInfraModelBoardPdf = (model: Pick<InfraModel, 'id' | 'title'>) => {
+  const candidates = [model.id, toInfraModelSlug(model.id), toInfraModelSlug(model.title)]
+
+  const fromModelFolder = resolveInfraModelNestedPdfAsset(infraModelNestedPdfModules, candidates)
+  if (fromModelFolder) return fromModelFolder
+
+  const fromCentralBoardFolder = resolveInfraModelAssetWithExtensions(
+    infraModelBoardPdfModules,
+    'infra-model-board-pdfs',
+    candidates,
+    ['pdf'],
+  )
+  if (fromCentralBoardFolder) return fromCentralBoardFolder
+
+  return ''
+}
 
 const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
   const signature = `${model.id} ${model.title}`.toLowerCase()
@@ -1542,8 +1594,8 @@ function App() {
     () => infraModels.find((model) => model.id === selectedInfraModelId) ?? null,
     [infraModels, selectedInfraModelId],
   )
-  const selectedInfraModelBoardImage = useMemo(
-    () => (selectedInfraModel ? getInfraModelBoardImage(selectedInfraModel) : ''),
+  const selectedInfraModelBoardPdf = useMemo(
+    () => (selectedInfraModel ? getInfraModelBoardPdf(selectedInfraModel) : ''),
     [selectedInfraModel],
   )
 
@@ -5257,17 +5309,30 @@ function App() {
                     <h3>{selectedInfraModel.title}</h3>
                   </header>
                   <p className="infra-model-detail-description">{selectedInfraModel.description}</p>
-                  <img src={selectedInfraModel.imageDataUrl} alt={`${selectedInfraModel.title} AI visual`} className="retrofit-preview infra-model-preview-image" />
-                  {selectedInfraModelBoardImage ? (
-                    <div className="infra-model-board-wrap">
-                      <p className="infra-model-board-label">Model Board</p>
-                      <img
-                        src={selectedInfraModelBoardImage}
-                        alt={`${selectedInfraModel.title} board`}
-                        className="retrofit-preview infra-model-board-image"
-                      />
-                    </div>
-                  ) : null}
+                  <div className="infra-model-media-block">
+                    {selectedInfraModelBoardPdf ? (
+                      <div className="infra-model-side-by-side">
+                        <div className="infra-model-left-pane">
+                          <img
+                            src={selectedInfraModel.imageDataUrl}
+                            alt={`${selectedInfraModel.title} AI visual`}
+                            className="retrofit-preview infra-model-preview-image"
+                          />
+                        </div>
+                        <div className="infra-model-board-wrap infra-model-right-pane">
+                          <p className="infra-model-board-label">Model Board (PDF)</p>
+                          <p className="infra-model-board-note">Board PDF is shown next to the model image for quick comparison.</p>
+                          <iframe
+                            title={`${selectedInfraModel.title} model board`}
+                            src={selectedInfraModelBoardPdf}
+                            className="infra-model-board-pdf"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      <img src={selectedInfraModel.imageDataUrl} alt={`${selectedInfraModel.title} AI visual`} className="retrofit-preview infra-model-preview-image" />
+                    )}
+                  </div>
 
                 </article>
               ) : null}
