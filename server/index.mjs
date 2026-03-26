@@ -3677,6 +3677,62 @@ app.post('/api/advisory/ask', async (req, res) => {
   }
 })
 
+app.post('/api/pgbc/ai-summary', async (req, res) => {
+  if (!hasKey) {
+    res.status(503).json({ error: getAiMissingConfigMessage('PGBC AI summary') })
+    return
+  }
+
+  try {
+    const sectionText = String(req.body?.sectionText ?? '').trim()
+    const sectionLabel = String(req.body?.sectionLabel ?? '').trim()
+
+    if (!sectionText) {
+      res.status(400).json({ error: 'sectionText is required.' })
+      return
+    }
+
+    const prompt = [
+      'You are summarizing a building code section.',
+      'Use only the exact section text provided below.',
+      'Do not add assumptions or external interpretation.',
+      'Output format:',
+      '1) Summary (4-6 bullets)',
+      '2) Key compliance points (if present in text)',
+      `Section: ${sectionLabel}`,
+      'Exact Section Text:',
+      sectionText,
+    ].join('\n\n')
+
+    const completion = await createChatCompletion({
+      openaiModel: OPENAI_MODEL,
+      huggingFaceModel: HUGGINGFACE_CHAT_MODEL,
+      temperature: 0.1,
+      messages: [
+        {
+          role: 'system',
+          content: 'Summarize legal/technical code text exactly and conservatively.',
+        },
+        {
+          role: 'user',
+          content: prompt,
+        },
+      ],
+    })
+
+    const summaryText = completion.choices[0]?.message?.content?.trim() ?? ''
+    if (!summaryText) {
+      res.status(500).json({ error: 'AI returned an empty summary.' })
+      return
+    }
+
+    res.json({ summaryText })
+  } catch (error) {
+    const message = normalizeAiErrorMessage(error, 'PGBC summary generation failed.')
+    res.status(getAiErrorHttpStatus(error)).json({ error: message })
+  }
+})
+
 app.post('/api/pgbc/code-qa', async (req, res) => {
   if (!hasKey) {
     res.status(503).json({ error: getAiMissingConfigMessage('PGBC code Q&A') })

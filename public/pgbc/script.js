@@ -2389,7 +2389,7 @@ async function generateAiSummaryFromSectionText(sectionText, node) {
     const localFallbackSummary = buildLocalSectionSummary(sectionText, node);
 
     try {
-        const response = await fetch('/.netlify/functions/ai-summary', {
+        const response = await fetch('/api/pgbc/ai-summary', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -2670,7 +2670,7 @@ function deleteUploadedCode(index) {
 // AI Explanation Functions
 
 function saveApiKey() {
-    alert("AI key entry is disabled. Configure OPENAI_API_KEY in your server environment (Netlify function).");
+    alert("AI key entry is disabled. Configure OPENAI_API_KEY in your backend server environment.");
 }
 
 function saveRecoveryEmailConfig() {
