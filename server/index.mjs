@@ -52,10 +52,12 @@ const COST_ESTIMATOR_INFERENCE_SEED = Number(process.env.COST_ESTIMATOR_INFERENC
 const COST_ESTIMATOR_DEBUG_DEFAULT = String(process.env.COST_ESTIMATOR_DEBUG_DEFAULT ?? 'false').trim().toLowerCase() === 'true'
 
 // Support multiple API keys for quota rotation
+const normalizeApiKey = (rawKey) => String(rawKey ?? '').trim().replace(/^['\"]|['\"]$/g, '')
+
 const parseApiKeyList = (rawValue) =>
   String(rawValue ?? '')
     .split(',')
-    .map((key) => key.trim())
+    .map((key) => normalizeApiKey(key))
     .filter(Boolean)
 
 const isPlaceholderApiKey = (key) => /^(sk-your|your-api-key|replace-with)/i.test(String(key ?? '').trim())
@@ -67,7 +69,7 @@ const OPENAI_API_KEYS = (() => {
   if (multiKeys.length > 0) {
     return multiKeys
   }
-  const singleKey = String(process.env.OPENAI_API_KEY ?? '').trim()
+  const singleKey = normalizeApiKey(process.env.OPENAI_API_KEY)
   return singleKey && !isPlaceholderApiKey(singleKey) ? [singleKey] : []
 })()
 const OPENAI_API_KEY = OPENAI_API_KEYS[0] ?? ''
@@ -79,7 +81,7 @@ const COST_ESTIMATOR_OPENAI_API_KEYS = (() => {
   if (explicitMulti.length > 0) {
     return explicitMulti
   }
-  const explicitSingle = String(process.env.COST_ESTIMATOR_OPENAI_API_KEY ?? '').trim()
+  const explicitSingle = normalizeApiKey(process.env.COST_ESTIMATOR_OPENAI_API_KEY)
   if (explicitSingle && !isPlaceholderApiKey(explicitSingle)) {
     return [explicitSingle]
   }
