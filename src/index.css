@@ -2071,6 +2071,36 @@ img {
   text-shadow: none !important;
 }
 
+.cad-review-card .cad-step-card,
+.cad-review-card .cad-step-card h4,
+.cad-review-card .cad-step-card p,
+.cad-review-card .cad-step-card ul,
+.cad-review-card .cad-step-card li,
+.cad-review-card .cad-step-card label,
+.cad-review-card .cad-step-card strong {
+  color: #1b2430 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+.cad-review-card .cad-step-card input,
+.cad-review-card .cad-step-card select,
+.cad-review-card .cad-step-card textarea {
+  color: #1b2430 !important;
+  background: #ffffff !important;
+  border: 1px solid #cdd7e6 !important;
+}
+
+.cad-review-card .cad-step-card input::placeholder,
+.cad-review-card .cad-step-card textarea::placeholder {
+  color: #6f7d90 !important;
+  opacity: 1 !important;
+}
+
+.cad-review-card .cad-step-card {
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+}
+
 .section-retrofit .cad-review-card .cad-step-card ul li {
   color: #1b2430 !important;
 }
