@@ -66,11 +66,15 @@ const sanitizeApiKeys = (keys) => keys.filter((key) => !isPlaceholderApiKey(key)
 
 const OPENAI_API_KEYS = (() => {
   const multiKeys = sanitizeApiKeys(parseApiKeyList(process.env.OPENAI_API_KEYS))
+  const singleKey = normalizeApiKey(process.env.OPENAI_API_KEY)
+  const hasValidSingle = Boolean(singleKey && !isPlaceholderApiKey(singleKey))
   if (multiKeys.length > 0) {
+    if (hasValidSingle && !multiKeys.includes(singleKey)) {
+      return [...multiKeys, singleKey]
+    }
     return multiKeys
   }
-  const singleKey = normalizeApiKey(process.env.OPENAI_API_KEY)
-  return singleKey && !isPlaceholderApiKey(singleKey) ? [singleKey] : []
+  return hasValidSingle ? [singleKey] : []
 })()
 const OPENAI_API_KEY = OPENAI_API_KEYS[0] ?? ''
 const OPENAI_MODEL = String(process.env.OPENAI_VISION_MODEL ?? 'gpt-4o-mini').trim()
@@ -256,6 +260,12 @@ const isOpenAiLimitError = (error) => {
   return status === 429 || /quota|insufficient_quota|rate\s*limit|billing|too\s*many\s*requests/i.test(message)
 }
 
+const isOpenAiAuthError = (error) => {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+  const status = getErrorStatus(error)
+  return status === 401 || status === 403 || /incorrect api key|invalid api key|unauthorized|authentication/i.test(message)
+}
+
 const isTransientAiError = (error) => {
   const message = error instanceof Error ? error.message : String(error ?? '')
   const status = getErrorStatus(error)
@@ -282,10 +292,13 @@ const normalizeAiErrorMessage = (error, fallback) => {
   if (!error) return fallback
   const status = getErrorStatus(error)
   const message = error instanceof Error ? error.message : String(error)
+  if (isOpenAiAuthError(error)) {
+    return 'OpenAI authentication failed. Verify OPENAI_API_KEY/OPENAI_API_KEYS in server environment and remove extra quotes/spaces.'
+  }
   if (status === 429 || /insufficient_quota|quota|billing/i.test(message)) {
     return 'AI provider quota limit reached. Please retry shortly or switch API key.'
   }
-  return message || fallback
+  return (message || fallback).replace(/sk-[A-Za-z0-9_-]+/g, 'sk-***')
 }
 
 const getAiErrorHttpStatus = (error) => {
@@ -348,9 +361,9 @@ const createChatCompletion = async ({ messages, temperature = 0.2, openaiModel =
       return await runWithClient(openai, openaiModel, true)
     } catch (error) {
       const status = getErrorStatus(error)
-      if (status === 429 && OPENAI_API_KEYS.length > 1) {
+      if ((status === 429 || isOpenAiAuthError(error)) && OPENAI_API_KEYS.length > 1) {
         const nextKey = rotateApiKey()
-        console.log('Quota limit hit, rotating to next API key...')
+        console.log('OpenAI key failed, rotating to next API key...')
         openai = new OpenAI({ apiKey: nextKey })
         return await runWithClient(openai, openaiModel, true)
       }
@@ -537,7 +550,7 @@ const createCostEstimatorChatCompletion = async ({
   try {
     result = await runOpenAi(getCurrentCostEstimatorApiKey())
   } catch (error) {
-    if (getErrorStatus(error) === 429 && COST_ESTIMATOR_OPENAI_API_KEYS.length > 1) {
+    if ((getErrorStatus(error) === 429 || isOpenAiAuthError(error)) && COST_ESTIMATOR_OPENAI_API_KEYS.length > 1) {
       const rotated = rotateCostEstimatorApiKey()
       result = await runOpenAi(rotated)
     } else {
@@ -612,9 +625,9 @@ const generateImageBase64 = async ({ prompt, size = '1024x1024' }) => {
       return await runImageRequest(openai, 'openai')
     } catch (error) {
       const status = getErrorStatus(error)
-      if (status === 429 && OPENAI_API_KEYS.length > 1) {
+      if ((status === 429 || isOpenAiAuthError(error)) && OPENAI_API_KEYS.length > 1) {
         const nextKey = rotateApiKey()
-        console.log('Image generation quota limit hit, rotating to next API key...')
+        console.log('Image generation key failed, rotating to next API key...')
         openai = new OpenAI({ apiKey: nextKey })
         return await runImageRequest(openai, 'openai')
       }
