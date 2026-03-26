@@ -927,6 +927,11 @@ const infraModelBoardPdfModules = import.meta.glob('./assets/infra-model-board-p
   import: 'default',
 }) as Record<string, string>
 
+const infraModelFolderPdfModules = import.meta.glob('../Resilience Infra Models/**/*.pdf', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>
+
 const infraModelNestedPdfModules = import.meta.glob('./assets/infra-models/**/*.pdf', {
   eager: true,
   import: 'default',
@@ -955,28 +960,42 @@ const resolveInfraModelAssetWithExtensions = (
 const resolveInfraModelAsset = (modules: Record<string, string>, directory: string, candidates: string[]) =>
   resolveInfraModelAssetWithExtensions(modules, directory, candidates, ['png', 'jpg'])
 
+const normalizeInfraBoardSlug = (value: string) =>
+  toInfraModelSlug(value)
+    .replace(/-pk$/, '')
+    .replace(/-updated(?:-[0-9]+)?$/, '')
+
+const isInfraBoardSlugMatch = (candidate: string, asset: string) => {
+  const candidateSlug = normalizeInfraBoardSlug(candidate)
+  const assetSlug = normalizeInfraBoardSlug(asset)
+  if (!candidateSlug || !assetSlug) return false
+  if (candidateSlug === assetSlug) return true
+
+  const candidateTokens = candidateSlug.split('-').filter(Boolean)
+  const assetTokens = new Set(assetSlug.split('-').filter(Boolean))
+  const overlap = candidateTokens.filter((token) => assetTokens.has(token)).length
+  const minTokens = Math.min(candidateTokens.length, assetTokens.size)
+
+  if (minTokens >= 5) return overlap >= 4
+  if (minTokens >= 3) return overlap >= 3
+  return overlap >= 2
+}
+
 const resolveInfraModelNestedPdfAsset = (modules: Record<string, string>, candidates: string[]) => {
-  const normalizedCandidates = new Set(
-    candidates
-      .map((candidate) => toInfraModelSlug(candidate))
-      .flatMap((candidate) => [candidate, candidate.replace(/-pk$/, '')])
-      .filter(Boolean),
-  )
-  if (normalizedCandidates.size === 0) return ''
+  const normalizedCandidates = [...new Set(candidates.map((candidate) => normalizeInfraBoardSlug(candidate)).filter(Boolean))]
+  if (normalizedCandidates.length === 0) return ''
 
   for (const [path, asset] of Object.entries(modules)) {
     const segments = path.split('/')
     const fileName = segments.pop() ?? ''
     const folderName = segments.pop() ?? ''
     const withoutExt = fileName.replace(/\.pdf$/i, '')
-    const fileSlug = toInfraModelSlug(withoutExt)
-    const folderSlug = toInfraModelSlug(folderName)
-    if (
-      normalizedCandidates.has(fileSlug) ||
-      normalizedCandidates.has(fileSlug.replace(/-pk$/, '')) ||
-      normalizedCandidates.has(folderSlug) ||
-      normalizedCandidates.has(folderSlug.replace(/-pk$/, ''))
-    ) {
+    const fileSlug = normalizeInfraBoardSlug(withoutExt)
+    const folderSlug = normalizeInfraBoardSlug(folderName)
+    const matched = normalizedCandidates.some(
+      (candidate) => isInfraBoardSlugMatch(candidate, fileSlug) || isInfraBoardSlugMatch(candidate, folderSlug),
+    )
+    if (matched) {
       return asset
     }
   }
@@ -987,11 +1006,10 @@ const resolveInfraModelNestedPdfAsset = (modules: Record<string, string>, candid
 const getInfraModelImage = (id: string, title?: string) =>
   resolveInfraModelAsset(infraModelImageModules, 'infra-models', [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')])
 
+const isRenderablePdfUrl = (url: string) => /\.pdf([?#].*)?$/i.test(url)
+
 const getInfraModelBoardPdf = (model: Pick<InfraModel, 'id' | 'title'>) => {
   const candidates = [model.id, toInfraModelSlug(model.id), toInfraModelSlug(model.title)]
-
-  const fromModelFolder = resolveInfraModelNestedPdfAsset(infraModelNestedPdfModules, candidates)
-  if (fromModelFolder) return fromModelFolder
 
   const fromCentralBoardFolder = resolveInfraModelAssetWithExtensions(
     infraModelBoardPdfModules,
@@ -999,7 +1017,16 @@ const getInfraModelBoardPdf = (model: Pick<InfraModel, 'id' | 'title'>) => {
     candidates,
     ['pdf'],
   )
-  if (fromCentralBoardFolder) return fromCentralBoardFolder
+  if (fromCentralBoardFolder && isRenderablePdfUrl(fromCentralBoardFolder)) return fromCentralBoardFolder
+
+  const fromModelFolder = resolveInfraModelNestedPdfAsset(infraModelNestedPdfModules, candidates)
+  if (fromModelFolder && isRenderablePdfUrl(fromModelFolder)) return fromModelFolder
+
+  // Folder PDFs outside src are useful during local dev, but can produce invalid URLs in production builds.
+  if (import.meta.env.DEV) {
+    const fromModelFoldersRoot = resolveInfraModelNestedPdfAsset(infraModelFolderPdfModules, candidates)
+    if (fromModelFoldersRoot && isRenderablePdfUrl(fromModelFoldersRoot)) return fromModelFoldersRoot
+  }
 
   return ''
 }
