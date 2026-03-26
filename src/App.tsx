@@ -1377,6 +1377,7 @@ function App() {
   const [learnVideoPlaybackSrc, setLearnVideoPlaybackSrc] = useState('')
   const [infraLayoutPlaybackSrc, setInfraLayoutPlaybackSrc] = useState('')
   const [learnVideoSourceIndex, setLearnVideoSourceIndex] = useState(0)
+  const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const t = translations[language]
@@ -1446,6 +1447,8 @@ function App() {
     ]
   }, [])
 
+  const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
+
   const handleLearnVideoLoadError = useCallback(() => {
     setLearnVideoSourceIndex((previous) => {
       if (previous >= activeLearnVideoSourceCandidates.length - 1) {
@@ -1454,6 +1457,15 @@ function App() {
       return previous + 1
     })
   }, [activeLearnVideoSourceCandidates])
+
+  const handleInfraLayoutVideoLoadError = useCallback(() => {
+    setInfraLayoutVideoSourceIndex((previous) => {
+      if (previous >= infraLayoutVideoSourceCandidates.length - 1) {
+        return previous
+      }
+      return previous + 1
+    })
+  }, [infraLayoutVideoSourceCandidates])
 
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
@@ -1501,46 +1513,14 @@ function App() {
   }, [activeLearnVideoSourceCandidates, isLearnVideoVisible])
 
   useEffect(() => {
-    if (!showInfraLayoutVideo || infraLayoutVideoSourceCandidates.length === 0) {
+    if (!showInfraLayoutVideo) {
       setInfraLayoutPlaybackSrc('')
+      setInfraLayoutVideoSourceIndex(0)
       return
     }
 
-    let isCancelled = false
-    let objectUrl: string | null = null
-
-    const loadInfraLayoutVideo = async () => {
-      for (const candidate of infraLayoutVideoSourceCandidates) {
-        if (!candidate) continue
-
-        try {
-          const response = await fetch(candidate, { cache: 'no-store' })
-          if (!response.ok) continue
-
-          const videoBlob = await response.blob()
-          if (isCancelled) return
-
-          objectUrl = URL.createObjectURL(videoBlob)
-          setInfraLayoutPlaybackSrc(objectUrl)
-          return
-        } catch {
-          continue
-        }
-      }
-
-      if (!isCancelled) {
-        setInfraLayoutPlaybackSrc(infraLayoutVideoSourceCandidates[0] ?? '')
-      }
-    }
-
-    void loadInfraLayoutVideo()
-
-    return () => {
-      isCancelled = true
-      if (objectUrl) {
-        URL.revokeObjectURL(objectUrl)
-      }
-    }
+    setInfraLayoutVideoSourceIndex(0)
+    setInfraLayoutPlaybackSrc(infraLayoutVideoSourceCandidates[0] ?? '')
   }, [infraLayoutVideoSourceCandidates, showInfraLayoutVideo])
 
   const openLearnVideoFullscreen = useCallback(() => {
@@ -4853,14 +4833,18 @@ function App() {
             ) : (
               <>
                 <video
+                  key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || infraLayoutVideoSrc}
                   className="infra-layout-video"
                   controls
+                  autoPlay
+                  playsInline
                   controlsList="nodownload noremoteplayback"
                   disablePictureInPicture
                   onContextMenu={(event) => event.preventDefault()}
+                  onError={handleInfraLayoutVideoLoadError}
                   preload="metadata"
                 >
-                  <source src={infraLayoutPlaybackSrc || infraLayoutVideoSrc} type="video/mp4" />
+                  <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || infraLayoutVideoSrc} type="video/mp4" />
                   Your browser does not support the video tag.
                 </video>
                 <p>
@@ -5210,7 +5194,7 @@ function App() {
                   <span className="apply-region-guidance-btn-main">📖 Construction Guidance in English</span>
                   <span className="apply-region-guidance-btn-sub">
                     {isGeneratingGuidance && guidanceGenerationLanguage === 'english'
-                      ? 'Generating English guidance + images...'
+                      ? 'Preparing Please wait...'
                       : 'Generate practical steps, materials, and safety checks'}
                   </span>
                 </button>
@@ -5218,7 +5202,7 @@ function App() {
                   <span className="apply-region-guidance-btn-main">📖 تعمیراتی ہدایات</span>
                   <span className="apply-region-guidance-btn-sub">
                     {isGeneratingGuidance && guidanceGenerationLanguage === 'urdu'
-                      ? 'اردو رہنمائی اور تصاویر تیار کی جا رہی ہیں...'
+                      ? 'Preparing Please wait...'
                       : 'مقامی تعمیراتی مراحل، مواد اور حفاظتی نکات'}
                   </span>
                 </button>
