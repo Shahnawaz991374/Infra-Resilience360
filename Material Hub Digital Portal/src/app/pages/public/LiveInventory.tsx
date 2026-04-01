@@ -1,14 +1,49 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Package, TrendingDown, AlertCircle, Building2 } from "lucide-react";
 import { useLiveHubData } from "../../hooks/useLiveHubData";
+import { MATERIAL_HUB_SEED_ROWS } from "../../data/materialHubCatalog";
+
+type HubTableRow = {
+  itemName: string;
+  totalQuantity: number;
+  hubQuantity: number;
+  balanceQuantity: number;
+  stockPercentage: number;
+};
 
 export function LiveInventory() {
   const { hubs, inventory, isLoading, error } = useLiveHubData();
   const [selectedHub, setSelectedHub] = useState<string>("all");
 
+  const normalizedSeedRows = useMemo(
+    () => MATERIAL_HUB_SEED_ROWS.map((row) => ({
+      ...row,
+      normalizedName: row.item_name.toLowerCase(),
+    })),
+    [],
+  );
+
   const filteredInventory = selectedHub === "all" 
     ? inventory 
     : inventory.filter(inv => inv.hubId === selectedHub);
+
+  const mapHubInventoryRows = (hubMaterials: typeof inventory[number]["materials"]): HubTableRow[] => {
+    return normalizedSeedRows.map((row) => {
+      const match = hubMaterials.find((material) => material.name.toLowerCase() === row.normalizedName);
+      const hubQuantity = match ? match.closing : 0;
+      const totalQuantity = row.total_quantity;
+      const balanceQuantity = Math.max(0, totalQuantity - hubQuantity);
+      const stockPercentage = totalQuantity > 0 ? Math.round((hubQuantity / totalQuantity) * 100) : 0;
+
+      return {
+        itemName: row.item_name,
+        totalQuantity,
+        hubQuantity,
+        balanceQuantity,
+        stockPercentage,
+      };
+    });
+  };
 
   if (isLoading) {
     return <div className="max-w-7xl mx-auto px-4 py-10 text-gray-600">Loading live inventory...</div>;
@@ -63,11 +98,9 @@ export function LiveInventory() {
       {/* Inventory Cards */}
       <div className="space-y-8">
         {filteredInventory.map((hubInventory) => {
-          const averageStock = hubInventory.materials.length > 0
-            ? Math.round(
-                hubInventory.materials.reduce((sum, m) => sum + m.percentageRemaining, 0) /
-                  hubInventory.materials.length,
-              )
+          const hubRows = mapHubInventoryRows(hubInventory.materials);
+          const averageStock = hubRows.length > 0
+            ? Math.round(hubRows.reduce((sum, row) => sum + row.stockPercentage, 0) / hubRows.length)
             : 0;
 
           return (
@@ -90,7 +123,7 @@ export function LiveInventory() {
                 </div>
                 <div className="text-right">
                   <div className="text-3xl font-bold">{averageStock}%</div>
-                  <div className="text-emerald-100 text-sm">Avg Stock</div>
+                  <div className="text-emerald-100 text-sm">Avg Hub Coverage</div>
                 </div>
               </div>
             </div>
@@ -101,76 +134,35 @@ export function LiveInventory() {
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Material</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Opening</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Received</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Issued</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Closing</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Damaged</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">% Remaining</th>
+                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Total Qty</th>
+                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Hub Qty</th>
+                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Balance</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
-                  {hubInventory.materials.length === 0 && (
-                    <tr>
-                      <td colSpan={7} className="px-6 py-10 text-center text-gray-500">
-                        No inventory entries yet for this hub. Admin can add material rows from the inventory panel.
-                      </td>
-                    </tr>
-                  )}
-                  {hubInventory.materials.map((material) => (
-                    <tr key={material.id} className="hover:bg-gray-50 transition-colors">
+                  {hubRows.map((material) => (
+                    <tr key={`${hubInventory.hubId}-${material.itemName}`} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center space-x-3">
                           <Package className="h-5 w-5 text-gray-400" />
                           <div>
-                            <div className="font-semibold text-gray-900">{material.name}</div>
-                            <div className="text-sm text-gray-500">{material.unit}</div>
+                            <div className="font-semibold text-gray-900">{material.itemName}</div>
+                            <div className={`text-xs font-semibold ${material.stockPercentage < 20 ? 'text-red-600' : 'text-emerald-600'}`}>
+                              {material.stockPercentage}% of total
+                            </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4 text-right text-gray-700">
-                        {material.opening.toLocaleString()}
+                      <td className="px-6 py-4 text-right text-gray-700 font-semibold">
+                        {material.totalQuantity.toLocaleString()}
                       </td>
-                      <td className="px-6 py-4 text-right text-emerald-600 font-semibold">
-                        +{material.received.toLocaleString()}
+                      <td className={`px-6 py-4 text-right font-bold ${material.stockPercentage < 20 ? 'text-red-600' : 'text-blue-700'}`}>
+                        {material.hubQuantity.toLocaleString()}
                       </td>
-                      <td className="px-6 py-4 text-right text-blue-600 font-semibold">
-                        -{material.issued.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 text-right text-gray-900 font-bold">
-                        {material.closing.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <span className={`font-semibold ${
-                          material.damaged > 100 ? 'text-red-600' : 
-                          material.damaged > 50 ? 'text-amber-600' : 
-                          'text-gray-600'
-                        }`}>
-                          {material.damaged.toLocaleString()}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-right">
-                        <div className="flex items-center justify-end space-x-3">
-                          <div className="w-24 bg-gray-200 rounded-full h-2">
-                            <div 
-                              className={`h-2 rounded-full transition-all ${
-                                material.percentageRemaining >= 75 ? 'bg-green-500' :
-                                material.percentageRemaining >= 50 ? 'bg-yellow-500' :
-                                'bg-red-500'
-                              }`}
-                              style={{ width: `${material.percentageRemaining}%` }}
-                            />
-                          </div>
-                          <span className={`font-bold text-sm ${
-                            material.percentageRemaining >= 75 ? 'text-green-600' :
-                            material.percentageRemaining >= 50 ? 'text-yellow-600' :
-                            'text-red-600'
-                          }`}>
-                            {material.percentageRemaining}%
-                          </span>
-                          {material.percentageRemaining < 75 && (
-                            <AlertCircle className="h-5 w-5 text-amber-500" />
-                          )}
+                      <td className="px-6 py-4 text-right text-gray-900 font-semibold">
+                        <div className="flex items-center justify-end gap-2">
+                          <span>{material.balanceQuantity.toLocaleString()}</span>
+                          {material.stockPercentage < 20 && <AlertCircle className="h-4 w-4 text-red-500" />}
                         </div>
                       </td>
                     </tr>
@@ -180,15 +172,15 @@ export function LiveInventory() {
             </div>
 
             {/* Alerts */}
-            {hubInventory.materials.some(m => m.percentageRemaining < 75) && (
+            {hubRows.some(m => m.stockPercentage < 20) && (
               <div className="bg-amber-50 border-t border-amber-200 p-4">
                 <div className="flex items-start space-x-3">
                   <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-900">Stock Alert</p>
+                    <p className="text-sm font-semibold text-amber-900">Low Hub Stock Alert</p>
                     <p className="text-sm text-amber-800">
-                      {hubInventory.materials.filter(m => m.percentageRemaining < 75).length} material(s) 
-                      below 75% threshold. Automatic replenishment alert sent to NDMA HQ.
+                      {hubRows.filter(m => m.stockPercentage < 20).length} material(s)
+                      below 20% hub coverage threshold.
                     </p>
                   </div>
                 </div>
@@ -243,12 +235,10 @@ export function LiveInventory() {
           <div>
             <h3 className="font-bold text-blue-900 mb-2">How to Read This Data</h3>
             <ul className="text-sm text-blue-800 space-y-1">
-              <li>• <strong>Opening:</strong> Stock at the beginning of the period</li>
-              <li>• <strong>Received:</strong> New materials added to inventory</li>
-              <li>• <strong>Issued:</strong> Materials distributed to disaster-affected areas</li>
-              <li>• <strong>Closing:</strong> Current available stock</li>
-              <li>• <strong>Damaged:</strong> Materials requiring replacement</li>
-              <li>• <strong>% Remaining:</strong> Current stock as percentage of optimal level (75% threshold)</li>
+              <li>• <strong>Total Qty:</strong> Consolidated quantity for all hubs</li>
+              <li>• <strong>Hub Qty:</strong> Quantity currently assigned to the selected hub</li>
+              <li>• <strong>Balance:</strong> Remaining quantity after hub allocation</li>
+              <li>• <strong>Low Stock:</strong> Triggered when hub quantity is below 20% of total</li>
             </ul>
           </div>
         </div>

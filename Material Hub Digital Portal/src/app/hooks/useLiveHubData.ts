@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { HubInventory, MaterialEntry, MaterialHub } from '../data/types';
 import { mockHubs, mockInventory } from '../data/mockData';
+import { getHubSeedQuantity, MATERIAL_HUB_SEED_ROWS } from '../data/materialHubCatalog';
 import { listHubs, listMaterialEntries } from '../services/materialHubService';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
 
@@ -47,6 +48,48 @@ function deriveHubMetrics(entries: MaterialEntry[]): Pick<MaterialHub, 'stockPer
     damagePercentage,
     status,
   };
+}
+
+function slugify(value: string) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+}
+
+function createVirtualEntry(hub: MaterialHub, itemName: string, hubQuantity: number, totalQuantity: number): MaterialEntry {
+  const safeTotal = Math.max(0, totalQuantity);
+  const safeHubQty = Math.max(0, hubQuantity);
+  const percentageRemaining = safeTotal > 0 ? Math.round((safeHubQty / safeTotal) * 100) : 0;
+
+  return {
+    id: `virtual-${hub.id}-${slugify(itemName)}`,
+    hubId: hub.id,
+    name: itemName,
+    unit: 'units',
+    opening: safeHubQty,
+    received: 0,
+    issued: 0,
+    closing: safeHubQty,
+    damaged: 0,
+    percentageRemaining,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+function mergeEntriesWithSeedData(hubsList: MaterialHub[], allEntries: MaterialEntry[]) {
+  const merged: MaterialEntry[] = [...allEntries];
+
+  hubsList.forEach((hub) => {
+    const hubEntries = merged.filter((entry) => entry.hubId === hub.id);
+    if (hubEntries.length > 0) {
+      return;
+    }
+
+    MATERIAL_HUB_SEED_ROWS.forEach((row) => {
+      merged.push(createVirtualEntry(hub, row.item_name, getHubSeedQuantity(row, hub.location), row.total_quantity));
+    });
+  });
+
+  return merged;
 }
 
 export function useLiveHubData(): LiveHubDataState {
@@ -104,8 +147,10 @@ export function useLiveHubData(): LiveHubDataState {
       }
 
       const [nextHubs, nextEntries] = await Promise.all([listHubs(), listMaterialEntries()]);
+      const nextEntriesWithSeedData = mergeEntriesWithSeedData(nextHubs, nextEntries);
+
       const nextHubsWithDerivedMetrics = nextHubs.map((hub) => {
-        const hubEntries = nextEntries.filter((entry) => entry.hubId === hub.id);
+        const hubEntries = nextEntriesWithSeedData.filter((entry) => entry.hubId === hub.id);
         const metrics = deriveHubMetrics(hubEntries);
         return {
           ...hub,
@@ -116,7 +161,7 @@ export function useLiveHubData(): LiveHubDataState {
       });
 
       setHubs(nextHubsWithDerivedMetrics);
-      setEntries(nextEntries);
+  setEntries(nextEntriesWithSeedData);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Unable to load live data.';
       setError(message);

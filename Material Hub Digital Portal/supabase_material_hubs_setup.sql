@@ -33,6 +33,33 @@ create table if not exists public.hub_material_entries (
   updated_at timestamptz not null default now()
 );
 
+-- Optional normalized tables aligned with hub/material/inventory naming
+create table if not exists public.hubs (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  location text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.materials (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  total_quantity integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.inventory (
+  id uuid primary key default gen_random_uuid(),
+  hub_id uuid not null references public.hubs(id) on delete cascade,
+  material_id uuid not null references public.materials(id) on delete cascade,
+  quantity integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(hub_id, material_id)
+);
+
 create or replace function public.touch_updated_at()
 returns trigger
 language plpgsql
@@ -53,8 +80,26 @@ create trigger trg_touch_hub_material_entries
 before update on public.hub_material_entries
 for each row execute procedure public.touch_updated_at();
 
+drop trigger if exists trg_touch_hubs on public.hubs;
+create trigger trg_touch_hubs
+before update on public.hubs
+for each row execute procedure public.touch_updated_at();
+
+drop trigger if exists trg_touch_materials on public.materials;
+create trigger trg_touch_materials
+before update on public.materials
+for each row execute procedure public.touch_updated_at();
+
+drop trigger if exists trg_touch_inventory on public.inventory;
+create trigger trg_touch_inventory
+before update on public.inventory
+for each row execute procedure public.touch_updated_at();
+
 alter table public.material_hubs enable row level security;
 alter table public.hub_material_entries enable row level security;
+alter table public.hubs enable row level security;
+alter table public.materials enable row level security;
+alter table public.inventory enable row level security;
 
 -- Public read access
 drop policy if exists material_hubs_select_all on public.material_hubs;
@@ -69,6 +114,24 @@ on public.hub_material_entries
 for select
 using (true);
 
+drop policy if exists hubs_select_all on public.hubs;
+create policy hubs_select_all
+on public.hubs
+for select
+using (true);
+
+drop policy if exists materials_select_all on public.materials;
+create policy materials_select_all
+on public.materials
+for select
+using (true);
+
+drop policy if exists inventory_select_all on public.inventory;
+create policy inventory_select_all
+on public.inventory
+for select
+using (true);
+
 -- Authenticated users (admins) can write
 drop policy if exists material_hubs_write_authenticated on public.material_hubs;
 create policy material_hubs_write_authenticated
@@ -80,6 +143,27 @@ with check (auth.role() = 'authenticated');
 drop policy if exists hub_material_entries_write_authenticated on public.hub_material_entries;
 create policy hub_material_entries_write_authenticated
 on public.hub_material_entries
+for all
+using (auth.role() = 'authenticated')
+with check (auth.role() = 'authenticated');
+
+drop policy if exists hubs_write_authenticated on public.hubs;
+create policy hubs_write_authenticated
+on public.hubs
+for all
+using (auth.role() = 'authenticated')
+with check (auth.role() = 'authenticated');
+
+drop policy if exists materials_write_authenticated on public.materials;
+create policy materials_write_authenticated
+on public.materials
+for all
+using (auth.role() = 'authenticated')
+with check (auth.role() = 'authenticated');
+
+drop policy if exists inventory_write_authenticated on public.inventory;
+create policy inventory_write_authenticated
+on public.inventory
 for all
 using (auth.role() = 'authenticated')
 with check (auth.role() = 'authenticated');
