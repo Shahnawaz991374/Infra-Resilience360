@@ -52,6 +52,7 @@ import {
 } from './data/ndmaRiskAtlas'
 
 const FireSafetyCalculator = lazy(() => import('@/components/fire-safety/FireSafetyCalculator'))
+const SmartHousePlanningCalculator = lazy(() => import('@/components/smart-house/SmartHousePlanningCalculator'))
 
 type Language = 'en' | 'ur'
 type SectionKey =
@@ -1562,6 +1563,7 @@ function App() {
     designKitCostEstimator: false,
     selfAssessment: false,
     fireSafetyCalculator: false,
+    smartHousePlanningCalculator: false,
     riskLocalAdvisoryChatbot: false,
     designSafeShelterCapacityPlanner: false,
     designRecommendedFoundation: false,
@@ -5570,6 +5572,53 @@ function App() {
                     {expandedPanels.fireSafetyCalculator && (
                       <Suspense fallback={<p>Loading Fire Safety Risk Calculator...</p>}>
                         <FireSafetyCalculator />
+                      </Suspense>
+                    )}
+                  </div>
+                </div>
+              </section>
+
+              <section className="readiness-card readiness-smart-house-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                  <h3 style={{ margin: 0, flex: 1 }}>
+                    <button
+                      type="button"
+                      className="section-collapsible-toggle readiness-smart-house-toggle"
+                      onClick={() => togglePanel('smartHousePlanningCalculator')}
+                      aria-expanded={expandedPanels.smartHousePlanningCalculator}
+                    >
+                      <span>🏠 Smart House Planning Calculator</span>
+                      <span>{expandedPanels.smartHousePlanningCalculator ? '▾' : '▸'}</span>
+                    </button>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => togglePanel('smartHousePlanningCalculator')}
+                    style={{
+                      padding: '0.4rem 0.8rem',
+                      backgroundColor: '#007bff',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '0.85rem',
+                      fontWeight: 500,
+                      whiteSpace: 'nowrap',
+                    }}
+                    aria-label="Toggle smart house planning calculator"
+                  >
+                    📋 Logic
+                  </button>
+                </div>
+                <p className="readiness-smart-house-caption">
+                  Plan resilient housing inputs and generate structural, hazard, and safety recommendations.
+                </p>
+
+                <div className={`readiness-collapsible-body ${expandedPanels.smartHousePlanningCalculator ? 'open' : ''}`}>
+                  <div className="readiness-collapsible-inner">
+                    {expandedPanels.smartHousePlanningCalculator && (
+                      <Suspense fallback={<p>Loading Smart House Planning Calculator...</p>}>
+                        <SmartHousePlanningCalculator />
                       </Suspense>
                     )}
                   </div>
