@@ -1,9 +1,43 @@
 import { Link } from "react-router";
 import { MapPin, Package, TrendingUp, Users, Shield, GraduationCap, Building2, AlertCircle } from "lucide-react";
 import { useLiveHubData } from "../../hooks/useLiveHubData";
+import { HubCarousel } from "../../components/home/HubCarousel";
+import { MaterialsGrid } from "../../components/home/MaterialsGrid";
+import { InventoryTable } from "../../components/home/InventoryTable";
+import { InventoryChart } from "../../components/home/InventoryChart";
+import { MATERIAL_HUB_SEED_ROWS, getHubSeedQuantity, mapHubLocationToMaterialKey } from "../../data/materialHubCatalog";
+
+const hubImageByKey: Record<string, string> = {
+  git: "/assets/hubs/gilgit.jpg",
+  mzf: "/assets/hubs/muzaffargarh.jpg",
+  skr: "/assets/hubs/sukkur.jpg",
+};
+
+const materialImageByName: Record<string, string> = {
+  "bamboos (for joist)": "/assets/materials/bamboo.jpg",
+  "bamboo (for purlins & walls)": "/assets/materials/bamboo.jpg",
+  "bamboo (for ring beams)": "/assets/materials/bamboo.jpg",
+  "wooden stick chick mat": "/assets/materials/wooden-stick-chick-mat.jpg",
+  "polythene sheet": "/assets/materials/polythene-sheet.jpg",
+  "cotton rope": "/assets/materials/cotton-rope.jpg",
+  "steel girder (h beam)": "/assets/materials/steel-girder.jpg",
+  cgi: "/assets/materials/cgi-sheet.jpg",
+  "wooden planks 1": "/assets/materials/wooden-plank.jpg",
+  "wooden planks 2": "/assets/materials/wooden-plank.jpg",
+  "eps panels": "/assets/materials/eps-panel.jpg",
+  pallets: "/assets/materials/pallet.jpg",
+};
+
+const mapMarkers = [
+  { id: "m-git", label: "Gilgit", top: "18%", left: "63%" },
+  { id: "m-mzf", label: "Muzaffargarh", top: "48%", left: "52%" },
+  { id: "m-skr", label: "Sukkur", top: "62%", left: "43%" },
+];
+
+const normalizeMaterialName = (value: string) => value.trim().toLowerCase();
 
 export function HomePage() {
-  const { hubs, isLoading, error } = useLiveHubData();
+  const { hubs, inventory, isLoading, error } = useLiveHubData();
   const totalCapacity = hubs.reduce((sum, hub) => sum + hub.capacity, 0);
   const avgStockPercentage = hubs.length > 0
     ? Math.round(hubs.reduce((sum, hub) => sum + hub.stockPercentage, 0) / hubs.length)
@@ -14,6 +48,59 @@ export function HomePage() {
   const readyPercentage = hubs.length > 0 ? Math.round((readyCount / hubs.length) * 100) : 0;
   const moderatePercentage = hubs.length > 0 ? Math.round((moderateCount / hubs.length) * 100) : 0;
   const criticalPercentage = hubs.length > 0 ? Math.round((criticalCount / hubs.length) * 100) : 0;
+
+  const hubSlides = hubs
+    .map((hub) => {
+      const locationKey = mapHubLocationToMaterialKey(hub.location);
+      if (!locationKey) {
+        return null;
+      }
+
+      return {
+        id: hub.id,
+        name: hub.name,
+        location: `${hub.location}, ${hub.district}`,
+        imageUrl: hubImageByKey[locationKey],
+      };
+    })
+    .filter((slide): slide is NonNullable<typeof slide> => Boolean(slide));
+
+  const tableRows = MATERIAL_HUB_SEED_ROWS.map((row) => {
+    const normalizedName = normalizeMaterialName(row.item_name);
+    const resolveHubValue = (locationKey: "git" | "mzf" | "skr") => {
+      const hub = hubs.find((item) => mapHubLocationToMaterialKey(item.location) === locationKey);
+      const hubInventory = hub ? inventory.find((item) => item.hubId === hub.id) : null;
+      const matchedMaterial = hubInventory?.materials.find((material) => normalizeMaterialName(material.name) === normalizedName);
+
+      if (matchedMaterial) {
+        return matchedMaterial.closing;
+      }
+
+      if (locationKey === "git") return row.git_quantity;
+      if (locationKey === "mzf") return row.mzf_quantity;
+      return row.skr_quantity;
+    };
+
+    return {
+      id: normalizedName,
+      material: row.item_name,
+      imageUrl: materialImageByName[normalizedName] ?? "/assets/materials/bamboo.jpg",
+      totalQty: row.total_quantity,
+      gilgitQty: resolveHubValue("git"),
+      muzaffargarhQty: resolveHubValue("mzf"),
+      sukkurQty: resolveHubValue("skr"),
+    };
+  });
+
+  const materialCards = MATERIAL_HUB_SEED_ROWS.slice(0, 8).map((row) => {
+    const key = normalizeMaterialName(row.item_name);
+    return {
+      id: key,
+      name: row.item_name,
+      imageUrl: materialImageByName[key] ?? "/assets/materials/bamboo.jpg",
+      quantity: row.total_quantity,
+    };
+  });
 
   if (isLoading) {
     return <div className="max-w-7xl mx-auto px-4 py-10 text-gray-600">Loading portal data...</div>;
@@ -30,7 +117,7 @@ export function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
           <div className="text-center max-w-3xl mx-auto">
             <div className="inline-flex items-center space-x-2 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full mb-6">
-              <Shield className="h-5 w-5" />
+              <img src="/assets/graphs/ndma-logo.png" alt="NDMA" className="h-5 w-5 rounded-full" loading="lazy" decoding="async" />
               <span className="text-sm">Pakistan Disaster Reconstruction Support Platform</span>
             </div>
             
@@ -110,6 +197,49 @@ export function HomePage() {
             </div>
           </div>
         </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h2 className="mb-3 text-2xl font-bold text-slate-900">Pakistan Hub Map</h2>
+            <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+              <img
+                src="/assets/graphs/pakistan-map.png"
+                alt="Pakistan map with hub zones"
+                className="h-[320px] w-full object-cover sm:h-[360px]"
+                loading="lazy"
+                decoding="async"
+              />
+              {mapMarkers.map((marker) => (
+                <div
+                  key={marker.id}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500 px-2 py-1 text-[11px] font-semibold text-white shadow"
+                  style={{ top: marker.top, left: marker.left }}
+                >
+                  {marker.label}
+                </div>
+              ))}
+            </div>
+          </article>
+
+          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+            <h2 className="mb-3 text-2xl font-bold text-slate-900">Hub Visuals</h2>
+            <HubCarousel slides={hubSlides} intervalMs={4000} />
+          </article>
+        </div>
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+        <MaterialsGrid materials={materialCards} />
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-8">
+        <InventoryTable rows={tableRows} />
+      </section>
+
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
+        <InventoryChart rows={tableRows} />
       </section>
 
       {/* Disaster Readiness Index */}
