@@ -2,6 +2,7 @@ import cors from 'cors'
 import dotenv from 'dotenv'
 import express from 'express'
 import { execFile } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import multer from 'multer'
 import path from 'node:path'
@@ -182,9 +183,15 @@ const COMMUNITY_ISSUES_ADMIN_TOKEN = String(process.env.COMMUNITY_ISSUES_ADMIN_T
 const INFRA_MODELS_ADMIN_TOKEN = String(process.env.INFRA_MODELS_ADMIN_TOKEN ?? COMMUNITY_ISSUES_ADMIN_TOKEN).trim()
 const INFRA_MODELS_GIT_SYNC_ENABLED = String(process.env.INFRA_MODELS_GIT_SYNC_ENABLED ?? 'false').trim().toLowerCase() === 'true'
 const INFRA_MODELS_GIT_SYNC_BRANCH = String(process.env.INFRA_MODELS_GIT_SYNC_BRANCH ?? '').trim()
+const ADMIN_SERVICE_MODE = String(process.env.ADMIN_SERVICE_MODE ?? 'false').trim().toLowerCase() === 'true'
+const ADMIN_LOGIN_EMAIL = String(process.env.ADMIN_LOGIN_EMAIL ?? 'admin@ndma.gov.pk').trim().toLowerCase()
+const ADMIN_LOGIN_PASSWORD = String(process.env.ADMIN_LOGIN_PASSWORD ?? 'admin123').trim()
+const ADMIN_SESSION_TTL_MS = Math.max(15 * 60 * 1000, Number(process.env.ADMIN_SESSION_TTL_MS ?? 8 * 60 * 60 * 1000) || 8 * 60 * 60 * 1000)
+const MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY = String(process.env.MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY ?? '').trim()
 const RECOVERY_RATE_LIMIT_WINDOW_MS = Math.max(60_000, Number(process.env.RECOVERY_RATE_LIMIT_WINDOW_MS ?? 15 * 60 * 1000) || 15 * 60 * 1000)
 const RECOVERY_RATE_LIMIT_MAX_REQUESTS = Math.max(1, Number(process.env.RECOVERY_RATE_LIMIT_MAX_REQUESTS ?? 6) || 6)
 const recoveryRateLimitStore = new Map()
+const adminSessions = new Map()
 const retrofitTrainingDir = path.join(__dirname, 'ml', 'training')
 const retrofitTrainingImagesDir = path.join(retrofitTrainingDir, 'images')
 const retrofitTrainingDataFile = path.join(retrofitTrainingDir, 'userRetrofitTrainingData.json')
@@ -193,6 +200,8 @@ const communityIssueImagesDir = path.join(communityIssuesDir, 'images')
 const communityIssuesDataFile = path.join(communityIssuesDir, 'issues.json')
 const sharedInfraModelsDir = path.join(__dirname, 'data', 'infra-models')
 const sharedInfraModelsDataFile = path.join(sharedInfraModelsDir, 'generated-models.json')
+const adminDataDir = path.join(__dirname, 'data', 'admin')
+const greenBuildingCodesDataFile = path.join(adminDataDir, 'green-building-codes.json')
 const earthquakeAlertsDir = path.join(__dirname, 'data', 'earthquake-alerts')
 const earthquakeSubscriptionsFile = path.join(earthquakeAlertsDir, 'subscriptions.json')
 const earthquakeSentAlertsFile = path.join(earthquakeAlertsDir, 'sent-alerts.json')
@@ -211,6 +220,25 @@ const sharedInfraModelsGitRelativePath = 'server/data/infra-models/generated-mod
 const execFileAsync = promisify(execFile)
 const allowedCommunityIssueStatuses = new Set(['Submitted', 'In Review', 'In Progress', 'Resolved', 'Rejected'])
 const SHARED_INFRA_MODELS_MAX = 200
+const DEFAULT_GREEN_BUILDING_CODES = [
+  { key: 'bcp2007', name: 'BCP 2007', category: 'Building Code', year: 2007, active: true },
+  { key: 'bcp2021', name: 'BCP 2021', category: 'Building Code', year: 2021, active: true },
+  { key: 'bec2011', name: 'BEC 2011', category: 'Energy Efficiency', year: 2011, active: true },
+  { key: 'ecbc2023', name: 'ECBC 2023', category: 'Energy Conservation', year: 2023, active: true },
+  { key: 'fire2016', name: 'Fire Code 2016', category: 'Fire Safety', year: 2016, active: true },
+  { key: 'gbcp2023', name: 'GBCP 2023', category: 'Green Building', year: 2023, active: true },
+  { key: 'petsac2014', name: 'PETSAC 2014', category: 'Structural Safety', year: 2014, active: true },
+  { key: 'standardization2021', name: 'Standardization 2021', category: 'Standardization', year: 2021, active: true },
+].map((item, index) => ({
+  id: `gbc-${index + 1}`,
+  title: item.name,
+  codeKey: item.key,
+  category: item.category,
+  year: item.year,
+  active: item.active,
+  notes: '',
+  updatedAt: new Date().toISOString(),
+}))
 
 let openai = selectedAiProvider === 'openai' && OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null
 const huggingFaceRouterClient =
@@ -986,6 +1014,202 @@ const readAdminTokenFromRequest = (req) => {
     return bearer.slice(7).trim()
   }
   return String(req.headers['x-admin-token'] ?? '').trim()
+}
+
+const readAdminSessionTokenFromRequest = (req) => {
+  const bearer = String(req.headers.authorization ?? '').trim()
+  if (bearer.toLowerCase().startsWith('bearer ')) {
+    return bearer.slice(7).trim()
+  }
+  return String(req.headers['x-admin-session'] ?? '').trim()
+}
+
+const pruneExpiredAdminSessions = () => {
+  const now = Date.now()
+  for (const [token, session] of adminSessions.entries()) {
+    if (!session || session.expiresAt <= now) {
+      adminSessions.delete(token)
+    }
+  }
+}
+
+const createAdminSession = (email) => {
+  pruneExpiredAdminSessions()
+  const token = randomBytes(24).toString('hex')
+  const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS
+  adminSessions.set(token, { email, expiresAt })
+  return { token, email, expiresAt }
+}
+
+const getAdminSession = (req) => {
+  pruneExpiredAdminSessions()
+  const token = readAdminSessionTokenFromRequest(req)
+  if (!token) {
+    return null
+  }
+  const session = adminSessions.get(token)
+  if (!session || session.expiresAt <= Date.now()) {
+    adminSessions.delete(token)
+    return null
+  }
+  return { token, ...session }
+}
+
+const ensureGreenBuildingCodesStorage = async () => {
+  await fs.mkdir(adminDataDir, { recursive: true })
+  try {
+    await fs.access(greenBuildingCodesDataFile)
+  } catch {
+    await fs.writeFile(greenBuildingCodesDataFile, JSON.stringify(DEFAULT_GREEN_BUILDING_CODES, null, 2), 'utf8')
+  }
+}
+
+const readGreenBuildingCodes = async () => {
+  await ensureGreenBuildingCodesStorage()
+  try {
+    const raw = await fs.readFile(greenBuildingCodesDataFile, 'utf8')
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+const writeGreenBuildingCodes = async (rows) => {
+  await ensureGreenBuildingCodesStorage()
+  await fs.writeFile(greenBuildingCodesDataFile, JSON.stringify(rows, null, 2), 'utf8')
+}
+
+const normalizeGreenCodeRecord = (input, existingId) => {
+  const nowIso = new Date().toISOString()
+  const year = Number(input?.year ?? 0)
+  return {
+    id: existingId ?? `gbc-${randomBytes(6).toString('hex')}`,
+    title: String(input?.title ?? '').trim() || 'Untitled Code',
+    codeKey: String(input?.codeKey ?? '').trim().toLowerCase() || null,
+    category: String(input?.category ?? '').trim() || 'General',
+    year: Number.isFinite(year) && year > 0 ? year : null,
+    active: Boolean(input?.active ?? true),
+    notes: String(input?.notes ?? '').trim(),
+    updatedAt: nowIso,
+  }
+}
+
+const getMaterialHubAdminConfigError = () => {
+  if (!MATERIAL_HUBS_SUPABASE_URL) {
+    return 'MATERIAL_HUBS_SUPABASE_URL is missing in admin service environment.'
+  }
+  if (!MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY) {
+    return 'MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY is missing in admin service environment.'
+  }
+  return ''
+}
+
+const callMaterialHubSupabase = async (resource, { method = 'GET', body } = {}) => {
+  const configError = getMaterialHubAdminConfigError()
+  if (configError) {
+    const error = new Error(configError)
+    error.status = 503
+    throw error
+  }
+
+  const endpoint = `${MATERIAL_HUBS_SUPABASE_URL}/rest/v1/${resource}`
+  const response = await fetch(endpoint, {
+    method,
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY,
+      Authorization: `Bearer ${MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY}`,
+      Prefer: method === 'GET' ? '' : 'return=representation',
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  })
+
+  const text = await response.text()
+  let parsed = null
+  try {
+    parsed = text ? JSON.parse(text) : null
+  } catch {
+    parsed = null
+  }
+
+  if (!response.ok) {
+    const error = new Error(parsed?.message || parsed?.error || text || `Supabase request failed (${response.status})`)
+    error.status = response.status
+    throw error
+  }
+
+  return parsed
+}
+
+const normalizeHubStatusForAdmin = (value) => {
+  const normalized = String(value ?? '').trim().toLowerCase()
+  return normalized === 'ready' || normalized === 'moderate' || normalized === 'critical' ? normalized : 'moderate'
+}
+
+const toPositiveNumber = (value, fallback = 0) => {
+  const num = Number(value)
+  if (!Number.isFinite(num)) return fallback
+  return Math.max(0, num)
+}
+
+const computeEntryFields = (input) => {
+  const opening = toPositiveNumber(input?.opening)
+  const received = toPositiveNumber(input?.received)
+  const issued = toPositiveNumber(input?.issued)
+  const damaged = toPositiveNumber(input?.damaged)
+  const gross = opening + received
+  const closing = Math.max(0, gross - issued - damaged)
+  const percentageRemaining = gross > 0 ? Math.round((closing / gross) * 100) : 0
+  return { opening, received, issued, damaged, closing, percentageRemaining }
+}
+
+const refreshMaterialHubMetrics = async (hubId) => {
+  const hubEntries = await callMaterialHubSupabase(
+    `hub_material_entries?select=opening,received,issued,damaged,percentage_remaining&hub_id=eq.${encodeURIComponent(hubId)}`,
+  )
+
+  if (!Array.isArray(hubEntries) || hubEntries.length === 0) {
+    await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, {
+      method: 'PATCH',
+      body: { stock_percentage: 0, damage_percentage: 0, status: 'critical' },
+    })
+    return
+  }
+
+  const totalStock = hubEntries.reduce((sum, entry) => sum + toPositiveNumber(entry?.percentage_remaining), 0)
+  const totalDamaged = hubEntries.reduce((sum, entry) => sum + toPositiveNumber(entry?.damaged), 0)
+  const totalGross = hubEntries.reduce(
+    (sum, entry) => sum + toPositiveNumber(entry?.opening) + toPositiveNumber(entry?.received),
+    0,
+  )
+
+  const stockPercentage = Math.round(totalStock / hubEntries.length)
+  const damagePercentage = totalGross > 0 ? Math.round((totalDamaged / totalGross) * 100) : 0
+  const status =
+    stockPercentage >= 75 && damagePercentage <= 10
+      ? 'ready'
+      : stockPercentage >= 50 && damagePercentage <= 20
+        ? 'moderate'
+        : 'critical'
+
+  await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, {
+    method: 'PATCH',
+    body: {
+      stock_percentage: stockPercentage,
+      damage_percentage: damagePercentage,
+      status,
+    },
+  })
+}
+
+const requireAdminSession = (req, res) => {
+  const session = getAdminSession(req)
+  if (!session) {
+    res.status(401).json({ error: 'Unauthorized: admin session is missing or expired.' })
+    return null
+  }
+  return session
 }
 
 const parseJsonBodyField = (value, fallback = null) => {
@@ -4321,9 +4545,352 @@ app.post('/api/neat/analyze', async (req, res) => {
 
 // ========== END NEAT ENDPOINTS ==========
 
-// Serve static frontend files from dist directory
-const distPath = path.join(repoRootDir, 'dist')
-app.use(express.static(distPath))
+// ========== ADMIN APP ENDPOINTS ==========
+
+app.post('/api/admin/login', (req, res) => {
+  const email = String(req.body?.email ?? '').trim().toLowerCase()
+  const password = String(req.body?.password ?? '').trim()
+
+  if (!email || !password) {
+    res.status(400).json({ error: 'Email and password are required.' })
+    return
+  }
+
+  if (email !== ADMIN_LOGIN_EMAIL || password !== ADMIN_LOGIN_PASSWORD) {
+    res.status(401).json({ error: 'Invalid admin credentials.' })
+    return
+  }
+
+  const session = createAdminSession(email)
+  res.json({
+    ok: true,
+    token: session.token,
+    email: session.email,
+    expiresAt: new Date(session.expiresAt).toISOString(),
+  })
+})
+
+app.get('/api/admin/session', (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  res.json({
+    ok: true,
+    email: session.email,
+    expiresAt: new Date(session.expiresAt).toISOString(),
+  })
+})
+
+app.post('/api/admin/logout', (req, res) => {
+  const token = readAdminSessionTokenFromRequest(req)
+  if (token) {
+    adminSessions.delete(token)
+  }
+  res.json({ ok: true })
+})
+
+app.get('/api/admin/green-codes', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const rows = await readGreenBuildingCodes()
+    res.json({ codes: rows })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to load Green Building Codes data.'
+    res.status(500).json({ error: message })
+  }
+})
+
+app.post('/api/admin/green-codes', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const rows = await readGreenBuildingCodes()
+    const next = normalizeGreenCodeRecord(req.body)
+    rows.unshift(next)
+    await writeGreenBuildingCodes(rows)
+    res.status(201).json(next)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to create Green Building Code record.'
+    res.status(500).json({ error: message })
+  }
+})
+
+app.patch('/api/admin/green-codes/:id', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const recordId = String(req.params.id ?? '').trim()
+    const rows = await readGreenBuildingCodes()
+    const index = rows.findIndex((item) => String(item?.id) === recordId)
+    if (index < 0) {
+      res.status(404).json({ error: 'Code record not found.' })
+      return
+    }
+    rows[index] = normalizeGreenCodeRecord({ ...rows[index], ...req.body }, recordId)
+    await writeGreenBuildingCodes(rows)
+    res.json(rows[index])
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to update Green Building Code record.'
+    res.status(500).json({ error: message })
+  }
+})
+
+app.delete('/api/admin/green-codes/:id', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const recordId = String(req.params.id ?? '').trim()
+    const rows = await readGreenBuildingCodes()
+    const filtered = rows.filter((item) => String(item?.id) !== recordId)
+    if (filtered.length === rows.length) {
+      res.status(404).json({ error: 'Code record not found.' })
+      return
+    }
+    await writeGreenBuildingCodes(filtered)
+    res.json({ ok: true })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to delete Green Building Code record.'
+    res.status(500).json({ error: message })
+  }
+})
+
+app.get('/api/admin/material-hubs', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const [hubs, entries] = await Promise.all([
+      callMaterialHubSupabase('material_hubs?select=*&order=name.asc'),
+      callMaterialHubSupabase('hub_material_entries?select=*&order=name.asc'),
+    ])
+    res.json({
+      hubs: Array.isArray(hubs) ? hubs : [],
+      entries: Array.isArray(entries) ? entries : [],
+    })
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
+    const message = error instanceof Error ? error.message : 'Failed to load Material Hubs data.'
+    res.status(Number.isFinite(status) && status >= 400 ? status : 500).json({ error: message })
+  }
+})
+
+app.post('/api/admin/material-hubs/hubs', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const name = String(req.body?.name ?? '').trim()
+    if (!name) {
+      res.status(400).json({ error: 'Hub name is required.' })
+      return
+    }
+
+    const payload = {
+      name,
+      location: String(req.body?.location ?? '').trim() || 'Pakistan',
+      district: String(req.body?.district ?? '').trim() || 'Unknown',
+      latitude: Number(req.body?.latitude ?? 0) || 0,
+      longitude: Number(req.body?.longitude ?? 0) || 0,
+      capacity: Math.round(toPositiveNumber(req.body?.capacity, 0)),
+      status: normalizeHubStatusForAdmin(req.body?.status),
+      stock_percentage: Math.max(0, Math.min(100, Number(req.body?.stock_percentage ?? 0) || 0)),
+      damage_percentage: Math.max(0, Math.min(100, Number(req.body?.damage_percentage ?? 0) || 0)),
+    }
+
+    const created = await callMaterialHubSupabase('material_hubs', {
+      method: 'POST',
+      body: payload,
+    })
+    res.status(201).json(Array.isArray(created) ? created[0] : created)
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
+    const message = error instanceof Error ? error.message : 'Failed to create Material Hub.'
+    res.status(Number.isFinite(status) && status >= 400 ? status : 500).json({ error: message })
+  }
+})
+
+app.patch('/api/admin/material-hubs/hubs/:id', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const hubId = String(req.params.id ?? '').trim()
+    if (!hubId) {
+      res.status(400).json({ error: 'Hub id is required.' })
+      return
+    }
+
+    const patch = {}
+    if (req.body?.name !== undefined) patch.name = String(req.body.name ?? '').trim()
+    if (req.body?.location !== undefined) patch.location = String(req.body.location ?? '').trim()
+    if (req.body?.district !== undefined) patch.district = String(req.body.district ?? '').trim()
+    if (req.body?.latitude !== undefined) patch.latitude = Number(req.body.latitude ?? 0) || 0
+    if (req.body?.longitude !== undefined) patch.longitude = Number(req.body.longitude ?? 0) || 0
+    if (req.body?.capacity !== undefined) patch.capacity = Math.round(toPositiveNumber(req.body.capacity, 0))
+    if (req.body?.status !== undefined) patch.status = normalizeHubStatusForAdmin(req.body.status)
+    if (req.body?.stock_percentage !== undefined) {
+      patch.stock_percentage = Math.max(0, Math.min(100, Number(req.body.stock_percentage ?? 0) || 0))
+    }
+    if (req.body?.damage_percentage !== undefined) {
+      patch.damage_percentage = Math.max(0, Math.min(100, Number(req.body.damage_percentage ?? 0) || 0))
+    }
+
+    const updated = await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, {
+      method: 'PATCH',
+      body: patch,
+    })
+
+    res.json(Array.isArray(updated) ? updated[0] ?? null : updated)
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
+    const message = error instanceof Error ? error.message : 'Failed to update Material Hub.'
+    res.status(Number.isFinite(status) && status >= 400 ? status : 500).json({ error: message })
+  }
+})
+
+app.delete('/api/admin/material-hubs/hubs/:id', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const hubId = String(req.params.id ?? '').trim()
+    if (!hubId) {
+      res.status(400).json({ error: 'Hub id is required.' })
+      return
+    }
+
+    await callMaterialHubSupabase(`hub_material_entries?hub_id=eq.${encodeURIComponent(hubId)}`, { method: 'DELETE' })
+    await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, { method: 'DELETE' })
+    res.json({ ok: true })
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
+    const message = error instanceof Error ? error.message : 'Failed to delete Material Hub.'
+    res.status(Number.isFinite(status) && status >= 400 ? status : 500).json({ error: message })
+  }
+})
+
+app.post('/api/admin/material-hubs/entries', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const hubId = String(req.body?.hub_id ?? req.body?.hubId ?? '').trim()
+    const name = String(req.body?.name ?? '').trim()
+    const unit = String(req.body?.unit ?? '').trim() || 'units'
+
+    if (!hubId || !name) {
+      res.status(400).json({ error: 'hub_id and name are required.' })
+      return
+    }
+
+    const computed = computeEntryFields(req.body)
+    const created = await callMaterialHubSupabase('hub_material_entries', {
+      method: 'POST',
+      body: {
+        hub_id: hubId,
+        name,
+        unit,
+        opening: computed.opening,
+        received: computed.received,
+        issued: computed.issued,
+        damaged: computed.damaged,
+        closing: computed.closing,
+        percentage_remaining: computed.percentageRemaining,
+      },
+    })
+
+    await refreshMaterialHubMetrics(hubId)
+    res.status(201).json(Array.isArray(created) ? created[0] : created)
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
+    const message = error instanceof Error ? error.message : 'Failed to create inventory entry.'
+    res.status(Number.isFinite(status) && status >= 400 ? status : 500).json({ error: message })
+  }
+})
+
+app.patch('/api/admin/material-hubs/entries/:id', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const entryId = String(req.params.id ?? '').trim()
+    if (!entryId) {
+      res.status(400).json({ error: 'Entry id is required.' })
+      return
+    }
+
+    const existingRows = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}&select=*`)
+    const existing = Array.isArray(existingRows) ? existingRows[0] : null
+    if (!existing) {
+      res.status(404).json({ error: 'Entry not found.' })
+      return
+    }
+
+    const merged = {
+      opening: req.body?.opening ?? existing.opening,
+      received: req.body?.received ?? existing.received,
+      issued: req.body?.issued ?? existing.issued,
+      damaged: req.body?.damaged ?? existing.damaged,
+    }
+    const computed = computeEntryFields(merged)
+    const nextHubId = String(req.body?.hub_id ?? req.body?.hubId ?? existing.hub_id).trim()
+
+    const patch = {
+      hub_id: nextHubId,
+      name: req.body?.name !== undefined ? String(req.body.name ?? '').trim() : existing.name,
+      unit: req.body?.unit !== undefined ? String(req.body.unit ?? '').trim() || 'units' : existing.unit,
+      opening: computed.opening,
+      received: computed.received,
+      issued: computed.issued,
+      damaged: computed.damaged,
+      closing: computed.closing,
+      percentage_remaining: computed.percentageRemaining,
+    }
+
+    const updated = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}`, {
+      method: 'PATCH',
+      body: patch,
+    })
+
+    await refreshMaterialHubMetrics(existing.hub_id)
+    if (nextHubId !== existing.hub_id) {
+      await refreshMaterialHubMetrics(nextHubId)
+    }
+
+    res.json(Array.isArray(updated) ? updated[0] : updated)
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
+    const message = error instanceof Error ? error.message : 'Failed to update inventory entry.'
+    res.status(Number.isFinite(status) && status >= 400 ? status : 500).json({ error: message })
+  }
+})
+
+app.delete('/api/admin/material-hubs/entries/:id', async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+  try {
+    const entryId = String(req.params.id ?? '').trim()
+    if (!entryId) {
+      res.status(400).json({ error: 'Entry id is required.' })
+      return
+    }
+
+    const existingRows = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}&select=id,hub_id`)
+    const existing = Array.isArray(existingRows) ? existingRows[0] : null
+
+    await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}`, { method: 'DELETE' })
+    if (existing?.hub_id) {
+      await refreshMaterialHubMetrics(existing.hub_id)
+    }
+    res.json({ ok: true })
+  } catch (error) {
+    const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
+    const message = error instanceof Error ? error.message : 'Failed to delete inventory entry.'
+    res.status(Number.isFinite(status) && status >= 400 ? status : 500).json({ error: message })
+  }
+})
+
+// ========== END ADMIN APP ENDPOINTS ==========
+
+const frontendStaticPath = ADMIN_SERVICE_MODE
+  ? path.join(repoRootDir, 'public', 'admin')
+  : path.join(repoRootDir, 'dist')
+
+app.use(express.static(frontendStaticPath))
 
 app.use((error, req, res, next) => {
   if (error instanceof SyntaxError && 'body' in error && req.path.startsWith('/api/')) {
@@ -4339,10 +4906,13 @@ app.use('/api', (_req, res) => {
 
 // SPA fallback: serve index.html for all non-API routes
 app.use((_req, res) => {
-  const indexPath = path.join(distPath, 'index.html')
+  const indexPath = path.join(frontendStaticPath, 'index.html')
   res.sendFile(indexPath, (error) => {
     if (error) {
-      res.status(404).json({ error: 'Frontend not found. Build the frontend first with: npm run build' })
+      const notFoundMessage = ADMIN_SERVICE_MODE
+        ? 'Admin frontend not found. Ensure public/admin/index.html exists.'
+        : 'Frontend not found. Build the frontend first with: npm run build'
+      res.status(404).json({ error: notFoundMessage })
     }
   })
 })
