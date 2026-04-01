@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HubInventory, MaterialEntry, MaterialHub } from '../data/types';
 import { mockHubs, mockInventory } from '../data/mockData';
 import { getHubSeedQuantity, MATERIAL_HUB_SEED_ROWS } from '../data/materialHubCatalog';
@@ -97,10 +97,23 @@ export function useLiveHubData(): LiveHubDataState {
   const [entries, setEntries] = useState<MaterialEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedOnceRef = useRef(false);
+  const reloadInFlightRef = useRef(false);
 
-  const reload = useCallback(async () => {
-    setIsLoading(true);
-    setError(null);
+  const reload = useCallback(async ({ silent = false }: { silent?: boolean } = {}) => {
+    if (reloadInFlightRef.current) {
+      return;
+    }
+
+    reloadInFlightRef.current = true;
+
+    const shouldShowLoader = !silent || !hasLoadedOnceRef.current;
+    if (shouldShowLoader) {
+      setIsLoading(true);
+    }
+    if (!silent) {
+      setError(null);
+    }
 
     try {
       if (!isSupabaseConfigured) {
@@ -161,11 +174,13 @@ export function useLiveHubData(): LiveHubDataState {
       });
 
       setHubs(nextHubsWithDerivedMetrics);
-  setEntries(nextEntriesWithSeedData);
+      setEntries(nextEntriesWithSeedData);
     } catch (caught) {
       const message = caught instanceof Error ? caught.message : 'Unable to load live data.';
       setError(message);
     } finally {
+      hasLoadedOnceRef.current = true;
+      reloadInFlightRef.current = false;
       setIsLoading(false);
     }
   }, []);
@@ -182,10 +197,10 @@ export function useLiveHubData(): LiveHubDataState {
     const channel = supabase
       .channel('material-hubs-live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'material_hubs' }, () => {
-        void reload();
+        void reload({ silent: true });
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'hub_material_entries' }, () => {
-        void reload();
+        void reload({ silent: true });
       })
       .subscribe();
 
@@ -200,8 +215,8 @@ export function useLiveHubData(): LiveHubDataState {
     }
 
     const timer = window.setInterval(() => {
-      void reload();
-    }, 15000);
+      void reload({ silent: true });
+    }, 60000);
 
     return () => {
       window.clearInterval(timer);

@@ -182,13 +182,13 @@ const renderCodes = () => {
   state.codes.forEach((code) => {
     const row = document.createElement('tr')
     row.innerHTML = `
-      <td>${code.title || ''}</td>
-      <td>${code.codeKey || ''}</td>
-      <td>${code.category || ''}</td>
+      <td class="cell-clip" title="${code.title || ''}">${code.title || ''}</td>
+      <td class="cell-clip" title="${code.codeKey || ''}">${code.codeKey || ''}</td>
+      <td class="cell-clip" title="${code.category || ''}">${code.category || ''}</td>
       <td>${code.year || ''}</td>
       <td>${code.active ? 'Active' : 'Inactive'}</td>
-      <td>${code.notes || ''}${code.pdfPath ? `<div><a href="/pgbc/${code.pdfPath}" target="_blank" rel="noreferrer">Open PDF</a></div>` : ''}</td>
-      <td>
+      <td class="cell-clip" title="${code.notes || ''}">${code.notes || ''}${code.pdfPath ? `<div><a href="/pgbc/${code.pdfPath}" target="_blank" rel="noreferrer">Open PDF</a></div>` : ''}</td>
+      <td class="cell-actions">
         <div class="row-actions">
           <button data-edit="${code.id}">Edit</button>
           <button class="secondary" data-delete="${code.id}">Delete</button>
@@ -263,12 +263,12 @@ const renderHubs = () => {
   state.hubs.forEach((hub) => {
     const row = document.createElement('tr')
     row.innerHTML = `
-      <td>${hub.name || ''}</td>
-      <td>${hub.district || ''}</td>
+      <td class="cell-clip" title="${hub.name || ''}">${hub.name || ''}</td>
+      <td class="cell-clip" title="${hub.district || ''}">${hub.district || ''}</td>
       <td>${hub.status || ''}</td>
       <td>${hub.stock_percentage ?? 0}</td>
       <td>${hub.damage_percentage ?? 0}</td>
-      <td>
+      <td class="cell-actions">
         <div class="row-actions">
           <button data-edit-hub="${hub.id}">Edit</button>
           <button class="secondary" data-delete-hub="${hub.id}">Delete</button>
@@ -301,12 +301,12 @@ const renderHubs = () => {
     const hubQty = Number(entry.closing ?? 0)
     const balance = Math.max(0, totalQty - hubQty)
     row.innerHTML = `
-      <td>${hub?.name || entry.hub_id || ''}</td>
-      <td>${entry.name || ''}</td>
+      <td class="cell-clip" title="${hub?.name || entry.hub_id || ''}">${hub?.name || entry.hub_id || ''}</td>
+      <td class="cell-clip" title="${entry.name || ''}">${entry.name || ''}</td>
       <td>${totalQty}</td>
       <td>${hubQty}</td>
       <td>${balance}</td>
-      <td>
+      <td class="cell-actions">
         <div class="row-actions">
           <button data-edit-entry="${entry.id}">Edit</button>
           <button class="secondary" data-delete-entry="${entry.id}">Delete</button>
