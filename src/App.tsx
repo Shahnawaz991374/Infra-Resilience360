@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import {
   AlignmentType,
@@ -50,6 +50,8 @@ import {
   listDistrictsByProvince,
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
+
+const FireSafetyCalculator = lazy(() => import('@/components/fire-safety/FireSafetyCalculator'))
 
 type Language = 'en' | 'ur'
 type SectionKey =
@@ -1559,6 +1561,7 @@ function App() {
     slopeStabilityEstimator: false,
     designKitCostEstimator: false,
     selfAssessment: false,
+    fireSafetyCalculator: false,
     riskLocalAdvisoryChatbot: false,
     designSafeShelterCapacityPlanner: false,
     designRecommendedFoundation: false,
@@ -5524,6 +5527,53 @@ function App() {
                     </p>
                   </>
                 )}
+              </section>
+
+              <section className="readiness-card readiness-fire-card">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                  <h3 style={{ margin: 0, flex: 1 }}>
+                    <button
+                      type="button"
+                      className="section-collapsible-toggle readiness-fire-toggle"
+                      onClick={() => togglePanel('fireSafetyCalculator')}
+                      aria-expanded={expandedPanels.fireSafetyCalculator}
+                    >
+                      <span>🔥 Fire Safety Risk Calculator</span>
+                      <span>{expandedPanels.fireSafetyCalculator ? '▾' : '▸'}</span>
+                    </button>
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => togglePanel('fireSafetyCalculator')}
+                    style={{
+                      padding: '0.4rem 0.8rem',
+                      backgroundColor: '#007bff',
+                      color: 'white',
+                      border: 'none',
+                      borderRadius: '4px',
+                      cursor: 'pointer',
+                      fontSize: '0.85rem',
+                      fontWeight: 500,
+                      whiteSpace: 'nowrap',
+                    }}
+                    aria-label="Toggle fire safety calculator"
+                  >
+                    📋 Logic
+                  </button>
+                </div>
+                <p className="readiness-fire-caption">
+                  Estimate fire risk and required extinguishers based on building data.
+                </p>
+
+                <div className={`readiness-collapsible-body ${expandedPanels.fireSafetyCalculator ? 'open' : ''}`}>
+                  <div className="readiness-collapsible-inner">
+                    {expandedPanels.fireSafetyCalculator && (
+                      <Suspense fallback={<p>Loading Fire Safety Risk Calculator...</p>}>
+                        <FireSafetyCalculator />
+                      </Suspense>
+                    )}
+                  </div>
+                </div>
               </section>
             </aside>
 
