@@ -36,6 +36,20 @@ const api = async (url, options = {}) => {
   return payload
 }
 
+const apiForm = async (url, formData, method = 'POST') => {
+  const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {}
+  const res = await fetch(url, {
+    method,
+    headers,
+    body: formData,
+  })
+  const payload = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(payload.error || `Request failed: ${res.status}`)
+  }
+  return payload
+}
+
 const setAuthView = (loggedIn) => {
   loginView.classList.toggle('hidden', loggedIn)
   dashboardView.classList.toggle('hidden', !loggedIn)
@@ -52,10 +66,29 @@ const openEditor = ({ title, fields, onSubmit }) => {
     const label = document.createElement('label')
     const caption = document.createElement('span')
     caption.textContent = field.label
-    const input = field.type === 'textarea' ? document.createElement('textarea') : document.createElement('input')
-    if (field.type && field.type !== 'textarea') input.type = field.type
+    const input =
+      field.type === 'textarea'
+        ? document.createElement('textarea')
+        : field.type === 'select'
+          ? document.createElement('select')
+          : document.createElement('input')
+
+    if (field.type && field.type !== 'textarea' && field.type !== 'select') input.type = field.type
     input.name = field.name
-    input.value = field.value ?? ''
+    if (field.type === 'select') {
+      const options = Array.isArray(field.options) ? field.options : []
+      options.forEach((option) => {
+        const optionEl = document.createElement('option')
+        optionEl.value = option.value
+        optionEl.textContent = option.label
+        if (String(option.value) === String(field.value ?? '')) {
+          optionEl.selected = true
+        }
+        input.appendChild(optionEl)
+      })
+    } else if (field.type !== 'file') {
+      input.value = field.value ?? ''
+    }
     if (field.required) input.required = true
     if (field.disabled) input.disabled = true
     label.appendChild(caption)
@@ -154,7 +187,7 @@ const renderCodes = () => {
       <td>${code.category || ''}</td>
       <td>${code.year || ''}</td>
       <td>${code.active ? 'Active' : 'Inactive'}</td>
-      <td>${code.notes || ''}</td>
+      <td>${code.notes || ''}${code.pdfPath ? `<div><a href="/pgbc/${code.pdfPath}" target="_blank" rel="noreferrer">Open PDF</a></div>` : ''}</td>
       <td>
         <div class="row-actions">
           <button data-edit="${code.id}">Edit</button>
@@ -245,15 +278,34 @@ const renderHubs = () => {
     hubsBody.appendChild(row)
   })
 
-  state.entries.forEach((entry) => {
+  const totalByMaterial = state.entries.reduce((map, entry) => {
+    const key = String(entry.name || '').trim().toLowerCase()
+    map[key] = (map[key] || 0) + Number(entry.closing ?? 0)
+    return map
+  }, {})
+
+  state.entries
+    .slice()
+    .sort((left, right) => {
+      const hubA = state.hubs.find((item) => item.id === left.hub_id)?.name || left.hub_id || ''
+      const hubB = state.hubs.find((item) => item.id === right.hub_id)?.name || right.hub_id || ''
+      const byHub = String(hubA).localeCompare(String(hubB))
+      if (byHub !== 0) return byHub
+      return String(left.name || '').localeCompare(String(right.name || ''))
+    })
+    .forEach((entry) => {
     const row = document.createElement('tr')
     const hub = state.hubs.find((item) => item.id === entry.hub_id)
+    const materialKey = String(entry.name || '').trim().toLowerCase()
+    const totalQty = Number(totalByMaterial[materialKey] || 0)
+    const hubQty = Number(entry.closing ?? 0)
+    const balance = Math.max(0, totalQty - hubQty)
     row.innerHTML = `
       <td>${hub?.name || entry.hub_id || ''}</td>
       <td>${entry.name || ''}</td>
-      <td>${entry.unit || ''}</td>
-      <td>${entry.closing ?? 0}</td>
-      <td>${entry.percentage_remaining ?? 0}</td>
+      <td>${totalQty}</td>
+      <td>${hubQty}</td>
+      <td>${balance}</td>
       <td>
         <div class="row-actions">
           <button data-edit-entry="${entry.id}">Edit</button>
@@ -302,12 +354,27 @@ const renderHubs = () => {
       if (!entry) return
       openEditor({
         title: 'Edit Inventory Entry',
-        fields: buildDynamicEditorFields(entry, {
-          excludeKeys: ['id', 'created_at', 'updated_at'],
-          readOnlyKeys: ['closing', 'percentage_remaining'],
-        }),
+        fields: [
+          {
+            name: 'hub_id',
+            label: 'Hub',
+            type: 'select',
+            required: true,
+            value: entry.hub_id,
+            options: state.hubs.map((hub) => ({ value: hub.id, label: hub.name })),
+          },
+          { name: 'name', label: 'Material Name', required: true, value: entry.name || '' },
+          { name: 'unit', label: 'Unit', value: entry.unit || 'units' },
+          { name: 'opening', label: 'Opening', type: 'number', value: entry.opening ?? 0 },
+          { name: 'received', label: 'Received', type: 'number', value: entry.received ?? 0 },
+          { name: 'issued', label: 'Issued', type: 'number', value: entry.issued ?? 0 },
+          { name: 'damaged', label: 'Damaged', type: 'number', value: entry.damaged ?? 0 },
+        ],
         onSubmit: async (values) => {
-          const payload = coerceValuesFromRecord(values, entry)
+          const payload = {
+            ...coerceValuesFromRecord(values, entry),
+            hub_id: String(values.hub_id || '').trim(),
+          }
           await api(`/api/admin/material-hubs/entries/${id}`, {
             method: 'PATCH',
             body: JSON.stringify(payload),
@@ -428,6 +495,35 @@ const attachEvents = () => {
     })
   }
 
+  const uploadCodeBtn = document.getElementById('uploadCodeBtn')
+  if (uploadCodeBtn) {
+    uploadCodeBtn.onclick = () => {
+      openEditor({
+        title: 'Upload Green Building Code (PDF)',
+        fields: [
+          { name: 'title', label: 'Title', required: true },
+          { name: 'codeKey', label: 'Code Key' },
+          { name: 'category', label: 'Category', value: 'General' },
+          { name: 'year', label: 'Year', type: 'number' },
+          { name: 'active', label: 'Active (true/false)', value: 'true' },
+          { name: 'notes', label: 'Notes', type: 'textarea' },
+          { name: 'file', label: 'PDF File', type: 'file', required: true },
+        ],
+        onSubmit: async () => {
+          const fileInput = editorForm.querySelector('input[name="file"]')
+          const file = fileInput?.files?.[0]
+          if (!file) {
+            throw new Error('Please select a PDF file to upload.')
+          }
+
+          const formData = new FormData(editorForm)
+          await apiForm('/api/admin/green-codes/upload', formData, 'POST')
+          await refreshData()
+        },
+      })
+    }
+  }
+
   document.getElementById('addHubBtn').onclick = () => {
     openEditor({
       title: 'Add Material Hub',
@@ -454,7 +550,14 @@ const attachEvents = () => {
     openEditor({
       title: 'Add Inventory Entry',
       fields: [
-        { name: 'hub_id', label: 'Hub ID', required: true },
+        {
+          name: 'hub_id',
+          label: 'Hub',
+          type: 'select',
+          required: true,
+          options: state.hubs.map((hub) => ({ value: hub.id, label: hub.name })),
+          value: state.hubs[0]?.id || '',
+        },
         { name: 'name', label: 'Material Name', required: true },
         { name: 'unit', label: 'Unit', value: 'units' },
         { name: 'opening', label: 'Opening', type: 'number', value: '0' },

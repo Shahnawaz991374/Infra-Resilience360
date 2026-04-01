@@ -65,7 +65,10 @@
         <section id="codesPanel" class="panel card active-panel">
           <div class="panel-header">
             <h3>Green Building Codes Admin</h3>
-            <button id="addCodeBtn">Add Code</button>
+            <div class="panel-actions">
+              <button id="uploadCodeBtn" class="secondary">Upload Code</button>
+              <button id="addCodeBtn">Add Code</button>
+            </div>
           </div>
           <div id="discoveredCodesBanner" class="info-banner hidden">
             <strong>Auto-discovered code keys:</strong>
@@ -124,9 +127,9 @@
                     <tr>
                       <th>Hub</th>
                       <th>Material</th>
-                      <th>Unit</th>
-                      <th>Closing</th>
-                      <th>Remaining %</th>
+                      <th>Total Qty</th>
+                      <th>Hub Qty</th>
+                      <th>Balance</th>
                       <th>Actions</th>
                     </tr>
                   </thead>

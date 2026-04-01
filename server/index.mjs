@@ -135,8 +135,10 @@ const rotateCostEstimatorApiKey = () => {
 }
 const getCurrentCostEstimatorApiKey = () =>
   COST_ESTIMATOR_OPENAI_API_KEYS[costEstimatorCurrentKeyIndex] || COST_ESTIMATOR_OPENAI_API_KEY
-const MATERIAL_HUBS_SUPABASE_URL = String(process.env.MATERIAL_HUBS_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '').trim()
-const MATERIAL_HUBS_SUPABASE_ANON_KEY = String(process.env.MATERIAL_HUBS_SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? '').trim()
+const cleanEnvSecret = (value) => String(value ?? '').trim().replace(/^['\"]+|['\"]+$/g, '')
+
+const MATERIAL_HUBS_SUPABASE_URL = cleanEnvSecret(process.env.MATERIAL_HUBS_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '')
+const MATERIAL_HUBS_SUPABASE_ANON_KEY = cleanEnvSecret(process.env.MATERIAL_HUBS_SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_ANON_KEY ?? '')
 const MATERIAL_HUBS_ADMIN_EMAILS = String(process.env.MATERIAL_HUBS_ADMIN_EMAILS ?? '')
   .split(',')
   .map((value) => value.trim().toLowerCase())
@@ -197,7 +199,7 @@ const ADMIN_SERVICE_MODE = envFlag(process.env.ADMIN_SERVICE_MODE, 'false')
 const ADMIN_LOGIN_EMAIL = String(process.env.ADMIN_LOGIN_EMAIL ?? 'admin@ndma.gov.pk').trim().toLowerCase()
 const ADMIN_LOGIN_PASSWORD = String(process.env.ADMIN_LOGIN_PASSWORD ?? 'admin123').trim()
 const ADMIN_SESSION_TTL_MS = Math.max(15 * 60 * 1000, Number(process.env.ADMIN_SESSION_TTL_MS ?? 8 * 60 * 60 * 1000) || 8 * 60 * 60 * 1000)
-const MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY = String(process.env.MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY ?? '').trim()
+const MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY = cleanEnvSecret(process.env.MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY ?? '')
 const RECOVERY_RATE_LIMIT_WINDOW_MS = Math.max(60_000, Number(process.env.RECOVERY_RATE_LIMIT_WINDOW_MS ?? 15 * 60 * 1000) || 15 * 60 * 1000)
 const RECOVERY_RATE_LIMIT_MAX_REQUESTS = Math.max(1, Number(process.env.RECOVERY_RATE_LIMIT_MAX_REQUESTS ?? 6) || 6)
 const recoveryRateLimitStore = new Map()
@@ -212,6 +214,8 @@ const sharedInfraModelsDir = path.join(__dirname, 'data', 'infra-models')
 const sharedInfraModelsDataFile = path.join(sharedInfraModelsDir, 'generated-models.json')
 const adminDataDir = path.join(__dirname, 'data', 'admin')
 const greenBuildingCodesDataFile = path.join(adminDataDir, 'green-building-codes.json')
+const materialHubsAdminDataFile = path.join(adminDataDir, 'material-hubs-admin.json')
+const uploadedGreenCodesDir = path.join(repoRootDir, 'public', 'pgbc', 'All Codes', 'Uploaded')
 const earthquakeAlertsDir = path.join(__dirname, 'data', 'earthquake-alerts')
 const earthquakeSubscriptionsFile = path.join(earthquakeAlertsDir, 'subscriptions.json')
 const earthquakeSentAlertsFile = path.join(earthquakeAlertsDir, 'sent-alerts.json')
@@ -261,6 +265,51 @@ const GREEN_CODE_YEAR_OVERRIDES = {
   petsac2014: 2014,
   standardization2021: 2021,
 }
+
+const DEFAULT_MATERIAL_HUB_ROWS = [
+  { item_name: 'Bamboos (for Joist)', total_quantity: 3200, git_quantity: 1070, mzf_quantity: 1070, skr_quantity: 1060 },
+  { item_name: 'Bamboo (for Purlins & Walls)', total_quantity: 7600, git_quantity: 2540, mzf_quantity: 2530, skr_quantity: 2530 },
+  { item_name: 'Bamboo (for Ring Beams)', total_quantity: 3200, git_quantity: 1070, mzf_quantity: 1070, skr_quantity: 1060 },
+  { item_name: 'Wooden Stick chick Mat', total_quantity: 2600, git_quantity: 870, mzf_quantity: 870, skr_quantity: 860 },
+  { item_name: 'Polythene Sheet', total_quantity: 400, git_quantity: 140, mzf_quantity: 130, skr_quantity: 130 },
+  { item_name: 'Cotton rope', total_quantity: 40, git_quantity: 13, mzf_quantity: 14, skr_quantity: 13 },
+  { item_name: 'Steel Girder (H Beam)', total_quantity: 100, git_quantity: 35, mzf_quantity: 30, skr_quantity: 35 },
+  { item_name: 'CGI', total_quantity: 600, git_quantity: 400, mzf_quantity: 200, skr_quantity: 0 },
+  { item_name: 'Wooden Planks 1', total_quantity: 500, git_quantity: 170, mzf_quantity: 170, skr_quantity: 160 },
+  { item_name: 'Wooden Planks 2', total_quantity: 500, git_quantity: 170, mzf_quantity: 170, skr_quantity: 160 },
+  { item_name: 'EPS Panels', total_quantity: 1000, git_quantity: 340, mzf_quantity: 330, skr_quantity: 330 },
+  { item_name: 'Pallets', total_quantity: 600, git_quantity: 200, mzf_quantity: 200, skr_quantity: 200 },
+]
+
+const DEFAULT_MATERIAL_HUBS = [
+  {
+    id: 'hub-gilgit',
+    name: 'Gilgit Material Hub',
+    location: 'Gilgit',
+    district: 'Gilgit-Baltistan',
+    latitude: 35.9208,
+    longitude: 74.308,
+    capacity: 200,
+  },
+  {
+    id: 'hub-muzaffargarh',
+    name: 'Muzaffargarh Material Hub',
+    location: 'Muzaffargarh',
+    district: 'Muzaffargarh',
+    latitude: 30.0704,
+    longitude: 71.1932,
+    capacity: 200,
+  },
+  {
+    id: 'hub-sukkur',
+    name: 'Sukkur Material Hub',
+    location: 'Sukkur',
+    district: 'Sukkur',
+    latitude: 27.7052,
+    longitude: 68.8574,
+    capacity: 200,
+  },
+]
 
 const GREEN_CODE_KEY_ALIASES = {
   bcp2007_seismic: 'bcp2007',
@@ -352,6 +401,8 @@ const huggingFaceRouterClient =
 app.use(cors())
 app.use(express.json({ limit: '2mb' }))
 app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
+app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc')))
+app.use('/material-hubs', express.static(path.join(repoRootDir, 'public', 'material-hubs')))
 
 const extractJson = (rawText) => {
   if (!rawText) {
@@ -1213,17 +1264,143 @@ const writeGreenBuildingCodes = async (rows) => {
   await fs.writeFile(greenBuildingCodesDataFile, JSON.stringify(rows, null, 2), 'utf8')
 }
 
+const normalizeMaterialHubAdminStore = (raw) => {
+  const hubs = Array.isArray(raw?.hubs) ? raw.hubs : []
+  const entries = Array.isArray(raw?.entries) ? raw.entries : []
+  return { hubs, entries }
+}
+
+const seedDefaultMaterialHubsAdminStore = () => {
+  const nowIso = new Date().toISOString()
+  const hubs = DEFAULT_MATERIAL_HUBS.map((hub) => ({
+    ...hub,
+    status: 'ready',
+    stock_percentage: 0,
+    damage_percentage: 0,
+    created_at: nowIso,
+    updated_at: nowIso,
+  }))
+
+  const entries = []
+  DEFAULT_MATERIAL_HUB_ROWS.forEach((row) => {
+    const quantities = {
+      'hub-gilgit': row.git_quantity,
+      'hub-muzaffargarh': row.mzf_quantity,
+      'hub-sukkur': row.skr_quantity,
+    }
+
+    Object.entries(quantities).forEach(([hubId, quantity]) => {
+      entries.push({
+        id: `entry-${randomBytes(6).toString('hex')}`,
+        hub_id: hubId,
+        name: row.item_name,
+        unit: 'units',
+        opening: quantity,
+        received: 0,
+        issued: 0,
+        closing: quantity,
+        damaged: 0,
+        percentage_remaining: row.total_quantity > 0 ? Math.round((quantity / row.total_quantity) * 100) : 0,
+        created_at: nowIso,
+        updated_at: nowIso,
+      })
+    })
+  })
+
+  return { hubs, entries }
+}
+
+const ensureMaterialHubsAdminStorage = async () => {
+  await fs.mkdir(adminDataDir, { recursive: true })
+  try {
+    await fs.access(materialHubsAdminDataFile)
+  } catch {
+    const seeded = seedDefaultMaterialHubsAdminStore()
+    await fs.writeFile(materialHubsAdminDataFile, JSON.stringify(seeded, null, 2), 'utf8')
+  }
+}
+
+const readMaterialHubsAdminStore = async () => {
+  await ensureMaterialHubsAdminStorage()
+  try {
+    const raw = await fs.readFile(materialHubsAdminDataFile, 'utf8')
+    const parsed = JSON.parse(raw)
+    return normalizeMaterialHubAdminStore(parsed)
+  } catch {
+    const seeded = seedDefaultMaterialHubsAdminStore()
+    await writeMaterialHubsAdminStore(seeded)
+    return seeded
+  }
+}
+
+const writeMaterialHubsAdminStore = async (store) => {
+  await ensureMaterialHubsAdminStorage()
+  await fs.writeFile(materialHubsAdminDataFile, JSON.stringify(normalizeMaterialHubAdminStore(store), null, 2), 'utf8')
+}
+
+const computeHubMetricsFromEntries = (entries) => {
+  if (!Array.isArray(entries) || entries.length === 0) {
+    return { stock_percentage: 0, damage_percentage: 0, status: 'critical' }
+  }
+
+  const totalStock = entries.reduce((sum, entry) => sum + toPositiveNumber(entry?.percentage_remaining), 0)
+  const totalDamaged = entries.reduce((sum, entry) => sum + toPositiveNumber(entry?.damaged), 0)
+  const totalGross = entries.reduce(
+    (sum, entry) => sum + toPositiveNumber(entry?.opening) + toPositiveNumber(entry?.received),
+    0,
+  )
+
+  const stock_percentage = Math.round(totalStock / entries.length)
+  const damage_percentage = totalGross > 0 ? Math.round((totalDamaged / totalGross) * 100) : 0
+  const status =
+    stock_percentage >= 75 && damage_percentage <= 10
+      ? 'ready'
+      : stock_percentage >= 50 && damage_percentage <= 20
+        ? 'moderate'
+        : 'critical'
+
+  return { stock_percentage, damage_percentage, status }
+}
+
+const refreshMaterialHubMetricsInStore = async (store, hubId) => {
+  const nowIso = new Date().toISOString()
+  const entries = store.entries.filter((entry) => entry.hub_id === hubId)
+  const metrics = computeHubMetricsFromEntries(entries)
+
+  store.hubs = store.hubs.map((hub) =>
+    hub.id === hubId
+      ? {
+          ...hub,
+          ...metrics,
+          updated_at: nowIso,
+        }
+      : hub,
+  )
+}
+
+const shouldFallbackMaterialHubsToLocalStore = (error) => {
+  const message = error instanceof Error ? error.message : String(error ?? '')
+  const status = getErrorStatus(error)
+  if (!MATERIAL_HUBS_SUPABASE_URL || !MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY) return true
+  if (status === 401 || status === 403) return true
+  return /invalid api key|incorrect api key|apikey|service_role|unauthorized|authentication/i.test(message)
+}
+
 const normalizeGreenCodeRecord = (input, existingId) => {
   const nowIso = new Date().toISOString()
   const year = Number(input?.year ?? 0)
+  const activeRaw = String(input?.active ?? 'true').trim().toLowerCase()
+  const active = ['true', '1', 'yes', 'on'].includes(activeRaw)
   return {
     id: existingId ?? `gbc-${randomBytes(6).toString('hex')}`,
     title: String(input?.title ?? '').trim() || 'Untitled Code',
     codeKey: String(input?.codeKey ?? '').trim().toLowerCase() || null,
     category: String(input?.category ?? '').trim() || 'General',
     year: Number.isFinite(year) && year > 0 ? year : null,
-    active: Boolean(input?.active ?? true),
+    active,
     notes: String(input?.notes ?? '').trim(),
+    pdfPath: String(input?.pdfPath ?? input?.file_url ?? '').trim() || null,
+    source: String(input?.source ?? 'manual').trim() || 'manual',
     updatedAt: nowIso,
   }
 }
@@ -4769,6 +4946,56 @@ app.post('/api/admin/green-codes', async (req, res) => {
   }
 })
 
+app.post('/api/admin/green-codes/upload', upload.single('file'), async (req, res) => {
+  const session = requireAdminSession(req, res)
+  if (!session) return
+
+  try {
+    if (!req.file) {
+      res.status(400).json({ error: 'PDF file is required.' })
+      return
+    }
+
+    const mime = String(req.file.mimetype ?? '').toLowerCase()
+    const originalName = String(req.file.originalname ?? '').toLowerCase()
+    if (mime !== 'application/pdf' && !originalName.endsWith('.pdf')) {
+      res.status(400).json({ error: 'Only PDF uploads are supported.' })
+      return
+    }
+
+    await fs.mkdir(uploadedGreenCodesDir, { recursive: true })
+    const safeBase = String(req.body?.title ?? req.file.originalname ?? 'uploaded-code')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '')
+      .slice(0, 60) || 'uploaded-code'
+    const fileName = `${Date.now()}-${safeBase}.pdf`
+    const absolutePath = path.join(uploadedGreenCodesDir, fileName)
+    await fs.writeFile(absolutePath, req.file.buffer)
+
+    const relativePdfPath = `All Codes/Uploaded/${fileName}`
+
+    const rows = await readGreenBuildingCodes()
+    const next = normalizeGreenCodeRecord({
+      title: req.body?.title || req.file.originalname.replace(/\.pdf$/i, ''),
+      codeKey: req.body?.codeKey,
+      category: req.body?.category,
+      year: req.body?.year,
+      active: req.body?.active,
+      notes: req.body?.notes,
+      pdfPath: relativePdfPath,
+      source: 'uploaded',
+    })
+    rows.unshift(next)
+    await writeGreenBuildingCodes(rows)
+
+    res.status(201).json(next)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Failed to upload Green Building Code.'
+    res.status(500).json({ error: message })
+  }
+})
+
 app.patch('/api/admin/green-codes/:id', async (req, res) => {
   const session = requireAdminSession(req, res)
   if (!session) return
@@ -4795,11 +5022,18 @@ app.delete('/api/admin/green-codes/:id', async (req, res) => {
   try {
     const recordId = String(req.params.id ?? '').trim()
     const rows = await readGreenBuildingCodes()
+    const existing = rows.find((item) => String(item?.id) === recordId)
     const filtered = rows.filter((item) => String(item?.id) !== recordId)
     if (filtered.length === rows.length) {
       res.status(404).json({ error: 'Code record not found.' })
       return
     }
+
+    if (existing?.pdfPath && /^All Codes\/Uploaded\//i.test(existing.pdfPath)) {
+      const absolutePath = path.join(repoRootDir, 'public', 'pgbc', existing.pdfPath)
+      await fs.unlink(absolutePath).catch(() => {})
+    }
+
     await writeGreenBuildingCodes(filtered)
     res.json({ ok: true })
   } catch (error) {
@@ -4812,10 +5046,24 @@ app.get('/api/admin/material-hubs', async (req, res) => {
   const session = requireAdminSession(req, res)
   if (!session) return
   try {
-    const [hubs, entries] = await Promise.all([
-      callMaterialHubSupabase('material_hubs?select=*&order=name.asc'),
-      callMaterialHubSupabase('hub_material_entries?select=*&order=name.asc'),
-    ])
+    let hubs = []
+    let entries = []
+
+    try {
+      ;[hubs, entries] = await Promise.all([
+        callMaterialHubSupabase('material_hubs?select=*&order=name.asc'),
+        callMaterialHubSupabase('hub_material_entries?select=*&order=name.asc'),
+      ])
+    } catch (supabaseError) {
+      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+        throw supabaseError
+      }
+
+      const store = await readMaterialHubsAdminStore()
+      hubs = store.hubs
+      entries = store.entries
+    }
+
     res.json({
       hubs: Array.isArray(hubs) ? hubs : [],
       entries: Array.isArray(entries) ? entries : [],
@@ -4854,11 +5102,30 @@ app.post('/api/admin/material-hubs/hubs', async (req, res) => {
       damage_percentage: Math.max(0, Math.min(100, Number(req.body?.damage_percentage ?? 0) || 0)),
     }
 
-    const created = await callMaterialHubSupabase('material_hubs', {
-      method: 'POST',
-      body: payload,
-    })
-    res.status(201).json(Array.isArray(created) ? created[0] : created)
+    try {
+      const created = await callMaterialHubSupabase('material_hubs', {
+        method: 'POST',
+        body: payload,
+      })
+      res.status(201).json(Array.isArray(created) ? created[0] : created)
+      return
+    } catch (supabaseError) {
+      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+        throw supabaseError
+      }
+    }
+
+    const nowIso = new Date().toISOString()
+    const store = await readMaterialHubsAdminStore()
+    const created = {
+      id: `hub-${randomBytes(6).toString('hex')}`,
+      ...payload,
+      created_at: nowIso,
+      updated_at: nowIso,
+    }
+    store.hubs.push(created)
+    await writeMaterialHubsAdminStore(store)
+    res.status(201).json(created)
   } catch (error) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
     const message = error instanceof Error ? error.message : 'Failed to create Material Hub.'
@@ -4893,12 +5160,35 @@ app.patch('/api/admin/material-hubs/hubs/:id', async (req, res) => {
       patch.damage_percentage = Math.max(0, Math.min(100, Number(req.body.damage_percentage ?? 0) || 0))
     }
 
-    const updated = await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, {
-      method: 'PATCH',
-      body: patch,
-    })
+    try {
+      const updated = await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, {
+        method: 'PATCH',
+        body: patch,
+      })
 
-    res.json(Array.isArray(updated) ? updated[0] ?? null : updated)
+      res.json(Array.isArray(updated) ? updated[0] ?? null : updated)
+      return
+    } catch (supabaseError) {
+      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+        throw supabaseError
+      }
+    }
+
+    const store = await readMaterialHubsAdminStore()
+    const index = store.hubs.findIndex((hub) => hub.id === hubId)
+    if (index < 0) {
+      res.status(404).json({ error: 'Hub not found.' })
+      return
+    }
+
+    store.hubs[index] = {
+      ...store.hubs[index],
+      ...patch,
+      updated_at: new Date().toISOString(),
+    }
+    await writeMaterialHubsAdminStore(store)
+
+    res.json(store.hubs[index])
   } catch (error) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
     const message = error instanceof Error ? error.message : 'Failed to update Material Hub.'
@@ -4916,8 +5206,21 @@ app.delete('/api/admin/material-hubs/hubs/:id', async (req, res) => {
       return
     }
 
-    await callMaterialHubSupabase(`hub_material_entries?hub_id=eq.${encodeURIComponent(hubId)}`, { method: 'DELETE' })
-    await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, { method: 'DELETE' })
+    try {
+      await callMaterialHubSupabase(`hub_material_entries?hub_id=eq.${encodeURIComponent(hubId)}`, { method: 'DELETE' })
+      await callMaterialHubSupabase(`material_hubs?id=eq.${encodeURIComponent(hubId)}`, { method: 'DELETE' })
+      res.json({ ok: true })
+      return
+    } catch (supabaseError) {
+      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+        throw supabaseError
+      }
+    }
+
+    const store = await readMaterialHubsAdminStore()
+    store.hubs = store.hubs.filter((hub) => hub.id !== hubId)
+    store.entries = store.entries.filter((entry) => entry.hub_id !== hubId)
+    await writeMaterialHubsAdminStore(store)
     res.json({ ok: true })
   } catch (error) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
@@ -4944,24 +5247,48 @@ app.post('/api/admin/material-hubs/entries', async (req, res) => {
       excludeKeys: ['id', 'created_at', 'updated_at', 'closing', 'percentage_remaining'],
     })
 
-    const created = await callMaterialHubSupabase('hub_material_entries', {
-      method: 'POST',
-      body: {
-        ...basePayload,
-        hub_id: hubId,
-        name,
-        unit,
-        opening: computed.opening,
-        received: computed.received,
-        issued: computed.issued,
-        damaged: computed.damaged,
-        closing: computed.closing,
-        percentage_remaining: computed.percentageRemaining,
-      },
-    })
+    const payload = {
+      ...basePayload,
+      hub_id: hubId,
+      name,
+      unit,
+      opening: computed.opening,
+      received: computed.received,
+      issued: computed.issued,
+      damaged: computed.damaged,
+      closing: computed.closing,
+      percentage_remaining: computed.percentageRemaining,
+    }
 
-    await refreshMaterialHubMetrics(hubId)
-    res.status(201).json(Array.isArray(created) ? created[0] : created)
+    try {
+      const created = await callMaterialHubSupabase('hub_material_entries', {
+        method: 'POST',
+        body: payload,
+      })
+
+      await refreshMaterialHubMetrics(hubId)
+      res.status(201).json(Array.isArray(created) ? created[0] : created)
+      return
+    } catch (supabaseError) {
+      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+        throw supabaseError
+      }
+    }
+
+    const nowIso = new Date().toISOString()
+    const store = await readMaterialHubsAdminStore()
+    const created = {
+      id: `entry-${randomBytes(6).toString('hex')}`,
+      ...payload,
+      created_at: nowIso,
+      updated_at: nowIso,
+    }
+
+    store.entries.push(created)
+    await refreshMaterialHubMetricsInStore(store, hubId)
+    await writeMaterialHubsAdminStore(store)
+
+    res.status(201).json(created)
   } catch (error) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
     const message = error instanceof Error ? error.message : 'Failed to create inventory entry.'
@@ -4979,50 +5306,91 @@ app.patch('/api/admin/material-hubs/entries/:id', async (req, res) => {
       return
     }
 
-    const existingRows = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}&select=*`)
-    const existing = Array.isArray(existingRows) ? existingRows[0] : null
+    const updateWithExisting = async (existing, mode) => {
+      const merged = {
+        opening: req.body?.opening ?? existing.opening,
+        received: req.body?.received ?? existing.received,
+        issued: req.body?.issued ?? existing.issued,
+        damaged: req.body?.damaged ?? existing.damaged,
+      }
+      const computed = computeEntryFields(merged)
+      const nextHubId = String(req.body?.hub_id ?? req.body?.hubId ?? existing.hub_id).trim()
+
+      const basePatch = sanitizeSupabasePayload(req.body, {
+        excludeKeys: ['id', 'created_at', 'updated_at', 'closing', 'percentage_remaining'],
+      })
+
+      const patch = {
+        ...basePatch,
+        hub_id: nextHubId,
+        name: req.body?.name !== undefined ? String(req.body.name ?? '').trim() : existing.name,
+        unit: req.body?.unit !== undefined ? String(req.body.unit ?? '').trim() || 'units' : existing.unit,
+        opening: computed.opening,
+        received: computed.received,
+        issued: computed.issued,
+        damaged: computed.damaged,
+        closing: computed.closing,
+        percentage_remaining: computed.percentageRemaining,
+      }
+
+      if (mode === 'supabase') {
+        const updated = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}`, {
+          method: 'PATCH',
+          body: patch,
+        })
+
+        await refreshMaterialHubMetrics(existing.hub_id)
+        if (nextHubId !== existing.hub_id) {
+          await refreshMaterialHubMetrics(nextHubId)
+        }
+
+        return Array.isArray(updated) ? updated[0] : updated
+      }
+
+      const store = await readMaterialHubsAdminStore()
+      const index = store.entries.findIndex((entry) => entry.id === entryId)
+      if (index < 0) {
+        return null
+      }
+      store.entries[index] = {
+        ...store.entries[index],
+        ...patch,
+        updated_at: new Date().toISOString(),
+      }
+      await refreshMaterialHubMetricsInStore(store, existing.hub_id)
+      if (nextHubId !== existing.hub_id) {
+        await refreshMaterialHubMetricsInStore(store, nextHubId)
+      }
+      await writeMaterialHubsAdminStore(store)
+      return store.entries[index]
+    }
+
+    try {
+      const existingRows = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}&select=*`)
+      const existing = Array.isArray(existingRows) ? existingRows[0] : null
+      if (!existing) {
+        res.status(404).json({ error: 'Entry not found.' })
+        return
+      }
+
+      const updated = await updateWithExisting(existing, 'supabase')
+      res.json(updated)
+      return
+    } catch (supabaseError) {
+      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+        throw supabaseError
+      }
+    }
+
+    const localStore = await readMaterialHubsAdminStore()
+    const existing = localStore.entries.find((entry) => entry.id === entryId)
     if (!existing) {
       res.status(404).json({ error: 'Entry not found.' })
       return
     }
 
-    const merged = {
-      opening: req.body?.opening ?? existing.opening,
-      received: req.body?.received ?? existing.received,
-      issued: req.body?.issued ?? existing.issued,
-      damaged: req.body?.damaged ?? existing.damaged,
-    }
-    const computed = computeEntryFields(merged)
-    const nextHubId = String(req.body?.hub_id ?? req.body?.hubId ?? existing.hub_id).trim()
-
-    const basePatch = sanitizeSupabasePayload(req.body, {
-      excludeKeys: ['id', 'created_at', 'updated_at', 'closing', 'percentage_remaining'],
-    })
-
-    const patch = {
-      ...basePatch,
-      hub_id: nextHubId,
-      name: req.body?.name !== undefined ? String(req.body.name ?? '').trim() : existing.name,
-      unit: req.body?.unit !== undefined ? String(req.body.unit ?? '').trim() || 'units' : existing.unit,
-      opening: computed.opening,
-      received: computed.received,
-      issued: computed.issued,
-      damaged: computed.damaged,
-      closing: computed.closing,
-      percentage_remaining: computed.percentageRemaining,
-    }
-
-    const updated = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}`, {
-      method: 'PATCH',
-      body: patch,
-    })
-
-    await refreshMaterialHubMetrics(existing.hub_id)
-    if (nextHubId !== existing.hub_id) {
-      await refreshMaterialHubMetrics(nextHubId)
-    }
-
-    res.json(Array.isArray(updated) ? updated[0] : updated)
+    const updated = await updateWithExisting(existing, 'local')
+    res.json(updated)
   } catch (error) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
     const message = error instanceof Error ? error.message : 'Failed to update inventory entry.'
@@ -5040,13 +5408,29 @@ app.delete('/api/admin/material-hubs/entries/:id', async (req, res) => {
       return
     }
 
-    const existingRows = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}&select=id,hub_id`)
-    const existing = Array.isArray(existingRows) ? existingRows[0] : null
+    try {
+      const existingRows = await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}&select=id,hub_id`)
+      const existing = Array.isArray(existingRows) ? existingRows[0] : null
 
-    await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}`, { method: 'DELETE' })
-    if (existing?.hub_id) {
-      await refreshMaterialHubMetrics(existing.hub_id)
+      await callMaterialHubSupabase(`hub_material_entries?id=eq.${encodeURIComponent(entryId)}`, { method: 'DELETE' })
+      if (existing?.hub_id) {
+        await refreshMaterialHubMetrics(existing.hub_id)
+      }
+      res.json({ ok: true })
+      return
+    } catch (supabaseError) {
+      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+        throw supabaseError
+      }
     }
+
+    const store = await readMaterialHubsAdminStore()
+    const existing = store.entries.find((entry) => entry.id === entryId)
+    store.entries = store.entries.filter((entry) => entry.id !== entryId)
+    if (existing?.hub_id) {
+      await refreshMaterialHubMetricsInStore(store, existing.hub_id)
+    }
+    await writeMaterialHubsAdminStore(store)
     res.json({ ok: true })
   } catch (error) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
