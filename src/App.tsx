@@ -617,9 +617,9 @@ const homeCardMeta: Record<
     tone: 'tone-a',
   },
   riskMaps: {
-    icon: '🗺️',
-    title: 'Risk Zone Maps',
-    subtitle: 'Identify Local Hazards',
+    icon: '🌍',
+    title: 'Live Earthquake Alerts',
+    subtitle: 'View Live Earthquake Alerts',
     tone: 'tone-b',
   },
   designToolkit: {
@@ -6592,7 +6592,14 @@ function App() {
                 <button
                   key={key}
                   className={`home-card ${homeCardMeta[key].tone}`}
-                  onClick={() => navigateToSection(key)}
+                  onClick={() => {
+                    if (key === 'riskMaps') {
+                      const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
+                      window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
+                      return
+                    }
+                    navigateToSection(key)
+                  }}
                 >
                   <span className="home-card-icon">{homeCardMeta[key].icon}</span>
                   <span className="home-card-copy">
