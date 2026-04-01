@@ -607,17 +607,16 @@ const roleOptions = ['General Public', 'Engineer / Planner', 'Government Officer
 const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
 
 const homeSectionKeys: SectionKey[] = [
-  'bestPractices',
+  'retrofit',
+  'costEstimator',
   'infraModels',
-  'warning',
-  'riskMaps',
   'designToolkit',
+  'materialHubs',
   'readiness',
   'pgbc',
-  'materialHubs',
+  'bestPractices',
+  'riskMaps',
   'learn',
-  'costEstimator',
-  'retrofit',
 ]
 
 const homeCardMeta: Record<
