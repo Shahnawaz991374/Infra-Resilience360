@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useMemo } from 'react'
-import { cn } from './utils'
+
+const cn = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ')
 
 type SelectContextValue = {
   value: string

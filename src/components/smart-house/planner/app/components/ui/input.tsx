@@ -1,5 +1,6 @@
 import type { InputHTMLAttributes } from 'react'
-import { cn } from './utils'
+
+const cn = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ')
 
 export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
   return (

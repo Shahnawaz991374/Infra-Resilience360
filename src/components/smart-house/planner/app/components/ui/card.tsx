@@ -1,5 +1,6 @@
 import type { HTMLAttributes } from 'react'
-import { cn } from './utils'
+
+const cn = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' ')
 
 export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div className={cn('rounded-xl border border-slate-200 bg-white shadow-sm', className)} {...props} />
