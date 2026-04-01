@@ -7,6 +7,8 @@ type CalculationResult = {
   riskLevel: RiskLevel
   extinguishers: number
   recommendations: string[]
+  extinguisherTypes: string[]
+  placementGuidelines: string[]
 }
 
 const buildingTypes = [
@@ -96,6 +98,61 @@ export default function FireSafetyCalculator() {
     return recommendations
   }
 
+  const generateExtinguisherTypes = (
+    hasKitchen: boolean,
+    electricalLevel: 'low' | 'medium' | 'high',
+    hasFlammable: boolean,
+  ) => {
+    const types = ['Class A (ordinary combustibles)']
+
+    if (electricalLevel !== 'low') {
+      types.push('Class C (electrical panels, wiring and equipment rooms)')
+    }
+
+    if (hasFlammable) {
+      types.push('Class B (flammable liquids and solvent storage)')
+    }
+
+    if (hasKitchen) {
+      types.push('Class K (kitchen/cooking oil fire protection)')
+    }
+
+    return types
+  }
+
+  const generatePlacementGuidelines = (
+    totalExtinguishers: number,
+    floorsNum: number,
+    hasKitchen: boolean,
+    hasFlammable: boolean,
+  ) => {
+    const basePerFloor = Math.max(1, Math.floor(totalExtinguishers / floorsNum))
+    const remainder = Math.max(0, totalExtinguishers - basePerFloor * floorsNum)
+
+    const floorPlan = Array.from({ length: floorsNum }).map((_, index) => {
+      const floorNo = index + 1
+      const count = basePerFloor + (index < remainder ? 1 : 0)
+      return `Floor ${floorNo}: ${count} extinguisher(s), place near exits/stair lobbies and high-risk zones.`
+    })
+
+    const rules = [
+      'Place one extinguisher per 2,000 sq ft coverage area (minimum one per floor).',
+      'Maximum travel distance should not exceed 75 feet to the nearest extinguisher.',
+      'Mount extinguisher handles at approximately 3.5 to 5 feet above floor level.',
+      'Keep extinguishers visible, unobstructed, and marked with signage.',
+    ]
+
+    if (hasKitchen) {
+      rules.push('Install at least one Class K extinguisher in kitchen/cooking area.')
+    }
+
+    if (hasFlammable) {
+      rules.push('Provide Class B extinguishers at flammable storage/handling points.')
+    }
+
+    return [...floorPlan, ...rules]
+  }
+
   const calculateRisk = () => {
     const areaNum = Number.parseFloat(area)
     const floorsNum = Number.parseInt(floors, 10)
@@ -145,7 +202,17 @@ export default function FireSafetyCalculator() {
       flammable === 'yes',
     )
 
-    setResult({ riskScore, riskLevel, extinguishers, recommendations })
+    const extinguisherTypes = generateExtinguisherTypes(kitchen === 'yes', electrical, flammable === 'yes')
+    const placementGuidelines = generatePlacementGuidelines(extinguishers, floorsNum, kitchen === 'yes', flammable === 'yes')
+
+    setResult({
+      riskScore,
+      riskLevel,
+      extinguishers,
+      recommendations,
+      extinguisherTypes,
+      placementGuidelines,
+    })
   }
 
   const reset = () => {
@@ -247,6 +314,20 @@ export default function FireSafetyCalculator() {
                 <span>Required Fire Extinguishers</span>
                 <strong>{result.extinguishers}</strong>
               </div>
+
+              <h5>Recommended Extinguisher Types (BCP 2016)</h5>
+              <ul>
+                {result.extinguisherTypes.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+
+              <h5>Placement Guidelines</h5>
+              <ul>
+                {result.placementGuidelines.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
 
               <h5>Recommended Actions</h5>
               <ul>
