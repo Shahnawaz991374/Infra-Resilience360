@@ -11,6 +11,11 @@ import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
 const PAKISTAN_GEOJSON_URL = pakistanAdm1GeoJsonUrl;
+const PAKISTAN_CENTER: [number, number] = [30.3753, 69.3451];
+const PAKISTAN_BOUNDS: L.LatLngBoundsExpression = [
+  [23.5, 60.5],
+  [37.5, 77.5],
+];
 
 const HUB_COVERAGE_BY_LOCATION: Record<string, string[]> = {
   gilgit: ['Gupis', 'Yasin', 'Darel', 'Tangir', 'Ghizer'],
@@ -36,22 +41,37 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
-function PakistanBoundsController({ boundary }: { boundary: FeatureCollection<Geometry> | null }) {
+function PakistanViewportController({ boundary }: { boundary: FeatureCollection<Geometry> | null }) {
   const map = useMap();
 
   useEffect(() => {
-    if (!boundary) {
-      return;
-    }
+    const timer = window.setTimeout(() => {
+      map.invalidateSize();
 
-    try {
-      const bounds = L.geoJSON(boundary as never).getBounds();
-      if (bounds.isValid()) {
-        map.fitBounds(bounds.pad(0.2), { maxZoom: 6, animate: true, duration: 0.8 });
+      let targetBounds = L.latLngBounds(PAKISTAN_BOUNDS);
+
+      if (boundary) {
+        try {
+          const geoBounds = L.geoJSON(boundary as never).getBounds();
+          if (geoBounds.isValid()) {
+            targetBounds = geoBounds;
+          }
+        } catch {
+          // Ignore boundary parsing errors and use static Pakistan bounds.
+        }
       }
-    } catch {
-      // Ignore boundary fit errors and keep default center.
-    }
+
+      map.fitBounds(targetBounds, {
+        padding: [20, 20],
+        maxZoom: 6,
+        animate: true,
+        duration: 0.8,
+      });
+    }, 200);
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, [boundary, map]);
 
   return null;
@@ -126,21 +146,21 @@ export function HubLocations() {
           Risk-map style geographic base with zoom controls, country highlighting, and clickable hub locations.
         </p>
 
-        <div className="relative rounded-xl border border-gray-200 bg-white overflow-hidden shadow-sm">
+        <div className="relative rounded-xl border border-gray-200 bg-white shadow-sm w-full h-full min-h-[500px] overflow-hidden">
           <MapContainer
-            center={[30.5, 69.3]}
+            center={PAKISTAN_CENTER}
             zoom={5}
             minZoom={3}
             maxZoom={9}
             scrollWheelZoom
-            className="h-[360px] sm:h-[420px] w-full"
+            className="w-full h-full min-h-[500px]"
           >
             <TileLayer
               attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
               url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
             />
 
-            <PakistanBoundsController boundary={pakistanBoundary} />
+            <PakistanViewportController boundary={pakistanBoundary} />
 
             {pakistanBoundary && (
               <GeoJSON
