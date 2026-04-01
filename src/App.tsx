@@ -1451,7 +1451,6 @@ function App() {
   const [structureReviewError, setStructureReviewError] = useState<string | null>(null)
   const [isStructureReviewExpanded, setIsStructureReviewExpanded] = useState(false)
   const [buildingType, setBuildingType] = useState('Residential')
-  const [materialType, setMaterialType] = useState('Reinforced Concrete')
   const [locationText, setLocationText] = useState('Lahore, Punjab')
   const [lifeline, setLifeline] = useState('No')
   const [structureType, setStructureType] = useState('Masonry House')
@@ -2617,14 +2616,7 @@ function App() {
       score -= 25 // Major penalty for high-risk system
     }
     
-    // 3. MATERIAL TYPE (Additional material considerations)
-    if (materialType === 'Unreinforced Masonry') {
-      score -= 15 // Additional penalty if URM confirmed in materials
-    } else if (materialType === 'Steel Frame') {
-      score += 3 // Additional bonus for verified steel
-    }
-    
-    // 4. DRAINAGE (Flood resilience and foundation protection)
+    // 3. DRAINAGE (Flood resilience and foundation protection)
     // Based on Pakistan's monsoon flooding patterns and soil degradation
     if (selfAssessmentDrainage === 'Good') {
       score += 5 // Well-protected foundation
@@ -2635,7 +2627,7 @@ function App() {
       score -= 18 // Significant risk factor
     }
     
-    // 5. SEISMIC ZONE (Based on Pakistan Seismic Hazard Map)
+    // 4. SEISMIC ZONE (Based on Pakistan Seismic Hazard Map)
     // Zone 4: High (Balochistan, KPK, Northern Areas, AJK)
     // Zone 3: Medium (Punjab border regions)
     // Zone 2: Low (Southern Sindh, Central Punjab)
@@ -2650,7 +2642,7 @@ function App() {
       score -= 3 // Low but non-zero seismic risk
     }
     
-    // 6. FOUNDATION TYPE (Load transfer and stability)
+    // 5. FOUNDATION TYPE (Load transfer and stability)
     if (selfAssessmentFoundation === 'Raft') {
       // Mat foundation: best for poor soil, distributes load uniformly
       score += 8 // Best foundation system
@@ -2665,7 +2657,7 @@ function App() {
       score -= 15 // Major uncertainty penalty
     }
     
-    // 7. BUILDING TYPE (Occupancy and consequence factor)
+    // 6. BUILDING TYPE (Occupancy and consequence factor)
     if (buildingType === 'Residential') {
       // Lower occupancy, simpler systems
       score += 0 // Reference case
@@ -2678,44 +2670,12 @@ function App() {
       score -= 12 // Much higher performance requirements
     }
     
-    // 8. LIFELINE PRESENCE (Backup systems and resilience)
+    // 7. LIFELINE PRESENCE (Backup systems and resilience)
     if (lifeline === 'Yes') {
       // Backup power, water, communications
       score += 8 // Significant resilience improvement
     } else {
       score -= 5 // Dependent on external utilities
-    }
-    
-    // 9. LOCATION-SPECIFIC HAZARDS (Multi-hazard considerations)
-    const location = locationText.toLowerCase()
-    
-    // Karachi: Coastal flooding, cyclones, urban density
-    if (location.includes('karachi')) {
-      score -= 8
-    }
-    // Quetta: High seismic zone + water scarcity
-    else if (location.includes('quetta')) {
-      score -= 10
-    }
-    // Muzaffarabad/AJK: Very high seismic (2005 earthquake epicenter)
-    else if (location.includes('muzaffarabad') || location.includes('ajk')) {
-      score -= 12
-    }
-    // Peshawar/KPK: High seismic + flood-prone
-    else if (location.includes('peshawar') || location.includes('kpk')) {
-      score -= 10
-    }
-    // Sukkur/Larkana: Extreme flooding (2010, 2022 floods)
-    else if (location.includes('sukkur') || location.includes('larkana') || location.includes('jacobabad')) {
-      score -= 12
-    }
-    // Gilgit-Baltistan: High seismic + landslides + extreme weather
-    else if (location.includes('gilgit') || location.includes('skardu')) {
-      score -= 11
-    }
-    // Lahore/Rawalpindi/Islamabad: Moderate hazards
-    else if (location.includes('lahore') || location.includes('rawalpindi') || location.includes('islamabad')) {
-      score -= 5
     }
     
     // Ensure score stays within valid range
@@ -2725,13 +2685,11 @@ function App() {
   }, [
     selfAssessmentYearBuilt,
     selfAssessmentConstruction,
-    materialType,
     selfAssessmentDrainage,
     selfAssessmentSeismicZone,
     selfAssessmentFoundation,
     buildingType,
     lifeline,
-    locationText,
   ])
 
   const readinessRiskLabel = useMemo(() => {
@@ -2748,7 +2706,7 @@ function App() {
     const recommendations: string[] = []
     
     // Critical issues first (immediate action required)
-    if (selfAssessmentConstruction === 'Unreinforced Masonry' || materialType === 'Unreinforced Masonry') {
+    if (selfAssessmentConstruction === 'Unreinforced Masonry') {
       recommendations.push('URGENT: Schedule professional structural assessment for unreinforced masonry')
       recommendations.push('Consider seismic retrofitting with confining bands or steel bracing')
     }
@@ -2794,16 +2752,6 @@ function App() {
       recommendations.push('Critical infrastructure requires higher performance standards - conduct detailed evaluation')
     }
     
-    // Location-specific hazards
-    const location = locationText.toLowerCase()
-    if (location.includes('karachi')) {
-      recommendations.push('Coastal location: inspect for corrosion and saltwater damage')
-    } else if (location.includes('sukkur') || location.includes('larkana') || location.includes('jacobabad')) {
-      recommendations.push('Flood-prone area: elevate critical utilities and install flood barriers')
-    } else if (location.includes('muzaffarabad') || location.includes('quetta')) {
-      recommendations.push('Very high seismic risk area: prioritize structural strengthening')
-    }
-    
     // General maintenance
     recommendations.push('Conduct annual structural inspection and maintain documentation')
     recommendations.push('Develop and practice emergency evacuation plan')
@@ -2813,13 +2761,11 @@ function App() {
   }, [
     selfAssessmentYearBuilt,
     selfAssessmentConstruction,
-    materialType,
     selfAssessmentDrainage,
     selfAssessmentSeismicZone,
     selfAssessmentFoundation,
     buildingType,
     lifeline,
-    locationText,
   ])
 
   const isQuotaError = useCallback(
@@ -5495,10 +5441,7 @@ function App() {
                       Construction Type
                       <select
                         value={selfAssessmentConstruction}
-                        onChange={(event) => {
-                          setSelfAssessmentConstruction(event.target.value)
-                          setMaterialType(event.target.value)
-                        }}
+                        onChange={(event) => setSelfAssessmentConstruction(event.target.value)}
                       >
                         <option>Reinforced Concrete</option>
                         <option>Steel Frame</option>
@@ -5659,7 +5602,7 @@ function App() {
                   </div>
 
                   <h3 style={{ marginTop: '2rem', marginBottom: '1rem', color: '#007bff', fontSize: '1.3rem', fontWeight: 700, borderBottom: '3px solid #007bff', paddingBottom: '0.5rem' }}>
-                    🏗️ The 8 Scoring Factors
+                    🏗️ The 7 Scoring Factors
                   </h3>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
@@ -6282,16 +6225,6 @@ function App() {
             <p>Watch IAPD training videos directly in-app. Videos are stream-only, support fullscreen, and are kept for offline use on installed builds.</p>
           </div>
 
-          <div className="inline-controls learn-inline-controls">
-            <button
-              type="button"
-              className="learn-enroll-btn"
-              onClick={() => navigateToSection('coePortal')}
-            >
-              🎓 Enroll in COE lectures
-            </button>
-          </div>
-
           {!isLearnVideoVisible && (
             <div className="card-grid learn-video-grid">
               {learnTrainingVideos.map((video) => (
@@ -6350,26 +6283,6 @@ function App() {
             title="PGBC Portal"
             className="pgbc-portal-frame"
             src={`${import.meta.env.BASE_URL}pgbc/index.html`}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-          />
-        </div>
-      )
-    }
-
-    if (activeSection === 'coePortal') {
-      return (
-        <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.coePortal}</h2>
-          <div className="inline-controls">
-            <a href={`${import.meta.env.BASE_URL}coe-portal/#/`} target="_blank" rel="noreferrer">
-              Open COE in new tab
-            </a>
-          </div>
-          <iframe
-            title="COE Training Portal"
-            className="pgbc-portal-frame"
-            src={`${import.meta.env.BASE_URL}coe-portal/#/`}
             loading="lazy"
             referrerPolicy="no-referrer"
           />
