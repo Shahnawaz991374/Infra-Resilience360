@@ -2,6 +2,7 @@ const state = {
   token: localStorage.getItem('r360_admin_token') || '',
   session: null,
   codes: [],
+  discoveredCodeKeys: [],
   hubs: [],
   entries: [],
 }
@@ -56,6 +57,7 @@ const openEditor = ({ title, fields, onSubmit }) => {
     input.name = field.name
     input.value = field.value ?? ''
     if (field.required) input.required = true
+    if (field.disabled) input.disabled = true
     label.appendChild(caption)
     label.appendChild(input)
     editorForm.appendChild(label)
@@ -76,6 +78,68 @@ const openEditor = ({ title, fields, onSubmit }) => {
 
   actions.querySelector('[data-close="1"]').onclick = () => editorDialog.close()
   editorDialog.showModal()
+}
+
+const toFieldLabel = (key) =>
+  String(key || '')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+
+const parseBooleanLike = (raw, fallback = false) => {
+  const value = String(raw ?? '').trim().toLowerCase()
+  if (!value) return fallback
+  if (['true', '1', 'yes', 'y', 'on'].includes(value)) return true
+  if (['false', '0', 'no', 'n', 'off'].includes(value)) return false
+  return fallback
+}
+
+const inferFieldType = (value, key) => {
+  if (typeof value === 'number' && Number.isFinite(value)) return 'number'
+  if (typeof value === 'boolean') return 'text'
+  const normalizedKey = String(key || '').toLowerCase()
+  if (normalizedKey.includes('notes') || normalizedKey.includes('description')) return 'textarea'
+  if (typeof value === 'string' && value.length > 100) return 'textarea'
+  return 'text'
+}
+
+const buildDynamicEditorFields = (record, { excludeKeys = [], readOnlyKeys = [] } = {}) => {
+  const excluded = new Set(excludeKeys)
+  const readOnly = new Set(readOnlyKeys)
+
+  return Object.keys(record || {})
+    .filter((key) => !excluded.has(key))
+    .map((key) => {
+      const value = record[key]
+      return {
+        name: key,
+        label: toFieldLabel(key),
+        type: inferFieldType(value, key),
+        value: typeof value === 'boolean' ? String(value) : value ?? '',
+        required: key === 'name',
+        disabled: readOnly.has(key),
+      }
+    })
+}
+
+const coerceValuesFromRecord = (inputValues, templateRecord) => {
+  const output = {}
+  Object.entries(inputValues || {}).forEach(([key, rawValue]) => {
+    const templateValue = templateRecord ? templateRecord[key] : undefined
+    const value = typeof rawValue === 'string' ? rawValue.trim() : rawValue
+
+    if (typeof templateValue === 'number') {
+      output[key] = value === '' ? null : Number(value)
+      return
+    }
+
+    if (typeof templateValue === 'boolean') {
+      output[key] = parseBooleanLike(value, Boolean(templateValue))
+      return
+    }
+
+    output[key] = value
+  })
+  return output
 }
 
 const renderCodes = () => {
@@ -141,6 +205,22 @@ const renderCodes = () => {
   })
 }
 
+const renderCodesDiscoveryBanner = () => {
+  const banner = document.getElementById('discoveredCodesBanner')
+  const text = document.getElementById('discoveredCodesText')
+  if (!banner || !text) return
+
+  const keys = Array.isArray(state.discoveredCodeKeys) ? state.discoveredCodeKeys.filter(Boolean) : []
+  if (keys.length === 0) {
+    banner.classList.add('hidden')
+    text.textContent = ''
+    return
+  }
+
+  text.textContent = keys.join(', ')
+  banner.classList.remove('hidden')
+}
+
 const renderHubs = () => {
   const hubsBody = document.getElementById('hubsTableBody')
   const entriesBody = document.getElementById('entriesTableBody')
@@ -191,19 +271,14 @@ const renderHubs = () => {
       if (!hub) return
       openEditor({
         title: 'Edit Material Hub',
-        fields: [
-          { name: 'name', label: 'Name', value: hub.name, required: true },
-          { name: 'location', label: 'Location', value: hub.location || '' },
-          { name: 'district', label: 'District', value: hub.district || '' },
-          { name: 'latitude', label: 'Latitude', type: 'number', value: hub.latitude ?? 0 },
-          { name: 'longitude', label: 'Longitude', type: 'number', value: hub.longitude ?? 0 },
-          { name: 'capacity', label: 'Capacity', type: 'number', value: hub.capacity ?? 0 },
-          { name: 'status', label: 'Status (ready/moderate/critical)', value: hub.status || 'moderate' },
-        ],
+        fields: buildDynamicEditorFields(hub, {
+          excludeKeys: ['id', 'created_at', 'updated_at'],
+        }),
         onSubmit: async (values) => {
+          const payload = coerceValuesFromRecord(values, hub)
           await api(`/api/admin/material-hubs/hubs/${id}`, {
             method: 'PATCH',
-            body: JSON.stringify(values),
+            body: JSON.stringify(payload),
           })
           await refreshData()
         },
@@ -227,19 +302,15 @@ const renderHubs = () => {
       if (!entry) return
       openEditor({
         title: 'Edit Inventory Entry',
-        fields: [
-          { name: 'hub_id', label: 'Hub ID', value: entry.hub_id, required: true },
-          { name: 'name', label: 'Material', value: entry.name, required: true },
-          { name: 'unit', label: 'Unit', value: entry.unit || 'units' },
-          { name: 'opening', label: 'Opening', type: 'number', value: entry.opening ?? 0 },
-          { name: 'received', label: 'Received', type: 'number', value: entry.received ?? 0 },
-          { name: 'issued', label: 'Issued', type: 'number', value: entry.issued ?? 0 },
-          { name: 'damaged', label: 'Damaged', type: 'number', value: entry.damaged ?? 0 },
-        ],
+        fields: buildDynamicEditorFields(entry, {
+          excludeKeys: ['id', 'created_at', 'updated_at'],
+          readOnlyKeys: ['closing', 'percentage_remaining'],
+        }),
         onSubmit: async (values) => {
+          const payload = coerceValuesFromRecord(values, entry)
           await api(`/api/admin/material-hubs/entries/${id}`, {
             method: 'PATCH',
-            body: JSON.stringify(values),
+            body: JSON.stringify(payload),
           })
           await refreshData()
         },
@@ -272,10 +343,14 @@ const refreshData = async () => {
     ])
 
     state.codes = Array.isArray(codesPayload.codes) ? codesPayload.codes : []
+    state.discoveredCodeKeys = Array.isArray(codesPayload.discoveredCodeKeys)
+      ? codesPayload.discoveredCodeKeys
+      : []
     state.hubs = Array.isArray(hubsPayload.hubs) ? hubsPayload.hubs : []
     state.entries = Array.isArray(hubsPayload.entries) ? hubsPayload.entries : []
 
     renderCodes()
+    renderCodesDiscoveryBanner()
     renderHubs()
     updateMetrics()
   } catch (error) {

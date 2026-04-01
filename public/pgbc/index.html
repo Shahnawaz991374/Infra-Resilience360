@@ -27,7 +27,6 @@
 <nav class="portal-nav">
     <button id="homeBtn" class="active-tab" onclick="showSection('home')">Home</button>
     <button id="libraryBtn" onclick="goToLibrary()">Codes Library</button>
-    <button id="adminLoginBtn" onclick="showSection('adminLogin')">Admin Login</button>
     <button id="logoutBtn" onclick="logout()" class="hidden">Logout</button>
 </nav>
 
@@ -96,7 +95,6 @@
         <div id="signupFields"></div>
 
         <button class="auth-btn" onclick="handleSignup()">Signup</button>
-        <p class="auth-link-line">Admin? <a href="#" onclick="showSection('adminLogin'); return false;">Login as Admin</a></p>
     </div>
 </section>
 
@@ -136,7 +134,6 @@
         </div>
 
         <button class="auth-btn" onclick="handleLogin()">Login</button>
-        <button class="admin-switch-btn" onclick="showSection('adminLogin')">Admin? Login as Admin</button>
     </div>
 </section>
 

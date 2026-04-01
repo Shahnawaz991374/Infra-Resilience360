@@ -247,10 +247,10 @@ export function HomePage() {
             </div>
             <div className="flex-shrink-0">
               <Link
-                to="/admin"
+                to="/inventory"
                 className="px-8 py-4 bg-white text-emerald-600 rounded-lg hover:shadow-xl transition-all text-lg font-semibold inline-block"
               >
-                Access Admin Portal
+                View Live Inventory
               </Link>
             </div>
           </div>

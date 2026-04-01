@@ -43,14 +43,24 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
 dotenv.config()
-const resolvedPort = Number.parseInt(process.env.PORT ?? process.env.VISION_API_PORT ?? '8787', 10)
+const normalizeEnvValue = (rawValue, fallback = '') =>
+  String(rawValue ?? fallback)
+    .trim()
+    .replace(/^['\"]|['\"]$/g, '')
+
+const envFlag = (rawValue, fallback = 'false') =>
+  normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
+
+const resolvedPort = Number.parseInt(normalizeEnvValue(process.env.PORT ?? process.env.VISION_API_PORT ?? '8787'), 10)
 const port = Number.isFinite(resolvedPort) && resolvedPort > 0 ? resolvedPort : 8787
-const host = process.env.HOST ?? '0.0.0.0'
-const AI_PROVIDER = String(process.env.AI_PROVIDER ?? 'openai').trim().toLowerCase()
+const host = normalizeEnvValue(process.env.HOST, '0.0.0.0')
+const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
-const OPENAI_FALLBACK_TO_HUGGINGFACE = String(process.env.OPENAI_FALLBACK_TO_HUGGINGFACE ?? 'true').trim().toLowerCase() !== 'false'
+const OPENAI_FALLBACK_TO_HUGGINGFACE = !['false', '0', 'no', 'off'].includes(
+  normalizeEnvValue(process.env.OPENAI_FALLBACK_TO_HUGGINGFACE, 'true').toLowerCase(),
+)
 const COST_ESTIMATOR_INFERENCE_SEED = Number(process.env.COST_ESTIMATOR_INFERENCE_SEED ?? DETERMINISTIC_INFERENCE.seed) || DETERMINISTIC_INFERENCE.seed
-const COST_ESTIMATOR_DEBUG_DEFAULT = String(process.env.COST_ESTIMATOR_DEBUG_DEFAULT ?? 'false').trim().toLowerCase() === 'true'
+const COST_ESTIMATOR_DEBUG_DEFAULT = envFlag(process.env.COST_ESTIMATOR_DEBUG_DEFAULT, 'false')
 
 // Support multiple API keys for quota rotation
 const normalizeApiKey = (rawKey) => String(rawKey ?? '').trim().replace(/^['\"]|['\"]$/g, '')
@@ -181,9 +191,9 @@ const RESEND_API_KEY = String(process.env.RESEND_API_KEY ?? '').trim()
 const BREVO_API_KEY = String(process.env.BREVO_API_KEY ?? '').trim()
 const COMMUNITY_ISSUES_ADMIN_TOKEN = String(process.env.COMMUNITY_ISSUES_ADMIN_TOKEN ?? '').trim()
 const INFRA_MODELS_ADMIN_TOKEN = String(process.env.INFRA_MODELS_ADMIN_TOKEN ?? COMMUNITY_ISSUES_ADMIN_TOKEN).trim()
-const INFRA_MODELS_GIT_SYNC_ENABLED = String(process.env.INFRA_MODELS_GIT_SYNC_ENABLED ?? 'false').trim().toLowerCase() === 'true'
+const INFRA_MODELS_GIT_SYNC_ENABLED = envFlag(process.env.INFRA_MODELS_GIT_SYNC_ENABLED, 'false')
 const INFRA_MODELS_GIT_SYNC_BRANCH = String(process.env.INFRA_MODELS_GIT_SYNC_BRANCH ?? '').trim()
-const ADMIN_SERVICE_MODE = String(process.env.ADMIN_SERVICE_MODE ?? 'false').trim().toLowerCase() === 'true'
+const ADMIN_SERVICE_MODE = envFlag(process.env.ADMIN_SERVICE_MODE, 'false')
 const ADMIN_LOGIN_EMAIL = String(process.env.ADMIN_LOGIN_EMAIL ?? 'admin@ndma.gov.pk').trim().toLowerCase()
 const ADMIN_LOGIN_PASSWORD = String(process.env.ADMIN_LOGIN_PASSWORD ?? 'admin123').trim()
 const ADMIN_SESSION_TTL_MS = Math.max(15 * 60 * 1000, Number(process.env.ADMIN_SESSION_TTL_MS ?? 8 * 60 * 60 * 1000) || 8 * 60 * 60 * 1000)
@@ -209,36 +219,129 @@ const EARTHQUAKE_ALERT_MAGNITUDE_THRESHOLD = Math.max(4, Number(process.env.EART
 const EARTHQUAKE_ALERT_POLL_INTERVAL_MS = Math.max(60_000, Number(process.env.EARTHQUAKE_ALERT_POLL_INTERVAL_MS ?? 120_000) || 120_000)
 const EARTHQUAKE_ALERT_MAX_SENT_IDS = Math.max(200, Number(process.env.EARTHQUAKE_ALERT_MAX_SENT_IDS ?? 5000) || 5000)
 const EARTHQUAKE_ALERT_NOTIFIER_ENABLED =
-  String(
+  envFlag(
     process.env.EARTHQUAKE_ALERT_NOTIFIER_ENABLED ??
       (process.env.NODE_ENV === 'production' ? 'false' : 'true'),
+    process.env.NODE_ENV === 'production' ? 'false' : 'true',
   )
-    .trim()
-    .toLowerCase() === 'true'
 const repoRootDir = path.resolve(__dirname, '..')
 const sharedInfraModelsGitRelativePath = 'server/data/infra-models/generated-models.json'
 const execFileAsync = promisify(execFile)
 const allowedCommunityIssueStatuses = new Set(['Submitted', 'In Review', 'In Progress', 'Resolved', 'Rejected'])
 const SHARED_INFRA_MODELS_MAX = 200
-const DEFAULT_GREEN_BUILDING_CODES = [
-  { key: 'bcp2007', name: 'BCP 2007', category: 'Building Code', year: 2007, active: true },
-  { key: 'bcp2021', name: 'BCP 2021', category: 'Building Code', year: 2021, active: true },
-  { key: 'bec2011', name: 'BEC 2011', category: 'Energy Efficiency', year: 2011, active: true },
-  { key: 'ecbc2023', name: 'ECBC 2023', category: 'Energy Conservation', year: 2023, active: true },
-  { key: 'fire2016', name: 'Fire Code 2016', category: 'Fire Safety', year: 2016, active: true },
-  { key: 'gbcp2023', name: 'GBCP 2023', category: 'Green Building', year: 2023, active: true },
-  { key: 'petsac2014', name: 'PETSAC 2014', category: 'Structural Safety', year: 2014, active: true },
-  { key: 'standardization2021', name: 'Standardization 2021', category: 'Standardization', year: 2021, active: true },
-].map((item, index) => ({
+const GREEN_CODE_LABEL_OVERRIDES = {
+  bcp2007: 'BCP 2007',
+  bcp2021: 'BCP 2021',
+  bec2011: 'BEC 2011',
+  ecbc2023: 'ECBC 2023',
+  fire2016: 'Fire Code 2016',
+  gbcp2023: 'GBCP 2023',
+  petsac2014: 'PETSAC 2014',
+  standardization2021: 'Standardization 2021',
+}
+
+const GREEN_CODE_CATEGORY_OVERRIDES = {
+  bcp2007: 'Building Code',
+  bcp2021: 'Building Code',
+  bec2011: 'Energy Efficiency',
+  ecbc2023: 'Energy Conservation',
+  fire2016: 'Fire Safety',
+  gbcp2023: 'Green Building',
+  petsac2014: 'Structural Safety',
+  standardization2021: 'Standardization',
+}
+
+const GREEN_CODE_YEAR_OVERRIDES = {
+  bcp2007: 2007,
+  bcp2021: 2021,
+  bec2011: 2011,
+  ecbc2023: 2023,
+  fire2016: 2016,
+  gbcp2023: 2023,
+  petsac2014: 2014,
+  standardization2021: 2021,
+}
+
+const GREEN_CODE_KEY_ALIASES = {
+  bcp2007_seismic: 'bcp2007',
+  standardization: 'standardization2021',
+}
+
+const formatGreenCodeLabel = (codeKey) => {
+  if (GREEN_CODE_LABEL_OVERRIDES[codeKey]) {
+    return GREEN_CODE_LABEL_OVERRIDES[codeKey]
+  }
+  const parts = String(codeKey ?? '')
+    .replace(/[_-]+/g, ' ')
+    .split(' ')
+    .filter(Boolean)
+  const normalized = parts
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ')
+    .trim()
+  return normalized || 'Untitled Code'
+}
+
+const normalizeGreenCodeKey = (rawKey) => {
+  const base = String(rawKey ?? '').trim().toLowerCase()
+  if (!base) return ''
+  return GREEN_CODE_KEY_ALIASES[base] ?? base
+}
+
+const buildGreenCodeRecordFromKey = (codeKey, index) => ({
   id: `gbc-${index + 1}`,
-  title: item.name,
-  codeKey: item.key,
-  category: item.category,
-  year: item.year,
-  active: item.active,
+  title: formatGreenCodeLabel(codeKey),
+  codeKey,
+  category: GREEN_CODE_CATEGORY_OVERRIDES[codeKey] ?? 'General',
+  year: GREEN_CODE_YEAR_OVERRIDES[codeKey] ?? null,
+  active: true,
   notes: '',
   updatedAt: new Date().toISOString(),
-}))
+})
+
+const discoverGreenBuildingCodeKeys = async () => {
+  const candidates = [
+    path.join(repoRootDir, 'public', 'pgbc'),
+    path.join(repoRootDir, 'GBCP Portal'),
+  ]
+  const keySet = new Set()
+
+  for (const directory of candidates) {
+    try {
+      const fileNames = await fs.readdir(directory)
+      for (const fileName of fileNames) {
+        const matched = String(fileName).match(/^(.+?)_hierarchy\.(json|js)$/i)
+        if (!matched?.[1]) continue
+        const key = normalizeGreenCodeKey(matched[1])
+        if (key) {
+          keySet.add(key)
+        }
+      }
+    } catch {
+      // Ignore missing optional source directories.
+    }
+  }
+
+  if (keySet.size === 0) {
+    ;[
+      'bcp2007',
+      'bcp2021',
+      'bec2011',
+      'ecbc2023',
+      'fire2016',
+      'gbcp2023',
+      'petsac2014',
+      'standardization2021',
+    ].forEach((key) => keySet.add(key))
+  }
+
+  return Array.from(keySet).sort((left, right) => left.localeCompare(right))
+}
+
+const buildDefaultGreenBuildingCodes = async () => {
+  const keys = await discoverGreenBuildingCodeKeys()
+  return keys.map((key, index) => buildGreenCodeRecordFromKey(key, index))
+}
 
 let openai = selectedAiProvider === 'openai' && OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null
 const huggingFaceRouterClient =
@@ -1060,7 +1163,8 @@ const ensureGreenBuildingCodesStorage = async () => {
   try {
     await fs.access(greenBuildingCodesDataFile)
   } catch {
-    await fs.writeFile(greenBuildingCodesDataFile, JSON.stringify(DEFAULT_GREEN_BUILDING_CODES, null, 2), 'utf8')
+    const defaults = await buildDefaultGreenBuildingCodes()
+    await fs.writeFile(greenBuildingCodesDataFile, JSON.stringify(defaults, null, 2), 'utf8')
   }
 }
 
@@ -1069,9 +1173,38 @@ const readGreenBuildingCodes = async () => {
   try {
     const raw = await fs.readFile(greenBuildingCodesDataFile, 'utf8')
     const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    const current = Array.isArray(parsed) ? parsed : []
+    const discoveredKeys = await discoverGreenBuildingCodeKeys()
+    const seen = new Set()
+    const normalizedCurrent = current
+      .map((record, index) => {
+        const normalized = normalizeGreenCodeRecord(record, record?.id ?? `gbc-${index + 1}`)
+        const normalizedKey = normalizeGreenCodeKey(normalized.codeKey)
+        if (normalizedKey) {
+          normalized.codeKey = normalizedKey
+          seen.add(normalizedKey)
+        }
+        return normalized
+      })
+
+    const additions = discoveredKeys
+      .filter((key) => !seen.has(key))
+      .map((key, index) => buildGreenCodeRecordFromKey(key, normalizedCurrent.length + index))
+
+    const merged = [...normalizedCurrent, ...additions].map((record, index) => ({
+      ...record,
+      id: record.id || `gbc-${index + 1}`,
+    }))
+
+    if (additions.length > 0) {
+      await writeGreenBuildingCodes(merged)
+    }
+
+    return merged
   } catch {
-    return []
+    const defaults = await buildDefaultGreenBuildingCodes()
+    await writeGreenBuildingCodes(defaults)
+    return defaults
   }
 }
 
@@ -1093,6 +1226,24 @@ const normalizeGreenCodeRecord = (input, existingId) => {
     notes: String(input?.notes ?? '').trim(),
     updatedAt: nowIso,
   }
+}
+
+const sanitizeSupabasePayload = (input, { excludeKeys = [] } = {}) => {
+  if (!input || typeof input !== 'object') {
+    return {}
+  }
+
+  const excluded = new Set(excludeKeys)
+  const output = {}
+  for (const [rawKey, value] of Object.entries(input)) {
+    const key = String(rawKey ?? '').trim()
+    if (!key || excluded.has(key)) continue
+    if (!/^[a-zA-Z_][a-zA-Z0-9_]*$/.test(key)) continue
+    if (value === undefined) continue
+    output[key] = value
+  }
+
+  return output
 }
 
 const getMaterialHubAdminConfigError = () => {
@@ -4592,8 +4743,11 @@ app.get('/api/admin/green-codes', async (req, res) => {
   const session = requireAdminSession(req, res)
   if (!session) return
   try {
-    const rows = await readGreenBuildingCodes()
-    res.json({ codes: rows })
+    const [rows, discoveredCodeKeys] = await Promise.all([
+      readGreenBuildingCodes(),
+      discoverGreenBuildingCodeKeys(),
+    ])
+    res.json({ codes: rows, discoveredCodeKeys })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to load Green Building Codes data.'
     res.status(500).json({ error: message })
@@ -4683,7 +4837,12 @@ app.post('/api/admin/material-hubs/hubs', async (req, res) => {
       return
     }
 
+    const basePayload = sanitizeSupabasePayload(req.body, {
+      excludeKeys: ['id', 'created_at', 'updated_at'],
+    })
+
     const payload = {
+      ...basePayload,
       name,
       location: String(req.body?.location ?? '').trim() || 'Pakistan',
       district: String(req.body?.district ?? '').trim() || 'Unknown',
@@ -4717,7 +4876,9 @@ app.patch('/api/admin/material-hubs/hubs/:id', async (req, res) => {
       return
     }
 
-    const patch = {}
+    const patch = sanitizeSupabasePayload(req.body, {
+      excludeKeys: ['id', 'created_at', 'updated_at'],
+    })
     if (req.body?.name !== undefined) patch.name = String(req.body.name ?? '').trim()
     if (req.body?.location !== undefined) patch.location = String(req.body.location ?? '').trim()
     if (req.body?.district !== undefined) patch.district = String(req.body.district ?? '').trim()
@@ -4779,9 +4940,14 @@ app.post('/api/admin/material-hubs/entries', async (req, res) => {
     }
 
     const computed = computeEntryFields(req.body)
+    const basePayload = sanitizeSupabasePayload(req.body, {
+      excludeKeys: ['id', 'created_at', 'updated_at', 'closing', 'percentage_remaining'],
+    })
+
     const created = await callMaterialHubSupabase('hub_material_entries', {
       method: 'POST',
       body: {
+        ...basePayload,
         hub_id: hubId,
         name,
         unit,
@@ -4829,7 +4995,12 @@ app.patch('/api/admin/material-hubs/entries/:id', async (req, res) => {
     const computed = computeEntryFields(merged)
     const nextHubId = String(req.body?.hub_id ?? req.body?.hubId ?? existing.hub_id).trim()
 
+    const basePatch = sanitizeSupabasePayload(req.body, {
+      excludeKeys: ['id', 'created_at', 'updated_at', 'closing', 'percentage_remaining'],
+    })
+
     const patch = {
+      ...basePatch,
       hub_id: nextHubId,
       name: req.body?.name !== undefined ? String(req.body.name ?? '').trim() : existing.name,
       unit: req.body?.unit !== undefined ? String(req.body.unit ?? '').trim() || 'units' : existing.unit,
@@ -4889,6 +5060,33 @@ app.delete('/api/admin/material-hubs/entries/:id', async (req, res) => {
 const frontendStaticPath = ADMIN_SERVICE_MODE
   ? path.join(repoRootDir, 'public', 'admin')
   : path.join(repoRootDir, 'dist')
+
+const isRestrictedPublicPath = (urlPath) => {
+  const normalized = String(urlPath ?? '').toLowerCase().replace(/\/+/g, '/')
+  if (!normalized || normalized === '/') return false
+
+  const restrictedPrefixes = [
+    '/material-hubs/login',
+    '/material-hubs/admin',
+    '/pgbc/admin',
+  ]
+
+  return restrictedPrefixes.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`))
+}
+
+app.use((req, res, next) => {
+  if (ADMIN_SERVICE_MODE) {
+    next()
+    return
+  }
+
+  if (isRestrictedPublicPath(req.path)) {
+    res.status(404).json({ error: 'Not found.' })
+    return
+  }
+
+  next()
+})
 
 app.use(express.static(frontendStaticPath))
 
