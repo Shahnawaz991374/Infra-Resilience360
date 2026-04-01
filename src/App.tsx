@@ -19,7 +19,6 @@ import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services
 import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
 import {
   fetchCommunityIssues,
-  submitCommunityIssue,
   updateCommunityIssueStatus,
   type CommunityIssueRecord,
   type CommunityIssueStatus,
@@ -161,24 +160,7 @@ type HistoricalDisasterEvent = {
   source: string
 }
 
-type CommunityIssueCategory =
-  | 'Broken roads'
-  | 'Drainage blockage'
-  | 'Flooding spots'
-  | 'Damaged bridges'
-  | 'Streetlight issues'
-  | 'Unsafe buildings'
-
 type CommunityIssueReport = CommunityIssueRecord
-
-const communityIssueCategories: CommunityIssueCategory[] = [
-  'Broken roads',
-  'Drainage blockage',
-  'Flooding spots',
-  'Damaged bridges',
-  'Streetlight issues',
-  'Unsafe buildings',
-]
 
 const emergencyKitChecklistItems = [
   'Drinking water (3-day supply)',
@@ -1432,21 +1414,16 @@ function App() {
   const [districtReportLanguage, setDistrictReportLanguage] = useState<'English' | 'Urdu'>('English')
   const [districtUiLanguage, _setDistrictUiLanguage] = useState<'English' | 'Urdu'>('English')
   const [alertFilterWindow, setAlertFilterWindow] = useState<AlertFilterWindow>('24h')
-  const [communityIssueCategory, setCommunityIssueCategory] = useState<CommunityIssueCategory>('Broken roads')
-  const [communityIssueNotes, setCommunityIssueNotes] = useState('')
-  const [communityIssuePhoto, setCommunityIssuePhoto] = useState<File | null>(null)
   const [communityIssueReports, setCommunityIssueReports] = useState<CommunityIssueReport[]>([])
   const [communityIssueStatusDrafts, setCommunityIssueStatusDrafts] = useState<Record<string, CommunityIssueStatus>>({})
   const [communityAdminToken, setCommunityAdminToken] = useState(() => localStorage.getItem('r360-community-admin-token') ?? '')
   const [isLoadingCommunityIssues, setIsLoadingCommunityIssues] = useState(false)
   const [isUpdatingCommunityIssueId, setIsUpdatingCommunityIssueId] = useState<string | null>(null)
-  const [isSubmittingCommunityIssue, setIsSubmittingCommunityIssue] = useState(false)
   const [selfAssessmentYearBuilt, setSelfAssessmentYearBuilt] = useState(2000)
   const [selfAssessmentConstruction, setSelfAssessmentConstruction] = useState('Reinforced Concrete')
   const [selfAssessmentDrainage, setSelfAssessmentDrainage] = useState<'Good' | 'Average' | 'Poor'>('Average')
   const [selfAssessmentSeismicZone, setSelfAssessmentSeismicZone] = useState<'Low' | 'Medium' | 'High'>('Medium')
   const [selfAssessmentFoundation, setSelfAssessmentFoundation] = useState<'Isolated Footing' | 'Raft' | 'Stone Masonry' | 'Unknown'>('Isolated Footing')
-  const [autoCaptureGpsOnSubmit, setAutoCaptureGpsOnSubmit] = useState(true)
   const [emergencyKitChecks, setEmergencyKitChecks] = useState<Record<string, boolean>>(() => {
     const cached = localStorage.getItem('r360-emergency-kit-checks')
     return cached ? (JSON.parse(cached) as Record<string, boolean>) : {}
@@ -3344,24 +3321,6 @@ function App() {
     localStorage.setItem('r360-lightweight', String(lightweight))
   }
 
-  const downloadReport = () => {
-    const doc = new jsPDF()
-    doc.setFontSize(16)
-    doc.text('Resilience360 Readiness Report', 14, 18)
-    doc.setFontSize(11)
-    doc.text(`Date: ${new Date().toLocaleString()}`, 14, 30)
-    doc.text(`Location: ${locationText}`, 14, 38)
-    doc.text(`Building Type: ${buildingType}`, 14, 46)
-    doc.text(`Material: ${materialType}`, 14, 54)
-    doc.text(`Lifeline Presence: ${lifeline}`, 14, 62)
-    doc.text(`Risk Score: ${readinessScore}/100`, 14, 70)
-    doc.text('Recommendations:', 14, 82)
-    doc.text('- Improve lateral strength and ductile detailing', 18, 90)
-    doc.text('- Raise plinth above expected flood level', 18, 98)
-    doc.text('- Maintain evacuation plan and emergency kit', 18, 106)
-    doc.save('resilience360-readiness-report.pdf')
-  }
-
   const downloadRetrofitEstimate = () => {
     if (!retrofitFinalEstimate) {
       setRetrofitError('Calculate retrofit estimate first, then download the report.')
@@ -3678,65 +3637,6 @@ function App() {
       void loadCommunityIssueReports()
     }
   }, [activeSection, loadCommunityIssueReports])
-
-  const submitCommunityIssueReport = async () => {
-    if (!communityIssuePhoto) {
-      setDistrictProfileSavedMsg('Please upload issue photo before submitting report.')
-      return
-    }
-
-    setIsSubmittingCommunityIssue(true)
-    try {
-      let lat: number | null = detectedUserLocation?.lat ?? null
-      let lng: number | null = detectedUserLocation?.lng ?? null
-
-      if (!autoCaptureGpsOnSubmit) {
-        lat = null
-        lng = null
-      } else if (!lat || !lng) {
-        try {
-          const position = await new Promise<GeolocationPosition>((resolve, reject) => {
-            navigator.geolocation.getCurrentPosition(resolve, reject, {
-              enableHighAccuracy: true,
-              timeout: 10000,
-              maximumAge: 0,
-            })
-          })
-          lat = position.coords.latitude
-          lng = position.coords.longitude
-          setDetectedUserLocation({ lat, lng })
-        } catch {
-          lat = null
-          lng = null
-        }
-      }
-
-      const createdIssue = await submitCommunityIssue({
-        image: communityIssuePhoto,
-        category: communityIssueCategory,
-        notes: communityIssueNotes.trim() || 'No additional notes provided.',
-        lat,
-        lng,
-        province: selectedProvince,
-        district: selectedDistrict,
-      })
-
-      setCommunityIssueReports((previous) => [createdIssue, ...previous].slice(0, 50))
-      setCommunityIssueStatusDrafts((previous) => ({
-        ...previous,
-        [createdIssue.id]: (createdIssue.status as CommunityIssueStatus) ?? 'Submitted',
-      }))
-      setCommunityIssueNotes('')
-      setCommunityIssuePhoto(null)
-      setDistrictProfileSavedMsg('Issue submitted successfully. Status: Submitted')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 3000)
-    } catch (error) {
-      setDistrictProfileSavedMsg(error instanceof Error ? error.message : 'Issue submission failed.')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 3200)
-    } finally {
-      setIsSubmittingCommunityIssue(false)
-    }
-  }
 
   const saveCommunityIssueStatusUpdate = async (issueId: string) => {
     const adminToken = communityAdminToken.trim()
