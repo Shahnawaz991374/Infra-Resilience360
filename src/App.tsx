@@ -5493,15 +5493,13 @@ function App() {
                     </label>
                     <label>
                       Construction Type
-                      <select value={selfAssessmentConstruction} onChange={(event) => setSelfAssessmentConstruction(event.target.value)}>
-                        <option>Reinforced Concrete</option>
-                        <option>Steel Frame</option>
-                        <option>Unreinforced Masonry</option>
-                      </select>
-                    </label>
-                    <label>
-                      Materials
-                      <select value={materialType} onChange={(event) => setMaterialType(event.target.value)}>
+                      <select
+                        value={selfAssessmentConstruction}
+                        onChange={(event) => {
+                          setSelfAssessmentConstruction(event.target.value)
+                          setMaterialType(event.target.value)
+                        }}
+                      >
                         <option>Reinforced Concrete</option>
                         <option>Steel Frame</option>
                         <option>Unreinforced Masonry</option>
@@ -5729,12 +5727,6 @@ function App() {
                       </ul>
                     </div>
 
-                    <div style={{ backgroundColor: '#f0f4ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #0d6efd' }}>
-                      <h4 style={{ marginTop: 0, color: '#0d6efd', fontSize: '1.1rem', fontWeight: 700 }}>Factor 8: Location Hazards</h4>
-                      <p style={{ margin: '0.5rem 0 0 0', color: '#2c3e50', fontSize: '0.95rem' }}>
-                        Hotspots: Muzaffarabad (-12), Sukkur (-12), Quetta (-10), Peshawar (-10), Gilgit (-11), Karachi (-8)
-                      </p>
-                    </div>
                   </div>
 
                   <div style={{ backgroundColor: '#f0f4ff', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #007bff' }}>
