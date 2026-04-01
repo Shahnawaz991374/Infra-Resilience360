@@ -95,13 +95,6 @@ async function searchLibrary() {
         return;
     }
 
-    const user = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
-    if (!user) {
-        showSection('login');
-        alert('Please login first to search and open a code section.');
-        return;
-    }
-
     const availableCodes = [];
     predefinedCodes.forEach((code, index) => {
         if (deletedPredefinedCodes.includes(index)) return;
@@ -805,25 +798,8 @@ function toggleLoginPassword() {
 }
 
 function updateNavButtons() {
-    let user = JSON.parse(sessionStorage.getItem('currentUser'));
-    let signupBtn = document.getElementById('signupBtn');
-    let loginBtn = document.getElementById('loginBtn');
-    let adminLoginBtn = document.getElementById('adminLoginBtn');
-    let logoutBtn = document.getElementById('logoutBtn');
-    
-    if (user) {
-        // User is logged in
-        if (signupBtn) signupBtn.classList.add('hidden');
-        if (loginBtn) loginBtn.classList.add('hidden');
-        if (adminLoginBtn) adminLoginBtn.classList.add('hidden');
-        if (logoutBtn) logoutBtn.classList.remove('hidden');
-    } else {
-        // User is not logged in
-        if (signupBtn) signupBtn.classList.remove('hidden');
-        if (loginBtn) loginBtn.classList.remove('hidden');
-        if (adminLoginBtn) adminLoginBtn.classList.remove('hidden');
-        if (logoutBtn) logoutBtn.classList.add('hidden');
-    }
+    const logoutBtn = document.getElementById('logoutBtn');
+    if (logoutBtn) logoutBtn.classList.add('hidden');
 }
 
 function updateSignupForm() {
@@ -948,7 +924,7 @@ async function handleSignup() {
                 return;
             }
 
-            showSection('login');
+            showSection('home');
             return;
         } catch (error) {
             alert(`Cloud signup error: ${String(error?.message || error)}`);
@@ -965,7 +941,7 @@ async function handleSignup() {
     users.push(newUser);
     localStorage.setItem("users", JSON.stringify(users));
     
-    showSection('login');
+    showSection('home');
 }
 
 async function handleLogin() {
@@ -1218,33 +1194,22 @@ function handleAdminLogin() {
 }
 
 function checkLogin() {
-    let user = JSON.parse(sessionStorage.getItem('currentUser'));
-    if (!user) {
-        window.location.href = 'index.html';
-        return false;
-    }
     return true;
 }
 
 function goToLibrary() {
-    let user = JSON.parse(sessionStorage.getItem('currentUser'));
-    if (!user) {
-        showSection('login');
-        return;
-    }
     window.location.href = 'library.html';
 }
 
 function logout() {
-    sessionStorage.removeItem('currentUser');
-    currentUser = null;
-    document.getElementById("userInfo").innerText = "";
-    updateNavButtons();
+    const userInfo = document.getElementById("userInfo");
+    if (userInfo) {
+        userInfo.innerText = "Public Access";
+    }
     showSection('home');
 }
 
 function logoutFromLibrary() {
-    sessionStorage.removeItem('currentUser');
     currentUser = null;
     window.location.href = 'index.html';
 }
@@ -2123,10 +2088,9 @@ async function initializeCodeViewerPage() {
         return;
     }
 
-    const user = JSON.parse(sessionStorage.getItem('currentUser') || 'null');
     const userInfo = document.getElementById('userInfo');
-    if (user && userInfo) {
-        userInfo.innerText = `Logged in as: ${user.role}`;
+    if (userInfo) {
+        userInfo.innerText = 'Public Access';
     }
 
     const titleEl = document.getElementById('viewerCodeTitle');

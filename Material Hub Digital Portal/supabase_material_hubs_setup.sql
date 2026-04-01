@@ -102,13 +102,66 @@ $$;
 
 -- Optional starter data
 insert into public.material_hubs (name, location, district, latitude, longitude, capacity, status, stock_percentage, damage_percentage)
-select 'Gilgit Material Hub', 'Gilgit', 'Gilgit-Baltistan', 35.9208, 74.3080, 200, 'ready', 92, 2
+select 'Gilgit Material Hub', 'Gilgit', 'Gilgit-Baltistan', 35.9208, 74.3080, 200, 'ready', 100, 0
 where not exists (select 1 from public.material_hubs where name = 'Gilgit Material Hub');
 
 insert into public.material_hubs (name, location, district, latitude, longitude, capacity, status, stock_percentage, damage_percentage)
-select 'Muzaffargarh Material Hub', 'Muzaffargarh', 'Muzaffargarh', 30.0704, 71.1932, 200, 'moderate', 68, 12
+select 'Muzaffargarh Material Hub', 'Muzaffargarh', 'Muzaffargarh', 30.0704, 71.1932, 200, 'ready', 100, 0
 where not exists (select 1 from public.material_hubs where name = 'Muzaffargarh Material Hub');
 
 insert into public.material_hubs (name, location, district, latitude, longitude, capacity, status, stock_percentage, damage_percentage)
-select 'Sukkur Material Hub', 'Sukkur', 'Sukkur', 27.7052, 68.8574, 200, 'critical', 54, 18
+select 'Sukkur Material Hub', 'Sukkur', 'Sukkur', 27.7052, 68.8574, 200, 'ready', 92, 0
 where not exists (select 1 from public.material_hubs where name = 'Sukkur Material Hub');
+
+with target_hubs as (
+  select id, name
+  from public.material_hubs
+  where name in ('Gilgit Material Hub', 'Muzaffargarh Material Hub', 'Sukkur Material Hub')
+)
+delete from public.hub_material_entries e
+using target_hubs h
+where e.hub_id = h.id;
+
+insert into public.hub_material_entries (hub_id, name, unit, opening, received, issued, closing, damaged, percentage_remaining)
+select h.id, v.name, 'units', v.opening, 0, 0, v.opening, 0,
+  case when v.opening > 0 then 100 else 0 end
+from public.material_hubs h
+join (
+  values
+    ('Gilgit Material Hub', 'Bamboos (for Joist)', 1070),
+    ('Gilgit Material Hub', 'Bamboo (for Purlins & Walls)', 2540),
+    ('Gilgit Material Hub', 'Bamboo (for Ring Beams)', 1070),
+    ('Gilgit Material Hub', 'Wooden Stick Chick Mat', 870),
+    ('Gilgit Material Hub', 'Polythene Sheet', 140),
+    ('Gilgit Material Hub', 'Cotton Rope', 13),
+    ('Gilgit Material Hub', 'Steel Girder (H beam)', 35),
+    ('Gilgit Material Hub', 'CGI', 400),
+    ('Gilgit Material Hub', 'Wooden Planks 1', 170),
+    ('Gilgit Material Hub', 'Wooden Planks 2', 170),
+    ('Gilgit Material Hub', 'EPS Panels', 340),
+    ('Gilgit Material Hub', 'Pallets', 200),
+    ('Muzaffargarh Material Hub', 'Bamboos (for Joist)', 1070),
+    ('Muzaffargarh Material Hub', 'Bamboo (for Purlins & Walls)', 2530),
+    ('Muzaffargarh Material Hub', 'Bamboo (for Ring Beams)', 1070),
+    ('Muzaffargarh Material Hub', 'Wooden Stick Chick Mat', 870),
+    ('Muzaffargarh Material Hub', 'Polythene Sheet', 130),
+    ('Muzaffargarh Material Hub', 'Cotton Rope', 14),
+    ('Muzaffargarh Material Hub', 'Steel Girder (H beam)', 30),
+    ('Muzaffargarh Material Hub', 'CGI', 200),
+    ('Muzaffargarh Material Hub', 'Wooden Planks 1', 170),
+    ('Muzaffargarh Material Hub', 'Wooden Planks 2', 170),
+    ('Muzaffargarh Material Hub', 'EPS Panels', 330),
+    ('Muzaffargarh Material Hub', 'Pallets', 200),
+    ('Sukkur Material Hub', 'Bamboos (for Joist)', 1060),
+    ('Sukkur Material Hub', 'Bamboo (for Purlins & Walls)', 2530),
+    ('Sukkur Material Hub', 'Bamboo (for Ring Beams)', 1060),
+    ('Sukkur Material Hub', 'Wooden Stick Chick Mat', 860),
+    ('Sukkur Material Hub', 'Polythene Sheet', 130),
+    ('Sukkur Material Hub', 'Cotton Rope', 13),
+    ('Sukkur Material Hub', 'Steel Girder (H beam)', 35),
+    ('Sukkur Material Hub', 'CGI', 0),
+    ('Sukkur Material Hub', 'Wooden Planks 1', 160),
+    ('Sukkur Material Hub', 'Wooden Planks 2', 160),
+    ('Sukkur Material Hub', 'EPS Panels', 330),
+    ('Sukkur Material Hub', 'Pallets', 200)
+) as v(hub_name, name, opening) on h.name = v.hub_name;

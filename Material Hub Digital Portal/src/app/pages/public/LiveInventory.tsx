@@ -62,7 +62,15 @@ export function LiveInventory() {
 
       {/* Inventory Cards */}
       <div className="space-y-8">
-        {filteredInventory.map((hubInventory) => (
+        {filteredInventory.map((hubInventory) => {
+          const averageStock = hubInventory.materials.length > 0
+            ? Math.round(
+                hubInventory.materials.reduce((sum, m) => sum + m.percentageRemaining, 0) /
+                  hubInventory.materials.length,
+              )
+            : 0;
+
+          return (
           <div key={hubInventory.hubId} className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
             {/* Hub Header */}
             <div className="bg-gradient-to-r from-emerald-600 to-blue-600 p-6 text-white">
@@ -81,12 +89,7 @@ export function LiveInventory() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-3xl font-bold">
-                    {Math.round(
-                      hubInventory.materials.reduce((sum, m) => sum + m.percentageRemaining, 0) / 
-                      hubInventory.materials.length
-                    )}%
-                  </div>
+                  <div className="text-3xl font-bold">{averageStock}%</div>
                   <div className="text-emerald-100 text-sm">Avg Stock</div>
                 </div>
               </div>
@@ -107,6 +110,13 @@ export function LiveInventory() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
+                  {hubInventory.materials.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-6 py-10 text-center text-gray-500">
+                        No inventory entries yet for this hub. Admin can add material rows from the inventory panel.
+                      </td>
+                    </tr>
+                  )}
                   {hubInventory.materials.map((material) => (
                     <tr key={material.id} className="hover:bg-gray-50 transition-colors">
                       <td className="px-6 py-4">
@@ -185,7 +195,8 @@ export function LiveInventory() {
               </div>
             )}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Summary Stats */}

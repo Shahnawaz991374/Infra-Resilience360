@@ -27,8 +27,6 @@
 <nav>
     <button onclick="window.location.href='index.html'">Home</button>
     <button onclick="window.location.href='library.html'">Codes Library</button>
-    <button id="loginBtn" onclick="window.location.href='index.html'">Login</button>
-    <button id="logoutBtn" onclick="logoutFromLibrary()" class="hidden">Logout</button>
 </nav>
 
 <!-- LIBRARY SECTION -->
@@ -151,17 +149,12 @@
 
 <script src="script.js"></script>
 <script>
-    // Load user info and codes when page loads
+    // Public mode: no authentication required
     window.onload = function() {
-        let user = JSON.parse(sessionStorage.getItem('currentUser'));
-        currentUser = user;
-        document.getElementById("userInfo").innerText = user ? `Logged in as: ${user.role}` : "Guest mode";
-        updateNavButtons();
-        
-        if (user && user.role === "Authority") {
-            document.getElementById("uploadSection").classList.remove("hidden");
+        const userInfo = document.getElementById("userInfo");
+        if (userInfo) {
+            userInfo.innerText = "Public Access";
         }
-        
         loadCodes();
         initializeCodeQaPanel();
     }

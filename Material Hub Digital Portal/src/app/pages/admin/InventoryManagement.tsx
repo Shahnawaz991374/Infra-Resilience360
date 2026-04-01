@@ -8,11 +8,6 @@ type HubFormState = {
   id?: string;
   name: string;
   location: string;
-  district: string;
-  latitude: string;
-  longitude: string;
-  capacity: string;
-  status: MaterialHub['status'];
 };
 
 type EntryFormState = {
@@ -29,11 +24,6 @@ type EntryFormState = {
 const defaultHubForm: HubFormState = {
   name: '',
   location: '',
-  district: '',
-  latitude: '0',
-  longitude: '0',
-  capacity: '0',
-  status: 'ready',
 };
 
 const defaultEntryForm: EntryFormState = {
@@ -74,11 +64,6 @@ export function InventoryManagement() {
       id: hub.id,
       name: hub.name,
       location: hub.location,
-      district: hub.district,
-      latitude: String(hub.latitude),
-      longitude: String(hub.longitude),
-      capacity: String(hub.capacity),
-      status: hub.status,
     });
     setShowHubModal(true);
     setActionError(null);
@@ -110,16 +95,13 @@ export function InventoryManagement() {
     setActionError(null);
 
     try {
+      if (!hubForm.name.trim() || !hubForm.location.trim()) {
+        throw new Error('Hub name and location are required.');
+      }
+
       const payload = {
         name: hubForm.name.trim(),
         location: hubForm.location.trim(),
-        district: hubForm.district.trim(),
-        latitude: Number(hubForm.latitude),
-        longitude: Number(hubForm.longitude),
-        capacity: Number(hubForm.capacity),
-        status: hubForm.status,
-        stockPercentage: 0,
-        damagePercentage: 0,
       };
 
       if (hubForm.id) {
@@ -217,7 +199,7 @@ export function InventoryManagement() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">Inventory Management</h1>
-          <p className="text-gray-600">Live CRUD for hubs and material entries</p>
+          <p className="text-gray-600">Professional control center for hubs and material stock records</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -408,20 +390,16 @@ export function InventoryManagement() {
 
       {showHubModal && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-8">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-8 border border-slate-200">
             <h3 className="text-2xl font-bold text-gray-900 mb-6">{hubForm.id ? 'Edit Hub' : 'Add Material Hub'}</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            {!hubForm.id && (
+              <p className="text-sm text-slate-600 mb-4">
+                Add only hub name and location. District, map coordinates, and default capacity are auto-generated.
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-4 mb-6">
               <input value={hubForm.name} onChange={(e) => setHubForm((prev) => ({ ...prev, name: e.target.value }))} placeholder="Hub name" className="px-4 py-3 border border-gray-300 rounded-lg" />
               <input value={hubForm.location} onChange={(e) => setHubForm((prev) => ({ ...prev, location: e.target.value }))} placeholder="Location" className="px-4 py-3 border border-gray-300 rounded-lg" />
-              <input value={hubForm.district} onChange={(e) => setHubForm((prev) => ({ ...prev, district: e.target.value }))} placeholder="District" className="px-4 py-3 border border-gray-300 rounded-lg" />
-              <input type="number" value={hubForm.capacity} onChange={(e) => setHubForm((prev) => ({ ...prev, capacity: e.target.value }))} placeholder="Capacity" className="px-4 py-3 border border-gray-300 rounded-lg" />
-              <input type="number" step="0.0001" value={hubForm.latitude} onChange={(e) => setHubForm((prev) => ({ ...prev, latitude: e.target.value }))} placeholder="Latitude" className="px-4 py-3 border border-gray-300 rounded-lg" />
-              <input type="number" step="0.0001" value={hubForm.longitude} onChange={(e) => setHubForm((prev) => ({ ...prev, longitude: e.target.value }))} placeholder="Longitude" className="px-4 py-3 border border-gray-300 rounded-lg" />
-              <select value={hubForm.status} onChange={(e) => setHubForm((prev) => ({ ...prev, status: e.target.value as MaterialHub['status'] }))} className="px-4 py-3 border border-gray-300 rounded-lg md:col-span-2">
-                <option value="ready">Ready</option>
-                <option value="moderate">Moderate</option>
-                <option value="critical">Critical</option>
-              </select>
             </div>
             <div className="flex space-x-3">
               <button onClick={() => setShowHubModal(false)} className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg">Cancel</button>

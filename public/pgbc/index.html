@@ -27,7 +27,6 @@
 <nav class="portal-nav">
     <button id="homeBtn" class="active-tab" onclick="showSection('home')">Home</button>
     <button id="libraryBtn" onclick="goToLibrary()">Codes Library</button>
-    <button id="logoutBtn" onclick="logout()" class="hidden">Logout</button>
 </nav>
 
 <main class="portal-main">
@@ -80,99 +79,19 @@
     </div>
 </section>
 
-<!-- SIGNUP SECTION -->
-<section id="signup" class="hidden auth-page">
-    <div class="auth-card alt-card">
-        <h2>Signup</h2>
-        <p class="auth-subtitle">Create an account as Public or Engineer</p>
-
-        <select id="signupRole" onchange="updateSignupForm()">
-            <option value="">Select Role</option>
-            <option value="Public">Public</option>
-            <option value="Engineer">Engineer</option>
-        </select>
-
-        <div id="signupFields"></div>
-
-        <button class="auth-btn" onclick="handleSignup()">Signup</button>
-    </div>
-</section>
-
-<!-- LOGIN SECTION -->
-<section id="login" class="hidden auth-page">
-    <div class="auth-bg-left"></div>
-    <div class="auth-bg-right"></div>
-
-    <div class="auth-card">
-        <h2>User Login</h2>
-        <p class="auth-subtitle">Access Your Account</p>
-
-        <label class="auth-label" for="loginRole">Select Role</label>
-        <div class="auth-input-wrap">
-            <span class="input-icon">🔒</span>
-            <select id="loginRole">
-            <option value="">-- Choose Role --</option>
-            <option value="Public">Public</option>
-            <option value="Engineer">Engineer</option>
-            </select>
-        </div>
-
-        <label class="auth-label" for="loginUsername">Username</label>
-        <div class="auth-input-wrap">
-            <span class="input-icon">✉</span>
-            <input type="text" id="loginUsername" placeholder="Enter your username">
-        </div>
-
-        <div class="password-row">
-            <label class="auth-label" for="loginPassword">Password</label>
-            <a href="#" onclick="handleForgotCredentials(); return false;" class="forgot-link">Forgot Password?</a>
-        </div>
-        <div class="auth-input-wrap">
-            <span class="input-icon">🔐</span>
-            <input type="password" id="loginPassword" placeholder="Enter your password">
-            <button type="button" class="password-toggle" onclick="toggleLoginPassword()">👁</button>
-        </div>
-
-        <button class="auth-btn" onclick="handleLogin()">Login</button>
-    </div>
-</section>
-
-<!-- ADMIN LOGIN SECTION -->
-<section id="adminLogin" class="hidden auth-page">
-    <div class="auth-card alt-card">
-        <h2>Admin Login</h2>
-        <p class="auth-subtitle">Only authorized admin email is allowed</p>
-
-        <input type="email" id="adminEmail" placeholder="Admin Email">
-        <input type="password" id="adminPassword" placeholder="Password">
-
-        <button class="auth-btn" onclick="handleAdminLogin()">Login as Admin</button>
-    </div>
-</section>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="script.js"></script>
 <script>
-    // Check if user is logged in and display info
+    // Public mode: no authentication required
     window.addEventListener('DOMContentLoaded', function() {
-        updateNavButtons();
-        let user = JSON.parse(sessionStorage.getItem('currentUser'));
-        if (user) {
-            currentUser = user;
-            document.getElementById("userInfo").innerText = `Logged in as: ${user.role}`;
-            if (typeof showSection === 'function') {
-                showSection('home');
-            }
-        } else {
-            if (typeof showSection === 'function') {
-                showSection('home');
-            } else {
-                let activeSection = document.querySelector('section.active');
-                if (activeSection && typeof updateActiveNav === 'function') {
-                    updateActiveNav(activeSection.id);
-                }
-            }
+        const userInfo = document.getElementById("userInfo");
+        if (userInfo) {
+            userInfo.innerText = "Public Access";
+        }
+        if (typeof showSection === 'function') {
+            showSection('home');
         }
     });
 </script>

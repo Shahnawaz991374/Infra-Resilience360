@@ -12,6 +12,24 @@ import markerShadow from "leaflet/dist/images/marker-shadow.png";
 
 const PAKISTAN_GEOJSON_URL = pakistanAdm1GeoJsonUrl;
 
+const HUB_COVERAGE_BY_LOCATION: Record<string, string[]> = {
+  gilgit: ['Gupis', 'Yasin', 'Darel', 'Tangir', 'Ghizer'],
+  muzaffargarh: ['Muzaffargarh City', 'Kot Addu', 'Alipur', 'Jatoi'],
+  sukkur: ['Sukkur City', 'Rohri', 'Pano Aqil', 'New Sukkur'],
+};
+
+const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function getCoverageAreas(location: string, district: string) {
+  const locationKey = normalize(location);
+  const preset = Object.keys(HUB_COVERAGE_BY_LOCATION).find((key) => locationKey.includes(key));
+  if (preset) {
+    return HUB_COVERAGE_BY_LOCATION[preset];
+  }
+
+  return [location, district, 'Nearby Tehsils', 'Rural Belt'];
+}
+
 L.Icon.Default.mergeOptions({
   iconRetinaUrl: markerIcon2x,
   iconUrl: markerIcon,
@@ -180,6 +198,7 @@ export function HubLocations() {
         {hubs.map((hub) => {
           const hubInventory = inventory.find((item) => item.hubId === hub.id);
           const activeMaterialTypes = hubInventory?.materials.length ?? 0;
+          const coverageAreas = getCoverageAreas(hub.location, hub.district);
 
           return (
           <div key={hub.id} className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden hover:shadow-xl transition-shadow">
@@ -256,18 +275,8 @@ export function HubLocations() {
                 <div className="mt-6 pt-6 border-t border-gray-200">
                   <h3 className="font-semibold text-gray-900 mb-3">Coverage Area</h3>
                   <div className="flex flex-wrap gap-2">
-                    {hub.id.startsWith('gb') && ['Gupis', 'Yasin', 'Darel', 'Tangir', 'Ghizer'].map((area) => (
+                    {coverageAreas.map((area) => (
                       <span key={area} className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-sm">
-                        {area}
-                      </span>
-                    ))}
-                    {hub.id.startsWith('mzg') && ['Muzaffargarh City', 'Kot Addu', 'Alipur', 'Jatoi'].map((area) => (
-                      <span key={area} className="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-sm">
-                        {area}
-                      </span>
-                    ))}
-                    {hub.id.startsWith('sukkur') && ['Sukkur City', 'Rohri', 'Pano Aqil', 'New Sukkur'].map((area) => (
-                      <span key={area} className="px-3 py-1 bg-purple-50 text-purple-700 rounded-full text-sm">
                         {area}
                       </span>
                     ))}

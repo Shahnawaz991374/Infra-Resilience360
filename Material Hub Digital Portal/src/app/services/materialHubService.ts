@@ -1,6 +1,51 @@
 import type { MaterialEntry, MaterialHub } from '../data/types';
 import { supabase } from './supabase';
 
+type HubSeedDefaults = {
+  district: string;
+  latitude: number;
+  longitude: number;
+  capacity: number;
+};
+
+const LOCATION_PRESETS: Record<string, HubSeedDefaults> = {
+  gilgit: { district: 'Gilgit-Baltistan', latitude: 35.9208, longitude: 74.308, capacity: 200 },
+  muzaffargarh: { district: 'Muzaffargarh', latitude: 30.0704, longitude: 71.1932, capacity: 200 },
+  sukkur: { district: 'Sukkur', latitude: 27.7052, longitude: 68.8574, capacity: 200 },
+};
+
+const DEFAULT_PAKISTAN_CENTER = {
+  latitude: 30.3753,
+  longitude: 69.3451,
+};
+
+const normalize = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function hashString(value: string) {
+  return Array.from(value).reduce((hash, char) => {
+    return (hash * 31 + char.charCodeAt(0)) % 100000;
+  }, 7);
+}
+
+function deriveHubDefaults(name: string, location: string): HubSeedDefaults {
+  const normalizedLocation = normalize(location);
+  const presetKey = Object.keys(LOCATION_PRESETS).find((key) => normalizedLocation.includes(key));
+  if (presetKey) {
+    return LOCATION_PRESETS[presetKey];
+  }
+
+  const normalizedName = normalize(name);
+  const latSeed = hashString(`${normalizedName}${normalizedLocation}lat`);
+  const lngSeed = hashString(`${normalizedName}${normalizedLocation}lng`);
+
+  return {
+    district: location.trim() || name.trim() || 'Pakistan',
+    latitude: Number((DEFAULT_PAKISTAN_CENTER.latitude + ((latSeed % 1200) - 600) / 1000).toFixed(4)),
+    longitude: Number((DEFAULT_PAKISTAN_CENTER.longitude + ((lngSeed % 1600) - 800) / 1000).toFixed(4)),
+    capacity: 200,
+  };
+}
+
 type HubRow = {
   id: string;
   name: string;
@@ -89,19 +134,33 @@ export async function listHubs(): Promise<MaterialHub[]> {
   return (data as HubRow[]).map(toHub);
 }
 
-export async function createHub(payload: Omit<MaterialHub, 'id' | 'createdAt' | 'updatedAt'>) {
+type CreateHubPayload = {
+  name: string;
+  location: string;
+  district?: string;
+  latitude?: number;
+  longitude?: number;
+  capacity?: number;
+  status?: MaterialHub['status'];
+  stockPercentage?: number;
+  damagePercentage?: number;
+};
+
+export async function createHub(payload: CreateHubPayload) {
+  const defaults = deriveHubDefaults(payload.name, payload.location);
+
   const { data, error } = await supabase
     .from('material_hubs')
     .insert({
       name: payload.name,
       location: payload.location,
-      district: payload.district,
-      latitude: payload.latitude,
-      longitude: payload.longitude,
-      capacity: payload.capacity,
-      status: payload.status,
-      stock_percentage: payload.stockPercentage,
-      damage_percentage: payload.damagePercentage,
+      district: payload.district ?? defaults.district,
+      latitude: payload.latitude ?? defaults.latitude,
+      longitude: payload.longitude ?? defaults.longitude,
+      capacity: payload.capacity ?? defaults.capacity,
+      status: payload.status ?? 'ready',
+      stock_percentage: payload.stockPercentage ?? 0,
+      damage_percentage: payload.damagePercentage ?? 0,
     })
     .select('*')
     .single();
