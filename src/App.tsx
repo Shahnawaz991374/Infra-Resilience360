@@ -1600,6 +1600,51 @@ function App() {
     () => (selectedInfraModel ? getInfraModelBoardPdf(selectedInfraModel) : ''),
     [selectedInfraModel],
   )
+  const [validatedInfraModelBoardPdf, setValidatedInfraModelBoardPdf] = useState('')
+
+  useEffect(() => {
+    let isCancelled = false
+
+    const validateBoardPdf = async () => {
+      if (!selectedInfraModelBoardPdf) {
+        if (!isCancelled) {
+          setValidatedInfraModelBoardPdf('')
+        }
+        return
+      }
+
+      try {
+        const response = await fetch(selectedInfraModelBoardPdf, {
+          method: 'GET',
+          headers: { Range: 'bytes=0-1023' },
+        })
+
+        const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
+        if (contentType.includes('application/pdf')) {
+          if (!isCancelled) {
+            setValidatedInfraModelBoardPdf(selectedInfraModelBoardPdf)
+          }
+          return
+        }
+
+        const chunk = await response.arrayBuffer()
+        const signature = new TextDecoder().decode(chunk.slice(0, 4))
+        if (!isCancelled) {
+          setValidatedInfraModelBoardPdf(signature === '%PDF' ? selectedInfraModelBoardPdf : '')
+        }
+      } catch {
+        if (!isCancelled) {
+          setValidatedInfraModelBoardPdf('')
+        }
+      }
+    }
+
+    void validateBoardPdf()
+
+    return () => {
+      isCancelled = true
+    }
+  }, [selectedInfraModelBoardPdf])
 
   const openLearnVideoPlayer = useCallback((fileName: string) => {
     setActiveLearnVideoFile(fileName)
@@ -5182,7 +5227,7 @@ function App() {
                   </header>
                   <p className="infra-model-detail-description">{selectedInfraModel.description}</p>
                   <div className="infra-model-media-block">
-                    {selectedInfraModelBoardPdf ? (
+                    {validatedInfraModelBoardPdf ? (
                       <div className="infra-model-side-by-side">
                         <div className="infra-model-left-pane">
                           <img
@@ -5196,7 +5241,7 @@ function App() {
                           <p className="infra-model-board-note">Board PDF is shown next to the model image for quick comparison.</p>
                           <iframe
                             title={`${selectedInfraModel.title} model board`}
-                            src={selectedInfraModelBoardPdf}
+                            src={validatedInfraModelBoardPdf}
                             className="infra-model-board-pdf"
                           />
                         </div>
@@ -5426,7 +5471,6 @@ function App() {
                         <option>Yes</option>
                       </select>
                     </label>
-                    <p className="readiness-meta">Location: {locationText}</p>
                     <label>
                       Year Built
                       <input
@@ -5486,14 +5530,6 @@ function App() {
                         </select>
                       </label>
                     </div>
-                    <div className="readiness-checklist">
-                      <span>✓ Seismic Zone: {selfAssessmentSeismicZone}</span>
-                      <span>✓ {selfAssessmentFoundation}</span>
-                    </div>
-                    <p className="readiness-assessment-note">
-                      Structural Safety Rating: <strong>{buildingSafetyAssessment.rating}</strong> ({buildingSafetyAssessment.score}/100)
-                    </p>
-
                     <div className="readiness-summary-divider" />
                     
                     <h4 style={{ marginTop: '1.5rem', marginBottom: '1rem', fontSize: '1.1rem', fontWeight: 600 }}>Readiness Summary</h4>
