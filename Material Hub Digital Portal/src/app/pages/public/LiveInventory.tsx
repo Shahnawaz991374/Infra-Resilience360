@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Package, TrendingDown, AlertCircle, Building2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Package, TrendingDown, AlertCircle, Building2, ChevronDown } from "lucide-react";
 import { useLiveHubData } from "../../hooks/useLiveHubData";
 import { MATERIAL_HUB_SEED_ROWS } from "../../data/materialHubCatalog";
 
@@ -14,6 +14,7 @@ type HubTableRow = {
 export function LiveInventory() {
   const { hubs, inventory, isLoading, error } = useLiveHubData();
   const [selectedHub, setSelectedHub] = useState<string>("all");
+  const [activeHubId, setActiveHubId] = useState<string | null>(null);
 
   const normalizedSeedRows = useMemo(
     () => MATERIAL_HUB_SEED_ROWS.map((row) => ({
@@ -26,6 +27,18 @@ export function LiveInventory() {
   const filteredInventory = selectedHub === "all" 
     ? inventory 
     : inventory.filter(inv => inv.hubId === selectedHub);
+
+  useEffect(() => {
+    if (!activeHubId) return;
+    const isVisible = filteredInventory.some((hubInventory) => hubInventory.hubId === activeHubId);
+    if (!isVisible) {
+      setActiveHubId(null);
+    }
+  }, [activeHubId, filteredInventory]);
+
+  const toggleHub = (hubId: string) => {
+    setActiveHubId((current) => (current === hubId ? null : hubId));
+  };
 
   const mapHubInventoryRows = (hubMaterials: typeof inventory[number]["materials"]): HubTableRow[] => {
     return normalizedSeedRows.map((row) => {
@@ -102,11 +115,17 @@ export function LiveInventory() {
           const averageStock = hubRows.length > 0
             ? Math.round(hubRows.reduce((sum, row) => sum + row.stockPercentage, 0) / hubRows.length)
             : 0;
+          const isExpanded = activeHubId === hubInventory.hubId;
 
           return (
           <div key={hubInventory.hubId} className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
             {/* Hub Header */}
-            <div className="bg-gradient-to-r from-emerald-600 to-blue-600 p-6 text-white">
+            <button
+              type="button"
+              onClick={() => toggleHub(hubInventory.hubId)}
+              aria-expanded={isExpanded}
+              className="w-full text-left bg-gradient-to-r from-emerald-600 to-blue-600 p-6 text-white transition-all duration-300 hover:brightness-105 cursor-pointer"
+            >
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-3">
                   <Building2 className="h-8 w-8" />
@@ -125,12 +144,17 @@ export function LiveInventory() {
                   <div className="text-3xl font-bold">{averageStock}%</div>
                   <div className="text-emerald-100 text-sm">Avg Hub Coverage</div>
                 </div>
+                <ChevronDown
+                  className={`h-7 w-7 ml-4 text-white/90 transition-transform duration-300 ${isExpanded ? "rotate-180" : "rotate-0"}`}
+                />
               </div>
-            </div>
+            </button>
 
             {/* Inventory Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full">
+            <div className={`overflow-hidden transition-all duration-300 ease-in-out ${isExpanded ? "max-h-[1600px]" : "max-h-0"}`}>
+              {isExpanded && (
+              <div className="overflow-x-auto">
+                <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Material</th>
@@ -168,11 +192,13 @@ export function LiveInventory() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+                </table>
+              </div>
+              )}
             </div>
 
             {/* Alerts */}
-            {hubRows.some(m => m.stockPercentage < 20) && (
+            {isExpanded && hubRows.some(m => m.stockPercentage < 20) && (
               <div className="bg-amber-50 border-t border-amber-200 p-4">
                 <div className="flex items-start space-x-3">
                   <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
