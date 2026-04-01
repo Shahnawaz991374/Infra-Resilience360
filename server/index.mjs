@@ -212,6 +212,7 @@ const communityIssueImagesDir = path.join(communityIssuesDir, 'images')
 const communityIssuesDataFile = path.join(communityIssuesDir, 'issues.json')
 const sharedInfraModelsDir = path.join(__dirname, 'data', 'infra-models')
 const sharedInfraModelsDataFile = path.join(sharedInfraModelsDir, 'generated-models.json')
+const repoRootDir = path.resolve(__dirname, '..')
 const adminDataDir = path.join(__dirname, 'data', 'admin')
 const greenBuildingCodesDataFile = path.join(adminDataDir, 'green-building-codes.json')
 const materialHubsAdminDataFile = path.join(adminDataDir, 'material-hubs-admin.json')
@@ -228,7 +229,6 @@ const EARTHQUAKE_ALERT_NOTIFIER_ENABLED =
       (process.env.NODE_ENV === 'production' ? 'false' : 'true'),
     process.env.NODE_ENV === 'production' ? 'false' : 'true',
   )
-const repoRootDir = path.resolve(__dirname, '..')
 const sharedInfraModelsGitRelativePath = 'server/data/infra-models/generated-models.json'
 const execFileAsync = promisify(execFile)
 const allowedCommunityIssueStatuses = new Set(['Submitted', 'In Review', 'In Progress', 'Resolved', 'Rejected'])
