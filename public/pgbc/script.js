@@ -1242,64 +1242,128 @@ function uploadCode() {
     reader.readAsDataURL(file);
 }
 
-function loadCodes() {
-    let list = document.getElementById("codesList");
-    if (!list) return;
-    
-    list.innerHTML = "";
+let availableCodesCache = [];
 
-    // Load predefined codes (excluding deleted ones)
+function extractCodeYear(name) {
+    const matches = String(name || '').match(/\b(19|20)\d{2}\b/g);
+    return matches && matches.length ? matches[matches.length - 1] : 'N/A';
+}
+
+function buildCodeListItems() {
+    const items = [];
+
     predefinedCodes.forEach((code, index) => {
-        // Skip if this code has been deleted
         if (deletedPredefinedCodes.includes(index)) return;
 
-        const codeKey = `predefined:${index}`;
-
-        list.innerHTML += `
-            <div class="code-card code-openable" onclick="openCodeViewer('predefined', ${index})" style="display: block; margin-bottom: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 10px;">
-                    <label style="display:flex; align-items:center; gap:10px; flex: 1; cursor:pointer;" onclick="event.stopPropagation()">
-                        <input type="radio" name="qaCodeSelection" value="${codeKey}" onclick="event.stopPropagation(); selectSingleCodeForQa('${codeKey}')">
-                        <strong style="font-size: 18px; color: #043617;">${code.name}</strong>
-                    </label>
-                    <div style="display: flex; gap: 5px; flex-wrap: wrap;">
-                        <button type="button" onclick="event.stopPropagation(); openCodeViewer('predefined', ${index})" style="background: #993a8b; color: white; padding: 8px 15px;">👁️ View in App</button>
-                        <a href="${code.pdfPath}" onclick="event.stopPropagation()" download="${code.name}.pdf">
-                            <button style="background: #026440; color: white; padding: 8px 15px;">📥 PDF</button>
-                        </a>
-                        ${currentUser?.role === "Authority" ? 
-                            `<button onclick="event.stopPropagation(); deletePredefinedCode(${index})" style="background: #b60f0f; color: white; padding: 8px 15px;">🗑️ Delete</button>` : ""}
-                    </div>
-                </div>
-            </div>
-        `;
+        items.push({
+            key: `predefined:${index}`,
+            source: 'predefined',
+            index,
+            name: code.name,
+            year: extractCodeYear(code.name),
+            type: 'Predefined',
+            pdfPath: code.pdfPath || code.pdf
+        });
     });
 
-    // Load user-uploaded codes
     codes.forEach((code, index) => {
-        const codeKey = `uploaded:${index}`;
+        items.push({
+            key: `uploaded:${index}`,
+            source: 'uploaded',
+            index,
+            name: code.name,
+            year: extractCodeYear(code.name),
+            type: 'Uploaded',
+            pdfPath: code.pdfPath || code.pdf
+        });
+    });
 
-        list.innerHTML += `
-            <div class="code-card code-openable" onclick="openCodeViewer('uploaded', ${index})" style="display: block; margin-bottom: 20px;">
-                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; flex-wrap: wrap; gap: 10px;">
-                    <label style="display:flex; align-items:center; gap:10px; flex: 1; cursor:pointer;" onclick="event.stopPropagation()">
-                        <input type="radio" name="qaCodeSelection" value="${codeKey}" onclick="event.stopPropagation(); selectSingleCodeForQa('${codeKey}')">
-                        <strong style="font-size: 18px; color: #043617;">${code.name}</strong>
-                    </label>
-                    <div style="display: flex; gap: 5px; flex-wrap: wrap;">
-                        <button type="button" onclick="event.stopPropagation(); openCodeViewer('uploaded', ${index})" style="background: #993a8b; color: white; padding: 8px 15px;">👁️ View in App</button>
-                        <a href="${code.pdf}" onclick="event.stopPropagation()" download="${code.name}.pdf">
-                            <button style="background: #026440; color: white; padding: 8px 15px; margin-right: 5px;">📥 Download PDF</button>
-                        </a>
-                        ${currentUser?.role === "Authority" ? 
-                            `<button onclick="event.stopPropagation(); deleteUploadedCode(${index})" style="background: #b60f0f; color: white; padding: 8px 15px;">🗑️ Delete</button>` : ""}
-                    </div>
+    return items;
+}
+
+function initializeCodeListControls() {
+    const searchInput = document.getElementById('codeListSearchInput');
+    const yearFilter = document.getElementById('codeYearFilter');
+    if (!searchInput || !yearFilter) return;
+
+    const years = Array.from(new Set(availableCodesCache.map(code => code.year))).sort((a, b) => {
+        if (a === 'N/A') return 1;
+        if (b === 'N/A') return -1;
+        return Number(b) - Number(a);
+    });
+
+    yearFilter.innerHTML = ['<option value="all">All Years</option>']
+        .concat(years.map(year => `<option value="${year}">${year}</option>`))
+        .join('');
+
+    if (searchInput.dataset.bound !== '1') {
+        searchInput.addEventListener('input', applyCodeListFilters);
+        searchInput.dataset.bound = '1';
+    }
+
+    if (yearFilter.dataset.bound !== '1') {
+        yearFilter.addEventListener('change', applyCodeListFilters);
+        yearFilter.dataset.bound = '1';
+    }
+}
+
+function renderCodesListRows(items) {
+    const list = document.getElementById('codesList');
+    if (!list) return;
+
+    if (!items.length) {
+        list.innerHTML = '<div class="codes-empty-state">No matching codes found.</div>';
+        return;
+    }
+
+    list.innerHTML = items.map(code => {
+        const fullName = String(code.name || '');
+        const safeName = escapeHtml(fullName);
+        const pdfLabel = code.source === 'uploaded' ? 'PDF' : 'PDF';
+
+        return `
+            <div class="code-list-row code-openable" onclick="openCodeViewer('${code.source}', ${code.index})">
+                <div class="code-list-cell code-list-cell-select" onclick="event.stopPropagation()">
+                    <input type="checkbox" name="qaCodeSelection" value="${code.key}" aria-label="Select ${safeName}">
+                </div>
+                <div class="code-list-cell code-list-cell-title" title="${safeName}">
+                    <div class="code-row-title">${safeName}</div>
+                    <div class="code-row-meta">${code.type} Code</div>
+                </div>
+                <div class="code-list-cell code-list-cell-year">${code.year}</div>
+                <div class="code-list-cell code-list-cell-actions" onclick="event.stopPropagation()">
+                    <button type="button" class="code-action-btn view" onclick="openCodeViewer('${code.source}', ${code.index})">🌐 View</button>
+                    <a href="${code.pdfPath}" download="${safeName}.pdf" onclick="event.stopPropagation()">
+                        <button type="button" class="code-action-btn pdf">📄 ${pdfLabel}</button>
+                    </a>
+                    ${currentUser?.role === 'Authority' ? `<button type="button" class="code-action-btn danger" onclick="delete${code.source === 'predefined' ? 'Predefined' : 'Uploaded'}Code(${code.index})">🗑️</button>` : ''}
                 </div>
             </div>
         `;
+    }).join('');
+}
+
+function applyCodeListFilters() {
+    const searchInput = document.getElementById('codeListSearchInput');
+    const yearFilter = document.getElementById('codeYearFilter');
+
+    const searchTerm = normalizeSearchText(searchInput?.value || '');
+    const selectedYear = String(yearFilter?.value || 'all');
+
+    const filtered = availableCodesCache.filter(code => {
+        const matchesSearch = !searchTerm || normalizeSearchText(code.name).includes(searchTerm);
+        const matchesYear = selectedYear === 'all' || code.year === selectedYear;
+        return matchesSearch && matchesYear;
     });
 
+    renderCodesListRows(filtered);
     initializeCodeQaPanel();
+}
+
+function loadCodes() {
+    availableCodesCache = buildCodeListItems();
+    initializeCodeListControls();
+    applyCodeListFilters();
 }
 
 function getAllAvailableCodesForQa() {
@@ -1334,33 +1398,42 @@ function initializeCodeQaPanel() {
     if (!qaPanel) return;
 
     const selectAllCheckbox = document.getElementById('selectAllCodesCheckbox');
-    const radios = Array.from(document.querySelectorAll('input[name="qaCodeSelection"]'));
-    if (!radios.length) return;
+    const checkboxes = Array.from(document.querySelectorAll('input[name="qaCodeSelection"]'));
+    if (!checkboxes.length) return;
 
     if (selectAllCheckbox && selectAllCheckbox.checked) {
-        radios.forEach(radio => {
-            radio.checked = false;
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = false;
         });
     } else {
-        const alreadySelected = radios.find(radio => radio.checked);
+        const alreadySelected = checkboxes.find(checkbox => checkbox.checked);
         if (!alreadySelected) {
-            radios[0].checked = true;
+            checkboxes[0].checked = true;
         }
     }
 
-    radios.forEach(radio => {
-        radio.onchange = function() {
+    checkboxes.forEach(checkbox => {
+        checkbox.onchange = function() {
             if (this.checked) {
                 if (selectAllCheckbox) selectAllCheckbox.checked = false;
-                updateCodeQaStatus(`Selected code: ${getCodeNameByKey(this.value)}`);
+            }
+            const selected = Array.from(document.querySelectorAll('input[name="qaCodeSelection"]:checked'));
+            if (selected.length === 0) {
+                updateCodeQaStatus('No code selected.');
+            } else if (selected.length === 1) {
+                updateCodeQaStatus(`Selected code: ${getCodeNameByKey(selected[0].value)}`);
+            } else {
+                updateCodeQaStatus(`${selected.length} codes selected.`);
             }
         };
     });
 
     if (!selectAllCheckbox || !selectAllCheckbox.checked) {
-        const selected = radios.find(radio => radio.checked);
-        if (selected) {
-            updateCodeQaStatus(`Selected code: ${getCodeNameByKey(selected.value)}`);
+        const selected = Array.from(document.querySelectorAll('input[name="qaCodeSelection"]:checked'));
+        if (selected.length === 1) {
+            updateCodeQaStatus(`Selected code: ${getCodeNameByKey(selected[0].value)}`);
+        } else if (selected.length > 1) {
+            updateCodeQaStatus(`${selected.length} codes selected.`);
         }
     } else {
         updateCodeQaStatus('All codes selected.');
@@ -1379,31 +1452,20 @@ function getCodeNameByKey(codeKey) {
     return matched ? matched.name : 'Unknown code';
 }
 
-function selectSingleCodeForQa(codeKey) {
-    const selectAllCheckbox = document.getElementById('selectAllCodesCheckbox');
-    if (selectAllCheckbox) selectAllCheckbox.checked = false;
-
-    document.querySelectorAll('input[name="qaCodeSelection"]').forEach(radio => {
-        radio.checked = radio.value === codeKey;
-    });
-
-    updateCodeQaStatus(`Selected code: ${getCodeNameByKey(codeKey)}`);
-}
-
 function toggleSelectAllCodes(isChecked) {
-    const radios = document.querySelectorAll('input[name="qaCodeSelection"]');
+    const checkboxes = document.querySelectorAll('input[name="qaCodeSelection"]');
     if (isChecked) {
-        radios.forEach(radio => {
-            radio.checked = false;
+        checkboxes.forEach(checkbox => {
+            checkbox.checked = false;
         });
         updateCodeQaStatus('All codes selected.');
         return;
     }
 
-    const firstRadio = radios[0];
-    if (firstRadio) {
-        firstRadio.checked = true;
-        updateCodeQaStatus(`Selected code: ${getCodeNameByKey(firstRadio.value)}`);
+    const firstCheckbox = checkboxes[0];
+    if (firstCheckbox) {
+        firstCheckbox.checked = true;
+        updateCodeQaStatus(`Selected code: ${getCodeNameByKey(firstCheckbox.value)}`);
     }
 }
 
@@ -1453,13 +1515,14 @@ async function answerQuestionFromSelectedCodes() {
     if (selectAllCheckbox?.checked) {
         selectedCodes = allCodes;
     } else {
-        const selectedRadio = document.querySelector('input[name="qaCodeSelection"]:checked');
-        if (!selectedRadio) {
-            alert('Please select one code or choose "Select all codes".');
+        const selectedBoxes = Array.from(document.querySelectorAll('input[name="qaCodeSelection"]:checked'));
+        if (!selectedBoxes.length) {
+            alert('Please select at least one code or choose "Select all codes".');
             return;
         }
 
-        selectedCodes = allCodes.filter(code => code.key === selectedRadio.value);
+        const selectedKeys = new Set(selectedBoxes.map(box => box.value));
+        selectedCodes = allCodes.filter(code => selectedKeys.has(code.key));
     }
 
     if (!selectedCodes.length) {

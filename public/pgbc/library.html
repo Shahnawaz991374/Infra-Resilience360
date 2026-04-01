@@ -71,6 +71,24 @@
             <div id="codeQaResult" style="margin-top: 10px; background: white; border: 1px solid rgba(191,117,135,0.45); border-radius: 8px; padding: 12px; color: #5f2f4e; white-space: pre-wrap; line-height: 1.55;"></div>
         </div>
 
+        <div class="codes-toolbar">
+            <div class="codes-toolbar-search">
+                <input type="text" id="codeListSearchInput" placeholder="Search code title..." aria-label="Search codes">
+            </div>
+            <div class="codes-toolbar-filter">
+                <select id="codeYearFilter" aria-label="Filter by year">
+                    <option value="all">All Years</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="codes-list-head" role="presentation">
+            <div class="codes-col-select">Sel</div>
+            <div class="codes-col-title">Code</div>
+            <div class="codes-col-year">Year</div>
+            <div class="codes-col-actions">Actions</div>
+        </div>
+
         <h3 class="library-subtitle">📚 Available Codes</h3>
         <div id="codesList" class="library-codes-list"></div>
     </div>
