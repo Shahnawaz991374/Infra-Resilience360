@@ -1892,31 +1892,6 @@ function App() {
       return alertFilterWindow === '24h' ? ageHours <= 24 : ageHours <= 24 * 7
     })
   }, [alertFilterWindow, hazardAlertOverlay])
-  const buildingSafetyAssessment = useMemo(() => {
-    let score = 78
-    if (selfAssessmentYearBuilt < 1990) score -= 18
-    else if (selfAssessmentYearBuilt < 2005) score -= 9
-    if (selfAssessmentConstruction === 'Unreinforced Masonry') score -= 20
-    if (selfAssessmentDrainage === 'Poor') score -= 16
-    if (selfAssessmentSeismicZone === 'High') score -= 12
-    if (selfAssessmentFoundation === 'Unknown') score -= 10
-    if (selfAssessmentFoundation === 'Stone Masonry') score -= 6
-    const normalized = Math.max(10, Math.min(95, score))
-    const rating = normalized >= 75 ? 'Good' : normalized >= 55 ? 'Moderate' : 'High Risk'
-    const recommendation =
-      rating === 'Good'
-        ? 'Maintain drainage and perform annual structural checks.'
-        : rating === 'Moderate'
-          ? 'Plan retrofit screening and improve drainage/foundation detailing.'
-          : 'Request professional structural inspection urgently and limit occupancy in vulnerable zones.'
-    return { score: normalized, rating, recommendation }
-  }, [
-    selfAssessmentConstruction,
-    selfAssessmentDrainage,
-    selfAssessmentFoundation,
-    selfAssessmentSeismicZone,
-    selfAssessmentYearBuilt,
-  ])
   const availableRetrofitCities = useMemo(() => pakistanCitiesByProvince[selectedProvince] ?? [], [selectedProvince])
   const availableRetrofitManualCities = useMemo(
     () => pakistanCitiesByProvince[retrofitManualProvince] ?? [],

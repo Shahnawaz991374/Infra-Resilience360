@@ -1256,6 +1256,7 @@ function loadCodes() {
                         <a href="${code.pdfPath}" onclick="event.stopPropagation()" download="${code.name}.pdf">
                             <button style="background: #993a8b; color: white; padding: 8px 15px;">📥 PDF</button>
                         </a>
+                        <button onclick="event.stopPropagation(); openCodePdfPreview('${String(code.pdfPath).replace(/'/g, "\\'")}', '${String(code.name).replace(/'/g, "\\'")}')" style="background: #2563eb; color: white; padding: 8px 15px;">👁️ View Code</button>
                         ${currentUser?.role === "Authority" ? 
                             `<button onclick="event.stopPropagation(); deletePredefinedCode(${index})" style="background: #a2574f; color: white; padding: 8px 15px;">🗑️ Delete</button>` : ""}
                     </div>
@@ -1278,6 +1279,7 @@ function loadCodes() {
                         <a href="${code.pdf}" onclick="event.stopPropagation()" download="${code.name}.pdf">
                             <button style="background: #993a8b; color: white; padding: 8px 15px; margin-right: 5px;">📥 Download PDF</button>
                         </a>
+                        <button onclick="event.stopPropagation(); openCodePdfPreview('${String(code.pdf || code.pdfPath || '').replace(/'/g, "\\'")}', '${String(code.name).replace(/'/g, "\\'")}')" style="background: #2563eb; color: white; padding: 8px 15px; margin-right: 5px;">👁️ View Code</button>
                         ${currentUser?.role === "Authority" ? 
                             `<button onclick="event.stopPropagation(); deleteUploadedCode(${index})" style="background: #a2574f; color: white; padding: 8px 15px;">🗑️ Delete</button>` : ""}
                     </div>
@@ -1288,6 +1290,49 @@ function loadCodes() {
 
     syncSelectAllCodesCheckbox();
 }
+
+function openCodePdfPreview(pdfPath, codeName) {
+    const modal = document.getElementById('pdfPreviewModal');
+    const title = document.getElementById('pdfPreviewTitle');
+    const frame = document.getElementById('pdfPreviewFrame');
+    if (!modal || !title || !frame) return;
+
+    if (!pdfPath) {
+        alert('PDF path is missing for this code.');
+        return;
+    }
+
+    title.textContent = `${codeName || 'Code'} - PDF Preview`;
+    frame.src = `${pdfPath}#toolbar=1&navpanes=0&scrollbar=1&view=FitH`;
+    modal.classList.remove('hidden');
+    modal.classList.add('active');
+    modal.setAttribute('aria-hidden', 'false');
+}
+
+function closeCodePdfPreview() {
+    const modal = document.getElementById('pdfPreviewModal');
+    const frame = document.getElementById('pdfPreviewFrame');
+    if (!modal || !frame) return;
+
+    frame.src = '';
+    modal.classList.remove('active');
+    modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('click', function(event) {
+    const modal = document.getElementById('pdfPreviewModal');
+    if (!modal || !modal.classList.contains('active')) return;
+    if (event.target === modal) {
+        closeCodePdfPreview();
+    }
+});
+
+document.addEventListener('keydown', function(event) {
+    if (event.key === 'Escape') {
+        closeCodePdfPreview();
+    }
+});
 
 function initializeCodeQaPanel() {
     const resultEl = document.getElementById('codeQaResult');

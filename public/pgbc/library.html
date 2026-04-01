@@ -137,6 +137,20 @@
     </div>
 </div>
 
+<!-- In-app PDF Preview Modal -->
+<div id="pdfPreviewModal" class="modal hidden" aria-hidden="true">
+    <div class="modal-content pdf-preview-modal-content">
+        <button type="button" class="pdf-preview-close" onclick="closeCodePdfPreview()" aria-label="Close PDF preview">&times;</button>
+        <div class="pdf-preview-head">
+            <h3 id="pdfPreviewTitle">Code PDF Preview</h3>
+            <p>Preview the selected code inside the portal.</p>
+        </div>
+        <div class="pdf-preview-frame-wrap">
+            <iframe id="pdfPreviewFrame" title="Code PDF Preview" class="pdf-preview-frame"></iframe>
+        </div>
+    </div>
+</div>
+
 <script src="script.js"></script>
 <script>
     // Load user info and codes when page loads
