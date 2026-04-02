@@ -899,6 +899,16 @@
         font-size: 24px;
       }
 
+      .stats-item .stat-subtitle {
+        display: block;
+        margin-top: 3px;
+        font-size: 12px;
+        color: #ccc;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
       @media (max-width: 1200px) {
         .page {
           height: auto;
@@ -1275,6 +1285,14 @@
 
       function countryFromPlace(place) {
         return parseGeoFromPlace(place).country;
+      }
+
+      function largestCardPlace(place) {
+        const raw = String(place || '').trim();
+        if (!raw) return 'Unknown Location';
+
+        const cleaned = raw.replace(/^\s*\d+(?:\.\d+)?\s*km\s+[NSEW]{1,2}\s+of\s+/i, '').trim();
+        return cleaned || 'Unknown Location';
       }
 
       function flagFor(country) {
@@ -2179,12 +2197,19 @@
         const mags = data.map((x) => Number(x.properties.mag || 0));
         const avg = mags.length ? mags.reduce((a, b) => a + b, 0) / mags.length : 0;
         const max = mags.length ? Math.max(...mags) : 0;
+        const largestEvent = data.reduce((best, event) => {
+          const mag = Number(event?.properties?.mag || 0);
+          if (!best) return event;
+          const bestMag = Number(best?.properties?.mag || 0);
+          return mag > bestMag ? event : best;
+        }, null);
+        const largestPlace = largestCardPlace(largestEvent?.properties?.place);
         const countries = locationsData.filter((row) => row.total > 0).length;
 
         statsGrid.innerHTML = `
           <div class="stats-item"><small>Total Events</small><strong>${data.length}</strong></div>
           <div class="stats-item"><small>Avg. Magnitude</small><strong>${avg.toFixed(1)}</strong></div>
-          <div class="stats-item"><small>Largest</small><strong>M ${max.toFixed(1)}</strong></div>
+          <div class="stats-item"><small>Largest</small><strong>M ${max.toFixed(1)}</strong><span class="stat-subtitle" title="${escapeHtml(largestPlace)}">${escapeHtml(largestPlace)}</span></div>
           <div class="stats-item"><small>Locations</small><strong>${countries} Countries</strong></div>
         `;
 
