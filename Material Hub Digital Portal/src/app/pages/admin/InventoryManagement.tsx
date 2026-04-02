@@ -423,7 +423,7 @@ export function InventoryManagement() {
         <div className="px-6 py-4 border-b border-gray-200 bg-slate-50 flex items-center justify-between">
           <div>
             <h2 className="text-lg font-semibold text-gray-900">Centralized Materials</h2>
-            <p className="text-sm text-gray-600">Total quantities and hub-wise distribution</p>
+            <p className="text-sm text-gray-600">Hub-wise quantity distribution</p>
           </div>
           <span className="text-sm text-gray-500">{materialRows.length} material types</span>
         </div>
@@ -432,7 +432,6 @@ export function InventoryManagement() {
             <thead className="bg-gray-50 border-b border-gray-200">
               <tr>
                 <th className="px-6 py-3 text-left text-sm font-semibold text-gray-700">Material</th>
-                <th className="px-6 py-3 text-right text-sm font-semibold text-gray-700">Total Qty</th>
                 {hubs.map((hub) => (
                   <th key={hub.id} className="px-6 py-3 text-right text-sm font-semibold text-gray-700">{hub.location}</th>
                 ))}
@@ -443,7 +442,6 @@ export function InventoryManagement() {
               {materialRows.map((row) => (
                 <tr key={row.key} className="hover:bg-gray-50">
                   <td className="px-6 py-3 font-semibold text-gray-900">{row.name}</td>
-                  <td className="px-6 py-3 text-right font-semibold text-gray-900">{row.totalQuantity.toLocaleString()}</td>
                   {hubs.map((hub) => {
                     const quantity = row.quantityByHub[hub.id] ?? 0;
                     const share = row.totalQuantity > 0 ? Math.round((quantity / row.totalQuantity) * 100) : 0;

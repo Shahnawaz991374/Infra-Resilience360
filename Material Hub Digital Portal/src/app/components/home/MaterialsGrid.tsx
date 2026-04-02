@@ -35,7 +35,7 @@ export function MaterialsGrid({ materials }: MaterialsGridProps) {
             <div className="space-y-1 p-3">
               <p className="text-sm font-semibold text-slate-900">{material.name}</p>
               {typeof material.quantity === "number" && (
-                <p className="text-xs text-slate-600">Total Qty: {material.quantity.toLocaleString()}</p>
+                <p className="text-xs text-slate-600">Quantity: {material.quantity.toLocaleString()}</p>
               )}
             </div>
           </article>

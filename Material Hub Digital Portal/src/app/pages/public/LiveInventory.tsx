@@ -152,8 +152,7 @@ export function LiveInventory() {
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Material</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Total Qty</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Hub Qty</th>
+                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Hub Quantity</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
@@ -166,9 +165,6 @@ export function LiveInventory() {
                             <div className="font-semibold text-gray-900">{material.itemName}</div>
                           </div>
                         </div>
-                      </td>
-                      <td className="px-6 py-4 text-right text-gray-700 font-semibold">
-                        {material.totalQuantity.toLocaleString()}
                       </td>
                       <td className={`px-6 py-4 text-right font-bold ${material.stockPercentage < 20 ? 'text-red-600' : 'text-blue-700'}`}>
                         {material.hubQuantity.toLocaleString()}
@@ -245,8 +241,7 @@ export function LiveInventory() {
           <div>
             <h3 className="font-bold text-blue-900 mb-2">How to Read This Data</h3>
             <ul className="text-sm text-blue-800 space-y-1">
-              <li>• <strong>Total Qty:</strong> Consolidated quantity for all hubs</li>
-              <li>• <strong>Hub Qty:</strong> Quantity currently assigned to the selected hub</li>
+              <li>• <strong>Hub Quantity:</strong> Quantity currently assigned to the selected hub</li>
             </ul>
           </div>
         </div>
