@@ -2,17 +2,18 @@ import { GraduationCap, Image as ImageIcon } from "lucide-react";
 
 export function TrainingPortal() {
   const assetBase = import.meta.env.BASE_URL;
+  const guidanceBase = `${assetBase}Guidance%20images/`;
 
   const guidanceItems = [
-    { title: 'Bamboo Installation Guide', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/bamboo-installation-guide.png` },
-    { title: 'Wooden Stick Chick Mat Application', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/wooden-stick-chick-mat-application.png` },
-    { title: 'Polythene Sheet Usage', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/polythene-sheet-usage.png` },
-    { title: 'Cotton Rope Tying Methods', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/cotton-rope-tying-methods.png` },
-    { title: 'Steel Girder Placement', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/steel-girder-placement.png` },
-    { title: 'CGI Sheet Roofing', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/cgi-sheet-roofing.png` },
-    { title: 'Wooden Plank Assembly', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/wooden-plank-assembly.png` },
-    { title: 'EPS Panel Fitting', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/eps-panel-fitting.png` },
-    { title: 'Pallet Handling and Storage', type: 'Image Guidance', thumbnail: `${assetBase}guidance-images/pallet-handling-and-storage.png` },
+    { title: 'Bamboo Installation Guide', type: 'Image Guidance', thumbnail: `${guidanceBase}Bamboo%20Installation%20Guide.png` },
+    { title: 'Wooden Stick Chick Mat Application', type: 'Image Guidance', thumbnail: `${guidanceBase}Wooden%20Stick%20Chick%20Mat%20Application.png` },
+    { title: 'Polythene Sheet Usage', type: 'Image Guidance', thumbnail: `${guidanceBase}Polythene%20Sheet%20Installation%20Guide.png` },
+    { title: 'Cotton Rope Tying Methods', type: 'Image Guidance', thumbnail: `${guidanceBase}Disaster-Resilient%20Rope%20Tying%20Methods.png` },
+    { title: 'Steel Girder Placement', type: 'Image Guidance', thumbnail: `${guidanceBase}Steel%20Girder%20Placement%20Guide.png` },
+    { title: 'CGI Sheet Roofing', type: 'Image Guidance', thumbnail: `${guidanceBase}CGI%20Sheet%20Roofing.png` },
+    { title: 'Wooden Plank Assembly', type: 'Image Guidance', thumbnail: `${guidanceBase}Durable%20Wooden%20Plank%20Assembly%20Guide.png` },
+    { title: 'EPS Panel Fitting', type: 'Image Guidance', thumbnail: `${guidanceBase}EPS%20Panel%20Fitting%20Guide.png` },
+    { title: 'Pallet Handling and Storage', type: 'Image Guidance', thumbnail: `${guidanceBase}Pallet%20Handling%20and%20Storage.png` },
   ];
 
   return (
