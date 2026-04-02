@@ -30,7 +30,7 @@ const supportedMimeTypes = new Set([
 
 const validHubActions = new Set(['create', 'update', 'delete']);
 const validEntryActions = new Set(['create', 'update', 'delete']);
-const validHubStatuses = new Set(['ready', 'moderate', 'critical']);
+const validHubStatuses = new Set(['ready', 'moderate']);
 
 const isSupportedDocument = (inputFile: File) => {
   const extension = inputFile.name.includes('.')

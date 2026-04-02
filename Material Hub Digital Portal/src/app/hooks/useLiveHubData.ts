@@ -23,25 +23,20 @@ const byUpdatedDateDesc = (left: string, right: string) => {
 function deriveHubMetrics(entries: MaterialEntry[]): Pick<MaterialHub, 'stockPercentage' | 'damagePercentage' | 'status'> {
   if (entries.length === 0) {
     return {
-      stockPercentage: 0,
+      stockPercentage: 100,
       damagePercentage: 0,
-      status: 'critical',
+      status: 'ready',
     };
   }
 
-  const totalStockPercentage = entries.reduce((sum, item) => sum + item.percentageRemaining, 0);
   const totalDamaged = entries.reduce((sum, item) => sum + item.damaged, 0);
   const totalGross = entries.reduce((sum, item) => sum + item.opening + item.received, 0);
 
-  const stockPercentage = Math.round(totalStockPercentage / entries.length);
+  const stockPercentage = 100;
   const damagePercentage = totalGross > 0 ? Math.round((totalDamaged / totalGross) * 100) : 0;
 
   const status: MaterialHub['status'] =
-    stockPercentage >= 75 && damagePercentage <= 10
-      ? 'ready'
-      : stockPercentage >= 50 && damagePercentage <= 20
-        ? 'moderate'
-        : 'critical';
+    damagePercentage <= 20 ? 'ready' : 'moderate';
 
   return {
     stockPercentage,

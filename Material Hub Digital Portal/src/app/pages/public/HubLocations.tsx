@@ -233,13 +233,9 @@ export function HubLocations() {
                     </p>
                   </div>
                   <div className={`px-4 py-2 rounded-lg text-sm font-semibold ${
-                    hub.status === 'ready' ? 'bg-green-100 text-green-700' :
-                    hub.status === 'moderate' ? 'bg-yellow-100 text-yellow-700' :
-                    'bg-red-100 text-red-700'
+                    hub.status === 'ready' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
                   }`}>
-                    {hub.status === 'ready' ? '🟢 Fully Ready' :
-                     hub.status === 'moderate' ? '🟡 Moderate' :
-                     '🔴 Critical'}
+                    {hub.status === 'ready' ? '🟢 Fully Ready' : '🟡 Moderate'}
                   </div>
                 </div>
 
@@ -250,21 +246,12 @@ export function HubLocations() {
                       Stock Level
                     </div>
                     <div className="flex items-end space-x-2">
-                      <span className="text-3xl font-bold text-gray-900">{hub.stockPercentage}%</span>
-                      {hub.stockPercentage < 75 && (
-                        <span className="text-sm text-amber-600 font-semibold mb-1">
-                          ⚠️ Below threshold
-                        </span>
-                      )}
+                      <span className="text-3xl font-bold text-gray-900">100%</span>
                     </div>
                     <div className="w-full bg-gray-200 rounded-full h-3 mt-3">
                       <div 
-                        className={`h-3 rounded-full transition-all ${
-                          hub.stockPercentage >= 75 ? 'bg-green-500' :
-                          hub.stockPercentage >= 50 ? 'bg-yellow-500' :
-                          'bg-red-500'
-                        }`}
-                        style={{ width: `${hub.stockPercentage}%` }}
+                        className="h-3 rounded-full transition-all bg-green-500"
+                        style={{ width: '100%' }}
                       />
                     </div>
                   </div>

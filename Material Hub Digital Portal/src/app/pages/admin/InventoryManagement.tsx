@@ -573,7 +573,7 @@ export function InventoryManagement() {
                 <div className="bg-amber-50 border-t border-amber-200 p-4">
                   <div className="flex items-start space-x-3">
                     <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                    <p className="text-sm text-amber-800">{hubInventory.materials.filter((m) => m.percentageRemaining < 75).length} material(s) are below threshold.</p>
+                    <p className="text-sm text-amber-800">Inventory data review recommended.</p>
                   </div>
                 </div>
               )}

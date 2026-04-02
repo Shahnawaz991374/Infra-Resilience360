@@ -29,10 +29,9 @@ export function AdminDashboard() {
   const statusData = [
     { name: 'Ready', value: hubs.filter((hub) => hub.status === 'ready').length },
     { name: 'Moderate', value: hubs.filter((hub) => hub.status === 'moderate').length },
-    { name: 'Critical', value: hubs.filter((hub) => hub.status === 'critical').length },
   ];
 
-  const COLORS = ['#10b981', '#f59e0b', '#ef4444'];
+  const COLORS = ['#10b981', '#f59e0b'];
 
   const monthlyTrend = [
     { month: 'Sep', issued: 2400, received: 3200 },
@@ -170,9 +169,7 @@ export function AdminDashboard() {
                   <p className="text-sm text-gray-600">{hub.location} • {hub.district}</p>
                 </div>
                 <div className={`px-3 py-1 rounded-lg text-xs font-semibold ${
-                  hub.status === 'ready' ? 'bg-green-100 text-green-700' :
-                  hub.status === 'moderate' ? 'bg-yellow-100 text-yellow-700' :
-                  'bg-red-100 text-red-700'
+                  hub.status === 'ready' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
                 }`}>
                   {hub.status}
                 </div>
@@ -181,19 +178,10 @@ export function AdminDashboard() {
           </div>
         </div>
 
-        {/* Critical Alerts */}
+        {/* Alerts */}
         <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-          <h3 className="text-xl font-bold text-gray-900 mb-4">Critical Alerts</h3>
+          <h3 className="text-xl font-bold text-gray-900 mb-4">Alerts</h3>
           <div className="space-y-4">
-            {hubs.filter((h) => h.stockPercentage < 75).map((hub) => (
-              <div key={hub.id} className="flex items-start space-x-3 p-4 bg-amber-50 rounded-lg border border-amber-200">
-                <AlertTriangle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
-                <div className="flex-1">
-                  <p className="font-semibold text-amber-900">{hub.name}</p>
-                  <p className="text-sm text-amber-700">Stock level at {hub.stockPercentage}% - Below threshold</p>
-                </div>
-              </div>
-            ))}
             {hubs.filter((h) => h.damagePercentage > 10).slice(0, 2).map((hub) => (
               <div key={hub.id} className="flex items-start space-x-3 p-4 bg-red-50 rounded-lg border border-red-200">
                 <AlertTriangle className="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" />
@@ -233,7 +221,7 @@ export function AdminDashboard() {
           >
             <AlertTriangle className="h-8 w-8 mb-3" />
             <p className="font-semibold text-lg">Damage Reports</p>
-            <p className="text-emerald-100 text-sm">Review critical issues</p>
+            <p className="text-emerald-100 text-sm">Review reported issues</p>
           </a>
         </div>
       </div>

@@ -21,9 +21,9 @@ export function TrainingPortal() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Header */}
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Video Tutorials</h1>
+        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Guidance</h1>
         <p className="text-xl text-gray-600">
-          Video-only learning resources based on current Material Hub inventory data
+          Image-based guidance resources based on current Material Hub inventory data
         </p>
       </div>
 
@@ -38,7 +38,7 @@ export function TrainingPortal() {
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
           <PlayCircle className="h-10 w-10 mb-3 opacity-80" />
           <div className="text-3xl font-bold mb-2">{videos.length}</div>
-          <div className="text-blue-100">Video Tutorials</div>
+          <div className="text-blue-100">Guidance Items</div>
         </div>
 
         <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white shadow-lg">
@@ -48,11 +48,11 @@ export function TrainingPortal() {
         </div>
       </div>
 
-      {/* Video Tutorials Section */}
+      {/* Guidance Section */}
       <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-2xl p-8 mb-12 border border-gray-200">
         <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
           <PlayCircle className="h-7 w-7 mr-3 text-emerald-600" />
-          Video Tutorials Library
+          Guidance Library
         </h2>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

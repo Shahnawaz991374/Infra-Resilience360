@@ -44,7 +44,7 @@ export function LiveInventory() {
       const match = hubMaterials.find((material) => material.name.toLowerCase() === row.normalizedName);
       const hubQuantity = match ? match.closing : 0;
       const totalQuantity = row.total_quantity;
-      const stockPercentage = totalQuantity > 0 ? Math.round((hubQuantity / totalQuantity) * 100) : 0;
+      const stockPercentage = 100;
 
       return {
         itemName: row.item_name,

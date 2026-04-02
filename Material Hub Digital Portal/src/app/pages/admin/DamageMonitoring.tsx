@@ -58,7 +58,7 @@ export function DamageMonitoring() {
             <span className="px-2 py-1 bg-white/20 rounded text-xs font-semibold">HIGH</span>
           </div>
           <div className="text-3xl font-bold mb-2">{highUrgencyReports}</div>
-          <div className="text-amber-100">Critical Reports</div>
+          <div className="text-amber-100">High Urgency Reports</div>
         </div>
       </div>
 
