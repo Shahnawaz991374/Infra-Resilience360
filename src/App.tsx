@@ -627,7 +627,6 @@ const getHazardOverlay = (province: string, city: string) => {
   return cityHazardOverrides[city] ?? fallbackByProvince[province] ?? fallbackByProvince.Punjab
 }
 
-const roleOptions = ['Engineer / Planner', 'Government Officer'] as const
 const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
 
 const homeSectionKeys: SectionKey[] = [
@@ -1366,7 +1365,6 @@ function App() {
   const [isLightweight, setIsLightweight] = useState<boolean>(
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
-  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('Engineer / Planner')
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
@@ -6445,17 +6443,6 @@ function App() {
             <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
               <option value="ur">🇵🇰 Urdu</option>
               <option value="en">🇬🇧 English</option>
-            </select>
-          </label>
-          <label>
-            {t.navbarRole}
-            <select
-              value={selectedRole}
-              onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-            >
-              {roleOptions.map((role) => (
-                <option key={role}>{role}</option>
-              ))}
             </select>
           </label>
           <button onClick={() => navigateToSection(null)}>{isHomeView ? '🏠 Pakistan Home' : `🏠 ${t.home}`}</button>
