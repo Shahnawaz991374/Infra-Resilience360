@@ -59,6 +59,7 @@ const modelPDFMap: Record<string, string> = {
   'Confined Concrete Block Masonry Structure': '/assets/models/confined-concrete.pdf',
   'Earthbag Masonry Structure': '/assets/models/earthbag.pdf',
   'Elevated Flood Resilient House Structure': '/assets/models/elevated-flood.pdf',
+  'Elevated Flood-Resilient Housing Cluster': '/assets/models/Elevated Flood Resilient House Structure Updated.pdf',
   'Floating Amphibious Structure': '/assets/models/floating-amphibious.pdf',
   'Fly Ash Masonry Structure': '/assets/models/fly-ash.pdf',
   'Geogrid Reinforced Retaining Wall Structure': '/assets/models/geogrid.pdf',
@@ -82,7 +83,7 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ selectedModelNam
     return (
       <div className="empty-pdf" role="status" aria-live="polite">
         <p style={{ margin: 0, fontSize: '1.3rem' }} aria-hidden="true">📄</p>
-        <p style={{ margin: '8px 0 0 0' }}>No PDF available for this model</p>
+        <p style={{ margin: '8px 0 0 0' }}>No PDF available</p>
       </div>
     )
   }
