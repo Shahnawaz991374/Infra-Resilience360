@@ -111,73 +111,6 @@
         background: linear-gradient(180deg, #7c3aed, #5b21b6);
       }
 
-      .btn.layers {
-        background: linear-gradient(180deg, #0ea5e9, #0369a1);
-      }
-
-      .btn.layers.active {
-        border-color: rgba(153, 231, 255, 0.72);
-        box-shadow: 0 0 0 1px rgba(104, 218, 255, 0.36), 0 8px 22px rgba(2, 132, 199, 0.36);
-      }
-
-      .layer-menu-wrap {
-        position: relative;
-      }
-
-      .layer-menu {
-        position: absolute;
-        top: calc(100% + 8px);
-        right: 0;
-        min-width: 205px;
-        border: 1px solid rgba(136, 211, 255, 0.42);
-        border-radius: 12px;
-        padding: 8px;
-        background: linear-gradient(180deg, rgba(13, 33, 72, 0.82), rgba(8, 20, 50, 0.78));
-        backdrop-filter: blur(10px);
-        box-shadow: 0 14px 30px rgba(1, 12, 34, 0.52);
-        opacity: 0;
-        transform: translateY(-6px) scale(0.98);
-        pointer-events: none;
-        transition: opacity 180ms ease, transform 180ms ease;
-        z-index: 30;
-      }
-
-      .layer-menu.open {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-        pointer-events: auto;
-      }
-
-      .layer-option {
-        width: 100%;
-        border: 1px solid rgba(129, 183, 255, 0.26);
-        border-radius: 10px;
-        background: rgba(6, 22, 58, 0.76);
-        color: #eaf4ff;
-        text-align: left;
-        padding: 8px 10px;
-        font-size: 13px;
-        font-weight: 700;
-        cursor: pointer;
-        transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
-      }
-
-      .layer-option + .layer-option {
-        margin-top: 6px;
-      }
-
-      .layer-option:hover {
-        transform: translateY(-1px);
-        border-color: rgba(155, 219, 255, 0.62);
-        background: rgba(11, 36, 86, 0.92);
-      }
-
-      .layer-option.active {
-        border-color: rgba(109, 231, 255, 0.85);
-        background: linear-gradient(180deg, rgba(15, 72, 133, 0.92), rgba(8, 46, 94, 0.9));
-        box-shadow: inset 0 0 0 1px rgba(153, 238, 255, 0.34);
-      }
-
       .formula-modal {
         position: fixed;
         inset: 0;
@@ -669,18 +602,61 @@
         right: 20px;
         display: flex;
         flex-direction: column;
-        gap: 7px;
+        align-items: center;
+        gap: 10px;
       }
 
       .tool {
-        width: 34px;
-        height: 34px;
+        width: 36px;
+        height: 36px;
         border: 1px solid rgba(119, 174, 255, 0.45);
-        border-radius: 7px;
+        border-radius: 10px;
         background: rgba(5, 23, 54, 0.9);
         color: #eff6ff;
         font-weight: 800;
         cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, color 180ms ease;
+      }
+
+      .tool:hover {
+        transform: scale(1.08);
+        box-shadow: 0 0 14px rgba(138, 192, 255, 0.35);
+      }
+
+      .tool.layer-toggle {
+        background: rgba(0, 0, 0, 0.4);
+        box-shadow: 0 0 10px rgba(108, 168, 255, 0.28);
+      }
+
+      .tool.layer-toggle svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .tool.layer-toggle[data-layer="default"] {
+        color: #f7fbff;
+      }
+
+      .tool.layer-toggle[data-layer="heatmap"] {
+        color: #ff8b3d;
+        box-shadow: 0 0 14px rgba(255, 138, 58, 0.45);
+      }
+
+      .tool.layer-toggle[data-layer="satellite"] {
+        color: #4ce1b2;
+        box-shadow: 0 0 14px rgba(76, 225, 178, 0.45);
+      }
+
+      .tool.layer-toggle.is-active {
+        border-color: rgba(109, 218, 255, 0.72);
       }
 
       .source-meta {
@@ -932,14 +908,6 @@
           <button class="btn success" id="emailAlertsBtn" type="button">Upload Emails</button>
           <button class="btn" id="autoRotateBtn" type="button">Stop Motion</button>
           <button class="btn" id="fullscreenBtn" type="button">Fullscreen</button>
-          <div class="layer-menu-wrap">
-            <button class="btn layers" id="layersBtn" type="button" aria-haspopup="menu" aria-expanded="false">Layers</button>
-            <div class="layer-menu" id="layersMenu" role="menu" aria-label="Globe layers">
-              <button class="layer-option active" type="button" role="menuitemradio" aria-checked="true" data-layer="default">Default Mode</button>
-              <button class="layer-option" type="button" role="menuitemradio" aria-checked="false" data-layer="heatmap">Heatmap Mode</button>
-              <button class="layer-option" type="button" role="menuitemradio" aria-checked="false" data-layer="satellite">Satellite Mode</button>
-            </div>
-          </div>
           <button class="btn primary" id="refreshBtn" type="button">Refresh</button>
           <button class="btn formula" id="formulaBtn" type="button">Formula</button>
         </div>
@@ -978,7 +946,14 @@
           <div class="tools">
             <button class="tool" id="zoomInBtn">+</button>
             <button class="tool" id="zoomOutBtn">−</button>
-            <button class="tool" id="resetViewBtn">⊗</button>
+            <button class="tool layer-toggle" id="layerToggleBtn" type="button" data-layer="default" aria-label="Cycle globe layer" title="Default Mode">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M12 3 3 8l9 5 9-5-9-5z"></path>
+                <path d="m3 12 9 5 9-5"></path>
+                <path d="m3 16 9 5 9-5"></path>
+              </svg>
+            </button>
+            <button class="tool" id="resetViewBtn">🌐</button>
           </div>
           <div class="mini">World View</div>
         </section>
@@ -1122,6 +1097,7 @@
       let eventsData = [];
       let activeGlobeLayer = 'default';
       let globeLayerTransitionTimer = null;
+      let layerToggleController = null;
       let selectedImpactEvent = null;
       let locationsData = [];
       let activeLeftTab = 'recent';
@@ -1306,25 +1282,54 @@
         return '#ffe79a';
       }
 
-      function updateLayerMenuUi() {
-        const layersBtn = document.getElementById('layersBtn');
-        const options = document.querySelectorAll('.layer-option');
-        if (layersBtn) {
-          layersBtn.classList.toggle('active', activeGlobeLayer !== 'default');
-        }
+      const LayerManager = (() => {
+        const modes = ['default', 'heatmap', 'satellite'];
+        const modeTitle = {
+          default: 'Default Mode',
+          heatmap: 'Heatmap Mode',
+          satellite: 'Satellite Mode',
+        };
 
-        options.forEach((node) => {
-          const isActive = node.getAttribute('data-layer') === activeGlobeLayer;
-          node.classList.toggle('active', isActive);
-          node.setAttribute('aria-checked', isActive ? 'true' : 'false');
+        const isMode = (value) => modes.includes(value);
+
+        return {
+          getMode() {
+            return activeGlobeLayer;
+          },
+          getTitle(mode) {
+            return modeTitle[mode] || modeTitle.default;
+          },
+          cycle() {
+            const currentIndex = modes.indexOf(activeGlobeLayer);
+            const nextIndex = (currentIndex + 1) % modes.length;
+            const nextMode = modes[nextIndex];
+            setGlobeLayer(nextMode);
+            return nextMode;
+          },
+          normalize(mode) {
+            return isMode(mode) ? mode : 'default';
+          },
+        };
+      })();
+
+      function LayerToggleButton(button) {
+        if (!button) return { sync: () => {} };
+
+        const sync = (mode) => {
+          const normalized = LayerManager.normalize(mode);
+          button.dataset.layer = normalized;
+          button.title = LayerManager.getTitle(normalized);
+          button.setAttribute('aria-label', LayerManager.getTitle(normalized));
+          button.classList.add('is-active');
+        };
+
+        button.addEventListener('click', () => {
+          const nextMode = LayerManager.cycle();
+          sync(nextMode);
         });
-      }
 
-      function closeLayersMenu() {
-        const layersMenu = document.getElementById('layersMenu');
-        const layersBtn = document.getElementById('layersBtn');
-        if (layersMenu) layersMenu.classList.remove('open');
-        if (layersBtn) layersBtn.setAttribute('aria-expanded', 'false');
+        sync(LayerManager.getMode());
+        return { sync };
       }
 
       function isWithinRegionalBounds(coordinates) {
@@ -1369,12 +1374,11 @@
       }
 
       function setGlobeLayer(mode) {
-        const valid = ['default', 'heatmap', 'satellite'];
-        const nextMode = valid.includes(mode) ? mode : 'default';
+        const nextMode = LayerManager.normalize(mode);
         const globeEl = document.getElementById('globeViz');
 
         activeGlobeLayer = nextMode;
-        updateLayerMenuUi();
+        layerToggleController?.sync(nextMode);
 
         if (globeEl) {
           globeEl.classList.remove('layer-default', 'layer-heatmap', 'layer-satellite');
@@ -2175,8 +2179,6 @@
       function bindControls() {
         const backBtn = document.getElementById('backBtn');
         const refreshBtn = document.getElementById('refreshBtn');
-        const layersBtn = document.getElementById('layersBtn');
-        const layersMenu = document.getElementById('layersMenu');
         const fullscreenBtn = document.getElementById('fullscreenBtn');
         const autoRotateBtn = document.getElementById('autoRotateBtn');
         const emailAlertsBtn = document.getElementById('emailAlertsBtn');
@@ -2191,6 +2193,7 @@
         const tabLocationsBtn = document.getElementById('tabLocationsBtn');
         const zoomInBtn = document.getElementById('zoomInBtn');
         const zoomOutBtn = document.getElementById('zoomOutBtn');
+        const layerToggleBtn = document.getElementById('layerToggleBtn');
         const resetViewBtn = document.getElementById('resetViewBtn');
         const impactPopupClose = document.getElementById('impactPopupClose');
 
@@ -2206,27 +2209,7 @@
           load();
         });
 
-        layersBtn.addEventListener('click', (event) => {
-          event.stopPropagation();
-          const isOpen = layersMenu.classList.toggle('open');
-          layersBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-        });
-
-        layersMenu.querySelectorAll('.layer-option').forEach((optionBtn) => {
-          optionBtn.addEventListener('click', () => {
-            const mode = optionBtn.getAttribute('data-layer') || 'default';
-            setGlobeLayer(mode);
-            closeLayersMenu();
-          });
-        });
-
-        document.addEventListener('click', (event) => {
-          if (!layersMenu.classList.contains('open')) return;
-          const target = event.target;
-          if (target instanceof Node && layersMenu.contains(target)) return;
-          if (target instanceof Node && layersBtn.contains(target)) return;
-          closeLayersMenu();
-        });
+        layerToggleController = LayerToggleButton(layerToggleBtn);
 
         autoRotateBtn.addEventListener('click', () => {
           setAutoRotation(!isAutoRotateEnabled);
@@ -2278,9 +2261,6 @@
           }
           if (event.key === 'Escape' && formulaModal.classList.contains('open')) {
             formulaModal.classList.remove('open');
-          }
-          if (event.key === 'Escape' && layersMenu.classList.contains('open')) {
-            closeLayersMenu();
           }
         });
 
