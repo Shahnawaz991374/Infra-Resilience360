@@ -1125,6 +1125,9 @@
         heatmap: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',
         satellite: 'https://unpkg.com/three-globe/example/img/earth-day.jpg',
       };
+      const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
+      const PAKISTAN_BUILDING_QUERY = `[out:json];\nway["building"](23,60,37,77);\nout body;\n>;\nout skel qt;`;
+      const MAX_PAKISTAN_BUILDINGS = 2500;
 
       function stripTrailingSlash(value) {
         return String(value || '').replace(/\/+$/, '');
@@ -1166,6 +1169,123 @@
         }
 
         throw lastError || new Error('Network request failed.');
+      }
+
+      function normalizeBuildingHeight(tags) {
+        const rawHeight = Number.parseFloat(String(tags?.height || '').replace(/[^\d.\-]/g, ''));
+        if (Number.isFinite(rawHeight) && rawHeight > 0) return rawHeight;
+
+        const levels = Number.parseFloat(String(tags?.['building:levels'] || '').replace(/[^\d.\-]/g, ''));
+        if (Number.isFinite(levels) && levels > 0) return levels * 3;
+
+        return 10;
+      }
+
+      function convertToGeoJSON(osmData) {
+        const elements = Array.isArray(osmData?.elements) ? osmData.elements : [];
+        const nodeMap = new Map();
+        for (const el of elements) {
+          if (el?.type === 'node' && Number.isFinite(el.lat) && Number.isFinite(el.lon)) {
+            nodeMap.set(el.id, [Number(el.lon), Number(el.lat)]);
+          }
+        }
+
+        const features = [];
+        for (const el of elements) {
+          if (el?.type !== 'way' || !el?.tags?.building) continue;
+
+          let ring = [];
+          if (Array.isArray(el.geometry) && el.geometry.length) {
+            ring = el.geometry
+              .map((point) => {
+                const lat = Number(point?.lat);
+                const lon = Number(point?.lon);
+                if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+                return [lon, lat];
+              })
+              .filter(Boolean);
+          } else if (Array.isArray(el.nodes) && el.nodes.length) {
+            ring = el.nodes.map((nodeId) => nodeMap.get(nodeId)).filter(Boolean);
+          }
+
+          if (ring.length < 3) continue;
+
+          const first = ring[0];
+          const last = ring[ring.length - 1];
+          if (!first || !last) continue;
+          if (first[0] !== last[0] || first[1] !== last[1]) {
+            ring.push([first[0], first[1]]);
+          }
+
+          features.push({
+            type: 'Feature',
+            properties: {
+              id: el.id,
+              height: normalizeBuildingHeight(el.tags || {}),
+            },
+            geometry: {
+              type: 'Polygon',
+              coordinates: [ring],
+            },
+          });
+        }
+
+        return {
+          type: 'FeatureCollection',
+          features,
+        };
+      }
+
+      function renderBuildings(globeInstance, buildings) {
+        if (!globeInstance) return;
+
+        globeInstance
+          .polygonsData(buildings)
+          .polygonCapColor(() => 'rgba(78, 148, 255, 0.34)')
+          .polygonSideColor(() => 'rgba(124, 186, 255, 0.2)')
+          .polygonStrokeColor(() => 'rgba(14, 34, 66, 0.9)')
+          .polygonAltitude((d) => {
+            const h = Number(d?.properties?.height || 10);
+            return Math.max(0.0008, Math.min(0.03, h / 12000));
+          });
+      }
+
+      async function loadPakistanBuildings(globeInstance) {
+        if (!globeInstance || globeInstance.__pakBuildingsLoaded || globeInstance.__pakBuildingsLoading) return;
+        globeInstance.__pakBuildingsLoading = true;
+
+        try {
+          const sourceMeta = document.getElementById('sourceMeta');
+          if (sourceMeta) sourceMeta.textContent = `${window.__sourceLabel || 'Source: live feed'} · Buildings: loading`;
+
+          const response = await fetch(OVERPASS_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'text/plain;charset=UTF-8',
+            },
+            body: PAKISTAN_BUILDING_QUERY,
+          });
+
+          if (!response.ok) {
+            throw new Error(`Overpass request failed (${response.status})`);
+          }
+
+          const osmData = await response.json();
+          const featureCollection = convertToGeoJSON(osmData);
+          const limitedBuildings = featureCollection.features.slice(0, MAX_PAKISTAN_BUILDINGS);
+          renderBuildings(globeInstance, limitedBuildings);
+
+          globeInstance.__pakBuildingsLoaded = true;
+          if (sourceMeta) {
+            sourceMeta.textContent = `${window.__sourceLabel || 'Source: live feed'} · Buildings: ${limitedBuildings.length.toLocaleString()}`;
+          }
+        } catch (error) {
+          console.error('Pakistan building load failed:', error);
+          const sourceMeta = document.getElementById('sourceMeta');
+          if (sourceMeta) sourceMeta.textContent = `${window.__sourceLabel || 'Source: live feed'} · Buildings: unavailable`;
+        } finally {
+          globeInstance.__pakBuildingsLoading = false;
+        }
       }
 
       let globe = null;
@@ -2206,6 +2326,7 @@
 
         window.addEventListener('resize', resizeGlobeViewport);
         window.setTimeout(resizeGlobeViewport, 30);
+        loadPakistanBuildings(globe);
         return globe;
       }
 
