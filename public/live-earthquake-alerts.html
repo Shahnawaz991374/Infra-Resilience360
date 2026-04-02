@@ -201,6 +201,27 @@
         white-space: pre-wrap;
       }
 
+      .formula-note {
+        margin-top: 8px;
+        color: #cfc2ef;
+        font-size: 13px;
+      }
+
+      .formula-breakdown {
+        margin-top: 8px;
+        display: grid;
+        gap: 4px;
+      }
+
+      .formula-breakdown code {
+        margin-top: 2px;
+      }
+
+      .formula-value {
+        color: #ffd875;
+        font-weight: 700;
+      }
+
       .email-modal {
         position: fixed;
         inset: 0;
@@ -1056,11 +1077,26 @@
             </div>
             <div class="formula-item">
               <h4>Affected Area</h4>
-              <code>Area (km²) = π × R²</code>
+              <code>Area (km²) = π × (R₂)²</code>
             </div>
             <div class="formula-item">
               <h4>Population Estimate</h4>
               <code>Population ≈ Area × PopulationDensityFactor</code>
+              <div class="formula-note" id="formulaPopulationNote">Population is computed from the selected event area and location density.</div>
+            </div>
+            <div class="formula-item">
+              <h4>Building Estimate</h4>
+              <code>Buildings ≈ Area × BuildingDensityFactor</code>
+            </div>
+            <div class="formula-item">
+              <h4>Building Count Logic</h4>
+              <code>Buildings = Area × BuildingDensityFactor</code>
+              <div class="formula-breakdown">
+                <code>Area (km²): <span class="formula-value" id="formulaAreaValue">--</span></code>
+                <code>Building Density: <span class="formula-value" id="formulaBuildingDensityValue">--</span></code>
+                <code id="formulaBuildingResult">Buildings = -- × -- = --</code>
+              </div>
+              <div class="formula-note" id="formulaDensitySource">Using Default Urban Density (1,500 buildings/km²)</div>
             </div>
           </div>
         </div>
@@ -1147,8 +1183,35 @@
       let emailSubscribers = [];
       let isEmailModalOpen = false;
       let earthquakeAlertThreshold = 5;
+      let latestImpactAssessment = null;
       const defaultCenter = { lat: 20, lng: 15 };
       let isAutoRotateEnabled = true;
+
+      const populationDensityMap = {
+        Karachi: 24000,
+        Lahore: 13000,
+        Islamabad: 2200,
+        Rawalpindi: 4800,
+        Peshawar: 3500,
+        Quetta: 800,
+        Gilgit: 50,
+        Skardu: 60,
+        DefaultUrban: 5000,
+        DefaultRural: 300,
+      };
+
+      const buildingDensityMap = {
+        Karachi: 3000,
+        Lahore: 2500,
+        Rawalpindi: 1800,
+        Islamabad: 1200,
+        Peshawar: 1500,
+        Quetta: 600,
+        Gilgit: 80,
+        Skardu: 70,
+        DefaultUrban: 1500,
+        DefaultRural: 100,
+      };
 
       const usStateNames = new Set([
         'alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','georgia','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','new hampshire','new jersey','new mexico','new york','north carolina','north dakota','ohio','oklahoma','oregon','pennsylvania','rhode island','south carolina','south dakota','tennessee','texas','utah','vermont','virginia','washington','west virginia','wisconsin','wyoming','district of columbia'
@@ -1828,14 +1891,50 @@
         return '#3b82f6';
       }
 
-      function populationDensityByLat(lat, magnitude) {
-        const latitudeFactor = 1 - Math.abs(Number(lat || 0)) / 90 * 0.5;
-        const magnitudeFactor = magnitude > 6 ? 0.5 : magnitude > 5 ? 0.7 : 1;
-        return 60 * latitudeFactor * magnitudeFactor;
-      }
-
       function areaFromRadius(radiusKm) {
         return Math.PI * radiusKm * radiusKm;
+      }
+
+      function inferDefaultDensityKey(location) {
+        const raw = String(location || '').toLowerCase();
+        if (!raw) return 'DefaultUrban';
+        return /(rural|village|tehsil|valley|mountain|remote|district)/i.test(raw)
+          ? 'DefaultRural'
+          : 'DefaultUrban';
+      }
+
+      function resolveDensity(location, densityMap, unitLabel) {
+        const raw = String(location || '').trim();
+        const entries = Object.entries(densityMap).filter(([name]) => !name.startsWith('Default'));
+
+        for (const [city, value] of entries) {
+          if (raw.toLowerCase().includes(city.toLowerCase())) {
+            return {
+              value: Number(value) || 0,
+              source: `Density selected for: ${city} (${Number(value).toLocaleString()} ${unitLabel})`,
+              key: city,
+              isDefault: false,
+            };
+          }
+        }
+
+        const defaultKey = inferDefaultDensityKey(raw);
+        const fallbackValue = Number(densityMap[defaultKey] || densityMap.DefaultUrban || 0);
+        const defaultLabel = defaultKey === 'DefaultRural' ? 'Default Rural Density' : 'Default Urban Density';
+        return {
+          value: fallbackValue,
+          source: `Using ${defaultLabel} (${fallbackValue.toLocaleString()} ${unitLabel})`,
+          key: defaultKey,
+          isDefault: true,
+        };
+      }
+
+      function getPopulationDensity(location) {
+        return resolveDensity(location, populationDensityMap, 'people/km²');
+      }
+
+      function getBuildingDensity(location) {
+        return resolveDensity(location, buildingDensityMap, 'buildings/km²');
       }
 
       function estimateInfra(areaSqKm, population) {
@@ -1892,26 +1991,42 @@
       function buildImpactAssessment(eventItem) {
         const magnitude = Number(eventItem.mag || 0);
         const depthKm = Number(eventItem.depthKm || 0);
-        const lat = Number(eventItem.lat || 0);
+        const location = String(eventItem.place || eventItem.properties?.place || '');
 
         const maxMmi = mmiAtDistance(magnitude, depthKm, 0.1);
-        const primaryRadiusKm = radiusForMmi(magnitude, depthKm, 7);
-        const secondaryRadiusKm = radiusForMmi(magnitude, depthKm, 5);
-        const feltRadiusKm = radiusForMmi(magnitude, depthKm, 3);
+        const primaryRadiusKm = Math.max(2, 10 + 8 * (magnitude - 5) - 0.15 * depthKm);
+        const secondaryRadiusKm = primaryRadiusKm * 1.8;
+        const feltRadiusKm = primaryRadiusKm * 3.2;
 
         const primaryArea = areaFromRadius(primaryRadiusKm);
         const secondaryArea = areaFromRadius(secondaryRadiusKm);
         const feltArea = areaFromRadius(feltRadiusKm);
 
-        const popDensity = populationDensityByLat(lat, magnitude);
-        const primaryPopulation = Math.round(primaryArea * popDensity);
-        const secondaryPopulation = Math.round(Math.max(0, secondaryArea - primaryArea) * popDensity);
-        const feltPopulation = Math.round(Math.max(0, feltArea - secondaryArea) * popDensity);
+        const ringSecondaryArea = Math.max(0, secondaryArea - primaryArea);
+        const ringFeltArea = Math.max(0, feltArea - secondaryArea);
 
-        const primaryInfra = estimateInfra(primaryArea, primaryPopulation);
-        const secondaryInfra = estimateInfra(Math.max(0, secondaryArea - primaryArea), secondaryPopulation);
-        const feltInfra = estimateInfra(Math.max(0, feltArea - secondaryArea), feltPopulation);
-        const totalInfra = mergeInfra([primaryInfra, secondaryInfra, feltInfra]);
+        const populationDensityInfo = getPopulationDensity(location);
+        const buildingDensityInfo = getBuildingDensity(location);
+        const populationDensity = Number.isFinite(populationDensityInfo.value) ? populationDensityInfo.value : 0;
+        const buildingDensity = Number.isFinite(buildingDensityInfo.value) ? buildingDensityInfo.value : 0;
+
+        const primaryPopulation = Math.round(primaryArea * populationDensity);
+        const secondaryPopulation = Math.round(ringSecondaryArea * populationDensity);
+        const feltPopulation = Math.round(ringFeltArea * populationDensity);
+        const area = secondaryArea;
+        const populationAffected = Math.round(area * populationDensity);
+        const buildingsAffected = Math.round(area * buildingDensity);
+
+        const totalInfra = {
+          buildings: buildingsAffected,
+          bridges: 0,
+          roadsKm: 0,
+          hospitals: 0,
+          schools: 0,
+          emergency: 0,
+          powerStations: 0,
+          waterPlants: 0,
+        };
 
         const risk = getRiskLevel(magnitude, maxMmi);
         return {
@@ -1923,12 +2038,49 @@
           primaryArea,
           secondaryArea,
           feltArea,
+          area,
+          buildingDensity,
+          populationDensity,
+          location,
+          populationDensitySource: populationDensityInfo.source || 'Population density fallback applied.',
+          buildingDensitySource: buildingDensityInfo.source || 'Building density fallback applied.',
           primaryPopulation,
           secondaryPopulation,
           feltPopulation,
-          totalPopulation: primaryPopulation + secondaryPopulation + feltPopulation,
+          totalPopulation: populationAffected,
+          populationAffected,
+          buildingsAffected,
           totalInfra,
         };
+      }
+
+      function updateFormulaModal(assessment) {
+        const areaValue = document.getElementById('formulaAreaValue');
+        const buildingDensityValue = document.getElementById('formulaBuildingDensityValue');
+        const resultLine = document.getElementById('formulaBuildingResult');
+        const sourceLine = document.getElementById('formulaDensitySource');
+        const populationNote = document.getElementById('formulaPopulationNote');
+        if (!areaValue || !buildingDensityValue || !resultLine || !sourceLine || !populationNote) return;
+
+        if (!assessment) {
+          areaValue.textContent = '--';
+          buildingDensityValue.textContent = '--';
+          resultLine.textContent = 'Buildings = -- × -- = --';
+          sourceLine.textContent = 'Using Default Urban Density (1,500 buildings/km²)';
+          populationNote.textContent = 'Population is computed from the selected event area and location density.';
+          return;
+        }
+
+        const area = Number(assessment.area || 0);
+        const density = Number(assessment.buildingDensity || 0);
+        const buildings = Number(assessment.buildingsAffected || 0);
+        const population = Number(assessment.populationAffected || 0);
+
+        areaValue.textContent = area.toFixed(1);
+        buildingDensityValue.textContent = density.toLocaleString();
+        resultLine.textContent = `Buildings = ${area.toFixed(1)} × ${density.toLocaleString()} = ${buildings.toLocaleString()}`;
+        sourceLine.textContent = assessment.buildingDensitySource || 'Building density fallback applied.';
+        populationNote.textContent = `Population ≈ ${area.toFixed(1)} × ${Number(assessment.populationDensity || 0).toLocaleString()} = ${population.toLocaleString()}`;
       }
 
       function hideImpactPopup() {
@@ -1977,6 +2129,8 @@
         if (!popup || !eventItem) return;
 
         const assessment = buildImpactAssessment(eventItem);
+        latestImpactAssessment = assessment;
+        updateFormulaModal(assessment);
         selectedImpactEvent = eventItem;
 
         popup.innerHTML = `
@@ -2009,6 +2163,7 @@
           <div class="impact-subtitle">Infrastructure in affected area (estimated)</div>
           <div class="impact-grid">
             <div class="impact-item"><small>Buildings</small><strong>${assessment.totalInfra.buildings.toLocaleString()}</strong></div>
+            <div class="impact-item"><small>Population Affected</small><strong>${assessment.populationAffected.toLocaleString()}</strong></div>
           </div>
           <div class="impact-arrow" aria-hidden="true"></div>
         `;
@@ -2299,6 +2454,10 @@
         });
 
         formulaBtn.addEventListener('click', () => {
+          const activeAssessment = selectedImpactEvent
+            ? buildImpactAssessment(selectedImpactEvent)
+            : latestImpactAssessment;
+          updateFormulaModal(activeAssessment || null);
           formulaModal.classList.add('open');
         });
 
