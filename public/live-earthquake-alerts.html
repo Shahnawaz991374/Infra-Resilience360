@@ -942,6 +942,8 @@
     <script src="https://unpkg.com/globe.gl"></script>
     <script>
       const EARTH3D_SCENE_ID = 'b9f8d30d65cd487d8302b6b55aa094c7';
+      const USGS_PAKISTAN_QUERY_URL =
+        'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=30&longitude=70&maxradiuskm=800';
       const USGS_FEEDS = [
         'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson',
         'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson'
@@ -1471,21 +1473,47 @@
             const json = await res.json();
             const features = Array.isArray(json.features) ? json.features : [];
             if (features.length) {
-              return { features, sourceLabel: 'Source: Earth3DMap route + USGS live feed' };
+              return { features, sourceLabel: 'Source: USGS summary fallback feed' };
             }
           } catch {}
         }
         throw new Error('USGS fallback unavailable');
       }
 
+      async function fetchUsgsPakistanQuery() {
+        const targets = [
+          USGS_PAKISTAN_QUERY_URL,
+          `${ALL_ORIGINS}${encodeURIComponent(USGS_PAKISTAN_QUERY_URL)}`,
+        ];
+
+        for (const target of targets) {
+          try {
+            const res = await fetch(target, { cache: 'no-store' });
+            if (!res.ok) continue;
+
+            const json = await res.json();
+            const features = Array.isArray(json?.features) ? json.features : [];
+
+            if (features.length > 0) {
+              return {
+                features,
+                sourceLabel: 'Source: USGS FDSN query (Pakistan center: 30,70 radius 800km)',
+              };
+            }
+          } catch {}
+        }
+
+        throw new Error('USGS Pakistan query unavailable');
+      }
+
       async function fetchLiveEarthquakes() {
         try {
-          return await fetchEarth3DArcGisSource();
+          return await fetchUsgsPakistanQuery();
         } catch {
           try {
             const proxiedScene = await fetch(`${ALL_ORIGINS}${encodeURIComponent('https://earth3dmap.com/earthquake-live-map/')}`, { cache: 'no-store' });
             if (proxiedScene.ok) {
-              return await fetchUsgsFallback();
+              return await fetchEarth3DArcGisSource();
             }
           } catch {}
           return await fetchUsgsFallback();
@@ -1855,7 +1883,7 @@
         const glb = ensureGlobe();
 
         const items = data.slice(0, 8);
-        const globeItems = data.slice(0, 240);
+        const globeItems = data;
         eventsEl.innerHTML = items.map((e) => {
           const country = countryFromPlace(e.properties.place);
           const mag = Number(e.properties.mag || 0);
@@ -2080,7 +2108,7 @@
       bindControls();
       loadSubscribers();
       load();
-      window.setInterval(load, 120000);
+      window.setInterval(load, 60000);
     </script>
   </body>
 </html>

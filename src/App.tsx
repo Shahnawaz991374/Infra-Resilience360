@@ -336,6 +336,8 @@ const pakistanHistoricalDisasterEvents: HistoricalDisasterEvent[] = [
 
 const GLOBAL_EARTHQUAKE_FEED_URL = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson'
 const GLOBAL_EARTHQUAKE_FEED_URL_BACKUP = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson'
+const USGS_PAKISTAN_QUERY_URL =
+  'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=30&longitude=70&maxradiuskm=800'
 const GLOBAL_EARTHQUAKE_PROXY_PREFIX = 'https://api.allorigins.win/raw?url='
 
 type LearnTrainingVideo = {
@@ -3934,6 +3936,8 @@ function App() {
       }
 
       const targets = [
+        USGS_PAKISTAN_QUERY_URL,
+        `${GLOBAL_EARTHQUAKE_PROXY_PREFIX}${encodeURIComponent(USGS_PAKISTAN_QUERY_URL)}`,
         ...buildApiTargets('/api/global-earthquakes'),
         GLOBAL_EARTHQUAKE_FEED_URL,
         GLOBAL_EARTHQUAKE_FEED_URL_BACKUP,
@@ -3972,35 +3976,8 @@ function App() {
         throw new Error('No live earthquake targets responded with data.')
       }
 
-      // Pakistan bounds for prioritization
-      const PAKISTAN_BOUNDS = {
-        minLat: 23.0,
-        maxLat: 37.0,
-        minLng: 60.0,
-        maxLng: 78.0,
-      }
-
-      const isInPakistan = (coords: number[]) => {
-        const lng = Number(coords[0] ?? 0)
-        const lat = Number(coords[1] ?? 0)
-        return lat >= PAKISTAN_BOUNDS.minLat && lat <= PAKISTAN_BOUNDS.maxLat &&
-               lng >= PAKISTAN_BOUNDS.minLng && lng <= PAKISTAN_BOUNDS.maxLng
-      }
-
-      // Separate Pakistan and global earthquakes
-      const allFeatures = payload.features ?? []
-      const pakistanFeatures = allFeatures.filter(f => isInPakistan(f.geometry?.coordinates ?? []))
-      const globalFeatures = allFeatures.filter(f => !isInPakistan(f.geometry?.coordinates ?? []))
-
-      // Prioritize Pakistan earthquakes: show all Pakistan quakes + recent global ones
-      const prioritized = [
-        ...pakistanFeatures,
-        ...globalFeatures.sort((a, b) => Number(b.properties?.time ?? 0) - Number(a.properties?.time ?? 0)).slice(0, 50)
-      ]
-
-      const latest = prioritized
+      const latest = (payload.features ?? [])
         .sort((a, b) => Number(b.properties?.time ?? 0) - Number(a.properties?.time ?? 0))
-        .slice(0, 100)
         .map((feature, index) => {
           const coords = feature.geometry?.coordinates ?? []
           const lng = Number(coords[0] ?? 0)
@@ -4020,7 +3997,7 @@ function App() {
         })
         .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng))
 
-      console.log(`Earthquake data loaded: Total=${latest.length}, Pakistan=${pakistanFeatures.length}, Global=${globalFeatures.length}`)
+      console.log(`Earthquake data loaded from USGS query/fallback: Total=${latest.length}`)
 
       const syncedAt = new Date().toISOString()
       setGlobalEarthquakesSyncedAt(syncedAt)
