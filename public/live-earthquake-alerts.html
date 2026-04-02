@@ -1113,11 +1113,14 @@
         minLng: 60,
         maxLng: 100,
       };
-      const USGS_REGIONAL_QUERY_URL =
-        `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson` +
-        `&minlatitude=${REGION_BOUNDS.minLat}&maxlatitude=${REGION_BOUNDS.maxLat}` +
-        `&minlongitude=${REGION_BOUNDS.minLng}&maxlongitude=${REGION_BOUNDS.maxLng}` +
-        `&orderby=time`;
+      const COUNTRY_BOUNDS = [
+        { name: 'Pakistan', minLat: 23, maxLat: 37, minLng: 60, maxLng: 77 },
+        { name: 'India', minLat: 8, maxLat: 37, minLng: 68, maxLng: 97 },
+        { name: 'Afghanistan', minLat: 29, maxLat: 38, minLng: 60, maxLng: 75 },
+        { name: 'China', minLat: 18, maxLat: 54, minLng: 73, maxLng: 135 },
+      ];
+      const TRACKED_COUNTRIES = COUNTRY_BOUNDS.map((item) => item.name);
+      const USGS_QUERY_BASE = 'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson';
       const ALL_ORIGINS = 'https://api.allorigins.win/raw?url=';
       const EARTHQUAKE_ALERT_PATH = '/api/earthquake-alerts';
       const GLOBE_TEXTURES = {
@@ -1569,6 +1572,49 @@
         });
       }
 
+      function getCountry(lat, lng) {
+        const safeLat = Number(lat);
+        const safeLng = Number(lng);
+        if (!Number.isFinite(safeLat) || !Number.isFinite(safeLng)) return 'Other';
+
+        for (const bounds of COUNTRY_BOUNDS) {
+          if (
+            safeLat >= bounds.minLat && safeLat <= bounds.maxLat &&
+            safeLng >= bounds.minLng && safeLng <= bounds.maxLng
+          ) {
+            return bounds.name;
+          }
+        }
+
+        return 'Other';
+      }
+
+      function countryFromEvent(event) {
+        const lat = Number(event?.geometry?.coordinates?.[1]);
+        const lng = Number(event?.geometry?.coordinates?.[0]);
+        return getCountry(lat, lng);
+      }
+
+      function countByCountry(features) {
+        const counts = {
+          Pakistan: 0,
+          India: 0,
+          Afghanistan: 0,
+          China: 0,
+        };
+
+        for (const feature of Array.isArray(features) ? features : []) {
+          const lat = Number(feature?.geometry?.coordinates?.[1]);
+          const lng = Number(feature?.geometry?.coordinates?.[0]);
+          const country = getCountry(lat, lng);
+          if (Object.prototype.hasOwnProperty.call(counts, country)) {
+            counts[country] += 1;
+          }
+        }
+
+        return counts;
+      }
+
       function buildPulseRings() {
         const pulses = [];
         const source = eventsData;
@@ -1638,33 +1684,26 @@
         locationsPanel.classList.toggle('active', !isRecent);
       }
 
-      function buildLocationsData(data) {
+      function buildLocationsData(data, countryCounts = null) {
         const map = new Map();
+        const counts = countryCounts || countByCountry(data);
 
-        for (const name of allCountries) {
+        for (const name of TRACKED_COUNTRIES) {
           map.set(name, {
             country: name,
-            total: 0,
+            total: Number(counts[name] || 0),
             subdivisions: new Map(),
           });
         }
 
         for (const event of data) {
-          const geo = parseGeoFromPlace(event.properties.place);
+          const country = countryFromEvent(event);
+          if (!map.has(country)) continue;
           const eventId = String(event.id ?? `${event.geometry.coordinates?.[1]}-${event.geometry.coordinates?.[0]}-${event.properties.time}`);
 
-          if (!map.has(geo.country)) {
-            map.set(geo.country, {
-              country: geo.country,
-              total: 0,
-              subdivisions: new Map(),
-            });
-          }
+          const countryEntry = map.get(country);
 
-          const countryEntry = map.get(geo.country);
-          countryEntry.total += 1;
-
-          const subdivisionKey = geo.subdivision || 'Other Areas';
+          const subdivisionKey = String(event?.properties?.place || 'Other Areas').split(',').map((segment) => segment.trim()).filter(Boolean).slice(0, 2).join(', ') || 'Other Areas';
           if (!countryEntry.subdivisions.has(subdivisionKey)) {
             countryEntry.subdivisions.set(subdivisionKey, {
               name: subdivisionKey,
@@ -1703,6 +1742,12 @@
         });
 
         return rows;
+      }
+
+      function updateLiveCounts(features) {
+        const counts = countByCountry(features);
+        locationsData = buildLocationsData(features, counts);
+        renderLocationsPanel();
       }
 
       function renderLocationsPanel() {
@@ -1924,34 +1969,21 @@
         return { features: normalized, sourceLabel: 'Source: Earth3DMap (ArcGIS live layer)' };
       }
 
-      async function fetchUsgsRegionalQuery() {
-        const targets = [
-          USGS_REGIONAL_QUERY_URL,
-          `${ALL_ORIGINS}${encodeURIComponent(USGS_REGIONAL_QUERY_URL)}`,
-        ];
+      async function fetchEarthquakes() {
+        const startIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        const queryUrl = `${USGS_QUERY_BASE}&starttime=${encodeURIComponent(startIso)}`;
 
-        for (const target of targets) {
-          try {
-            const res = await fetch(target, { cache: 'no-store' });
-            if (!res.ok) continue;
-
-            const json = await res.json();
-            const features = filterFeaturesByRegion(json?.features);
-
-            if (features.length > 0) {
-              return {
-                features,
-                sourceLabel: `Source: USGS regional query (${REGION_COUNTRIES.join(', ')})`,
-              };
-            }
-          } catch {}
+        const res = await fetch(queryUrl, { cache: 'no-store' });
+        if (!res.ok) {
+          throw new Error(`USGS query failed (${res.status})`);
         }
 
-        throw new Error('USGS regional query unavailable');
-      }
-
-      async function fetchLiveEarthquakes() {
-        return fetchUsgsRegionalQuery();
+        const json = await res.json().catch(() => ({}));
+        const features = Array.isArray(json?.features) ? json.features : [];
+        return {
+          features,
+          sourceLabel: 'Source: USGS full 24h query',
+        };
       }
 
       function escapeHtml(value) {
@@ -2468,7 +2500,7 @@
         const items = data.slice(0, 8);
         const globeItems = data;
         eventsEl.innerHTML = items.map((e) => {
-          const country = countryFromPlace(e.properties.place);
+          const country = countryFromEvent(e);
           const mag = Number(e.properties.mag || 0);
           const t = new Date(e.properties.time);
           const id = String(e.id ?? `${e.geometry.coordinates[1]}-${e.geometry.coordinates[0]}-${e.properties.time}`);
@@ -2509,8 +2541,7 @@
           };
         }).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng));
 
-        locationsData = buildLocationsData(data);
-        renderLocationsPanel();
+        updateLiveCounts(data);
 
         glb
           .pointsData(eventsData)
@@ -2558,7 +2589,7 @@
 
       async function load() {
         try {
-          const { features, sourceLabel } = await fetchLiveEarthquakes();
+          const { features, sourceLabel } = await fetchEarthquakes();
           window.__sourceLabel = sourceLabel;
           render(features);
           await triggerAlertDispatch();
@@ -2711,7 +2742,7 @@
       bindControls();
       loadSubscribers();
       load();
-      window.setInterval(load, 60000);
+      window.setInterval(load, 50000);
     </script>
   </body>
 </html>
