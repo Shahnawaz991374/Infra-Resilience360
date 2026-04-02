@@ -1,8 +1,7 @@
-/// <reference types="vite/client" />
-
 interface ImportMetaEnv {
+  readonly BASE_URL: string
   readonly VITE_API_BASE_URL?: string
-  // add more env variables as needed
+  readonly [key: string]: string | undefined
 }
 
 interface ImportMeta {
