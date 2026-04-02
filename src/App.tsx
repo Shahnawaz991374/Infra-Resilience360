@@ -906,20 +906,28 @@ const infraModelImageModules = import.meta.glob('./assets/infra-models/*.{jpg,pn
   import: 'default',
 }) as Record<string, string>
 
-const infraModelBoardPdfModules = import.meta.glob('./assets/infra-model-board-pdfs/*.pdf', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>
-
-const infraModelFolderPdfModules = import.meta.glob('../Resilience Infra Models/**/*.pdf', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>
-
-const infraModelNestedPdfModules = import.meta.glob('./assets/infra-models/**/*.pdf', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>
+const PUBLIC_INFRA_MODEL_BOARD_PDFS = [
+  'bamboo-frame-wattle-daub.pdf',
+  'bamboo-frame-with-wattle-and-daub-updated.pdf',
+  'bamboo-frame-with-wattle-and-daub.pdf',
+  'cement-bamboo-frame-structure.pdf',
+  'confined-concrete-block-masonry-structure.pdf',
+  'earthbag-masonry-structure.pdf',
+  'elevated-flood-resilient-house-structure.pdf',
+  'floating-amphibious-structure.pdf',
+  'fly-ash-masonry-structure.pdf',
+  'geogrid-reinforced-retaing-wall-structure.pdf',
+  'geogrid-reinforced-retaining-wall-structure.pdf',
+  'light-gauge-steel-house-structure.pdf',
+  'loh-kaat-timber-house-structure.pdf',
+  'pre-fabricated-house-structure.pdf',
+  'raised-plinth-flood-resilient-house.pdf',
+  'rat-trap-bond-masonry-structure.pdf',
+  'reinforced-adobe-brick-structure.pdf',
+  'timber-frame-lath-plaster.pdf',
+  'timber-frame-with-lath-and-plaster.pdf',
+  'timber-frame-with-lath-plaster.pdf',
+] as const
 
 const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -965,54 +973,23 @@ const isInfraBoardSlugMatch = (candidate: string, asset: string) => {
   return overlap >= 2
 }
 
-const resolveInfraModelNestedPdfAsset = (modules: Record<string, string>, candidates: string[]) => {
-  const normalizedCandidates = [...new Set(candidates.map((candidate) => normalizeInfraBoardSlug(candidate)).filter(Boolean))]
-  if (normalizedCandidates.length === 0) return ''
-
-  for (const [path, asset] of Object.entries(modules)) {
-    const segments = path.split('/')
-    const fileName = segments.pop() ?? ''
-    const folderName = segments.pop() ?? ''
-    const withoutExt = fileName.replace(/\.pdf$/i, '')
-    const fileSlug = normalizeInfraBoardSlug(withoutExt)
-    const folderSlug = normalizeInfraBoardSlug(folderName)
-    const matched = normalizedCandidates.some(
-      (candidate) => isInfraBoardSlugMatch(candidate, fileSlug) || isInfraBoardSlugMatch(candidate, folderSlug),
-    )
-    if (matched) {
-      return asset
-    }
-  }
-
-  return ''
-}
-
 const getInfraModelImage = (id: string, title?: string) =>
   resolveInfraModelAsset(infraModelImageModules, 'infra-models', [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')])
 
-const isRenderablePdfUrl = (url: string) => /\.pdf([?#].*)?$/i.test(url)
+const getPublicBoardPdfPath = (fileName: string) => `${import.meta.env.BASE_URL}assets/pdfs/${fileName}?v=1`
 
 const getInfraModelBoardPdf = (model: Pick<InfraModel, 'id' | 'title'>) => {
-  const candidates = [model.id, toInfraModelSlug(model.id), toInfraModelSlug(model.title)]
+  const candidates = [model.id, toInfraModelSlug(model.id), toInfraModelSlug(model.title)].filter(Boolean)
 
-  const fromCentralBoardFolder = resolveInfraModelAssetWithExtensions(
-    infraModelBoardPdfModules,
-    'infra-model-board-pdfs',
-    candidates,
-    ['pdf'],
-  )
-  if (fromCentralBoardFolder && isRenderablePdfUrl(fromCentralBoardFolder)) return fromCentralBoardFolder
-
-  const fromModelFolder = resolveInfraModelNestedPdfAsset(infraModelNestedPdfModules, candidates)
-  if (fromModelFolder && isRenderablePdfUrl(fromModelFolder)) return fromModelFolder
-
-  // Folder PDFs outside src are useful during local dev, but can produce invalid URLs in production builds.
-  if (import.meta.env.DEV) {
-    const fromModelFoldersRoot = resolveInfraModelNestedPdfAsset(infraModelFolderPdfModules, candidates)
-    if (fromModelFoldersRoot && isRenderablePdfUrl(fromModelFoldersRoot)) return fromModelFoldersRoot
+  for (const fileName of PUBLIC_INFRA_MODEL_BOARD_PDFS) {
+    const pdfSlug = fileName.replace(/\.pdf$/i, '')
+    const matched = candidates.some((candidate) => isInfraBoardSlugMatch(candidate, pdfSlug))
+    if (matched) {
+      return getPublicBoardPdfPath(fileName)
+    }
   }
 
-  return ''
+  return `${import.meta.env.BASE_URL}assets/fallback.pdf?v=1`
 }
 
 const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
@@ -1605,51 +1582,8 @@ function App() {
     () => (selectedInfraModel ? getInfraModelBoardPdf(selectedInfraModel) : ''),
     [selectedInfraModel],
   )
-  const [validatedInfraModelBoardPdf, setValidatedInfraModelBoardPdf] = useState('')
-
-  useEffect(() => {
-    let isCancelled = false
-
-    const validateBoardPdf = async () => {
-      if (!selectedInfraModelBoardPdf) {
-        if (!isCancelled) {
-          setValidatedInfraModelBoardPdf('')
-        }
-        return
-      }
-
-      try {
-        const response = await fetch(selectedInfraModelBoardPdf, {
-          method: 'GET',
-          headers: { Range: 'bytes=0-1023' },
-        })
-
-        const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
-        if (contentType.includes('application/pdf')) {
-          if (!isCancelled) {
-            setValidatedInfraModelBoardPdf(selectedInfraModelBoardPdf)
-          }
-          return
-        }
-
-        const chunk = await response.arrayBuffer()
-        const signature = new TextDecoder().decode(chunk.slice(0, 4))
-        if (!isCancelled) {
-          setValidatedInfraModelBoardPdf(signature === '%PDF' ? selectedInfraModelBoardPdf : '')
-        }
-      } catch {
-        if (!isCancelled) {
-          setValidatedInfraModelBoardPdf('')
-        }
-      }
-    }
-
-    void validateBoardPdf()
-
-    return () => {
-      isCancelled = true
-    }
-  }, [selectedInfraModelBoardPdf])
+  const fallbackBoardPdfSrc = `${import.meta.env.BASE_URL}assets/fallback.pdf?v=1#toolbar=1`
+  const boardPdfSrc = `${selectedInfraModelBoardPdf || `${import.meta.env.BASE_URL}assets/fallback.pdf?v=1`}#toolbar=1`
 
   const openLearnVideoPlayer = useCallback((fileName: string) => {
     setActiveLearnVideoFile(fileName)
@@ -5207,28 +5141,31 @@ function App() {
                   </header>
                   <p className="infra-model-detail-description">{selectedInfraModel.description}</p>
                   <div className="infra-model-media-block">
-                    {validatedInfraModelBoardPdf ? (
-                      <div className="infra-model-side-by-side">
-                        <div className="infra-model-left-pane">
-                          <img
-                            src={selectedInfraModel.imageDataUrl}
-                            alt={`${selectedInfraModel.title} AI visual`}
-                            className="retrofit-preview infra-model-preview-image"
-                          />
-                        </div>
-                        <div className="infra-model-board-wrap infra-model-right-pane">
-                          <p className="infra-model-board-label">Model Board (PDF)</p>
-                          <p className="infra-model-board-note">Board PDF is shown next to the model image for quick comparison.</p>
-                          <iframe
-                            title={`${selectedInfraModel.title} model board`}
-                            src={validatedInfraModelBoardPdf}
-                            className="infra-model-board-pdf"
-                          />
-                        </div>
+                    <div className="infra-model-side-by-side">
+                      <div className="infra-model-left-pane">
+                        <img
+                          src={selectedInfraModel.imageDataUrl}
+                          alt={`${selectedInfraModel.title} AI visual`}
+                          className="retrofit-preview infra-model-preview-image"
+                        />
                       </div>
-                    ) : (
-                      <img src={selectedInfraModel.imageDataUrl} alt={`${selectedInfraModel.title} AI visual`} className="retrofit-preview infra-model-preview-image" />
-                    )}
+                      <div className="infra-model-board-wrap infra-model-right-pane">
+                        <p className="infra-model-board-label">Model Board (PDF)</p>
+                        <p className="infra-model-board-note">Board PDF is shown next to the model image for quick comparison.</p>
+                        <iframe
+                          key={`${selectedInfraModel.id}-${boardPdfSrc}`}
+                          title={`${selectedInfraModel.title} model board`}
+                          src={boardPdfSrc}
+                          className="infra-model-board-pdf"
+                          onError={(event) => {
+                            const frame = event.currentTarget
+                            if (frame.dataset.fallbackApplied === 'true') return
+                            frame.dataset.fallbackApplied = 'true'
+                            frame.src = fallbackBoardPdfSrc
+                          }}
+                        />
+                      </div>
+                    </div>
                   </div>
 
                 </article>

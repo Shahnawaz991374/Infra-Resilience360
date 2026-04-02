@@ -5472,7 +5472,15 @@ app.use((req, res, next) => {
   next()
 })
 
-app.use(express.static(frontendStaticPath))
+app.use(
+  express.static(frontendStaticPath, {
+    setHeaders: (res, filePath) => {
+      if (String(filePath).toLowerCase().endsWith('.pdf')) {
+        res.setHeader('Content-Type', 'application/pdf')
+      }
+    },
+  }),
+)
 
 app.use((error, req, res, next) => {
   if (error instanceof SyntaxError && 'body' in error && req.path.startsWith('/api/')) {
@@ -5484,6 +5492,15 @@ app.use((error, req, res, next) => {
 
 app.use('/api', (_req, res) => {
   res.status(404).json({ error: 'API route not found.' })
+})
+
+// Never serve SPA HTML for direct PDF requests.
+app.use((req, res, next) => {
+  if (String(req.path).toLowerCase().endsWith('.pdf')) {
+    res.status(404).type('application/pdf').end()
+    return
+  }
+  next()
 })
 
 // SPA fallback: serve index.html for all non-API routes
