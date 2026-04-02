@@ -14,7 +14,6 @@ import ResponsiveQa from './components/ResponsiveQa'
 import UserLocationMiniMap from './components/UserLocationMiniMap'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
 import { fetchPmdLiveSnapshot, type PmdLiveSnapshot } from './services/pmdLive'
-import { buildApiTargets } from './services/apiBase'
 import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
 import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
 import {

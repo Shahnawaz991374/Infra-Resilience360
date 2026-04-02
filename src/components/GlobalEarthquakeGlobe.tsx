@@ -35,11 +35,10 @@ type GlobePulseRing = {
   id: string
   lat: number
   lng: number
-  color: string
+  color: [string, string]
   maxRadius: number
   speed: number
   period: number
-  opacity: number
 }
 
 type GlobalEarthquakeGlobeProps = {
@@ -205,11 +204,13 @@ export default function GlobalEarthquakeGlobe({
         id: `${quake.id}-ring-${ringIndex}-${quakeIndex}`,
         lat: quake.lat,
         lng: quake.lng,
-        color: tone,
+        color: [
+          `rgba(${parseInt(tone.slice(1, 3), 16)}, ${parseInt(tone.slice(3, 5), 16)}, ${parseInt(tone.slice(5, 7), 16)}, ${ringIndex === 0 ? 0.62 : ringIndex === 1 ? 0.46 : 0.34})`,
+          `rgba(${parseInt(tone.slice(1, 3), 16)}, ${parseInt(tone.slice(3, 5), 16)}, ${parseInt(tone.slice(5, 7), 16)}, 0)`,
+        ],
         maxRadius: Math.max(0.85, Math.min(3.3, 0.75 + magnitude * 0.36 + ringIndex * 0.32)),
         speed: Math.max(0.34, Math.min(1.2, 0.36 + magnitude * 0.08)),
         period: Math.max(900, 1700 - magnitude * 95 + ringIndex * 120),
-        opacity: ringIndex === 0 ? 0.62 : ringIndex === 1 ? 0.46 : 0.34,
       }))
     })
   }, [earthquakes])
@@ -461,14 +462,7 @@ export default function GlobalEarthquakeGlobe({
                 ringsData={pulseRingData}
                 ringLat="lat"
                 ringLng="lng"
-                ringColor={(ring: GlobePulseRing) => (t: number) => {
-                  const alpha = Math.max(0, ring.opacity * (1 - t))
-                  const tone = ring.color || '#ff4f3b'
-                  const r = parseInt(tone.slice(1, 3), 16)
-                  const g = parseInt(tone.slice(3, 5), 16)
-                  const b = parseInt(tone.slice(5, 7), 16)
-                  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`
-                }}
+                ringColor="color"
                 ringMaxRadius="maxRadius"
                 ringPropagationSpeed="speed"
                 ringRepeatPeriod="period"
