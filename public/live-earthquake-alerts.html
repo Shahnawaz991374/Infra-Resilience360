@@ -1053,13 +1053,18 @@
     <script src="https://unpkg.com/three"></script>
     <script src="https://unpkg.com/globe.gl"></script>
     <script>
-      const EARTH3D_SCENE_ID = 'b9f8d30d65cd487d8302b6b55aa094c7';
-      const USGS_PAKISTAN_QUERY_URL =
-        'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=30&longitude=70&maxradiuskm=800';
-      const USGS_FEEDS = [
-        'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson',
-        'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson'
-      ];
+      const REGION_COUNTRIES = ['Pakistan', 'India', 'Afghanistan', 'Iran', 'China'];
+      const REGION_BOUNDS = {
+        minLat: 20,
+        maxLat: 40,
+        minLng: 60,
+        maxLng: 100,
+      };
+      const USGS_REGIONAL_QUERY_URL =
+        `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson` +
+        `&minlatitude=${REGION_BOUNDS.minLat}&maxlatitude=${REGION_BOUNDS.maxLat}` +
+        `&minlongitude=${REGION_BOUNDS.minLng}&maxlongitude=${REGION_BOUNDS.maxLng}` +
+        `&orderby=time`;
       const ALL_ORIGINS = 'https://api.allorigins.win/raw?url=';
       const EARTHQUAKE_ALERT_PATH = '/api/earthquake-alerts';
       const GLOBE_TEXTURES = {
@@ -1322,9 +1327,24 @@
         if (layersBtn) layersBtn.setAttribute('aria-expanded', 'false');
       }
 
+      function isWithinRegionalBounds(coordinates) {
+        const lng = Number(coordinates?.[0]);
+        const lat = Number(coordinates?.[1]);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false;
+        return lat >= REGION_BOUNDS.minLat && lat <= REGION_BOUNDS.maxLat &&
+          lng >= REGION_BOUNDS.minLng && lng <= REGION_BOUNDS.maxLng;
+      }
+
+      function filterFeaturesByRegion(features) {
+        return (Array.isArray(features) ? features : []).filter((feature) => {
+          const coordinates = feature?.geometry?.coordinates;
+          return isWithinRegionalBounds(coordinates);
+        });
+      }
+
       function buildPulseRings() {
         const pulses = [];
-        const source = eventsData.slice(0, 160);
+        const source = eventsData;
 
         source.forEach((eventItem, index) => {
           const mag = Number(eventItem.mag || 0);
@@ -1678,25 +1698,10 @@
         return { features: normalized, sourceLabel: 'Source: Earth3DMap (ArcGIS live layer)' };
       }
 
-      async function fetchUsgsFallback() {
-        for (const feed of USGS_FEEDS) {
-          try {
-            const res = await fetch(feed, { cache: 'no-store' });
-            if (!res.ok) continue;
-            const json = await res.json();
-            const features = Array.isArray(json.features) ? json.features : [];
-            if (features.length) {
-              return { features, sourceLabel: 'Source: USGS summary fallback feed' };
-            }
-          } catch {}
-        }
-        throw new Error('USGS fallback unavailable');
-      }
-
-      async function fetchUsgsPakistanQuery() {
+      async function fetchUsgsRegionalQuery() {
         const targets = [
-          USGS_PAKISTAN_QUERY_URL,
-          `${ALL_ORIGINS}${encodeURIComponent(USGS_PAKISTAN_QUERY_URL)}`,
+          USGS_REGIONAL_QUERY_URL,
+          `${ALL_ORIGINS}${encodeURIComponent(USGS_REGIONAL_QUERY_URL)}`,
         ];
 
         for (const target of targets) {
@@ -1705,32 +1710,22 @@
             if (!res.ok) continue;
 
             const json = await res.json();
-            const features = Array.isArray(json?.features) ? json.features : [];
+            const features = filterFeaturesByRegion(json?.features);
 
             if (features.length > 0) {
               return {
                 features,
-                sourceLabel: 'Source: USGS FDSN query (Pakistan center: 30,70 radius 800km)',
+                sourceLabel: `Source: USGS regional query (${REGION_COUNTRIES.join(', ')})`,
               };
             }
           } catch {}
         }
 
-        throw new Error('USGS Pakistan query unavailable');
+        throw new Error('USGS regional query unavailable');
       }
 
       async function fetchLiveEarthquakes() {
-        try {
-          return await fetchUsgsPakistanQuery();
-        } catch {
-          try {
-            const proxiedScene = await fetch(`${ALL_ORIGINS}${encodeURIComponent('https://earth3dmap.com/earthquake-live-map/')}`, { cache: 'no-store' });
-            if (proxiedScene.ok) {
-              return await fetchEarth3DArcGisSource();
-            }
-          } catch {}
-          return await fetchUsgsFallback();
-        }
+        return fetchUsgsRegionalQuery();
       }
 
       function escapeHtml(value) {

@@ -196,7 +196,7 @@ export default function GlobalEarthquakeGlobe({
   }, [isBlinkOn, selectedEarthquake])
 
   const pulseRingData = useMemo<GlobePulseRing[]>(() => {
-    return earthquakes.slice(0, 180).flatMap((quake, quakeIndex) => {
+    return earthquakes.flatMap((quake, quakeIndex) => {
       const magnitude = Number.isFinite(quake.magnitude) ? quake.magnitude : 0
       const pulseCount = magnitude >= 5 ? 3 : 2
       const tone = pulseTone(magnitude)

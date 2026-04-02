@@ -334,10 +334,18 @@ const pakistanHistoricalDisasterEvents: HistoricalDisasterEvent[] = [
   },
 ]
 
-const GLOBAL_EARTHQUAKE_FEED_URL = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_hour.geojson'
-const GLOBAL_EARTHQUAKE_FEED_URL_BACKUP = 'https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/all_day.geojson'
-const USGS_PAKISTAN_QUERY_URL =
-  'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=30&longitude=70&maxradiuskm=800'
+const EARTHQUAKE_REGION_BOUNDS = {
+  minLat: 20,
+  maxLat: 40,
+  minLng: 60,
+  maxLng: 100,
+}
+const EARTHQUAKE_REGION_COUNTRIES = ['Pakistan', 'India', 'Afghanistan', 'Iran', 'China']
+const USGS_REGIONAL_QUERY_URL =
+  `https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson` +
+  `&minlatitude=${EARTHQUAKE_REGION_BOUNDS.minLat}&maxlatitude=${EARTHQUAKE_REGION_BOUNDS.maxLat}` +
+  `&minlongitude=${EARTHQUAKE_REGION_BOUNDS.minLng}&maxlongitude=${EARTHQUAKE_REGION_BOUNDS.maxLng}` +
+  `&orderby=time`
 const GLOBAL_EARTHQUAKE_PROXY_PREFIX = 'https://api.allorigins.win/raw?url='
 
 type LearnTrainingVideo = {
@@ -3936,13 +3944,8 @@ function App() {
       }
 
       const targets = [
-        USGS_PAKISTAN_QUERY_URL,
-        `${GLOBAL_EARTHQUAKE_PROXY_PREFIX}${encodeURIComponent(USGS_PAKISTAN_QUERY_URL)}`,
-        ...buildApiTargets('/api/global-earthquakes'),
-        GLOBAL_EARTHQUAKE_FEED_URL,
-        GLOBAL_EARTHQUAKE_FEED_URL_BACKUP,
-        `${GLOBAL_EARTHQUAKE_PROXY_PREFIX}${encodeURIComponent(GLOBAL_EARTHQUAKE_FEED_URL)}`,
-        `${GLOBAL_EARTHQUAKE_PROXY_PREFIX}${encodeURIComponent(GLOBAL_EARTHQUAKE_FEED_URL_BACKUP)}`,
+        USGS_REGIONAL_QUERY_URL,
+        `${GLOBAL_EARTHQUAKE_PROXY_PREFIX}${encodeURIComponent(USGS_REGIONAL_QUERY_URL)}`,
       ]
 
       let payload: {
@@ -3977,6 +3980,18 @@ function App() {
       }
 
       const latest = (payload.features ?? [])
+        .filter((feature) => {
+          const coords = feature.geometry?.coordinates ?? []
+          const lng = Number(coords[0] ?? Number.NaN)
+          const lat = Number(coords[1] ?? Number.NaN)
+          if (!Number.isFinite(lat) || !Number.isFinite(lng)) return false
+          return (
+            lat >= EARTHQUAKE_REGION_BOUNDS.minLat &&
+            lat <= EARTHQUAKE_REGION_BOUNDS.maxLat &&
+            lng >= EARTHQUAKE_REGION_BOUNDS.minLng &&
+            lng <= EARTHQUAKE_REGION_BOUNDS.maxLng
+          )
+        })
         .sort((a, b) => Number(b.properties?.time ?? 0) - Number(a.properties?.time ?? 0))
         .map((feature, index) => {
           const coords = feature.geometry?.coordinates ?? []
@@ -3997,7 +4012,9 @@ function App() {
         })
         .filter((item) => Number.isFinite(item.lat) && Number.isFinite(item.lng))
 
-      console.log(`Earthquake data loaded from USGS query/fallback: Total=${latest.length}`)
+      console.log(
+        `Earthquake data loaded from USGS regional query (${EARTHQUAKE_REGION_COUNTRIES.join(', ')}): Total=${latest.length}`,
+      )
 
       const syncedAt = new Date().toISOString()
       setGlobalEarthquakesSyncedAt(syncedAt)
