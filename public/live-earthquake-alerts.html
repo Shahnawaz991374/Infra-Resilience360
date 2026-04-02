@@ -1117,6 +1117,7 @@
         { name: 'Pakistan', minLat: 23, maxLat: 37, minLng: 60, maxLng: 77 },
         { name: 'India', minLat: 8, maxLat: 37, minLng: 68, maxLng: 97 },
         { name: 'Afghanistan', minLat: 29, maxLat: 38, minLng: 60, maxLng: 75 },
+        { name: 'Iran', minLat: 24, maxLat: 40, minLng: 44, maxLng: 64 },
         { name: 'China', minLat: 18, maxLat: 54, minLng: 73, maxLng: 135 },
       ];
       const TRACKED_COUNTRIES = COUNTRY_BOUNDS.map((item) => item.name);
@@ -1600,6 +1601,7 @@
           Pakistan: 0,
           India: 0,
           Afghanistan: 0,
+          Iran: 0,
           China: 0,
         };
 
@@ -1979,10 +1981,22 @@
         }
 
         const json = await res.json().catch(() => ({}));
-        const features = Array.isArray(json?.features) ? json.features : [];
+        const allFeatures = Array.isArray(json?.features) ? json.features : [];
+        const features = allFeatures.filter((feature) => {
+          const coordinates = feature?.geometry?.coordinates;
+          const lat = Number(coordinates?.[1]);
+          const lng = Number(coordinates?.[0]);
+          if (!isWithinRegionalBounds(coordinates)) return false;
+          return REGION_COUNTRIES.includes(getCountry(lat, lng));
+        });
+
+        if (!features.length) {
+          throw new Error('No earthquakes found in Pakistan bordering region.');
+        }
+
         return {
           features,
-          sourceLabel: 'Source: USGS full 24h query',
+          sourceLabel: `Source: USGS 24h (${REGION_COUNTRIES.join(', ')})`,
         };
       }
 
