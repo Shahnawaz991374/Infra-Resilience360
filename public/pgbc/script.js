@@ -1322,7 +1322,7 @@ function renderCodesListRows(items) {
         const pdfLabel = code.source === 'uploaded' ? 'PDF' : 'PDF';
 
         return `
-            <div class="code-list-row code-openable" onclick="openCodeViewer('${code.source}', ${code.index})">
+            <div class="code-list-row">
                 <div class="code-list-cell code-list-cell-select" onclick="event.stopPropagation()">
                     <input type="checkbox" name="qaCodeSelection" value="${code.key}" aria-label="Select ${safeName}">
                 </div>
@@ -1332,7 +1332,7 @@ function renderCodesListRows(items) {
                 </div>
                 <div class="code-list-cell code-list-cell-year">${code.year}</div>
                 <div class="code-list-cell code-list-cell-actions" onclick="event.stopPropagation()">
-                    <button type="button" class="code-action-btn view" onclick="openCodeViewer('${code.source}', ${code.index})">🌐 View</button>
+                    <button type="button" class="code-action-btn view" onclick="openCodeViewer('${code.source}', ${code.index})">🌐 Open Code</button>
                     <a href="${code.pdfPath}" download="${safeName}.pdf" onclick="event.stopPropagation()">
                         <button type="button" class="code-action-btn pdf">📄 ${pdfLabel}</button>
                     </a>
@@ -1403,7 +1403,7 @@ function initializeCodeQaPanel() {
 
     if (selectAllCheckbox && selectAllCheckbox.checked) {
         checkboxes.forEach(checkbox => {
-            checkbox.checked = false;
+            checkbox.checked = true;
         });
     } else {
         const alreadySelected = checkboxes.find(checkbox => checkbox.checked);
@@ -1414,10 +1414,10 @@ function initializeCodeQaPanel() {
 
     checkboxes.forEach(checkbox => {
         checkbox.onchange = function() {
-            if (this.checked) {
-                if (selectAllCheckbox) selectAllCheckbox.checked = false;
-            }
             const selected = Array.from(document.querySelectorAll('input[name="qaCodeSelection"]:checked'));
+            if (selectAllCheckbox) {
+                selectAllCheckbox.checked = selected.length > 0 && selected.length === checkboxes.length;
+            }
             if (selected.length === 0) {
                 updateCodeQaStatus('No code selected.');
             } else if (selected.length === 1) {
@@ -1456,7 +1456,7 @@ function toggleSelectAllCodes(isChecked) {
     const checkboxes = document.querySelectorAll('input[name="qaCodeSelection"]');
     if (isChecked) {
         checkboxes.forEach(checkbox => {
-            checkbox.checked = false;
+            checkbox.checked = true;
         });
         updateCodeQaStatus('All codes selected.');
         return;

@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Codes Library - Pakistan Green Building Codes Portal</title>
+<title>Codes Library - Building Code</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -14,7 +14,7 @@
             <img src="gov of pakistan logo.jpg" alt="" class="header-logo">
         </div>
         <div class="header-title-wrap">
-            <h1>Pakistan Green Building Codes Portal</h1>
+            <h1>Building Code</h1>
             <p>Sustainability &amp; Energy Efficiency Standards</p>
         </div>
         <div class="header-logo-wrap">
@@ -55,11 +55,6 @@
                 Pick one code from the list below, or select all codes, then ask your question.
             </p>
 
-            <label style="display: inline-flex; align-items: center; gap: 8px; margin-bottom: 10px; color: #5f2f4e; font-weight: 600; cursor: pointer;">
-                <input type="checkbox" id="selectAllCodesCheckbox" onchange="toggleSelectAllCodes(this.checked)">
-                Select all codes
-            </label>
-
             <textarea id="codeQuestionInput" rows="3" placeholder="Type your question (e.g., How many fire extinguishers are required in a two-storey school building?)" style="width: 100%; border: 1px solid #bf7587; border-radius: 8px; padding: 10px; font-family: inherit; font-size: 0.95rem; resize: vertical;"></textarea>
 
             <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap;">
@@ -90,6 +85,10 @@
         </div>
 
         <h3 class="library-subtitle">📚 Available Codes</h3>
+        <label style="display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px 0; color: #5f2f4e; font-weight: 600; cursor: pointer;">
+            <input type="checkbox" id="selectAllCodesCheckbox" onchange="toggleSelectAllCodes(this.checked)">
+            Select all codes
+        </label>
         <div id="codesList" class="library-codes-list"></div>
     </div>
 </section>
