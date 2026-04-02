@@ -5,6 +5,22 @@ interface ImportMetaEnv {
 
 interface ImportMeta {
   readonly env: ImportMetaEnv
+  glob: (
+    pattern: string | readonly string[],
+    options?: {
+      as?: string
+      eager?: boolean
+      import?: string
+      query?: Record<string, string | number | boolean> | string
+    }
+  ) => Record<string, unknown>
+}
+
+declare module '*.css'
+
+declare module '*.geojson?url' {
+  const src: string
+  export default src
 }
 
 declare module 'virtual:pwa-register' {
