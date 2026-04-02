@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import {
   AlignmentType,
@@ -52,6 +52,27 @@ import {
 } from './data/ndmaRiskAtlas'
 
 const FireSafetyCalculator = lazy(() => import('@/components/fire-safety/FireSafetyCalculator'))
+
+const STATIC_MODEL_BOARD_PDF_SRC = `${import.meta.env.BASE_URL}assets/pdfs/timber-frame.pdf?v=1#toolbar=1`
+
+const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer() {
+  return (
+    <embed
+      key="pdf-static"
+      src={STATIC_MODEL_BOARD_PDF_SRC}
+      type="application/pdf"
+      width="100%"
+      height="500px"
+      className="infra-model-board-pdf"
+      onLoad={(event) => {
+        const embedElement = event.currentTarget
+        if (!embedElement.src.includes('.pdf')) {
+          embedElement.src = STATIC_MODEL_BOARD_PDF_SRC
+        }
+      }}
+    />
+  )
+})
 
 type Language = 'en' | 'ur'
 type SectionKey =
@@ -905,29 +926,6 @@ const infraModelImageModules = import.meta.glob('./assets/infra-models/*.{jpg,pn
   import: 'default',
 }) as Record<string, string>
 
-const PUBLIC_INFRA_MODEL_BOARD_PDFS = [
-  'bamboo-frame-wattle-daub.pdf',
-  'bamboo-frame-with-wattle-and-daub-updated.pdf',
-  'bamboo-frame-with-wattle-and-daub.pdf',
-  'cement-bamboo-frame-structure.pdf',
-  'confined-concrete-block-masonry-structure.pdf',
-  'earthbag-masonry-structure.pdf',
-  'elevated-flood-resilient-house-structure.pdf',
-  'floating-amphibious-structure.pdf',
-  'fly-ash-masonry-structure.pdf',
-  'geogrid-reinforced-retaing-wall-structure.pdf',
-  'geogrid-reinforced-retaining-wall-structure.pdf',
-  'light-gauge-steel-house-structure.pdf',
-  'loh-kaat-timber-house-structure.pdf',
-  'pre-fabricated-house-structure.pdf',
-  'raised-plinth-flood-resilient-house.pdf',
-  'rat-trap-bond-masonry-structure.pdf',
-  'reinforced-adobe-brick-structure.pdf',
-  'timber-frame-lath-plaster.pdf',
-  'timber-frame-with-lath-and-plaster.pdf',
-  'timber-frame-with-lath-plaster.pdf',
-] as const
-
 const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
 const resolveInfraModelAssetWithExtensions = (
@@ -951,45 +949,8 @@ const resolveInfraModelAssetWithExtensions = (
 const resolveInfraModelAsset = (modules: Record<string, string>, directory: string, candidates: string[]) =>
   resolveInfraModelAssetWithExtensions(modules, directory, candidates, ['png', 'jpg'])
 
-const normalizeInfraBoardSlug = (value: string) =>
-  toInfraModelSlug(value)
-    .replace(/-pk$/, '')
-    .replace(/-updated(?:-[0-9]+)?$/, '')
-
-const isInfraBoardSlugMatch = (candidate: string, asset: string) => {
-  const candidateSlug = normalizeInfraBoardSlug(candidate)
-  const assetSlug = normalizeInfraBoardSlug(asset)
-  if (!candidateSlug || !assetSlug) return false
-  if (candidateSlug === assetSlug) return true
-
-  const candidateTokens = candidateSlug.split('-').filter(Boolean)
-  const assetTokens = new Set(assetSlug.split('-').filter(Boolean))
-  const overlap = candidateTokens.filter((token) => assetTokens.has(token)).length
-  const minTokens = Math.min(candidateTokens.length, assetTokens.size)
-
-  if (minTokens >= 5) return overlap >= 4
-  if (minTokens >= 3) return overlap >= 3
-  return overlap >= 2
-}
-
 const getInfraModelImage = (id: string, title?: string) =>
   resolveInfraModelAsset(infraModelImageModules, 'infra-models', [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')])
-
-const getPublicBoardPdfPath = (fileName: string) => `${import.meta.env.BASE_URL}assets/pdfs/${fileName}?v=1`
-
-const getInfraModelBoardPdf = (model: Pick<InfraModel, 'id' | 'title'>) => {
-  const candidates = [model.id, toInfraModelSlug(model.id), toInfraModelSlug(model.title)].filter(Boolean)
-
-  for (const fileName of PUBLIC_INFRA_MODEL_BOARD_PDFS) {
-    const pdfSlug = fileName.replace(/\.pdf$/i, '')
-    const matched = candidates.some((candidate) => isInfraBoardSlugMatch(candidate, pdfSlug))
-    if (matched) {
-      return getPublicBoardPdfPath(fileName)
-    }
-  }
-
-  return `${import.meta.env.BASE_URL}assets/fallback.pdf?v=1`
-}
 
 const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
   const signature = `${model.id} ${model.title}`.toLowerCase()
@@ -1576,13 +1537,6 @@ function App() {
     () => infraModels.find((model) => model.id === selectedInfraModelId) ?? null,
     [infraModels, selectedInfraModelId],
   )
-  const selectedInfraModelBoardPdf = useMemo(
-    () => (selectedInfraModel ? getInfraModelBoardPdf(selectedInfraModel) : ''),
-    [selectedInfraModel],
-  )
-  const fallbackBoardPdfSrc = `${import.meta.env.BASE_URL}assets/fallback.pdf?v=1#toolbar=1`
-  const boardPdfSrc = `${selectedInfraModelBoardPdf || `${import.meta.env.BASE_URL}assets/fallback.pdf?v=1`}#toolbar=1`
-
   const openLearnVideoPlayer = useCallback((fileName: string) => {
     setActiveLearnVideoFile(fileName)
     setLearnVideoSourceIndex(0)
@@ -5150,18 +5104,7 @@ function App() {
                       <div className="infra-model-board-wrap infra-model-right-pane">
                         <p className="infra-model-board-label">Model Board (PDF)</p>
                         <p className="infra-model-board-note">Board PDF is shown next to the model image for quick comparison.</p>
-                        <iframe
-                          key={`${selectedInfraModel.id}-${boardPdfSrc}`}
-                          title={`${selectedInfraModel.title} model board`}
-                          src={boardPdfSrc}
-                          className="infra-model-board-pdf"
-                          onError={(event) => {
-                            const frame = event.currentTarget
-                            if (frame.dataset.fallbackApplied === 'true') return
-                            frame.dataset.fallbackApplied = 'true'
-                            frame.src = fallbackBoardPdfSrc
-                          }}
-                        />
+                        <ModelBoardPdfViewer />
                       </div>
                     </div>
                   </div>
