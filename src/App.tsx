@@ -627,7 +627,7 @@ const getHazardOverlay = (province: string, city: string) => {
   return cityHazardOverrides[city] ?? fallbackByProvince[province] ?? fallbackByProvince.Punjab
 }
 
-const roleOptions = ['General Public', 'Engineer / Planner', 'Government Officer'] as const
+const roleOptions = ['Engineer / Planner', 'Government Officer'] as const
 const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
 
 const homeSectionKeys: SectionKey[] = [
@@ -1366,7 +1366,7 @@ function App() {
   const [isLightweight, setIsLightweight] = useState<boolean>(
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
-  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('General Public')
+  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('Engineer / Planner')
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')

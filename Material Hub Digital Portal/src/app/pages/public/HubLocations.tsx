@@ -304,44 +304,6 @@ export function HubLocations() {
                 </div>
               </div>
 
-              {/* Stats Sidebar */}
-              <div className="bg-gray-50 p-8 border-l border-gray-200">
-                <h3 className="font-bold text-gray-900 mb-6">Quick Stats</h3>
-                
-                <div className="space-y-4">
-                  <div className="bg-white rounded-lg p-4 shadow-sm">
-                    <div className="text-sm text-gray-600 mb-1">Reconstruction Capacity</div>
-                    <div className="text-2xl font-bold text-gray-900">{hub.capacity}</div>
-                    <div className="text-xs text-gray-500">homes</div>
-                  </div>
-
-                  <div className="bg-white rounded-lg p-4 shadow-sm">
-                    <div className="text-sm text-gray-600 mb-1">Response Readiness</div>
-                    <div className="text-2xl font-bold text-gray-900">
-                      {hub.status === 'ready' ? '24/7' : hub.status === 'moderate' ? '16/7' : '8/5'}
-                    </div>
-                    <div className="text-xs text-gray-500">operational</div>
-                  </div>
-
-                  <div className="bg-white rounded-lg p-4 shadow-sm">
-                    <div className="text-sm text-gray-600 mb-1">Active Materials</div>
-                    <div className="text-2xl font-bold text-gray-900">{activeMaterialTypes}</div>
-                    <div className="text-xs text-gray-500">types</div>
-                  </div>
-                </div>
-
-                <div className="mt-6 pt-6 border-t border-gray-200">
-                  <a 
-                    href={`https://maps.google.com/?q=${hub.latitude},${hub.longitude}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-center space-x-2 w-full px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition-colors text-sm"
-                  >
-                    <MapPin className="h-4 w-4" />
-                    <span>Open in Maps</span>
-                  </a>
-                </div>
-              </div>
             </div>
           </div>
           );

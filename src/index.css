@@ -166,8 +166,7 @@ body {
 }
 
 .home-navbar .hero-subtitle {
-  color: rgba(255, 255, 255t, rgba(130, 180, 213, 0.28), transparent 50%);
-  border: 1px solid rgba(210, 228, 241, 0.85);
+  color: rgba(255, 255, 255, 0.82);
 }
 
 .best-practices-navbar {
