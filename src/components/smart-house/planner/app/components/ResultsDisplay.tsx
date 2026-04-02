@@ -1,19 +1,6 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
-import { Badge } from './ui/badge';
-import { Separator } from './ui/separator';
-import { Alert, AlertDescription, AlertTitle } from './ui/alert';
-import {
-  AlertTriangle,
-  Building2,
-  Flame,
-  Droplets,
-  Zap,
-  Wind,
-  Home,
-  Shield,
-  ShieldAlert,
-  CheckCircle2,
-} from 'lucide-react';
+import { Download } from 'lucide-react';
+import { Button } from './ui/button';
 import type { CalculationResults, RiskLevel } from '../types';
 
 interface ResultsDisplayProps {
@@ -23,385 +10,300 @@ interface ResultsDisplayProps {
 function getRiskColor(risk: RiskLevel): string {
   switch (risk) {
     case 'Low':
-      return 'bg-green-500';
+      return 'bg-green-500 text-green-800 border-green-200';
     case 'Medium':
-      return 'bg-yellow-500';
+      return 'bg-yellow-500 text-yellow-900 border-yellow-200';
     case 'High':
-      return 'bg-red-500';
+      return 'bg-red-500 text-red-900 border-red-200';
   }
 }
 
-function getRiskBadgeVariant(risk: RiskLevel): 'default' | 'secondary' | 'destructive' {
+function getRiskWidth(risk: RiskLevel): string {
   switch (risk) {
     case 'Low':
-      return 'secondary';
+      return '33%';
     case 'Medium':
-      return 'default';
+      return '66%';
     case 'High':
-      return 'destructive';
+      return '100%';
   }
+}
+
+function highlightImportantValue(value: string): string {
+  if (value.includes('Raised RCC Foundation')) {
+    return 'text-blue-700 font-bold';
+  }
+  if (value.includes('Outward Opening')) {
+    return 'text-emerald-700 font-bold';
+  }
+  if (value.includes('Steel Fire-Rated Door')) {
+    return 'text-red-700 font-bold';
+  }
+  return 'text-slate-900 font-semibold';
+}
+
+function toLabel(value: boolean): string {
+  return value ? 'Required' : 'Optional';
 }
 
 export function ResultsDisplay({ results }: ResultsDisplayProps) {
+  const sectionCardClass = 'mb-4 border border-[#e5e7eb] shadow-sm bg-white/95';
+
   return (
-    <div className="w-full max-w-6xl mx-auto space-y-6">
-      {/* Warnings Section */}
-      {results.warnings.length > 0 && (
-        <Alert variant="destructive">
-          <ShieldAlert className="h-5 w-5" />
-          <AlertTitle>Critical Warnings</AlertTitle>
-          <AlertDescription>
-            <ul className="mt-2 space-y-1">
-              {results.warnings.map((warning, idx) => (
-                <li key={idx}>{warning}</li>
+    <div className="w-full max-w-6xl mx-auto rounded-2xl border border-[#e5e7eb] bg-gradient-to-br from-white via-slate-50 to-blue-50 p-4 md:p-8 shadow-xl">
+      <Card className={sectionCardClass}>
+        <CardHeader className="pb-4">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+            <div>
+              <CardTitle className="text-2xl md:text-[24px] font-extrabold bg-gradient-to-r from-blue-700 to-emerald-600 bg-clip-text text-transparent">
+                🏠 Smart House Safety Report
+              </CardTitle>
+              <CardDescription className="mt-2 text-sm md:text-base text-slate-600">
+                Code-Compliant Safety Analysis
+              </CardDescription>
+            </div>
+            <Button onClick={() => window.print()} variant="outline" className="self-start">
+              <Download className="h-4 w-4" />
+              Download Report (PDF)
+            </Button>
+          </div>
+        </CardHeader>
+      </Card>
+
+      <Card className={sectionCardClass}>
+        <CardHeader>
+          <CardTitle className="text-lg font-bold text-slate-900">Risk Level Overview</CardTitle>
+          <CardDescription>Colorful badges show your primary hazard levels.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {[
+              { label: 'Flood', value: results.risks.floodRisk },
+              { label: 'Earthquake', value: results.risks.earthquakeRisk },
+              { label: 'Heat', value: results.risks.heatRisk },
+            ].map((risk) => (
+              <div
+                key={risk.label}
+                className="rounded-xl border border-[#e5e7eb] bg-slate-50 p-3"
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-sm font-semibold text-slate-700">{risk.label}</span>
+                  <span
+                    className={`rounded-full border px-3 py-1 text-xs font-bold uppercase ${getRiskColor(
+                      risk.value,
+                    )}`}
+                  >
+                    {risk.value}
+                  </span>
+                </div>
+                <div className="h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-500"
+                    style={{ width: getRiskWidth(risk.value) }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <Card className={sectionCardClass}>
+          <CardHeader>
+            <CardTitle className="text-lg font-bold text-blue-700">🏗️ Foundation</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm text-slate-700">
+              <li>
+                ✔ Type: <span className={highlightImportantValue(results.foundation.type)}>{results.foundation.type}</span>
+              </li>
+              <li>✔ Detail: <strong>{results.foundation.details}</strong></li>
+              {results.foundation.raisedPlinth && (
+                <li>
+                  ✔ Raised Plinth: <strong className="text-blue-700">{results.foundation.raisedPlinth}</strong>
+                </li>
+              )}
+            </ul>
+          </CardContent>
+        </Card>
+
+        <Card className={sectionCardClass}>
+          <CardHeader>
+            <CardTitle className="text-lg font-bold text-emerald-700">🧱 Structural System</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <p className="text-sm text-slate-700">
+              ✔ <strong>{results.structural.recommendation}</strong>
+            </p>
+            <ul className="space-y-2 text-sm text-slate-700">
+              {results.structural.details.map((detail, idx) => (
+                <li key={idx}>✔ {detail}</li>
               ))}
             </ul>
-          </AlertDescription>
-        </Alert>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card className={sectionCardClass}>
+        <CardHeader>
+          <CardTitle className="text-lg font-bold text-indigo-700">🚪 Door Design</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm text-slate-700">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded-lg border border-[#e5e7eb] bg-slate-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Opening Direction</p>
+              <p className={highlightImportantValue(results.door.direction)}>{results.door.direction}</p>
+            </div>
+            <div className="rounded-lg border border-[#e5e7eb] bg-slate-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Material</p>
+              <p className={highlightImportantValue(results.door.material)}>{results.door.material}</p>
+            </div>
+            <div className="rounded-lg border border-[#e5e7eb] bg-slate-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Dimensions</p>
+              <p className="font-semibold text-slate-900">{results.door.dimensions}</p>
+            </div>
+          </div>
+          <p>
+            ✔ <strong>Reasoning:</strong> {results.door.reasoning}
+          </p>
+        </CardContent>
+      </Card>
+
+      <Card className={sectionCardClass}>
+        <CardHeader>
+          <CardTitle className="text-lg font-bold text-orange-700">🔥 Fire Safety</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-sm text-slate-700">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <div className="rounded-lg border border-[#e5e7eb] bg-orange-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Extinguishers</p>
+              <p className="text-xl font-bold text-orange-700">{results.fireSafety.extinguishers}</p>
+            </div>
+            <div className="rounded-lg border border-[#e5e7eb] bg-orange-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Smoke Detectors</p>
+              <p className="font-bold text-orange-700">{toLabel(results.fireSafety.smokeDetectors)}</p>
+            </div>
+            <div className="rounded-lg border border-[#e5e7eb] bg-orange-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Alarm System</p>
+              <p className="font-bold text-orange-700">{toLabel(results.fireSafety.fireAlarmSystem)}</p>
+            </div>
+          </div>
+          <ul className="space-y-2">
+            {results.fireSafety.details.map((detail, idx) => (
+              <li key={idx}>✔ {detail}</li>
+            ))}
+          </ul>
+        </CardContent>
+      </Card>
+
+      {results.floodSafety.required && (
+        <Card className={sectionCardClass}>
+          <CardHeader>
+            <CardTitle className="text-lg font-bold text-cyan-700">🌊 Flood Protection</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="space-y-2 text-sm text-slate-700">
+              {results.floodSafety.equipment.map((item, idx) => (
+                <li key={idx}>✔ {item}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
       )}
 
-      {/* Risk Levels */}
-      <Card>
+      <Card className={sectionCardClass}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Shield className="h-5 w-5" />
-            Risk Assessment
-          </CardTitle>
-          <CardDescription>Color-coded risk levels for your location</CardDescription>
+          <CardTitle className="text-lg font-bold text-amber-700">⚡ Electrical Safety</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Flood Risk</span>
-                <Badge variant={getRiskBadgeVariant(results.risks.floodRisk)}>
-                  {results.risks.floodRisk}
-                </Badge>
-              </div>
-              <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${getRiskColor(results.risks.floodRisk)}`}
-                  style={{
-                    width:
-                      results.risks.floodRisk === 'Low'
-                        ? '33%'
-                        : results.risks.floodRisk === 'Medium'
-                        ? '66%'
-                        : '100%',
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Earthquake Risk</span>
-                <Badge variant={getRiskBadgeVariant(results.risks.earthquakeRisk)}>
-                  {results.risks.earthquakeRisk}
-                </Badge>
-              </div>
-              <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${getRiskColor(results.risks.earthquakeRisk)}`}
-                  style={{
-                    width:
-                      results.risks.earthquakeRisk === 'Low'
-                        ? '33%'
-                        : results.risks.earthquakeRisk === 'Medium'
-                        ? '66%'
-                        : '100%',
-                  }}
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="font-medium">Heat Risk</span>
-                <Badge variant={getRiskBadgeVariant(results.risks.heatRisk)}>
-                  {results.risks.heatRisk}
-                </Badge>
-              </div>
-              <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
-                <div
-                  className={`h-full ${getRiskColor(results.risks.heatRisk)}`}
-                  style={{
-                    width:
-                      results.risks.heatRisk === 'Low'
-                        ? '33%'
-                        : results.risks.heatRisk === 'Medium'
-                        ? '66%'
-                        : '100%',
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Foundation and Structural */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Foundation */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Building2 className="h-5 w-5" />
-              Foundation Recommendation
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div>
-              <p className="font-semibold text-lg">{results.foundation.type}</p>
-              <p className="text-sm text-gray-600 mt-2">{results.foundation.details}</p>
-            </div>
-            {results.foundation.raisedPlinth && (
-              <Alert>
-                <AlertTriangle className="h-4 w-4" />
-                <AlertTitle>Raised Plinth Required</AlertTitle>
-                <AlertDescription>{results.foundation.raisedPlinth}</AlertDescription>
-              </Alert>
-            )}
-          </CardContent>
-        </Card>
-
-        {/* Structural */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Home className="h-5 w-5" />
-              Structural Recommendation
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div>
-              <p className="font-semibold text-lg">{results.structural.recommendation}</p>
-            </div>
-            <ul className="space-y-1 text-sm">
-              {results.structural.details.map((detail, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-green-600 mt-0.5 flex-shrink-0" />
-                  <span>{detail}</span>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Door Design */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Door Design (Code-Compliant)</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <p className="text-sm text-gray-600">Opening Direction</p>
-              <p className="font-semibold">{results.door.direction}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-600">Material</p>
-              <p className="font-semibold">{results.door.material}</p>
-            </div>
-            <div>
-              <p className="text-sm text-gray-600">Dimensions</p>
-              <p className="font-semibold">{results.door.dimensions}</p>
-            </div>
-          </div>
-          <Separator />
-          <p className="text-sm text-gray-700">{results.door.reasoning}</p>
-        </CardContent>
-      </Card>
-
-      {/* Fire Safety */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Flame className="h-5 w-5 text-orange-500" />
-            Fire Safety (Fire Safety Provisions 2016)
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="p-4 bg-orange-50 rounded-lg">
-              <p className="text-sm text-gray-600">Fire Extinguishers</p>
-              <p className="text-2xl font-bold text-orange-600">{results.fireSafety.extinguishers}</p>
-            </div>
-            <div className="p-4 bg-orange-50 rounded-lg">
-              <p className="text-sm text-gray-600">Smoke Detectors</p>
-              <p className="text-2xl font-bold text-orange-600">
-                {results.fireSafety.smokeDetectors ? 'Required' : 'Optional'}
-              </p>
-            </div>
-            <div className="p-4 bg-orange-50 rounded-lg">
-              <p className="text-sm text-gray-600">Fire Alarm System</p>
-              <p className="text-2xl font-bold text-orange-600">
-                {results.fireSafety.fireAlarmSystem ? 'Required' : 'Optional'}
-              </p>
-            </div>
-          </div>
-          <ul className="space-y-1 text-sm">
-            {results.fireSafety.details.map((detail, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <CheckCircle2 className="h-4 w-4 text-orange-600 mt-0.5 flex-shrink-0" />
-                <span>{detail}</span>
+        <CardContent className="space-y-3 text-sm text-slate-700">
+          <ul className="space-y-2">
+            {results.electricalSafety.components.map((item, idx) => (
+              <li key={idx}>
+                ✔ <strong>{item}</strong>
               </li>
+            ))}
+          </ul>
+          <ul className="space-y-2">
+            {results.electricalSafety.details.map((item, idx) => (
+              <li key={idx}>✔ {item}</li>
             ))}
           </ul>
         </CardContent>
       </Card>
 
-      {/* Emergency Safety Equipment */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Flood Safety */}
-        {results.floodSafety.required && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Droplets className="h-5 w-5 text-blue-500" />
-                Flood Safety Equipment
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <ul className="space-y-2">
-                {results.floodSafety.equipment.map((item, idx) => (
-                  <li key={idx} className="flex items-start gap-2 text-sm">
-                    <CheckCircle2 className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
-        )}
-
-        {/* Earthquake Safety */}
-        {results.earthquakeSafety.required && (
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-purple-500" />
-                Earthquake Safety
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <p className="font-semibold text-sm mb-2">Emergency Equipment:</p>
-                <ul className="space-y-1">
-                  {results.earthquakeSafety.equipment.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-sm">
-                      <CheckCircle2 className="h-4 w-4 text-purple-600 mt-0.5 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-              <Separator />
-              <div>
-                <p className="font-semibold text-sm mb-2">Recommendations:</p>
-                <ul className="space-y-1">
-                  {results.earthquakeSafety.recommendations.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-2 text-sm">
-                      <CheckCircle2 className="h-4 w-4 text-purple-600 mt-0.5 flex-shrink-0" />
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-
-      {/* Electrical Safety */}
-      <Card>
+      <Card className={sectionCardClass}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Zap className="h-5 w-5 text-yellow-500" />
-            Electrical Safety (Short Circuit Protection)
-          </CardTitle>
+          <CardTitle className="text-lg font-bold text-teal-700">🌡️ Heat & Ventilation</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <p className="font-semibold text-sm mb-2">Required Components:</p>
-            <ul className="space-y-2">
-              {results.electricalSafety.components.map((item, idx) => (
-                <li key={idx} className="flex items-start gap-2 text-sm">
-                  <CheckCircle2 className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
-                  <span className="font-medium">{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-          <Separator />
-          <div>
-            <p className="font-semibold text-sm mb-2">Installation Guidelines:</p>
-            <ul className="space-y-1">
-              {results.electricalSafety.details.map((item, idx) => (
-                <li key={idx} className="flex items-start gap-2 text-sm">
-                  <CheckCircle2 className="h-4 w-4 text-yellow-600 mt-0.5 flex-shrink-0" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Ventilation & Heat Comfort */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Wind className="h-5 w-5 text-cyan-500" />
-            Ventilation & Heat Comfort
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="p-4 bg-cyan-50 rounded-lg">
-              <p className="text-sm text-gray-600">Ceiling Fans Required</p>
-              <p className="text-2xl font-bold text-cyan-600">{results.ventilationHeat.fans}</p>
+        <CardContent className="space-y-3 text-sm text-slate-700">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div className="rounded-lg border border-[#e5e7eb] bg-cyan-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Fans</p>
+              <p className="text-xl font-bold text-teal-700">{results.ventilationHeat.fans}</p>
             </div>
-            <div className="p-4 bg-cyan-50 rounded-lg">
-              <p className="text-sm text-gray-600">Windows Required</p>
-              <p className="text-2xl font-bold text-cyan-600">{results.ventilationHeat.windows}</p>
+            <div className="rounded-lg border border-[#e5e7eb] bg-cyan-50 p-3">
+              <p className="text-xs uppercase tracking-wide text-slate-500">Windows</p>
+              <p className="text-xl font-bold text-teal-700">{results.ventilationHeat.windows}</p>
             </div>
           </div>
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-2">
             {results.ventilationHeat.additionalRequirements.map((item, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <CheckCircle2 className="h-4 w-4 text-cyan-600 mt-0.5 flex-shrink-0" />
-                <span>{item}</span>
-              </li>
+              <li key={idx}>✔ {item}</li>
             ))}
           </ul>
         </CardContent>
       </Card>
 
-      {/* Water Requirements */}
-      <Card>
+      {results.earthquakeSafety.required && (
+        <Card className={sectionCardClass}>
+          <CardHeader>
+            <CardTitle className="text-lg font-bold text-violet-700">🧭 Earthquake Safety</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 text-sm text-slate-700">
+            <ul className="space-y-2">
+              {results.earthquakeSafety.equipment.map((item, idx) => (
+                <li key={idx}>✔ {item}</li>
+              ))}
+            </ul>
+            <ul className="space-y-2">
+              {results.earthquakeSafety.recommendations.map((item, idx) => (
+                <li key={idx}>✔ {item}</li>
+              ))}
+            </ul>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className={sectionCardClass}>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Droplets className="h-5 w-5 text-blue-500" />
-            Water Requirements
-          </CardTitle>
+          <CardTitle className="text-lg font-bold text-sky-700">💧 Water Requirements</CardTitle>
         </CardHeader>
-        <CardContent>
-          <div className="mb-4 p-4 bg-blue-50 rounded-lg">
-            <p className="text-sm text-gray-600">Tap Points (Nalka)</p>
-            <p className="text-2xl font-bold text-blue-600">{results.waterRequirements.tapPoints}</p>
+        <CardContent className="space-y-3 text-sm text-slate-700">
+          <div className="rounded-lg border border-[#e5e7eb] bg-sky-50 p-3">
+            <p className="text-xs uppercase tracking-wide text-slate-500">Tap Points</p>
+            <p className="text-xl font-bold text-sky-700">{results.waterRequirements.tapPoints}</p>
           </div>
-          <ul className="space-y-1 text-sm">
+          <ul className="space-y-2">
             {results.waterRequirements.details.map((item, idx) => (
-              <li key={idx} className="flex items-start gap-2">
-                <CheckCircle2 className="h-4 w-4 text-blue-600 mt-0.5 flex-shrink-0" />
-                <span>{item}</span>
-              </li>
+              <li key={idx}>✔ {item}</li>
             ))}
           </ul>
         </CardContent>
       </Card>
+
+      <div className="mt-4 rounded-xl border border-orange-300 bg-[#fff3cd] p-4">
+        <h3 className="mb-2 text-base font-bold text-orange-900">⚠️ Warnings</h3>
+        {results.warnings.length > 0 ? (
+          <ul className="space-y-1 text-sm text-orange-900">
+            {results.warnings.map((warning, idx) => (
+              <li key={idx}>• {warning}</li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-orange-900">No critical warnings detected for the provided inputs.</p>
+        )}
+      </div>
     </div>
   );
 }
