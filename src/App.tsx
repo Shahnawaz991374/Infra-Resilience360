@@ -53,23 +53,63 @@ import {
 
 const FireSafetyCalculator = lazy(() => import('@/components/fire-safety/FireSafetyCalculator'))
 
-const STATIC_MODEL_BOARD_PDF_SRC = `${import.meta.env.BASE_URL}assets/pdfs/timber-frame.pdf?v=1#toolbar=1`
+const modelPDFMap: Record<string, string> = {
+  'Loh-Kaat Timber House Structure': '/assets/pdfs/loh-kaat.pdf',
+  'Flood-Safe Primary Health Post Model': '/assets/pdfs/flood-health-post.pdf',
+  'Fly Ash Masonry Structure': '/assets/pdfs/fly-ash.pdf',
+  'Geogrid Reinforced Retaining Wall Structure': '/assets/pdfs/geogrid.pdf',
+  'Light Gauge Steel House Structure': '/assets/pdfs/light-gauge-steel.pdf',
+}
 
-const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer() {
+const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ selectedModelName }: { selectedModelName: string }) {
+  const pdfPath = selectedModelName ? modelPDFMap[selectedModelName] : undefined
+  const [resolvedPdfPath, setResolvedPdfPath] = useState<string | null>(null)
+
+  useEffect(() => {
+    let isCancelled = false
+
+    if (!pdfPath) {
+      setResolvedPdfPath(null)
+      return () => {
+        isCancelled = true
+      }
+    }
+
+    setResolvedPdfPath(null)
+    void fetch(pdfPath, { method: 'HEAD' })
+      .then((response) => {
+        if (!isCancelled) {
+          setResolvedPdfPath(response.ok ? pdfPath : null)
+        }
+      })
+      .catch(() => {
+        if (!isCancelled) {
+          setResolvedPdfPath(null)
+        }
+      })
+
+    return () => {
+      isCancelled = true
+    }
+  }, [pdfPath])
+
+  if (!pdfPath || !resolvedPdfPath) {
+    return (
+      <div className="empty-pdf" role="status" aria-live="polite">
+        <p style={{ margin: 0, fontSize: '1.3rem' }} aria-hidden="true">📄</p>
+        <p style={{ margin: '8px 0 0 0' }}>PDF coming soon</p>
+      </div>
+    )
+  }
+
   return (
     <embed
-      key="pdf-static"
-      src={STATIC_MODEL_BOARD_PDF_SRC}
+      key={resolvedPdfPath}
+      src={resolvedPdfPath}
       type="application/pdf"
       width="100%"
       height="500px"
       className="infra-model-board-pdf"
-      onLoad={(event) => {
-        const embedElement = event.currentTarget
-        if (!embedElement.src.includes('.pdf')) {
-          embedElement.src = STATIC_MODEL_BOARD_PDF_SRC
-        }
-      }}
     />
   )
 })
@@ -671,7 +711,7 @@ const homeCardMeta: Record<
   },
   pgbc: {
     icon: '🏛️',
-    title: 'Green Building Codes',
+    title: 'Building Codes',
     subtitle: 'Sustainable Building Standards',
     tone: 'tone-c',
   },
@@ -1454,6 +1494,7 @@ function App() {
   const [infraModelsSyncMessage, setInfraModelsSyncMessage] = useState<string | null>(null)
   const [infraModelsError, setInfraModelsError] = useState<string | null>(null)
   const [selectedInfraModelId, setSelectedInfraModelId] = useState<string | null>(null)
+  const [selectedModelName, setSelectedModelName] = useState('')
   const [infraResearchName, setInfraResearchName] = useState('')
   const [isResearchingInfra, setIsResearchingInfra] = useState(false)
   const [infraResearchError, setInfraResearchError] = useState<string | null>(null)
@@ -1882,6 +1923,10 @@ function App() {
     if (selectedInfraModelId || infraModels.length === 0) return
     setSelectedInfraModelId(infraModels[0].id)
   }, [infraModels, selectedInfraModelId])
+
+  useEffect(() => {
+    setSelectedModelName(selectedInfraModel?.title ?? '')
+  }, [selectedInfraModel])
 
   useEffect(() => {
     if (!selectedDistrict) return
@@ -5068,7 +5113,10 @@ function App() {
                       type="button"
                       role="listitem"
                       className={`infra-model-name-btn ${isActive ? 'is-active' : ''}`}
-                      onClick={() => setSelectedInfraModelId(model.id)}
+                      onClick={() => {
+                        setSelectedInfraModelId(model.id)
+                        setSelectedModelName(model.title)
+                      }}
                     >
                       <span className="infra-model-card-head">
                         <span className="infra-model-card-icon" aria-hidden="true">
@@ -5104,7 +5152,7 @@ function App() {
                       <div className="infra-model-board-wrap infra-model-right-pane">
                         <p className="infra-model-board-label">Model Board (PDF)</p>
                         <p className="infra-model-board-note">Board PDF is shown next to the model image for quick comparison.</p>
-                        <ModelBoardPdfViewer />
+                        <ModelBoardPdfViewer selectedModelName={selectedModelName} />
                       </div>
                     </div>
                   </div>
