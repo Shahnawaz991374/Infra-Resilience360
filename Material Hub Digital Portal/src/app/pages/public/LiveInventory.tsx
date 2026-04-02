@@ -7,7 +7,6 @@ type HubTableRow = {
   itemName: string;
   totalQuantity: number;
   hubQuantity: number;
-  balanceQuantity: number;
   stockPercentage: number;
 };
 
@@ -45,14 +44,12 @@ export function LiveInventory() {
       const match = hubMaterials.find((material) => material.name.toLowerCase() === row.normalizedName);
       const hubQuantity = match ? match.closing : 0;
       const totalQuantity = row.total_quantity;
-      const balanceQuantity = Math.max(0, totalQuantity - hubQuantity);
       const stockPercentage = totalQuantity > 0 ? Math.round((hubQuantity / totalQuantity) * 100) : 0;
 
       return {
         itemName: row.item_name,
         totalQuantity,
         hubQuantity,
-        balanceQuantity,
         stockPercentage,
       };
     });
@@ -112,9 +109,6 @@ export function LiveInventory() {
       <div className="space-y-8">
         {filteredInventory.map((hubInventory) => {
           const hubRows = mapHubInventoryRows(hubInventory.materials);
-          const averageStock = hubRows.length > 0
-            ? Math.round(hubRows.reduce((sum, row) => sum + row.stockPercentage, 0) / hubRows.length)
-            : 0;
           const isExpanded = activeHubId === hubInventory.hubId;
 
           return (
@@ -141,8 +135,8 @@ export function LiveInventory() {
                   </div>
                 </div>
                 <div className="text-right">
-                  <div className="text-3xl font-bold">{averageStock}%</div>
-                  <div className="text-emerald-100 text-sm">Avg Hub Coverage</div>
+                  <div className="text-3xl font-bold">{hubRows.length}</div>
+                  <div className="text-emerald-100 text-sm">Material Items</div>
                 </div>
                 <ChevronDown
                   className={`h-7 w-7 ml-4 text-white/90 transition-transform duration-300 ${isExpanded ? "rotate-180" : "rotate-0"}`}
@@ -160,7 +154,6 @@ export function LiveInventory() {
                     <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Material</th>
                     <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Total Qty</th>
                     <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Hub Qty</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Balance</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
@@ -171,9 +164,6 @@ export function LiveInventory() {
                           <Package className="h-5 w-5 text-gray-400" />
                           <div>
                             <div className="font-semibold text-gray-900">{material.itemName}</div>
-                            <div className={`text-xs font-semibold ${material.stockPercentage < 20 ? 'text-red-600' : 'text-emerald-600'}`}>
-                              {material.stockPercentage}% of total
-                            </div>
                           </div>
                         </div>
                       </td>
@@ -182,12 +172,6 @@ export function LiveInventory() {
                       </td>
                       <td className={`px-6 py-4 text-right font-bold ${material.stockPercentage < 20 ? 'text-red-600' : 'text-blue-700'}`}>
                         {material.hubQuantity.toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 text-right text-gray-900 font-semibold">
-                        <div className="flex items-center justify-end gap-2">
-                          <span>{material.balanceQuantity.toLocaleString()}</span>
-                          {material.stockPercentage < 20 && <AlertCircle className="h-4 w-4 text-red-500" />}
-                        </div>
                       </td>
                     </tr>
                   ))}
@@ -263,8 +247,6 @@ export function LiveInventory() {
             <ul className="text-sm text-blue-800 space-y-1">
               <li>• <strong>Total Qty:</strong> Consolidated quantity for all hubs</li>
               <li>• <strong>Hub Qty:</strong> Quantity currently assigned to the selected hub</li>
-              <li>• <strong>Balance:</strong> Remaining quantity after hub allocation</li>
-              <li>• <strong>Low Stock:</strong> Triggered when hub quantity is below 20% of total</li>
             </ul>
           </div>
         </div>
