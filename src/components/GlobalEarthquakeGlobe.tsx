@@ -31,6 +31,17 @@ type GlobePoint = {
   label: string
 }
 
+type GlobePulseRing = {
+  id: string
+  lat: number
+  lng: number
+  color: string
+  maxRadius: number
+  speed: number
+  period: number
+  opacity: number
+}
+
 type GlobalEarthquakeGlobeProps = {
   earthquakes: GlobalEarthquake[]
   selectedEarthquakeId?: string | null
@@ -41,10 +52,19 @@ type GlobalEarthquakeGlobeProps = {
 }
 
 function severityColor(magnitude: number): string {
-  if (magnitude >= 6) return '#b91c1c'
-  if (magnitude >= 5) return '#ea580c'
-  if (magnitude >= 4) return '#ca8a04'
-  return '#2563eb'
+  if (magnitude >= 6.5) return 'rgba(255, 42, 60, 0.92)'
+  if (magnitude >= 5.5) return 'rgba(255, 78, 48, 0.88)'
+  if (magnitude >= 4.5) return 'rgba(255, 136, 38, 0.84)'
+  if (magnitude >= 3) return 'rgba(255, 194, 62, 0.8)'
+  return 'rgba(255, 224, 120, 0.74)'
+}
+
+function pulseTone(magnitude: number): string {
+  if (magnitude >= 6.5) return '#ff2c3f'
+  if (magnitude >= 5.5) return '#ff5836'
+  if (magnitude >= 4.5) return '#ff9f32'
+  if (magnitude >= 3) return '#ffd864'
+  return '#ffe8a7'
 }
 
 function formatLabel(quake: GlobalEarthquake): string {
@@ -151,8 +171,8 @@ export default function GlobalEarthquakeGlobe({
         id: quake.id,
         lat: quake.lat,
         lng: quake.lng,
-        altitude: Math.max(0.01, Math.min(0.22, 0.02 + magnitude * 0.02)),
-        radius: Math.max(0.08, Math.min(0.28, 0.08 + magnitude * 0.028)),
+        altitude: 0,
+        radius: Math.max(0.038, Math.min(0.074, 0.036 + magnitude * 0.0045)),
         color: severityColor(magnitude),
         label: formatLabel(quake),
       }
@@ -167,18 +187,32 @@ export default function GlobalEarthquakeGlobe({
         id: `selected-${selectedEarthquake.id}`,
         lat: selectedEarthquake.lat,
         lng: selectedEarthquake.lng,
-        altitude: 0.24,
-        radius: 0.42,
-        color: isBlinkOn ? '#ff1f1f' : '#7f1d1d',
+        altitude: 0,
+        radius: 0.092,
+        color: isBlinkOn ? 'rgba(255, 40, 40, 0.96)' : 'rgba(140, 22, 22, 0.9)',
         label: `⚠️ <strong>Selected Earthquake</strong><br/>${formatLabel(selectedEarthquake)}`,
       },
     ]
   }, [isBlinkOn, selectedEarthquake])
 
-  const ringData = useMemo(() => {
-    if (!selectedEarthquake) return []
-    return [selectedEarthquake]
-  }, [selectedEarthquake])
+  const pulseRingData = useMemo<GlobePulseRing[]>(() => {
+    return earthquakes.slice(0, 180).flatMap((quake, quakeIndex) => {
+      const magnitude = Number.isFinite(quake.magnitude) ? quake.magnitude : 0
+      const pulseCount = magnitude >= 5 ? 3 : 2
+      const tone = pulseTone(magnitude)
+
+      return Array.from({ length: pulseCount }, (_, ringIndex) => ({
+        id: `${quake.id}-ring-${ringIndex}-${quakeIndex}`,
+        lat: quake.lat,
+        lng: quake.lng,
+        color: tone,
+        maxRadius: Math.max(0.85, Math.min(3.3, 0.75 + magnitude * 0.36 + ringIndex * 0.32)),
+        speed: Math.max(0.34, Math.min(1.2, 0.36 + magnitude * 0.08)),
+        period: Math.max(900, 1700 - magnitude * 95 + ringIndex * 120),
+        opacity: ringIndex === 0 ? 0.62 : ringIndex === 1 ? 0.46 : 0.34,
+      }))
+    })
+  }, [earthquakes])
 
   const handleToggleFullscreen = async () => {
     const container = containerRef.current
@@ -415,7 +449,7 @@ export default function GlobalEarthquakeGlobe({
                 pointsData={[...pointsData, ...selectedPointData]}
                 pointLat="lat"
                 pointLng="lng"
-                pointAltitude="altitude"
+                pointAltitude={() => 0}
                 pointRadius="radius"
                 pointColor="color"
                 pointLabel="label"
@@ -424,13 +458,20 @@ export default function GlobalEarthquakeGlobe({
                   if (!pointId) return
                   handleEarthquakeClick(pointId)
                 }}
-                ringsData={ringData}
+                ringsData={pulseRingData}
                 ringLat="lat"
                 ringLng="lng"
-                ringColor={() => (isBlinkOn ? '#ff2626' : '#b91c1c')}
-                ringMaxRadius={3.6}
-                ringPropagationSpeed={2.5}
-                ringRepeatPeriod={700}
+                ringColor={(ring: GlobePulseRing) => (t: number) => {
+                  const alpha = Math.max(0, ring.opacity * (1 - t))
+                  const tone = ring.color || '#ff4f3b'
+                  const r = parseInt(tone.slice(1, 3), 16)
+                  const g = parseInt(tone.slice(3, 5), 16)
+                  const b = parseInt(tone.slice(5, 7), 16)
+                  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(3)})`
+                }}
+                ringMaxRadius="maxRadius"
+                ringPropagationSpeed="speed"
+                ringRepeatPeriod="period"
               />
             </div>
 
