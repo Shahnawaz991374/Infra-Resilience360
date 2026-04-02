@@ -218,7 +218,6 @@ export function HubLocations() {
         {hubs.map((hub) => {
           const hubInventory = inventory.find((item) => item.hubId === hub.id);
           const activeMaterialTypes = hubInventory?.materials.length ?? 0;
-          const coverageAreas = getCoverageAreas(hub.location, hub.district);
 
           return (
           <div key={hub.id} className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden hover:shadow-xl transition-shadow">
@@ -292,16 +291,6 @@ export function HubLocations() {
                   </div>
                 </div>
 
-                <div className="mt-6 pt-6 border-t border-gray-200">
-                  <h3 className="font-semibold text-gray-900 mb-3">Coverage Area</h3>
-                  <div className="flex flex-wrap gap-2">
-                    {coverageAreas.map((area) => (
-                      <span key={area} className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-sm">
-                        {area}
-                      </span>
-                    ))}
-                  </div>
-                </div>
               </div>
 
             </div>
