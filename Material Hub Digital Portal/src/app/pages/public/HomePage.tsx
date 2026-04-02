@@ -327,13 +327,13 @@ export function HomePage() {
               <div className="bg-blue-100 w-14 h-14 rounded-lg flex items-center justify-center mb-6">
                 <GraduationCap className="h-7 w-7 text-blue-600" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">Video Tutorials</h3>
+              <h3 className="text-xl font-bold text-gray-900 mb-3">Guidance Library</h3>
               <p className="text-gray-600 mb-4">
-                Step-by-step video tutorials for each material category available in the hubs,
+                Step-by-step image guidance for each material category available in the hubs,
                 including bamboo, CGI sheet, EPS panel, wooden plank, and more.
               </p>
               <Link to="/training" className="text-blue-600 hover:text-blue-700 font-semibold">
-                Watch Videos →
+                View Guidance →
               </Link>
             </div>
 
