@@ -79,14 +79,7 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ selectedModelNam
     console.log(selectedModelName, pdfPath)
   }, [selectedModelName, pdfPath])
 
-  if (!pdfPath) {
-    return (
-      <div className="empty-pdf" role="status" aria-live="polite">
-        <p style={{ margin: 0, fontSize: '1.3rem' }} aria-hidden="true">📄</p>
-        <p style={{ margin: '8px 0 0 0' }}>No PDF available</p>
-      </div>
-    )
-  }
+  if (!pdfPath) return null
 
   return (
     <embed
@@ -1559,9 +1552,13 @@ function App() {
     () => learnTrainingVideos.find((video) => video.fileName === activeLearnVideoFile) ?? null,
     [activeLearnVideoFile],
   )
+  const filteredInfraModels = useMemo(
+    () => infraModels.filter((model) => Boolean(modelPDFMap[model.title])),
+    [infraModels],
+  )
   const selectedInfraModel = useMemo(
-    () => infraModels.find((model) => model.id === selectedInfraModelId) ?? null,
-    [infraModels, selectedInfraModelId],
+    () => filteredInfraModels.find((model) => model.id === selectedInfraModelId) ?? null,
+    [filteredInfraModels, selectedInfraModelId],
   )
   const openLearnVideoPlayer = useCallback((fileName: string) => {
     setActiveLearnVideoFile(fileName)
@@ -1899,15 +1896,15 @@ function App() {
 
   useEffect(() => {
     if (!selectedInfraModelId) return
-    if (!infraModels.some((model) => model.id === selectedInfraModelId)) {
+    if (!filteredInfraModels.some((model) => model.id === selectedInfraModelId)) {
       setSelectedInfraModelId(null)
     }
-  }, [infraModels, selectedInfraModelId])
+  }, [filteredInfraModels, selectedInfraModelId])
 
   useEffect(() => {
-    if (selectedInfraModelId || infraModels.length === 0) return
-    setSelectedInfraModelId(infraModels[0].id)
-  }, [infraModels, selectedInfraModelId])
+    if (selectedInfraModelId || filteredInfraModels.length === 0) return
+    setSelectedInfraModelId(filteredInfraModels[0].id)
+  }, [filteredInfraModels, selectedInfraModelId])
 
   useEffect(() => {
     if (!selectedDistrict) return
@@ -5082,10 +5079,10 @@ function App() {
             )}
           </div>
 
-          {infraModels.length > 0 && (
+          {filteredInfraModels.length > 0 && (
             <div className="infra-models-viewer">
               <aside className="infra-models-name-list" role="list" aria-label="Infra model names">
-                {infraModels.map((model) => {
+                {filteredInfraModels.map((model) => {
                   const isActive = selectedInfraModelId === model.id
 
                   return (
