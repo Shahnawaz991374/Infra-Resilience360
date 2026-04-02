@@ -1462,11 +1462,10 @@ function toggleSelectAllCodes(isChecked) {
         return;
     }
 
-    const firstCheckbox = checkboxes[0];
-    if (firstCheckbox) {
-        firstCheckbox.checked = true;
-        updateCodeQaStatus(`Selected code: ${getCodeNameByKey(firstCheckbox.value)}`);
-    }
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = false;
+    });
+    updateCodeQaStatus('No code selected.');
 }
 
 function clearCodeQaResult() {
