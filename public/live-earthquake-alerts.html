@@ -111,6 +111,73 @@
         background: linear-gradient(180deg, #7c3aed, #5b21b6);
       }
 
+      .btn.layers {
+        background: linear-gradient(180deg, #0ea5e9, #0369a1);
+      }
+
+      .btn.layers.active {
+        border-color: rgba(153, 231, 255, 0.72);
+        box-shadow: 0 0 0 1px rgba(104, 218, 255, 0.36), 0 8px 22px rgba(2, 132, 199, 0.36);
+      }
+
+      .layer-menu-wrap {
+        position: relative;
+      }
+
+      .layer-menu {
+        position: absolute;
+        top: calc(100% + 8px);
+        right: 0;
+        min-width: 205px;
+        border: 1px solid rgba(136, 211, 255, 0.42);
+        border-radius: 12px;
+        padding: 8px;
+        background: linear-gradient(180deg, rgba(13, 33, 72, 0.82), rgba(8, 20, 50, 0.78));
+        backdrop-filter: blur(10px);
+        box-shadow: 0 14px 30px rgba(1, 12, 34, 0.52);
+        opacity: 0;
+        transform: translateY(-6px) scale(0.98);
+        pointer-events: none;
+        transition: opacity 180ms ease, transform 180ms ease;
+        z-index: 30;
+      }
+
+      .layer-menu.open {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        pointer-events: auto;
+      }
+
+      .layer-option {
+        width: 100%;
+        border: 1px solid rgba(129, 183, 255, 0.26);
+        border-radius: 10px;
+        background: rgba(6, 22, 58, 0.76);
+        color: #eaf4ff;
+        text-align: left;
+        padding: 8px 10px;
+        font-size: 13px;
+        font-weight: 700;
+        cursor: pointer;
+        transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+      }
+
+      .layer-option + .layer-option {
+        margin-top: 6px;
+      }
+
+      .layer-option:hover {
+        transform: translateY(-1px);
+        border-color: rgba(155, 219, 255, 0.62);
+        background: rgba(11, 36, 86, 0.92);
+      }
+
+      .layer-option.active {
+        border-color: rgba(109, 231, 255, 0.85);
+        background: linear-gradient(180deg, rgba(15, 72, 133, 0.92), rgba(8, 46, 94, 0.9));
+        box-shadow: inset 0 0 0 1px rgba(153, 238, 255, 0.34);
+      }
+
       .formula-modal {
         position: fixed;
         inset: 0;
@@ -557,6 +624,43 @@
         box-shadow: 0 0 40px rgba(94, 140, 255, 0.25);
         position: relative;
         overflow: hidden;
+        transition: background 320ms ease, filter 320ms ease;
+      }
+
+      .globe canvas {
+        transition: opacity 240ms ease, filter 320ms ease;
+      }
+
+      .globe.layer-default {
+        background:
+          radial-gradient(circle at 30% 25%, rgba(58, 145, 255, 0.3), rgba(2, 8, 23, 0.97) 52%),
+          url('https://unpkg.com/three-globe/example/img/earth-night.jpg') center/cover no-repeat;
+      }
+
+      .globe.layer-heatmap {
+        background:
+          radial-gradient(circle at 30% 25%, rgba(99, 232, 255, 0.28), rgba(3, 11, 28, 0.96) 56%),
+          linear-gradient(145deg, rgba(6, 16, 43, 0.92), rgba(2, 7, 20, 0.98));
+      }
+
+      .globe.layer-satellite {
+        background:
+          radial-gradient(circle at 30% 25%, rgba(167, 231, 255, 0.3), rgba(12, 29, 64, 0.78) 60%),
+          url('https://unpkg.com/three-globe/example/img/earth-blue-marble.jpg') center/cover no-repeat;
+        filter: brightness(1.08) saturate(1.08);
+      }
+
+      .globe.layer-satellite canvas {
+        filter: brightness(1.22) saturate(1.14);
+      }
+
+      .globe.layer-heatmap canvas {
+        filter: contrast(1.08) saturate(1.15);
+      }
+
+      .globe.layer-switching canvas {
+        opacity: 0.68;
+        filter: blur(0.55px);
       }
 
       .tools {
@@ -828,6 +932,14 @@
           <button class="btn success" id="emailAlertsBtn" type="button">Upload Emails</button>
           <button class="btn" id="autoRotateBtn" type="button">Stop Motion</button>
           <button class="btn" id="fullscreenBtn" type="button">Fullscreen</button>
+          <div class="layer-menu-wrap">
+            <button class="btn layers" id="layersBtn" type="button" aria-haspopup="menu" aria-expanded="false">Layers</button>
+            <div class="layer-menu" id="layersMenu" role="menu" aria-label="Globe layers">
+              <button class="layer-option active" type="button" role="menuitemradio" aria-checked="true" data-layer="default">Default Mode</button>
+              <button class="layer-option" type="button" role="menuitemradio" aria-checked="false" data-layer="heatmap">Heatmap Mode</button>
+              <button class="layer-option" type="button" role="menuitemradio" aria-checked="false" data-layer="satellite">Satellite Mode</button>
+            </div>
+          </div>
           <button class="btn primary" id="refreshBtn" type="button">Refresh</button>
           <button class="btn formula" id="formulaBtn" type="button">Formula</button>
         </div>
@@ -950,6 +1062,11 @@
       ];
       const ALL_ORIGINS = 'https://api.allorigins.win/raw?url=';
       const EARTHQUAKE_ALERT_PATH = '/api/earthquake-alerts';
+      const GLOBE_TEXTURES = {
+        default: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',
+        heatmap: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',
+        satellite: 'https://unpkg.com/three-globe/example/img/earth-day.jpg',
+      };
 
       function stripTrailingSlash(value) {
         return String(value || '').replace(/\/+$/, '');
@@ -998,6 +1115,8 @@
       let selectedId = null;
       let currentAltitude = 1.7;
       let eventsData = [];
+      let activeGlobeLayer = 'default';
+      let globeLayerTransitionTimer = null;
       let selectedImpactEvent = null;
       let locationsData = [];
       let activeLeftTab = 'recent';
@@ -1160,6 +1279,78 @@
         if (m >= 5.5) return '#ff982c';
         if (m >= 4.5) return '#e7d63a';
         return '#4aaefe';
+      }
+
+      function heatmapPointColor(magnitude) {
+        const mag = Number(magnitude || 0);
+        if (mag > 5) return '#ff3b45';
+        if (mag >= 3) return '#ffd84a';
+        return '#46df7d';
+      }
+
+      function markerColorForLayer(magnitude) {
+        if (activeGlobeLayer === 'heatmap') return heatmapPointColor(magnitude);
+        return toPointColor(magnitude);
+      }
+
+      function updateLayerMenuUi() {
+        const layersBtn = document.getElementById('layersBtn');
+        const options = document.querySelectorAll('.layer-option');
+        if (layersBtn) {
+          layersBtn.classList.toggle('active', activeGlobeLayer !== 'default');
+        }
+
+        options.forEach((node) => {
+          const isActive = node.getAttribute('data-layer') === activeGlobeLayer;
+          node.classList.toggle('active', isActive);
+          node.setAttribute('aria-checked', isActive ? 'true' : 'false');
+        });
+      }
+
+      function closeLayersMenu() {
+        const layersMenu = document.getElementById('layersMenu');
+        const layersBtn = document.getElementById('layersBtn');
+        if (layersMenu) layersMenu.classList.remove('open');
+        if (layersBtn) layersBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function buildHeatmapRings() {
+        return eventsData.slice(0, 140).map((eventItem, index) => ({
+          id: `heat-${eventItem.id}-${index}`,
+          lat: eventItem.lat,
+          lng: eventItem.lng,
+          color: heatmapPointColor(eventItem.mag),
+          maxRadius: Math.max(1.2, Math.min(5.5, 1.2 + eventItem.mag * 0.48)),
+          speed: Math.max(0.45, Math.min(2, 0.5 + eventItem.mag * 0.12)),
+          period: Math.max(620, 1600 - eventItem.mag * 95),
+        }));
+      }
+
+      function setGlobeLayer(mode) {
+        const valid = ['default', 'heatmap', 'satellite'];
+        const nextMode = valid.includes(mode) ? mode : 'default';
+        const globeEl = document.getElementById('globeViz');
+
+        activeGlobeLayer = nextMode;
+        updateLayerMenuUi();
+
+        if (globeEl) {
+          globeEl.classList.remove('layer-default', 'layer-heatmap', 'layer-satellite');
+          globeEl.classList.add(`layer-${nextMode}`, 'layer-switching');
+
+          if (globeLayerTransitionTimer) {
+            window.clearTimeout(globeLayerTransitionTimer);
+          }
+          globeLayerTransitionTimer = window.setTimeout(() => {
+            globeEl.classList.remove('layer-switching');
+          }, 260);
+        }
+
+        if (globe && GLOBE_TEXTURES[nextMode]) {
+          globe.globeImageUrl(GLOBE_TEXTURES[nextMode]);
+        }
+
+        refreshPointsAppearance();
       }
 
       function setLeftTab(tab) {
@@ -1777,7 +1968,7 @@
         globe = Globe()(el)
           .width(Math.max(320, Math.floor(el.clientWidth)))
           .height(Math.max(280, Math.floor(el.clientHeight)))
-          .globeImageUrl('https://unpkg.com/three-globe/example/img/earth-night.jpg')
+          .globeImageUrl(GLOBE_TEXTURES[activeGlobeLayer])
           .bumpImageUrl('https://unpkg.com/three-globe/example/img/earth-topology.png')
           .backgroundColor('rgba(0,0,0,0)')
           .showAtmosphere(true)
@@ -1804,29 +1995,34 @@
         if (!globe) return;
 
         const selected = eventsData.find((item) => item.id === selectedId) || null;
+        const heatmapMode = activeGlobeLayer === 'heatmap';
+        const allHeatmapRings = heatmapMode ? buildHeatmapRings() : [];
+        const selectedRings = selectedQuakeRings(selected);
 
         globe
           .pointAltitude((d) => {
             const base = Math.max(0.01, Math.min(0.22, 0.02 + d.mag * 0.02));
+            const layeredBase = heatmapMode ? Math.min(0.28, base + 0.03) : base;
             if (d.id === selectedId) {
-              return Math.min(0.38, base + 0.1);
+              return Math.min(0.42, layeredBase + 0.11);
             }
-            return base;
+            return layeredBase;
           })
           .pointRadius((d) => {
             const base = Math.max(0.08, Math.min(0.28, 0.08 + d.mag * 0.03));
+            const layeredBase = heatmapMode ? Math.min(0.33, base * 1.2) : base;
             if (d.id === selectedId) {
-              return Math.min(0.46, base + 0.12);
+              return Math.min(0.5, layeredBase + 0.12);
             }
-            return base;
+            return layeredBase;
           })
           .pointColor((d) => {
             if (d.id === selectedId) {
               return '#ff1f3d';
             }
-            return toPointColor(d.mag);
+            return markerColorForLayer(d.mag);
           })
-          .ringsData(selectedQuakeRings(selected))
+          .ringsData(heatmapMode ? [...allHeatmapRings, ...selectedRings] : selectedRings)
           .ringLat('lat')
           .ringLng('lng')
           .ringColor((d) => (t) => {
@@ -1933,9 +2129,15 @@
           .pointsData(eventsData)
           .pointLat('lat')
           .pointLng('lng')
-          .pointAltitude((d) => Math.max(0.01, Math.min(0.22, 0.02 + d.mag * 0.02)))
-          .pointRadius((d) => Math.max(0.08, Math.min(0.28, 0.08 + d.mag * 0.03)))
-          .pointColor((d) => d.id === selectedId ? '#ff3553' : toPointColor(d.mag));
+          .pointAltitude((d) => {
+            const base = Math.max(0.01, Math.min(0.22, 0.02 + d.mag * 0.02));
+            return activeGlobeLayer === 'heatmap' ? Math.min(0.28, base + 0.03) : base;
+          })
+          .pointRadius((d) => {
+            const base = Math.max(0.08, Math.min(0.28, 0.08 + d.mag * 0.03));
+            return activeGlobeLayer === 'heatmap' ? Math.min(0.33, base * 1.2) : base;
+          })
+          .pointColor((d) => d.id === selectedId ? '#ff3553' : markerColorForLayer(d.mag));
 
         refreshPointsAppearance();
 
@@ -1978,6 +2180,8 @@
       function bindControls() {
         const backBtn = document.getElementById('backBtn');
         const refreshBtn = document.getElementById('refreshBtn');
+        const layersBtn = document.getElementById('layersBtn');
+        const layersMenu = document.getElementById('layersMenu');
         const fullscreenBtn = document.getElementById('fullscreenBtn');
         const autoRotateBtn = document.getElementById('autoRotateBtn');
         const emailAlertsBtn = document.getElementById('emailAlertsBtn');
@@ -2005,6 +2209,28 @@
 
         refreshBtn.addEventListener('click', () => {
           load();
+        });
+
+        layersBtn.addEventListener('click', (event) => {
+          event.stopPropagation();
+          const isOpen = layersMenu.classList.toggle('open');
+          layersBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+
+        layersMenu.querySelectorAll('.layer-option').forEach((optionBtn) => {
+          optionBtn.addEventListener('click', () => {
+            const mode = optionBtn.getAttribute('data-layer') || 'default';
+            setGlobeLayer(mode);
+            closeLayersMenu();
+          });
+        });
+
+        document.addEventListener('click', (event) => {
+          if (!layersMenu.classList.contains('open')) return;
+          const target = event.target;
+          if (target instanceof Node && layersMenu.contains(target)) return;
+          if (target instanceof Node && layersBtn.contains(target)) return;
+          closeLayersMenu();
         });
 
         autoRotateBtn.addEventListener('click', () => {
@@ -2058,6 +2284,9 @@
           if (event.key === 'Escape' && formulaModal.classList.contains('open')) {
             formulaModal.classList.remove('open');
           }
+          if (event.key === 'Escape' && layersMenu.classList.contains('open')) {
+            closeLayersMenu();
+          }
         });
 
         tabRecentBtn.addEventListener('click', () => setLeftTab('recent'));
@@ -2103,6 +2332,7 @@
 
         setAutoRotation(true);
         setLeftTab(activeLeftTab);
+        setGlobeLayer('default');
       }
 
       bindControls();
