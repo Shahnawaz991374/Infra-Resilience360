@@ -54,58 +54,43 @@ import {
 const FireSafetyCalculator = lazy(() => import('@/components/fire-safety/FireSafetyCalculator'))
 
 const modelPDFMap: Record<string, string> = {
-  'Loh-Kaat Timber House Structure': '/assets/pdfs/loh-kaat.pdf',
-  'Flood-Safe Primary Health Post Model': '/assets/pdfs/flood-health-post.pdf',
-  'Fly Ash Masonry Structure': '/assets/pdfs/fly-ash.pdf',
-  'Geogrid Reinforced Retaining Wall Structure': '/assets/pdfs/geogrid.pdf',
-  'Light Gauge Steel House Structure': '/assets/pdfs/light-gauge-steel.pdf',
+  'Bamboo Frame with Wattle and Daub': '/assets/models/bamboo-frame-wattle-daub.pdf',
+  'Cement Bamboo Frame Structure': '/assets/models/cement-bamboo.pdf',
+  'Confined Concrete Block Masonry Structure': '/assets/models/confined-concrete.pdf',
+  'Earthbag Masonry Structure': '/assets/models/earthbag.pdf',
+  'Elevated Flood Resilient House Structure': '/assets/models/elevated-flood.pdf',
+  'Floating Amphibious Structure': '/assets/models/floating-amphibious.pdf',
+  'Fly Ash Masonry Structure': '/assets/models/fly-ash.pdf',
+  'Geogrid Reinforced Retaining Wall Structure': '/assets/models/geogrid.pdf',
+  'Light Gauge Steel House Structure': '/assets/models/light-gauge-steel.pdf',
+  'Loh-Kaat Timber House Structure': '/assets/models/loh-kaat-timber.pdf',
+  'Pre-Fabricated House Structure': '/assets/models/prefabricated.pdf',
+  'Raised Plinth Flood Resilient House': '/assets/models/raised-plinth.pdf',
+  'Rat Trap Bond Masonry Structure': '/assets/models/rat-trap.pdf',
+  'Reinforced Adobe Brick Structure': '/assets/models/adobe-brick.pdf',
+  'Timber Frame with Lath and Plaster': '/assets/models/timber-frame-lath-plaster.pdf',
 }
 
 const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ selectedModelName }: { selectedModelName: string }) {
   const pdfPath = selectedModelName ? modelPDFMap[selectedModelName] : undefined
-  const [resolvedPdfPath, setResolvedPdfPath] = useState<string | null>(null)
 
   useEffect(() => {
-    let isCancelled = false
+    console.log(selectedModelName, pdfPath)
+  }, [selectedModelName, pdfPath])
 
-    if (!pdfPath) {
-      setResolvedPdfPath(null)
-      return () => {
-        isCancelled = true
-      }
-    }
-
-    setResolvedPdfPath(null)
-    void fetch(pdfPath, { method: 'HEAD' })
-      .then((response) => {
-        if (!isCancelled) {
-          setResolvedPdfPath(response.ok ? pdfPath : null)
-        }
-      })
-      .catch(() => {
-        if (!isCancelled) {
-          setResolvedPdfPath(null)
-        }
-      })
-
-    return () => {
-      isCancelled = true
-    }
-  }, [pdfPath])
-
-  if (!pdfPath || !resolvedPdfPath) {
+  if (!pdfPath) {
     return (
       <div className="empty-pdf" role="status" aria-live="polite">
         <p style={{ margin: 0, fontSize: '1.3rem' }} aria-hidden="true">📄</p>
-        <p style={{ margin: '8px 0 0 0' }}>PDF coming soon</p>
+        <p style={{ margin: '8px 0 0 0' }}>No PDF available for this model</p>
       </div>
     )
   }
 
   return (
     <embed
-      key={resolvedPdfPath}
-      src={resolvedPdfPath}
+      key={pdfPath}
+      src={pdfPath}
       type="application/pdf"
       width="100%"
       height="500px"
@@ -1494,7 +1479,6 @@ function App() {
   const [infraModelsSyncMessage, setInfraModelsSyncMessage] = useState<string | null>(null)
   const [infraModelsError, setInfraModelsError] = useState<string | null>(null)
   const [selectedInfraModelId, setSelectedInfraModelId] = useState<string | null>(null)
-  const [selectedModelName, setSelectedModelName] = useState('')
   const [infraResearchName, setInfraResearchName] = useState('')
   const [isResearchingInfra, setIsResearchingInfra] = useState(false)
   const [infraResearchError, setInfraResearchError] = useState<string | null>(null)
@@ -1923,10 +1907,6 @@ function App() {
     if (selectedInfraModelId || infraModels.length === 0) return
     setSelectedInfraModelId(infraModels[0].id)
   }, [infraModels, selectedInfraModelId])
-
-  useEffect(() => {
-    setSelectedModelName(selectedInfraModel?.title ?? '')
-  }, [selectedInfraModel])
 
   useEffect(() => {
     if (!selectedDistrict) return
@@ -5113,10 +5093,7 @@ function App() {
                       type="button"
                       role="listitem"
                       className={`infra-model-name-btn ${isActive ? 'is-active' : ''}`}
-                      onClick={() => {
-                        setSelectedInfraModelId(model.id)
-                        setSelectedModelName(model.title)
-                      }}
+                      onClick={() => setSelectedInfraModelId(model.id)}
                     >
                       <span className="infra-model-card-head">
                         <span className="infra-model-card-icon" aria-hidden="true">
@@ -5152,7 +5129,7 @@ function App() {
                       <div className="infra-model-board-wrap infra-model-right-pane">
                         <p className="infra-model-board-label">Model Board (PDF)</p>
                         <p className="infra-model-board-note">Board PDF is shown next to the model image for quick comparison.</p>
-                        <ModelBoardPdfViewer selectedModelName={selectedModelName} />
+                        <ModelBoardPdfViewer selectedModelName={selectedInfraModel.title} />
                       </div>
                     </div>
                   </div>
