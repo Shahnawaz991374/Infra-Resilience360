@@ -1086,17 +1086,17 @@
             </div>
             <div class="formula-item">
               <h4>Building Estimate</h4>
-              <code>Buildings ≈ Area × BuildingDensityFactor</code>
+              <code>Buildings ≈ OSM way count inside impact zones</code>
             </div>
             <div class="formula-item">
               <h4>Building Count Logic</h4>
-              <code>Buildings = Area × BuildingDensityFactor</code>
+              <code>Buildings = count(way["building"]) from Overpass API</code>
               <div class="formula-breakdown">
                 <code>Area (km²): <span class="formula-value" id="formulaAreaValue">--</span></code>
-                <code>Building Density: <span class="formula-value" id="formulaBuildingDensityValue">--</span></code>
-                <code id="formulaBuildingResult">Buildings = -- × -- = --</code>
+                <code>Building Source: <span class="formula-value" id="formulaBuildingDensityValue">--</span></code>
+                <code id="formulaBuildingResult">Buildings = --</code>
               </div>
-              <div class="formula-note" id="formulaDensitySource">Using Default Urban Density (1,500 buildings/km²)</div>
+              <div class="formula-note" id="formulaDensitySource">Waiting for live OSM building query.</div>
             </div>
           </div>
         </div>
@@ -1128,6 +1128,7 @@
       const OVERPASS_API_URL = 'https://overpass-api.de/api/interpreter';
       const PAKISTAN_BUILDING_QUERY = `[out:json];\nway["building"](23,60,37,77);\nout body;\n>;\nout skel qt;`;
       const MAX_PAKISTAN_BUILDINGS = 2500;
+      const MAX_IMPACT_QUERY_RADIUS_METERS = 180000;
 
       function stripTrailingSlash(value) {
         return String(value || '').replace(/\/+$/, '');
@@ -1304,6 +1305,7 @@
       let isEmailModalOpen = false;
       let earthquakeAlertThreshold = 5;
       let latestImpactAssessment = null;
+      const impactBuildingCache = new Map();
       const defaultCenter = { lat: 20, lng: 15 };
       let isAutoRotateEnabled = true;
 
@@ -1318,19 +1320,6 @@
         Skardu: 60,
         DefaultUrban: 5000,
         DefaultRural: 300,
-      };
-
-      const buildingDensityMap = {
-        Karachi: 3000,
-        Lahore: 2500,
-        Rawalpindi: 1800,
-        Islamabad: 1200,
-        Peshawar: 1500,
-        Quetta: 600,
-        Gilgit: 80,
-        Skardu: 70,
-        DefaultUrban: 1500,
-        DefaultRural: 100,
       };
 
       const usStateNames = new Set([
@@ -2053,61 +2042,6 @@
         return resolveDensity(location, populationDensityMap, 'people/km²');
       }
 
-      function getBuildingDensity(location) {
-        return resolveDensity(location, buildingDensityMap, 'buildings/km²');
-      }
-
-      function estimateInfra(areaSqKm, population) {
-        const safeArea = Math.max(1, areaSqKm);
-        const density = population / safeArea;
-        const densityMultiplier = density > 1000 ? 1.5 : density > 100 ? 1 : 0.4;
-
-        const residential = Math.round((population / 1000) * 250 * densityMultiplier);
-        const commercial = Math.round((population / 1000) * 15 * densityMultiplier);
-        const industrial = Math.round((population / 1000) * 3 * densityMultiplier * 0.8);
-        const buildings = residential + commercial + industrial;
-        const bridges = Math.round(safeArea * 0.8 * densityMultiplier);
-        const roadsKm = Math.round(safeArea * 150 * densityMultiplier);
-        const hospitals = Math.round((population / 100000) * 1.5);
-        const schools = Math.round((population / 100000) * 25);
-        const emergency = Math.round((population / 100000) * 3);
-        const powerStations = Math.round((population / 100000) * 0.5);
-        const waterPlants = Math.round((population / 100000) * 1);
-
-        return {
-          buildings,
-          bridges,
-          roadsKm,
-          hospitals,
-          schools,
-          emergency,
-          powerStations,
-          waterPlants,
-        };
-      }
-
-      function mergeInfra(parts) {
-        return parts.reduce((acc, part) => ({
-          buildings: acc.buildings + part.buildings,
-          bridges: acc.bridges + part.bridges,
-          roadsKm: acc.roadsKm + part.roadsKm,
-          hospitals: acc.hospitals + part.hospitals,
-          schools: acc.schools + part.schools,
-          emergency: acc.emergency + part.emergency,
-          powerStations: acc.powerStations + part.powerStations,
-          waterPlants: acc.waterPlants + part.waterPlants,
-        }), {
-          buildings: 0,
-          bridges: 0,
-          roadsKm: 0,
-          hospitals: 0,
-          schools: 0,
-          emergency: 0,
-          powerStations: 0,
-          waterPlants: 0,
-        });
-      }
-
       function buildImpactAssessment(eventItem) {
         const magnitude = Number(eventItem.mag || 0);
         const depthKm = Number(eventItem.depthKm || 0);
@@ -2126,19 +2060,16 @@
         const ringFeltArea = Math.max(0, feltArea - secondaryArea);
 
         const populationDensityInfo = getPopulationDensity(location);
-        const buildingDensityInfo = getBuildingDensity(location);
         const populationDensity = Number.isFinite(populationDensityInfo.value) ? populationDensityInfo.value : 0;
-        const buildingDensity = Number.isFinite(buildingDensityInfo.value) ? buildingDensityInfo.value : 0;
 
         const primaryPopulation = Math.round(primaryArea * populationDensity);
         const secondaryPopulation = Math.round(ringSecondaryArea * populationDensity);
         const feltPopulation = Math.round(ringFeltArea * populationDensity);
         const area = secondaryArea;
         const populationAffected = Math.round(area * populationDensity);
-        const buildingsAffected = Math.round(area * buildingDensity);
 
         const totalInfra = {
-          buildings: buildingsAffected,
+          buildings: 0,
           bridges: 0,
           roadsKm: 0,
           hospitals: 0,
@@ -2159,18 +2090,96 @@
           secondaryArea,
           feltArea,
           area,
-          buildingDensity,
           populationDensity,
           location,
           populationDensitySource: populationDensityInfo.source || 'Population density fallback applied.',
-          buildingDensitySource: buildingDensityInfo.source || 'Building density fallback applied.',
           primaryPopulation,
           secondaryPopulation,
           feltPopulation,
           totalPopulation: populationAffected,
           populationAffected,
-          buildingsAffected,
+          buildingsAffected: 0,
+          buildingSource: 'OSM Overpass API',
+          impactBreakdown: {
+            primary: { buildingCount: 0, population: primaryPopulation },
+            secondary: { buildingCount: 0, population: secondaryPopulation },
+            outer: { buildingCount: 0, population: feltPopulation },
+          },
           totalInfra,
+        };
+      }
+
+      async function fetchBuildingsInRadius(lat, lon, radiusKm) {
+        const safeLat = Number(lat);
+        const safeLon = Number(lon);
+        const safeRadiusMeters = Math.max(200, Math.min(MAX_IMPACT_QUERY_RADIUS_METERS, Math.round(Number(radiusKm || 0) * 1000)));
+
+        if (!Number.isFinite(safeLat) || !Number.isFinite(safeLon) || !Number.isFinite(safeRadiusMeters) || safeRadiusMeters <= 0) {
+          return [];
+        }
+
+        const cacheKey = `${safeLat.toFixed(3)}:${safeLon.toFixed(3)}:${safeRadiusMeters}`;
+        if (impactBuildingCache.has(cacheKey)) {
+          return impactBuildingCache.get(cacheKey);
+        }
+
+        const query = `[out:json];\nway["building"](around:${safeRadiusMeters},${safeLat},${safeLon});\nout body;\n>;\nout skel qt;`;
+
+        try {
+          const response = await fetch(OVERPASS_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'text/plain;charset=UTF-8',
+            },
+            body: query,
+          });
+
+          if (!response.ok) {
+            throw new Error(`Overpass request failed (${response.status})`);
+          }
+
+          const osmData = await response.json().catch(() => ({ elements: [] }));
+          const ways = Array.isArray(osmData?.elements)
+            ? osmData.elements.filter((el) => el?.type === 'way')
+            : [];
+          impactBuildingCache.set(cacheKey, ways);
+          return ways;
+        } catch (error) {
+          console.error('Impact building fetch failed:', error);
+          impactBuildingCache.set(cacheKey, []);
+          return [];
+        }
+      }
+
+      async function analyzeImpact(eventItem) {
+        const base = buildImpactAssessment(eventItem);
+        const lat = Number(eventItem?.lat);
+        const lon = Number(eventItem?.lng);
+
+        const [primaryWays, secondaryWays, outerWays] = await Promise.all([
+          fetchBuildingsInRadius(lat, lon, base.primaryRadiusKm),
+          fetchBuildingsInRadius(lat, lon, base.secondaryRadiusKm),
+          fetchBuildingsInRadius(lat, lon, base.feltRadiusKm),
+        ]);
+
+        const primaryCount = primaryWays.length;
+        const secondaryCount = Math.max(0, secondaryWays.length - primaryWays.length);
+        const outerCount = Math.max(0, outerWays.length - secondaryWays.length);
+        const totalBuildings = primaryCount + secondaryCount + outerCount;
+
+        return {
+          ...base,
+          buildingsAffected: totalBuildings,
+          totalInfra: {
+            ...base.totalInfra,
+            buildings: totalBuildings,
+          },
+          impactBreakdown: {
+            primary: { buildingCount: primaryCount, population: base.primaryPopulation },
+            secondary: { buildingCount: secondaryCount, population: base.secondaryPopulation },
+            outer: { buildingCount: outerCount, population: base.feltPopulation },
+          },
+          buildingSource: 'OSM Overpass API (way count)',
         };
       }
 
@@ -2185,21 +2194,20 @@
         if (!assessment) {
           areaValue.textContent = '--';
           buildingDensityValue.textContent = '--';
-          resultLine.textContent = 'Buildings = -- × -- = --';
-          sourceLine.textContent = 'Using Default Urban Density (1,500 buildings/km²)';
+          resultLine.textContent = 'Buildings = --';
+          sourceLine.textContent = 'Waiting for live OSM building query.';
           populationNote.textContent = 'Population is computed from the selected event area and location density.';
           return;
         }
 
         const area = Number(assessment.area || 0);
-        const density = Number(assessment.buildingDensity || 0);
         const buildings = Number(assessment.buildingsAffected || 0);
         const population = Number(assessment.populationAffected || 0);
 
         areaValue.textContent = area.toFixed(1);
-        buildingDensityValue.textContent = density.toLocaleString();
-        resultLine.textContent = `Buildings = ${area.toFixed(1)} × ${density.toLocaleString()} = ${buildings.toLocaleString()}`;
-        sourceLine.textContent = assessment.buildingDensitySource || 'Building density fallback applied.';
+        buildingDensityValue.textContent = assessment.buildingSource || 'OSM Overpass API';
+        resultLine.textContent = `Buildings = ${buildings.toLocaleString()}`;
+        sourceLine.textContent = `Primary ${assessment.impactBreakdown?.primary?.buildingCount?.toLocaleString?.() ?? 0}, Secondary ${assessment.impactBreakdown?.secondary?.buildingCount?.toLocaleString?.() ?? 0}, Outer ${assessment.impactBreakdown?.outer?.buildingCount?.toLocaleString?.() ?? 0}`;
         populationNote.textContent = `Population ≈ ${area.toFixed(1)} × ${Number(assessment.populationDensity || 0).toLocaleString()} = ${population.toLocaleString()}`;
       }
 
@@ -2244,14 +2252,65 @@
         popup.style.top = `${Math.max(topMin, Math.min(topMax, desiredTop))}px`;
       }
 
-      function renderImpactPopup(eventItem) {
+      async function renderImpactPopup(eventItem) {
         const popup = document.getElementById('impactPopup');
         if (!popup || !eventItem) return;
 
-        const assessment = buildImpactAssessment(eventItem);
+        const baseAssessment = buildImpactAssessment(eventItem);
+        latestImpactAssessment = baseAssessment;
+        updateFormulaModal(baseAssessment);
+        selectedImpactEvent = eventItem;
+
+        popup.innerHTML = `
+          <div class="impact-title">
+            <h4>Seismic Impact Assessment</h4>
+            <button class="impact-close" id="impactPopupClose" type="button" aria-label="Close impact popup">×</button>
+            <span class="impact-risk" style="background:${riskColor(baseAssessment.risk)}">${baseAssessment.risk}</span>
+          </div>
+          <div class="impact-subtitle">${escapeHtml(eventItem.place || 'Unknown location')} · M ${Number(eventItem.mag || 0).toFixed(1)} · Depth ${Number(eventItem.depthKm || 0).toFixed(1)} km</div>
+          <div class="impact-zone-row">
+            <div class="impact-zone-card primary">
+              <b>Primary Zone</b>
+              <span>Radius: ${baseAssessment.primaryRadiusKm.toFixed(1)} km</span>
+              <span>Area: ${Math.round(baseAssessment.primaryArea).toLocaleString()} km²</span>
+              <span>Population: ~${baseAssessment.primaryPopulation.toLocaleString()}</span>
+            </div>
+            <div class="impact-zone-card secondary">
+              <b>Secondary Zone</b>
+              <span>Radius: ${baseAssessment.secondaryRadiusKm.toFixed(1)} km</span>
+              <span>Area: ${Math.round(baseAssessment.secondaryArea).toLocaleString()} km²</span>
+              <span>Population: ~${baseAssessment.secondaryPopulation.toLocaleString()}</span>
+            </div>
+            <div class="impact-zone-card felt">
+              <b>Felt Radius</b>
+              <span>Radius: ${baseAssessment.feltRadiusKm.toFixed(1)} km</span>
+              <span>Area: ${Math.round(baseAssessment.feltArea).toLocaleString()} km²</span>
+              <span>Population: ~${baseAssessment.totalPopulation.toLocaleString()}</span>
+            </div>
+          </div>
+          <div class="impact-subtitle">Infrastructure in affected area (loading live OSM buildings...)</div>
+          <div class="impact-grid">
+            <div class="impact-item"><small>Buildings</small><strong>Loading...</strong></div>
+            <div class="impact-item"><small>Population Affected</small><strong>${baseAssessment.populationAffected.toLocaleString()}</strong></div>
+          </div>
+          <div class="impact-arrow" aria-hidden="true"></div>
+        `;
+
+        popup.classList.remove('is-hidden');
+        positionImpactPopup();
+
+        const earlyCloseBtn = document.getElementById('impactPopupClose');
+        if (earlyCloseBtn) {
+          earlyCloseBtn.addEventListener('click', () => {
+            selectedImpactEvent = null;
+            hideImpactPopup();
+          });
+        }
+
+        const assessment = await analyzeImpact(eventItem);
+        if (!selectedImpactEvent || selectedImpactEvent.id !== eventItem.id) return;
         latestImpactAssessment = assessment;
         updateFormulaModal(assessment);
-        selectedImpactEvent = eventItem;
 
         popup.innerHTML = `
           <div class="impact-title">
@@ -2393,7 +2452,7 @@
         }
         const selected = eventsData.find((item) => item.id === id) || null;
         if (selected) {
-          renderImpactPopup(selected);
+          void renderImpactPopup(selected);
         }
         refreshPointsAppearance();
         focusOn(id);
@@ -2574,10 +2633,12 @@
           }
         });
 
-        formulaBtn.addEventListener('click', () => {
-          const activeAssessment = selectedImpactEvent
-            ? buildImpactAssessment(selectedImpactEvent)
-            : latestImpactAssessment;
+        formulaBtn.addEventListener('click', async () => {
+          let activeAssessment = latestImpactAssessment;
+          if (selectedImpactEvent) {
+            activeAssessment = await analyzeImpact(selectedImpactEvent);
+            latestImpactAssessment = activeAssessment;
+          }
           updateFormulaModal(activeAssessment || null);
           formulaModal.classList.add('open');
         });
