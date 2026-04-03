@@ -605,6 +605,33 @@
         transition: background 320ms ease, filter 320ms ease;
       }
 
+      .map2d {
+        position: absolute;
+        inset: 12px;
+        border-radius: 12px;
+        overflow: hidden;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 240ms ease;
+        z-index: 2;
+      }
+
+      .map2d.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .map2d .leaflet-container {
+        width: 100%;
+        height: 100%;
+        border-radius: 12px;
+      }
+
+      .globe.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+
       .globe canvas {
         transition: opacity 240ms ease, filter 320ms ease;
       }
@@ -702,6 +729,30 @@
 
       .tool.layer-toggle.is-active {
         border-color: rgba(109, 218, 255, 0.72);
+      }
+
+      .tool.map-toggle {
+        background: rgba(0, 0, 0, 0.4);
+      }
+
+      .tool.map-toggle svg {
+        width: 18px;
+        height: 18px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .tool.map-toggle.is-active {
+        color: #6de8ff;
+        border-color: rgba(109, 232, 255, 0.72);
+        box-shadow: 0 0 14px rgba(109, 232, 255, 0.45);
+      }
+
+      .tool.map-toggle:hover {
+        transform: scale(1.1);
       }
 
       .source-meta {
@@ -952,6 +1003,7 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   </head>
   <body>
     <div class="page">
@@ -997,6 +1049,7 @@
         <section class="right card">
           <div class="globe-wrap">
             <div id="globeViz" class="globe"></div>
+            <div id="map2D" class="map2d" aria-label="2D earthquake map"></div>
             <div class="impact-popup is-hidden" id="impactPopup" role="dialog" aria-live="polite" aria-label="Seismic impact details">
               <div class="impact-title">
                 <h4>Seismic Impact Assessment</h4>
@@ -1014,6 +1067,13 @@
                 <path d="M12 3 3 8l9 5 9-5-9-5z"></path>
                 <path d="m3 12 9 5 9-5"></path>
                 <path d="m3 16 9 5 9-5"></path>
+              </svg>
+            </button>
+            <button class="tool map-toggle" id="mapToggleBtn" type="button" aria-label="Switch to 2D Map" title="Switch to 2D Map">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2z"></path>
+                <path d="M9 4v14"></path>
+                <path d="M15 6v14"></path>
               </svg>
             </button>
             <button class="tool" id="resetViewBtn">🌐</button>
@@ -1105,6 +1165,7 @@
 
     <script src="https://unpkg.com/three"></script>
     <script src="https://unpkg.com/globe.gl"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
       const REGION_COUNTRIES = ['Pakistan', 'India', 'Afghanistan', 'Iran', 'China'];
       const REGION_BOUNDS = {
@@ -1312,6 +1373,10 @@
       const impactBuildingCache = new Map();
       const defaultCenter = { lat: 20, lng: 15 };
       let isAutoRotateEnabled = true;
+      let is2DMap = false;
+      let selectedEarthquake = null;
+      let leafletMap = null;
+      let leafletLayerGroup = null;
 
       const populationDensityMap = {
         Karachi: 24000,
@@ -1373,8 +1438,8 @@
             lng: selected.lng,
             color: '#ff2a45',
             maxRadius: 5.2,
-            speed: 1.5,
-            period: 1800,
+            speed: 2.2,
+            period: 900,
           },
           {
             id: `${selected.id}-ring-b`,
@@ -1382,8 +1447,8 @@
             lng: selected.lng,
             color: '#ff5f52',
             maxRadius: 4.2,
-            speed: 1.25,
-            period: 1350,
+            speed: 1.8,
+            period: 760,
           },
           {
             id: `${selected.id}-ring-c`,
@@ -1391,10 +1456,143 @@
             lng: selected.lng,
             color: '#ff9a6a',
             maxRadius: 3.4,
-            speed: 1.05,
-            period: 980,
+            speed: 1.55,
+            period: 620,
           },
         ];
+      }
+
+      function getVisibleEarthquakes() {
+        if (!selectedEarthquake) return eventsData;
+        return eventsData.filter((item) => item.id === selectedEarthquake.id);
+      }
+
+      function clearSelection() {
+        selectedEarthquake = null;
+        selectedId = null;
+        selectedImpactEvent = null;
+        latestImpactAssessment = null;
+        for (const row of quakeRows) row.classList.remove('selected');
+        hideImpactPopup();
+        refreshPointsAppearance();
+        if (is2DMap) {
+          render2DMap();
+        } else if (globe) {
+          globe.pointOfView({ ...defaultCenter, altitude: 1.7 }, 600);
+        }
+      }
+
+      function setSelectedEarthquake(eventItem) {
+        selectedEarthquake = eventItem || null;
+        selectedId = selectedEarthquake ? selectedEarthquake.id : null;
+        selectedImpactEvent = selectedEarthquake;
+
+        for (const row of quakeRows) {
+          row.classList.toggle('selected', row.dataset.id === selectedId);
+        }
+
+        refreshPointsAppearance();
+        if (selectedEarthquake && !is2DMap && globe) {
+          globe.pointOfView({ lat: selectedEarthquake.lat, lng: selectedEarthquake.lng, altitude: 1.5 }, 1000);
+        }
+        if (is2DMap) {
+          render2DMap();
+        }
+      }
+
+      function ensureLeafletMap() {
+        const mapHost = document.getElementById('map2D');
+        if (!mapHost || typeof L === 'undefined') return null;
+        if (leafletMap) return leafletMap;
+
+        leafletMap = L.map(mapHost, { zoomControl: false, preferCanvas: true }).setView([30, 70], 4);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+        }).addTo(leafletMap);
+        leafletLayerGroup = L.layerGroup().addTo(leafletMap);
+        return leafletMap;
+      }
+
+      function destroyLeafletMap() {
+        if (leafletMap) {
+          leafletMap.remove();
+        }
+        leafletMap = null;
+        leafletLayerGroup = null;
+      }
+
+      function render2DMap() {
+        if (!is2DMap) return;
+        const map = ensureLeafletMap();
+        if (!map || !leafletLayerGroup) return;
+
+        leafletLayerGroup.clearLayers();
+        const visible = getVisibleEarthquakes();
+        if (!visible.length) {
+          map.setView([30, 70], 4);
+          return;
+        }
+
+        if (selectedEarthquake) {
+          const lat = Number(selectedEarthquake.lat);
+          const lng = Number(selectedEarthquake.lng);
+          const assessment = buildImpactAssessment(selectedEarthquake);
+          L.marker([lat, lng]).addTo(leafletLayerGroup)
+            .bindPopup(`${escapeHtml(selectedEarthquake.place || 'Unknown')}<br/>M ${Number(selectedEarthquake.mag || 0).toFixed(1)}`);
+          L.circle([lat, lng], {
+            radius: Number(assessment.secondaryRadiusKm || 0) * 1000,
+            color: '#ff4b4b',
+            fillColor: '#ff4b4b',
+            fillOpacity: 0.2,
+          }).addTo(leafletLayerGroup);
+          map.setView([lat, lng], 6);
+        } else {
+          visible.forEach((eq) => {
+            const marker = L.circleMarker([eq.lat, eq.lng], {
+              radius: 4,
+              color: '#5aa7ff',
+              weight: 1,
+              fillColor: '#5aa7ff',
+              fillOpacity: 0.7,
+            }).addTo(leafletLayerGroup);
+
+            marker.bindPopup(`${escapeHtml(eq.place || 'Unknown')}<br/>M ${Number(eq.mag || 0).toFixed(1)}<br/>${new Date(eq.time).toLocaleString()}`);
+            marker.on('click', () => {
+              if (selectedEarthquake && selectedEarthquake.id === eq.id) {
+                clearSelection();
+                return;
+              }
+              setSelectedEarthquake(eq);
+            });
+          });
+          map.setView([30, 70], 4);
+        }
+
+        window.setTimeout(() => {
+          if (leafletMap) leafletMap.invalidateSize();
+        }, 40);
+      }
+
+      function setIs2DMap(nextState) {
+        is2DMap = Boolean(nextState);
+        const globeEl = document.getElementById('globeViz');
+        const mapHost = document.getElementById('map2D');
+        const mapToggleBtn = document.getElementById('mapToggleBtn');
+
+        if (mapToggleBtn) {
+          mapToggleBtn.classList.toggle('is-active', is2DMap);
+          mapToggleBtn.title = is2DMap ? 'Switch to 3D Globe' : 'Switch to 2D Map';
+          mapToggleBtn.setAttribute('aria-label', mapToggleBtn.title);
+        }
+
+        if (globeEl) globeEl.classList.toggle('hidden', is2DMap);
+        if (mapHost) mapHost.classList.toggle('active', is2DMap);
+
+        if (is2DMap) {
+          render2DMap();
+        } else {
+          destroyLeafletMap();
+        }
       }
 
       function resizeGlobeViewport() {
@@ -1618,8 +1816,12 @@
       }
 
       function buildPulseRings() {
+        if (selectedEarthquake) {
+          return selectedQuakeRings(selectedEarthquake);
+        }
+
         const pulses = [];
-        const source = eventsData;
+        const source = getVisibleEarthquakes();
 
         source.forEach((eventItem, index) => {
           const mag = Number(eventItem.mag || 0);
@@ -2417,7 +2619,8 @@
           .atmosphereColor('#5ca8ff')
           .atmosphereAltitude(0.18)
           .pointLabel((d) => d.label)
-          .onPointClick((d) => selectEvent(d.id));
+          .onPointClick((d) => selectEvent(d.id))
+          .onGlobeClick(() => clearSelection());
 
         const controls = globe.controls();
         controls.autoRotate = isAutoRotateEnabled;
@@ -2440,17 +2643,20 @@
         const pulseRings = buildPulseRings();
 
         globe
+          .pointsData(getVisibleEarthquakes())
+          .pointLat('lat')
+          .pointLng('lng')
           .pointAltitude(() => 0)
           .pointRadius((d) => {
             const base = Math.max(0.038, Math.min(0.074, 0.036 + d.mag * 0.0045));
             if (d.id === selectedId) {
-              return Math.min(0.092, base + 0.014);
+              return Math.min(0.11, base + 0.028);
             }
             return base;
           })
           .pointColor((d) => {
             if (d.id === selectedId) {
-              return 'rgba(255, 54, 54, 0.95)';
+              return 'rgba(59, 226, 255, 0.98)';
             }
             return markerColorForLayer(d.mag);
           })
@@ -2487,19 +2693,20 @@
         const selected = eventsData.find((item) => item.id === id);
         const target = selected || eventsData[0];
         if (!target) return;
-        globe.pointOfView({ lat: target.lat, lng: target.lng, altitude: selected ? 0.55 : 1.7 }, 1000);
+        globe.pointOfView({ lat: target.lat, lng: target.lng, altitude: selected ? 1.5 : 1.7 }, 1000);
       }
 
       function selectEvent(id) {
-        selectedId = id;
-        for (const row of quakeRows) {
-          row.classList.toggle('selected', row.dataset.id === id);
-        }
         const selected = eventsData.find((item) => item.id === id) || null;
-        if (selected) {
-          void renderImpactPopup(selected);
+        if (!selected) return;
+
+        if (selectedEarthquake && selectedEarthquake.id === id) {
+          clearSelection();
+          return;
         }
-        refreshPointsAppearance();
+
+        setSelectedEarthquake(selected);
+        void renderImpactPopup(selected);
         focusOn(id);
       }
 
@@ -2557,7 +2764,7 @@
         updateLiveCounts(data);
 
         glb
-          .pointsData(eventsData)
+          .pointsData(getVisibleEarthquakes())
           .pointLat('lat')
           .pointLng('lng')
           .pointAltitude(() => 0)
@@ -2594,9 +2801,17 @@
 
         updatedAt.textContent = `Last Updated: ${new Date().toLocaleTimeString()}`;
 
-        if (items.length) {
-          const firstId = String(items[0].id ?? `${items[0].geometry.coordinates[1]}-${items[0].geometry.coordinates[0]}-${items[0].properties.time}`);
-          selectEvent(selectedId || firstId);
+        if (selectedEarthquake) {
+          const refreshedSelection = eventsData.find((item) => item.id === selectedEarthquake.id) || null;
+          if (refreshedSelection) {
+            setSelectedEarthquake(refreshedSelection);
+            void renderImpactPopup(refreshedSelection);
+          } else {
+            clearSelection();
+          }
+        } else {
+          refreshPointsAppearance();
+          if (is2DMap) render2DMap();
         }
       }
 
@@ -2630,6 +2845,7 @@
         const zoomInBtn = document.getElementById('zoomInBtn');
         const zoomOutBtn = document.getElementById('zoomOutBtn');
         const layerToggleBtn = document.getElementById('layerToggleBtn');
+        const mapToggleBtn = document.getElementById('mapToggleBtn');
         const resetViewBtn = document.getElementById('resetViewBtn');
         const impactPopupClose = document.getElementById('impactPopupClose');
 
@@ -2718,26 +2934,38 @@
         });
 
         zoomInBtn.addEventListener('click', () => {
+          if (is2DMap && leafletMap) {
+            leafletMap.zoomIn();
+            return;
+          }
           const glb = ensureGlobe();
           currentAltitude = Math.max(0.85, currentAltitude - 0.18);
           glb.pointOfView({ ...defaultCenter, altitude: currentAltitude }, 320);
         });
 
         zoomOutBtn.addEventListener('click', () => {
+          if (is2DMap && leafletMap) {
+            leafletMap.zoomOut();
+            return;
+          }
           const glb = ensureGlobe();
           currentAltitude = Math.min(2.8, currentAltitude + 0.18);
           glb.pointOfView({ ...defaultCenter, altitude: currentAltitude }, 320);
         });
 
+        mapToggleBtn.addEventListener('click', () => {
+          setIs2DMap(!is2DMap);
+        });
+
         resetViewBtn.addEventListener('click', () => {
+          clearSelection();
+          if (is2DMap) {
+            render2DMap();
+            return;
+          }
           const glb = ensureGlobe();
           currentAltitude = 1.7;
-          selectedId = null;
-          selectedImpactEvent = null;
           glb.pointOfView({ ...defaultCenter, altitude: currentAltitude }, 600);
-          for (const row of quakeRows) row.classList.remove('selected');
-          refreshPointsAppearance();
-          hideImpactPopup();
         });
 
         if (impactPopupClose) {
@@ -2750,6 +2978,7 @@
         setAutoRotation(true);
         setLeftTab(activeLeftTab);
         setGlobeLayer('default');
+        setIs2DMap(false);
       }
 
       bindControls();
