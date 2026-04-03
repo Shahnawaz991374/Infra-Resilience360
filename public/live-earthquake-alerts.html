@@ -2742,7 +2742,7 @@
         const sourceMeta = document.getElementById('sourceMeta');
         const glb = ensureGlobe();
 
-        const items = data;
+        const items = data.slice(0, 200);
         const globeItems = data;
         eventsEl.innerHTML = items.map((e) => {
           const country = countryFromEvent(e);
