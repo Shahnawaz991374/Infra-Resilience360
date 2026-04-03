@@ -26,3 +26,9 @@ Infra Models Video/
 *.njsproj
 *.sln
 *.sw?
+
+# Local population raster assets (kept local, served externally)
+data/pak_cog.tif
+data/pak_population.tif
+pak_pop_2026_CN_100m_R2025A_v1.tif
+public/data/pak_cog.tif

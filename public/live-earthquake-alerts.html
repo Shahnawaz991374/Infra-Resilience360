@@ -1150,8 +1150,8 @@
             </div>
             <div class="formula-item">
               <h4>Population Estimate</h4>
-              <code>Population ≈ Area × PopulationDensityFactor</code>
-              <div class="formula-note" id="formulaPopulationNote">Population is computed from the selected event area and location density.</div>
+              <code>Population = Math.round(population)</code>
+              <div class="formula-note" id="formulaPopulationNote">Population is computed from the Pakistan population raster when available.</div>
             </div>
             <div class="formula-item">
               <h4>Building Estimate</h4>
@@ -1388,6 +1388,9 @@
       let leafletLayerGroup = null;
       const defaultMapCenter = [30, 70];
       const defaultMapZoom = 4;
+      let populationServiceModule = null;
+      let populationDataLoaded = false;
+      let loadingPopulation = false;
 
       const populationDensityMap = {
         Karachi: 24000,
@@ -1401,6 +1404,23 @@
         DefaultUrban: 5000,
         DefaultRural: 300,
       };
+
+      async function ensurePopulationService() {
+        if (populationServiceModule) return populationServiceModule;
+        populationServiceModule = await import('/services/populationService.js');
+        return populationServiceModule;
+      }
+
+      async function loadPopulationRaster() {
+        try {
+          const service = await ensurePopulationService();
+          await service.loadPopulationData();
+          populationDataLoaded = true;
+        } catch (error) {
+          populationDataLoaded = false;
+          console.error('Population raster load failed:', error);
+        }
+      }
 
       const usStateNames = new Set([
         'alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','florida','georgia','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','new hampshire','new jersey','new mexico','new york','north carolina','north dakota','ohio','oklahoma','oregon','pennsylvania','rhode island','south carolina','south dakota','tennessee','texas','utah','vermont','virginia','washington','west virginia','wisconsin','wyoming','district of columbia'
@@ -2369,6 +2389,58 @@
         };
       }
 
+      async function computeDualPopulation(eventItem, baseAssessment) {
+        try {
+          const service = await ensurePopulationService();
+          const lat = Number(eventItem?.lat);
+          const lon = Number(eventItem?.lng);
+          if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+            return null;
+          }
+
+          const result = await service.getBothPopulations(
+            lat,
+            lon,
+            Number(baseAssessment.secondaryRadiusKm || 0),
+            Number(baseAssessment.area || 0),
+            String(baseAssessment.location || '')
+          );
+
+          if (!result || !result.density) {
+            return null;
+          }
+
+          const densityTotal = Math.max(0, Number(result.density.total || 0));
+          const rasterTotal = Math.max(0, Number(result.raster || 0));
+          const baseTotal = Math.max(1, Number(baseAssessment.populationAffected || 1));
+          const scale = densityTotal > 0 ? densityTotal / baseTotal : 1;
+
+          const primaryEstimated = Math.max(0, Math.round(Number(baseAssessment.primaryPopulation || 0) * scale));
+          const secondaryEstimated = Math.max(0, Math.round(Number(baseAssessment.secondaryPopulation || 0) * scale));
+          const outerEstimated = Math.max(0, densityTotal - primaryEstimated - secondaryEstimated);
+
+          return {
+            primaryPopulation: primaryEstimated,
+            secondaryPopulation: secondaryEstimated,
+            feltPopulation: outerEstimated,
+            totalPopulation: densityTotal,
+            populationAffected: densityTotal,
+            populationDensitySource: 'Enhanced urban/rural density model',
+            populationComparison: {
+              raster: Math.round(rasterTotal),
+              density: Math.round(densityTotal),
+              urban: Math.max(0, Math.round(Number(result.density.urban || 0))),
+              rural: Math.max(0, Math.round(Number(result.density.rural || 0))),
+              city: String(result.density.city || 'Unknown'),
+              difference: Math.round(rasterTotal - densityTotal),
+            },
+          };
+        } catch (error) {
+          console.error('Dual population computation failed:', error);
+          return null;
+        }
+      }
+
       async function fetchBuildingsInRadius(lat, lon, radiusKm) {
         const safeLat = Number(lat);
         const safeLon = Number(lon);
@@ -2416,6 +2488,27 @@
         const lat = Number(eventItem?.lat);
         const lon = Number(eventItem?.lng);
 
+        loadingPopulation = true;
+        const bothPopulation = await computeDualPopulation(eventItem, base);
+        loadingPopulation = false;
+
+        const populationValues = bothPopulation || {
+          primaryPopulation: base.primaryPopulation,
+          secondaryPopulation: base.secondaryPopulation,
+          feltPopulation: base.feltPopulation,
+          totalPopulation: base.totalPopulation,
+          populationAffected: base.populationAffected,
+          populationDensitySource: base.populationDensitySource,
+          populationComparison: {
+            raster: 0,
+            density: base.populationAffected,
+            urban: Math.round(base.populationAffected * 0.4),
+            rural: Math.round(base.populationAffected * 0.6),
+            city: 'Unknown',
+            difference: Math.round(0 - base.populationAffected),
+          },
+        };
+
         const [primaryWays, secondaryWays, outerWays] = await Promise.all([
           fetchBuildingsInRadius(lat, lon, base.primaryRadiusKm),
           fetchBuildingsInRadius(lat, lon, base.secondaryRadiusKm),
@@ -2429,15 +2522,17 @@
 
         return {
           ...base,
+          ...populationValues,
+          populationComparison: populationValues.populationComparison,
           buildingsAffected: totalBuildings,
           totalInfra: {
             ...base.totalInfra,
             buildings: totalBuildings,
           },
           impactBreakdown: {
-            primary: { buildingCount: primaryCount, population: base.primaryPopulation },
-            secondary: { buildingCount: secondaryCount, population: base.secondaryPopulation },
-            outer: { buildingCount: outerCount, population: base.feltPopulation },
+            primary: { buildingCount: primaryCount, population: populationValues.primaryPopulation },
+            secondary: { buildingCount: secondaryCount, population: populationValues.secondaryPopulation },
+            outer: { buildingCount: outerCount, population: populationValues.feltPopulation },
           },
           buildingSource: 'OSM Overpass API (way count)',
         };
@@ -2456,19 +2551,22 @@
           buildingDensityValue.textContent = '--';
           resultLine.textContent = 'Buildings = --';
           sourceLine.textContent = 'Waiting for live OSM building query.';
-          populationNote.textContent = 'Population is computed from the selected event area and location density.';
+          populationNote.textContent = 'Population is computed from the Pakistan population raster when available.';
           return;
         }
 
-        const area = Number(assessment.area || 0);
         const buildings = Number(assessment.buildingsAffected || 0);
         const population = Number(assessment.populationAffected || 0);
+        const comparison = assessment.populationComparison || null;
 
-        areaValue.textContent = area.toFixed(1);
+        areaValue.textContent = Number(assessment.area || 0).toFixed(1);
         buildingDensityValue.textContent = assessment.buildingSource || 'OSM Overpass API';
         resultLine.textContent = `Buildings = ${buildings.toLocaleString()}`;
         sourceLine.textContent = `Primary ${assessment.impactBreakdown?.primary?.buildingCount?.toLocaleString?.() ?? 0}, Secondary ${assessment.impactBreakdown?.secondary?.buildingCount?.toLocaleString?.() ?? 0}, Outer ${assessment.impactBreakdown?.outer?.buildingCount?.toLocaleString?.() ?? 0}`;
-        populationNote.textContent = `Population ≈ ${area.toFixed(1)} × ${Number(assessment.populationDensity || 0).toLocaleString()} = ${population.toLocaleString()}`;
+        const sourceText = comparison
+          ? `Raster ${Number(comparison.raster || 0).toLocaleString()} | Density ${Math.round(population).toLocaleString()} | Diff ${(Number(comparison.difference || 0) >= 0 ? '+' : '') + Number(comparison.difference || 0).toLocaleString()}`
+          : `Density estimate = ${Math.round(population).toLocaleString()}`;
+        populationNote.textContent = sourceText;
       }
 
       function hideImpactPopup() {
@@ -2516,6 +2614,7 @@
         const popup = document.getElementById('impactPopup');
         if (!popup || !eventItem) return;
 
+        loadingPopulation = true;
         const baseAssessment = buildImpactAssessment(eventItem);
         latestImpactAssessment = baseAssessment;
         updateFormulaModal(baseAssessment);
@@ -2551,8 +2650,11 @@
           <div class="impact-subtitle">Infrastructure in affected area (loading live OSM buildings...)</div>
           <div class="impact-grid">
             <div class="impact-item"><small>Buildings</small><strong>Loading...</strong></div>
-            <div class="impact-item"><small>Population Affected</small><strong>${baseAssessment.populationAffected.toLocaleString()}</strong></div>
+            <div class="impact-item"><small>Population (Density - Estimated)</small><strong>${baseAssessment.populationAffected.toLocaleString()}</strong></div>
+            <div class="impact-item"><small>Population (Raster - Accurate)</small><strong>${loadingPopulation ? 'Loading...' : '0'}</strong></div>
+            <div class="impact-item"><small>Difference</small><strong>${loadingPopulation ? 'Loading...' : `-${baseAssessment.populationAffected.toLocaleString()}`}</strong></div>
           </div>
+          <div class="impact-subtitle">Urban: ${Math.round(baseAssessment.populationAffected * 0.4).toLocaleString()} · Rural: ${Math.round(baseAssessment.populationAffected * 0.6).toLocaleString()} · City: Unknown</div>
           <div class="impact-arrow" aria-hidden="true"></div>
         `;
 
@@ -2602,8 +2704,11 @@
           <div class="impact-subtitle">Infrastructure in affected area (estimated)</div>
           <div class="impact-grid">
             <div class="impact-item"><small>Buildings</small><strong>${assessment.totalInfra.buildings.toLocaleString()}</strong></div>
-            <div class="impact-item"><small>Population Affected</small><strong>${assessment.populationAffected.toLocaleString()}</strong></div>
+            <div class="impact-item"><small>Population (Density - Estimated)</small><strong>${Number(assessment.populationComparison?.density || assessment.populationAffected || 0).toLocaleString()}</strong></div>
+            <div class="impact-item"><small>Population (Raster - Accurate)</small><strong>${Number(assessment.populationComparison?.raster || 0).toLocaleString()}</strong></div>
+            <div class="impact-item"><small>Difference</small><strong>${(Number(assessment.populationComparison?.difference || 0) >= 0 ? '+' : '') + Number(assessment.populationComparison?.difference || 0).toLocaleString()}</strong></div>
           </div>
+          <div class="impact-subtitle">Urban: ${Number(assessment.populationComparison?.urban || 0).toLocaleString()} · Rural: ${Number(assessment.populationComparison?.rural || 0).toLocaleString()} · City: ${escapeHtml(String(assessment.populationComparison?.city || 'Unknown'))}</div>
           <div class="impact-arrow" aria-hidden="true"></div>
         `;
 
@@ -2999,6 +3104,7 @@
 
       bindControls();
       loadSubscribers();
+      void loadPopulationRaster();
       load();
       window.setInterval(load, 60000);
     </script>
