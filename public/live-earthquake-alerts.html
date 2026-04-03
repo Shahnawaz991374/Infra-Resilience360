@@ -681,31 +681,69 @@
       .tool {
         width: 36px;
         height: 36px;
-        border: 1px solid rgba(119, 174, 255, 0.45);
+        z-index: 6;
         border-radius: 10px;
         background: rgba(5, 23, 54, 0.9);
         color: #eff6ff;
-        font-weight: 800;
+        top: 50%;
         cursor: pointer;
+        transform: translateY(-50%);
         display: inline-flex;
         align-items: center;
         justify-content: center;
         transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease, color 180ms ease;
+        z-index: 1000;
+        pointer-events: auto;
       }
 
       .tool:hover {
         transform: scale(1.08);
+      let leafletBaseLayer = null;
+      const defaultMapCenter = [30, 70];
+      const defaultMapZoom = 4;
         box-shadow: 0 0 14px rgba(138, 192, 255, 0.35);
       }
 
       .tool.layer-toggle {
         background: rgba(0, 0, 0, 0.4);
-        box-shadow: 0 0 10px rgba(108, 168, 255, 0.28);
+          satellite: 'Satellite View (for building verification)',
       }
 
       .tool.layer-toggle svg {
         width: 18px;
         height: 18px;
+
+      function create2DTileLayer(mode) {
+        if (mode === 'satellite') {
+          return L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+            attribution: 'Tiles &copy; Esri',
+            maxZoom: 19,
+          });
+        }
+
+        if (mode === 'heatmap') {
+          return L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+            maxZoom: 19,
+          });
+        }
+
+        return L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+          attribution: '&copy; OpenStreetMap contributors',
+          maxZoom: 19,
+        });
+      }
+
+      function sync2DMapLayer(mode) {
+        if (!leafletMap || typeof L === 'undefined') return;
+
+        if (leafletBaseLayer) {
+          leafletMap.removeLayer(leafletBaseLayer);
+          leafletBaseLayer = null;
+        }
+
+        leafletBaseLayer = create2DTileLayer(mode);
+        leafletBaseLayer.addTo(leafletMap);
         stroke: currentColor;
         fill: none;
         stroke-width: 2;
@@ -713,28 +751,21 @@
         stroke-linejoin: round;
       }
 
+        sync2DMapLayer(nextMode);
+
       .tool.layer-toggle[data-layer="default"] {
         color: #f7fbff;
       }
 
       .tool.layer-toggle[data-layer="heatmap"] {
         color: #ff8b3d;
-        box-shadow: 0 0 14px rgba(255, 138, 58, 0.45);
-      }
-
-      .tool.layer-toggle[data-layer="satellite"] {
+        leafletMap = L.map(mapHost, { zoomControl: false, preferCanvas: true }).setView(defaultMapCenter, defaultMapZoom);
+        sync2DMapLayer(activeGlobeLayer);
         color: #4ce1b2;
         box-shadow: 0 0 14px rgba(76, 225, 178, 0.45);
       }
-
-      .tool.layer-toggle.is-active {
-        border-color: rgba(109, 218, 255, 0.72);
       }
-
-      .tool.map-toggle {
-        background: rgba(0, 0, 0, 0.4);
-      }
-
+          map.setView(defaultMapCenter, defaultMapZoom);
       .tool.map-toggle svg {
         width: 18px;
         height: 18px;
@@ -1529,12 +1560,12 @@
         leafletLayerGroup.clearLayers();
         const visible = getVisibleEarthquakes();
         if (!visible.length) {
-          map.setView([30, 70], 4);
+          map.setView(defaultMapCenter, defaultMapZoom);
           return;
         }
 
-        if (selectedEarthquake) {
-          const lat = Number(selectedEarthquake.lat);
+        } else {
+          if (leafletMap) leafletMap.invalidateSize();
           const lng = Number(selectedEarthquake.lng);
           const assessment = buildImpactAssessment(selectedEarthquake);
           L.marker([lat, lng]).addTo(leafletLayerGroup)
@@ -1548,6 +1579,8 @@
           map.setView([lat, lng], 6);
         } else {
           visible.forEach((eq) => {
+            const map = ensureLeafletMap();
+            if (map) map.setView(defaultMapCenter, defaultMapZoom);
             const marker = L.circleMarker([eq.lat, eq.lng], {
               radius: 4,
               color: '#5aa7ff',
