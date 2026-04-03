@@ -1390,7 +1390,7 @@ function App() {
   const [buildingType, setBuildingType] = useState('Residential')
   const [locationText, setLocationText] = useState('Lahore, Punjab')
   const [lifeline, setLifeline] = useState('No')
-  const [structureType, setStructureType] = useState('Masonry House')
+  const [structureType] = useState('Masonry House')
   const [retrofitCity, setRetrofitCity] = useState('Lahore')
   const [retrofitLocationMode, setRetrofitLocationMode] = useState<'auto' | 'manual'>('auto')
   const [retrofitManualProvince, setRetrofitManualProvince] = useState('Punjab')
@@ -5591,18 +5591,6 @@ function App() {
           </div>
 
           <div className="retrofit-main-card">
-            <div className="inline-controls retrofit-construction-control">
-              <label>
-                Construction Type
-                <select value={structureType} onChange={(event) => setStructureType(event.target.value)}>
-                  <option>Masonry House</option>
-                  <option>RC Frame</option>
-                  <option>School Block</option>
-                  <option>Bridge Approach</option>
-                </select>
-              </label>
-            </div>
-
             <div className="retrofit-model-output retrofit-location-card">
               <h3>Location for Labor/Material Rates</h3>
               <div className="retrofit-action-row retrofit-location-actions" role="group" aria-label="Retrofit location mode">
@@ -6323,7 +6311,7 @@ function App() {
                 Building a <strong>Resilient Pakistan</strong> – Safer Infrastructure, Stronger Communities
               </p>
               <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>Build Version: {BUILD_VERSION_LABEL}</p>
-              <button onClick={() => navigateToSection('settings')}>⚙️ {t.sections.settings}</button>
+              <button onClick={() => navigateToSection('settings')}>{t.sections.settings}</button>
             </section>
           </>
         )}
