@@ -6183,29 +6183,6 @@ function App() {
       )
     }
 
-    if (activeSection === 'costEstimator') {
-      const costEstimatorUrl = `${import.meta.env.BASE_URL}cost-estimator/?v=20260306-1`
-      return (
-        <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.costEstimator}</h2>
-          <div className="inline-controls">
-            <a href={costEstimatorUrl} target="_blank" rel="noreferrer">
-              Open Cost Estimator in new tab
-            </a>
-          </div>
-          <iframe
-            title="Cost Estimator"
-            className="pgbc-portal-frame"
-            src={costEstimatorUrl}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-          />
-        </div>
-      )
-    }
-
-
-
     return (
       <div className="panel section-panel section-settings">
         <h2>{t.sections.settings}</h2>
@@ -6288,7 +6265,7 @@ function App() {
                 <button
                   key={key}
                   className={`home-card ${homeCardMeta[key].tone}`}
-                  onClick={() => {
+                  onClick={key === 'costEstimator' ? undefined : () => {
                     if (key === 'riskMaps') {
                       const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
                       window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
