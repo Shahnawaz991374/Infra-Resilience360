@@ -6297,11 +6297,15 @@ function App() {
                     navigateToSection(key)
                   }}
                 >
-                  <span className="home-card-icon">{homeCardMeta[key].icon}</span>
-                  <span className="home-card-copy">
-                    <strong>{homeCardMeta[key].title}</strong>
-                    <small>{homeCardMeta[key].subtitle}</small>
-                  </span>
+                  {key !== 'costEstimator' && (
+                    <>
+                      <span className="home-card-icon">{homeCardMeta[key].icon}</span>
+                      <span className="home-card-copy">
+                        <strong>{homeCardMeta[key].title}</strong>
+                        <small>{homeCardMeta[key].subtitle}</small>
+                      </span>
+                    </>
+                  )}
                 </button>
               ))}
             </section>
