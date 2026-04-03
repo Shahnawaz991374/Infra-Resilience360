@@ -1972,8 +1972,17 @@
       }
 
       async function fetchEarthquakes() {
-        const startIso = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
-        const queryUrl = `${USGS_QUERY_BASE}&starttime=${encodeURIComponent(startIso)}`;
+        const endDate = new Date().toISOString();
+        const startDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+        const queryUrl = `${USGS_QUERY_BASE}` +
+          `&starttime=${encodeURIComponent(startDate)}` +
+          `&endtime=${encodeURIComponent(endDate)}` +
+          `&minlatitude=20` +
+          `&maxlatitude=40` +
+          `&minlongitude=60` +
+          `&maxlongitude=100` +
+          `&minmagnitude=0` +
+          `&limit=20000`;
 
         const res = await fetch(queryUrl, { cache: 'no-store' });
         if (!res.ok) {
@@ -1981,22 +1990,12 @@
         }
 
         const json = await res.json().catch(() => ({}));
-        const allFeatures = Array.isArray(json?.features) ? json.features : [];
-        const features = allFeatures.filter((feature) => {
-          const coordinates = feature?.geometry?.coordinates;
-          const lat = Number(coordinates?.[1]);
-          const lng = Number(coordinates?.[0]);
-          if (!isWithinRegionalBounds(coordinates)) return false;
-          return REGION_COUNTRIES.includes(getCountry(lat, lng));
-        });
-
-        if (!features.length) {
-          throw new Error('No earthquakes found in Pakistan bordering region.');
-        }
+        const features = Array.isArray(json?.features) ? json.features : [];
+        console.log('Total Earthquakes:', features.length);
 
         return {
           features,
-          sourceLabel: `Source: USGS 24h (${REGION_COUNTRIES.join(', ')})`,
+          sourceLabel: `Source: USGS 7-day regional bbox (${REGION_COUNTRIES.join(', ')})`,
         };
       }
 
@@ -2511,7 +2510,7 @@
         const sourceMeta = document.getElementById('sourceMeta');
         const glb = ensureGlobe();
 
-        const items = data.slice(0, 8);
+        const items = data;
         const globeItems = data;
         eventsEl.innerHTML = items.map((e) => {
           const country = countryFromEvent(e);
