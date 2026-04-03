@@ -18,12 +18,6 @@ import { buildApiTargets } from './services/apiBase'
 import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
 import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
 import {
-  fetchCommunityIssues,
-  updateCommunityIssueStatus,
-  type CommunityIssueRecord,
-  type CommunityIssueStatus,
-} from './services/communityIssues'
-import {
   generateConstructionGuidance,
   generateGuidanceStepImages,
   type ConstructionGuidanceResult,
@@ -33,7 +27,6 @@ import { fetchResilienceInfraModels, type InfraModel } from './services/infraMod
 import {
   fetchSharedGeneratedInfraModels,
   saveSharedGeneratedInfraModels,
-  syncSharedInfraModelsToGitHub,
 } from './services/infraModelsShared'
 import {
   generateInfraModelResearchImages,
@@ -202,22 +195,12 @@ type HistoricalDisasterEvent = {
   source: string
 }
 
-type CommunityIssueReport = CommunityIssueRecord
-
 const emergencyKitChecklistItems = [
   'Drinking water (3-day supply)',
   'First aid kit and basic medicines',
   'Battery torch + power bank',
   'Important documents in waterproof pouch',
   'Emergency contacts list',
-]
-
-const communityIssueStatusOptions: CommunityIssueStatus[] = [
-  'Submitted',
-  'In Review',
-  'In Progress',
-  'Resolved',
-  'Rejected',
 ]
 
 const pakistanHistoricalDisasterEvents: HistoricalDisasterEvent[] = [
@@ -1373,11 +1356,6 @@ function App() {
   const [districtReportLanguage, setDistrictReportLanguage] = useState<'English' | 'Urdu'>('English')
   const [districtUiLanguage, _setDistrictUiLanguage] = useState<'English' | 'Urdu'>('English')
   const [alertFilterWindow, setAlertFilterWindow] = useState<AlertFilterWindow>('24h')
-  const [communityIssueReports, setCommunityIssueReports] = useState<CommunityIssueReport[]>([])
-  const [communityIssueStatusDrafts, setCommunityIssueStatusDrafts] = useState<Record<string, CommunityIssueStatus>>({})
-  const [communityAdminToken, setCommunityAdminToken] = useState(() => localStorage.getItem('r360-community-admin-token') ?? '')
-  const [isLoadingCommunityIssues, setIsLoadingCommunityIssues] = useState(false)
-  const [isUpdatingCommunityIssueId, setIsUpdatingCommunityIssueId] = useState<string | null>(null)
   const [selfAssessmentYearBuilt, setSelfAssessmentYearBuilt] = useState(2000)
   const [selfAssessmentConstruction, setSelfAssessmentConstruction] = useState('Reinforced Concrete')
   const [selfAssessmentDrainage, setSelfAssessmentDrainage] = useState<'Good' | 'Average' | 'Poor'>('Average')
@@ -1389,7 +1367,7 @@ function App() {
   })
   const [smartDrainageStatus, setSmartDrainageStatus] = useState<string | null>(null)
   const [colorblindFriendlyMap, _setColorblindFriendlyMap] = useState(false)
-  const [districtProfileSavedMsg, setDistrictProfileSavedMsg] = useState<string | null>(null)
+  const [districtProfileSavedMsg] = useState<string | null>(null)
   const [locationAccessMsg, setLocationAccessMsg] = useState<string | null>(null)
   const [isDetectingLocation, setIsDetectingLocation] = useState(false)
   const [detectedUserLocation, setDetectedUserLocation] = useState<{ lat: number; lng: number } | null>(null)
@@ -1469,7 +1447,6 @@ function App() {
   const [infraModels, setInfraModels] = useState<InfraModel[]>(() => buildInitialInfraModels())
   const [isLoadingInfraModels, setIsLoadingInfraModels] = useState(false)
   const [isLoadingSharedInfraModels, setIsLoadingSharedInfraModels] = useState(false)
-  const [isSyncingInfraModels, setIsSyncingInfraModels] = useState(false)
   const [infraModelsSyncMessage, setInfraModelsSyncMessage] = useState<string | null>(null)
   const [infraModelsError, setInfraModelsError] = useState<string | null>(null)
   const [selectedInfraModelId, setSelectedInfraModelId] = useState<string | null>(null)
@@ -1712,10 +1689,6 @@ function App() {
     localStorage.setItem('r360-emergency-kit-checks', JSON.stringify(emergencyKitChecks))
   }, [emergencyKitChecks])
 
-  useEffect(() => {
-    localStorage.setItem('r360-community-admin-token', communityAdminToken)
-  }, [communityAdminToken])
-
   // Initialize push notifications for earthquake alerts
   useEffect(() => {
     const initPushNotifications = async () => {
@@ -1742,17 +1715,6 @@ function App() {
     initPushNotifications()
   }, [])
 
-  useEffect(() => {
-    setCommunityIssueStatusDrafts((previous) => {
-      const next = { ...previous }
-      communityIssueReports.forEach((issue) => {
-        if (!next[issue.id]) {
-          next[issue.id] = (issue.status as CommunityIssueStatus) ?? 'Submitted'
-        }
-      })
-      return next
-    })
-  }, [communityIssueReports])
   const districtRiskLookup = useMemo(() => districtRiskLookupByName(), [])
   const availableMapDistricts = useMemo(() => listDistrictsByProvince(selectedProvince), [selectedProvince])
   const selectedDistrictProfile = useMemo<DistrictRiskProfile | null>(
@@ -2418,26 +2380,6 @@ function App() {
       setInfraModelsError(error instanceof Error ? error.message : 'Infra model loading failed.')
     } finally {
       setIsLoadingInfraModels(false)
-    }
-  }
-
-  const syncInfraModelsGitHubNow = async () => {
-    const adminToken = communityAdminToken.trim()
-    if (!adminToken) {
-      setInfraModelsSyncMessage('Admin token is required to sync shared infra models to GitHub.')
-      return
-    }
-
-    setIsSyncingInfraModels(true)
-    setInfraModelsSyncMessage(null)
-
-    try {
-      const syncResult = await syncSharedInfraModelsToGitHub(adminToken)
-      setInfraModelsSyncMessage(syncResult.message)
-    } catch (error) {
-      setInfraModelsSyncMessage(error instanceof Error ? error.message : 'Failed to sync shared infra models to GitHub.')
-    } finally {
-      setIsSyncingInfraModels(false)
     }
   }
 
@@ -3498,48 +3440,6 @@ function App() {
       requestCurrentUserLocation()
     }
   }, [activeSection, detectedUserLocation, hasTriedApplyAutoLocation])
-
-  const loadCommunityIssueReports = useCallback(async () => {
-    setIsLoadingCommunityIssues(true)
-    try {
-      const issues = await fetchCommunityIssues()
-      setCommunityIssueReports(issues)
-    } catch (error) {
-      setDistrictProfileSavedMsg(error instanceof Error ? error.message : 'Unable to load community issues right now.')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 3200)
-    } finally {
-      setIsLoadingCommunityIssues(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (activeSection === 'readiness' || activeSection === 'settings') {
-      void loadCommunityIssueReports()
-    }
-  }, [activeSection, loadCommunityIssueReports])
-
-  const saveCommunityIssueStatusUpdate = async (issueId: string) => {
-    const adminToken = communityAdminToken.trim()
-    if (!adminToken) {
-      setDistrictProfileSavedMsg('Admin token required to update issue status.')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 2600)
-      return
-    }
-
-    const nextStatus = communityIssueStatusDrafts[issueId] ?? 'Submitted'
-    setIsUpdatingCommunityIssueId(issueId)
-    try {
-      const updated = await updateCommunityIssueStatus(issueId, nextStatus, adminToken)
-      setCommunityIssueReports((previous) => previous.map((issue) => (issue.id === issueId ? updated : issue)))
-      setDistrictProfileSavedMsg(`Issue ${issueId} updated to ${updated.status}.`)
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 2600)
-    } catch (error) {
-      setDistrictProfileSavedMsg(error instanceof Error ? error.message : 'Status update failed.')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 3200)
-    } finally {
-      setIsUpdatingCommunityIssueId(null)
-    }
-  }
 
   const runSmartDrainageAlertCheck = () => {
     const hasRainSignals =
@@ -6347,76 +6247,6 @@ function App() {
         </label>
         <p>Backend Mode: Firebase / Node or Django REST API compatible interface.</p>
         <p>Kiosk Mode: Solar-ready simplified layout for rural centers and field offices.</p>
-        <div className="retrofit-model-output">
-          <h3>🗂️ Community Issues Admin Dashboard</h3>
-          <div className="inline-controls">
-            <label>
-              Admin Token
-              <input
-                type="password"
-                value={communityAdminToken}
-                onChange={(event) => setCommunityAdminToken(event.target.value)}
-                placeholder="Enter shared admin token"
-              />
-            </label>
-            <button type="button" onClick={() => void loadCommunityIssueReports()} disabled={isLoadingCommunityIssues}>
-              {isLoadingCommunityIssues ? '🔄 Loading Issues...' : '🔄 Reload Issues'}
-            </button>
-            <button type="button" onClick={() => void syncInfraModelsGitHubNow()} disabled={isSyncingInfraModels || !communityAdminToken.trim()}>
-              {isSyncingInfraModels ? '⬆️ Syncing Infra Models...' : '⬆️ Sync Shared Infra Models to GitHub'}
-            </button>
-          </div>
-          <p>Status updates are admin-protected and require a valid shared token.</p>
-          <p>Infra models generated in the app are saved server-side for cross-device access. Use sync to commit/push the shared storage file.</p>
-          {infraModelsSyncMessage && <p>{infraModelsSyncMessage}</p>}
-          {communityIssueReports.length === 0 ? (
-            <p>No community issue submissions yet.</p>
-          ) : (
-            <div className="alerts">
-              {communityIssueReports.slice(0, 25).map((issue) => (
-                <div key={issue.id} style={{ marginBottom: 12 }}>
-                  <p>
-                    <strong>{issue.category}</strong> • {new Date(issue.submittedAt).toLocaleString()} •{' '}
-                    {issue.province ?? 'Pakistan'}{issue.district ? ` / ${issue.district}` : ''}
-                  </p>
-                  <p>{issue.notes}</p>
-                  <div className="inline-controls">
-                    <label>
-                      Status
-                      <select
-                        value={communityIssueStatusDrafts[issue.id] ?? (issue.status as CommunityIssueStatus) ?? 'Submitted'}
-                        onChange={(event) =>
-                          setCommunityIssueStatusDrafts((previous) => ({
-                            ...previous,
-                            [issue.id]: event.target.value as CommunityIssueStatus,
-                          }))
-                        }
-                      >
-                        {communityIssueStatusOptions.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => void saveCommunityIssueStatusUpdate(issue.id)}
-                      disabled={isUpdatingCommunityIssueId === issue.id || !communityAdminToken.trim()}
-                    >
-                      {isUpdatingCommunityIssueId === issue.id ? '🔄 Updating...' : '✅ Update Status'}
-                    </button>
-                    {issue.imageUrl ? (
-                      <a href={issue.imageUrl} target="_blank" rel="noreferrer">
-                        View Photo
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
     )
   }
