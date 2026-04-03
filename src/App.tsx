@@ -4728,44 +4728,6 @@ function App() {
             </div>
 
             <div className="design-toolkit-column">
-              <div className="retrofit-model-output design-toolkit-card design-toolkit-score-card">
-                <h3>
-                  <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('overallStructuralResilience')} aria-expanded={expandedPanels.overallStructuralResilience}>
-                    <span>Overall Structural Resilience</span>
-                    <span>{expandedPanels.overallStructuralResilience ? '▾' : '▸'}</span>
-                  </button>
-                </h3>
-                {expandedPanels.overallStructuralResilience && (
-                  <>
-                    <div className="design-toolkit-gauge-wrap">
-                      <div
-                        className="design-toolkit-gauge"
-                        style={{
-                          background: `conic-gradient(from 180deg, #2ed7f6 0deg, #30df8e ${scoreSweep * 0.5}deg, #f6d54a ${(scoreSweep * 0.72).toFixed(1)}deg, #ff9058 ${(scoreSweep * 0.88).toFixed(1)}deg, #ea4f76 ${scoreSweep}deg, rgba(54, 86, 118, 0.26) ${scoreSweep}deg 360deg)`,
-                        }}
-                      >
-                        <div className="design-toolkit-gauge-core">
-                          <strong>{overallReadinessScore}</strong>
-                          <span>/100</span>
-                        </div>
-                      </div>
-                    </div>
-                    <p className="design-toolkit-score-label">Overall Readiness Score</p>
-                    <div className="design-toolkit-status-list">
-                      <p>
-                        Material Safety <strong>{materialSafetyLabel}</strong>
-                      </p>
-                      <p>
-                        Slope Stability <strong>{slopeStatusLabel}</strong>
-                      </p>
-                      <p>
-                        Wind Resistance <strong>{windStatusLabel}</strong>
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('slopeStabilityEstimator')} aria-expanded={expandedPanels.slopeStabilityEstimator}>
@@ -6848,7 +6810,7 @@ function App() {
                 Building a <strong>Resilient Pakistan</strong> – Safer Infrastructure, Stronger Communities
               </p>
               <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>Build Version: {BUILD_VERSION_LABEL}</p>
-              <button onClick={() => navigateToSection('settings')}>⚙️ {t.sections.settings}</button>
+              <button onClick={() => navigateToSection('settings')}>{t.sections.settings}</button>
             </section>
           </>
         )}
