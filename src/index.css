@@ -2378,6 +2378,17 @@ img {
   padding: 10px;
 }
 
+.section-settings h2,
+.section-settings h3,
+.section-settings p,
+.section-settings label,
+.section-settings li,
+.section-settings strong,
+.section-settings .switch-row,
+.section-settings a {
+  color: #1f3347;
+}
+
 details {
   margin-bottom: var(--space-2);
   border: 1px solid #d6e3f0;
