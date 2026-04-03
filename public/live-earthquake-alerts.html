@@ -1823,7 +1823,7 @@
         }
 
         const pulses = [];
-        const source = getVisibleEarthquakes();
+        const source = getVisibleEarthquakes().slice(0, 100);
 
         source.forEach((eventItem, index) => {
           const mag = Number(eventItem.mag || 0);
@@ -2177,31 +2177,41 @@
       }
 
       async function fetchEarthquakes() {
-        const endDate = new Date().toISOString();
-        const startDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-        const queryUrl = `${USGS_QUERY_BASE}` +
-          `&starttime=${encodeURIComponent(startDate)}` +
-          `&endtime=${encodeURIComponent(endDate)}` +
-          `&minlatitude=20` +
-          `&maxlatitude=40` +
-          `&minlongitude=60` +
-          `&maxlongitude=100` +
-          `&minmagnitude=0` +
-          `&limit=20000`;
+        try {
+          const endDate = new Date().toISOString();
+          const startDate = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+          const queryUrl = `${USGS_QUERY_BASE}` +
+            `&starttime=${encodeURIComponent(startDate)}` +
+            `&endtime=${encodeURIComponent(endDate)}` +
+            `&minlatitude=20` +
+            `&maxlatitude=40` +
+            `&minlongitude=60` +
+            `&maxlongitude=100` +
+            `&minmagnitude=0` +
+            `&limit=500`;
 
-        const res = await fetch(queryUrl, { cache: 'no-store' });
-        if (!res.ok) {
-          throw new Error(`USGS query failed (${res.status})`);
+          const res = await fetch(queryUrl, { cache: 'no-store' });
+          if (!res.ok) {
+            throw new Error(`USGS query failed (${res.status})`);
+          }
+
+          const json = await res.json().catch(() => ({}));
+          const features = Array.isArray(json?.features) ? json.features : [];
+          console.log('Total Earthquakes:', features.length);
+          console.log('Earthquake count:', features.length);
+
+          if (features.length > 1000) {
+            console.warn('Earthquake count > 1000, reducing render load.');
+          }
+
+          return {
+            features,
+            sourceLabel: `Source: USGS 7-day regional bbox (${REGION_COUNTRIES.join(', ')})`,
+          };
+        } catch (err) {
+          console.error('Fetch error:', err);
+          throw err;
         }
-
-        const json = await res.json().catch(() => ({}));
-        const features = Array.isArray(json?.features) ? json.features : [];
-        console.log('Total Earthquakes:', features.length);
-
-        return {
-          features,
-          sourceLabel: `Source: USGS 7-day regional bbox (${REGION_COUNTRIES.join(', ')})`,
-        };
       }
 
       function escapeHtml(value) {
@@ -2645,6 +2655,9 @@
 
         const pulseRings = buildPulseRings();
 
+        globe.pointsData([]);
+        globe.ringsData([]);
+
         globe
           .pointsData(getVisibleEarthquakes())
           .pointLat('lat')
@@ -2987,7 +3000,7 @@
       bindControls();
       loadSubscribers();
       load();
-      window.setInterval(load, 50000);
+      window.setInterval(load, 60000);
     </script>
   </body>
 </html>
