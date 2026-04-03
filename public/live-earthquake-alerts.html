@@ -1804,27 +1804,20 @@
         });
       }
 
-      function getCountry(lat, lng) {
-        const safeLat = Number(lat);
-        const safeLng = Number(lng);
-        if (!Number.isFinite(safeLat) || !Number.isFinite(safeLng)) return 'Other';
+      function getCountry(place) {
+        if (!place) return 'Unknown';
 
-        for (const bounds of COUNTRY_BOUNDS) {
-          if (
-            safeLat >= bounds.minLat && safeLat <= bounds.maxLat &&
-            safeLng >= bounds.minLng && safeLng <= bounds.maxLng
-          ) {
-            return bounds.name;
-          }
-        }
-
+        const text = String(place).toLowerCase();
+        if (text.includes('pakistan')) return 'Pakistan';
+        if (text.includes('india')) return 'India';
+        if (text.includes('afghanistan')) return 'Afghanistan';
+        if (text.includes('iran')) return 'Iran';
+        if (text.includes('china')) return 'China';
         return 'Other';
       }
 
       function countryFromEvent(event) {
-        const lat = Number(event?.geometry?.coordinates?.[1]);
-        const lng = Number(event?.geometry?.coordinates?.[0]);
-        return getCountry(lat, lng);
+        return getCountry(event?.properties?.place);
       }
 
       function countByCountry(features) {
@@ -1837,9 +1830,7 @@
         };
 
         for (const feature of Array.isArray(features) ? features : []) {
-          const lat = Number(feature?.geometry?.coordinates?.[1]);
-          const lng = Number(feature?.geometry?.coordinates?.[0]);
-          const country = getCountry(lat, lng);
+          const country = getCountry(feature?.properties?.place);
           if (Object.prototype.hasOwnProperty.call(counts, country)) {
             counts[country] += 1;
           }
@@ -1983,6 +1974,7 @@
 
       function updateLiveCounts(features) {
         const counts = countByCountry(features);
+        console.log('Country counts:', counts);
         locationsData = buildLocationsData(features, counts);
         renderLocationsPanel();
       }
