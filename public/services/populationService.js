@@ -1,5 +1,6 @@
 let image = null;
 let geotiffApiPromise = null;
+let rasterSource = 'Failed';
 
 const S3_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/pak_cog.tif';
 const LOCAL_URL = '/data/pak_cog.tif';
@@ -112,6 +113,7 @@ export async function loadPopulationData() {
     const GeoTIFF = await getGeoTIFFApi();
     const tiff = await GeoTIFF.fromUrl(S3_URL);
     image = await tiff.getImage();
+    rasterSource = 'S3';
     console.log('Loaded raster from S3');
     return true;
   } catch (err) {
@@ -121,14 +123,20 @@ export async function loadPopulationData() {
       const GeoTIFF = await getGeoTIFFApi();
       const tiff = await GeoTIFF.fromUrl(LOCAL_URL);
       image = await tiff.getImage();
+      rasterSource = 'Local';
       console.log('Loaded raster locally');
       return true;
     } catch (e) {
       console.error('Raster load failed:', e);
       image = null;
+      rasterSource = 'Failed';
       return false;
     }
   }
+}
+
+export function getRasterSourceStatus() {
+  return rasterSource;
 }
 
 export async function getRasterPopulation(lat, lng, radiusKm) {
@@ -205,8 +213,9 @@ export async function getRasterPopulation(lat, lng, radiusKm) {
 export async function getBothPopulations(lat, lng, radiusKm, area, location) {
   const raster = await getRasterPopulation(lat, lng, radiusKm);
   const density = getDensityPopulation(area, location);
+  const source = getRasterSourceStatus();
 
-  return { raster, density };
+  return { raster, density, source };
 }
 
 export async function getPopulationInRadius(lat, lng, radiusKm) {

@@ -2433,6 +2433,7 @@
               rural: Math.max(0, Math.round(Number(result.density.rural || 0))),
               city: String(result.density.city || 'Unknown'),
               difference: Math.round(rasterTotal - densityTotal),
+              source: String(result.source || 'Failed'),
             },
           };
         } catch (error) {
@@ -2506,6 +2507,7 @@
             rural: Math.round(base.populationAffected * 0.6),
             city: 'Unknown',
             difference: Math.round(0 - base.populationAffected),
+            source: 'Failed',
           },
         };
 
@@ -2648,13 +2650,13 @@
             </div>
           </div>
           <div class="impact-subtitle">Infrastructure in affected area (loading live OSM buildings...)</div>
+          <div class="impact-subtitle">Raster source: <span style="display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid rgba(120,180,255,0.45);background:rgba(40,85,150,0.22);color:#cfe8ff;font-weight:700;">Loading...</span></div>
           <div class="impact-grid">
             <div class="impact-item"><small>Buildings</small><strong>Loading...</strong></div>
             <div class="impact-item"><small>Population (Density - Estimated)</small><strong>${baseAssessment.populationAffected.toLocaleString()}</strong></div>
             <div class="impact-item"><small>Population (Raster - Accurate)</small><strong>${loadingPopulation ? 'Loading...' : '0'}</strong></div>
             <div class="impact-item"><small>Difference</small><strong>${loadingPopulation ? 'Loading...' : `-${baseAssessment.populationAffected.toLocaleString()}`}</strong></div>
           </div>
-          <div class="impact-subtitle">Urban: ${Math.round(baseAssessment.populationAffected * 0.4).toLocaleString()} · Rural: ${Math.round(baseAssessment.populationAffected * 0.6).toLocaleString()} · City: Unknown</div>
           <div class="impact-arrow" aria-hidden="true"></div>
         `;
 
@@ -2702,13 +2704,13 @@
             </div>
           </div>
           <div class="impact-subtitle">Infrastructure in affected area (estimated)</div>
+          <div class="impact-subtitle">Raster source: <span style="display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid rgba(120,180,255,0.45);background:rgba(40,85,150,0.22);color:#cfe8ff;font-weight:700;">${escapeHtml(String(assessment.populationComparison?.source || 'Failed'))}</span></div>
           <div class="impact-grid">
             <div class="impact-item"><small>Buildings</small><strong>${assessment.totalInfra.buildings.toLocaleString()}</strong></div>
             <div class="impact-item"><small>Population (Density - Estimated)</small><strong>${Number(assessment.populationComparison?.density || assessment.populationAffected || 0).toLocaleString()}</strong></div>
             <div class="impact-item"><small>Population (Raster - Accurate)</small><strong>${Number(assessment.populationComparison?.raster || 0).toLocaleString()}</strong></div>
             <div class="impact-item"><small>Difference</small><strong>${(Number(assessment.populationComparison?.difference || 0) >= 0 ? '+' : '') + Number(assessment.populationComparison?.difference || 0).toLocaleString()}</strong></div>
           </div>
-          <div class="impact-subtitle">Urban: ${Number(assessment.populationComparison?.urban || 0).toLocaleString()} · Rural: ${Number(assessment.populationComparison?.rural || 0).toLocaleString()} · City: ${escapeHtml(String(assessment.populationComparison?.city || 'Unknown'))}</div>
           <div class="impact-arrow" aria-hidden="true"></div>
         `;
 
