@@ -2369,7 +2369,6 @@ img {
 
 .section-settings {
   background: linear-gradient(180deg, #ffffff 0%, #f3f9ff 100%);
-  color: #1f3347;
 }
 
 .section-settings p {
@@ -2377,21 +2376,6 @@ img {
   border: 1px solid #d8e8f7;
   border-radius: 8px;
   padding: 10px;
-  color: #1f3347;
-}
-
-.section-settings h2,
-.section-settings h3,
-.section-settings label,
-.section-settings li,
-.section-settings strong,
-.section-settings .switch-row,
-.section-settings a {
-  color: #1f3347;
-}
-
-.section-settings .retrofit-model-output {
-  display: none !important;
 }
 
 details {

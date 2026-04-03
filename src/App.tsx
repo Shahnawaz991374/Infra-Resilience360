@@ -44,7 +44,7 @@ import {
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
 
-const FireSafetyCalculator = lazy(() => import('@/components/fire-safety/FireSafetyCalculator'))
+const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
 const modelPDFMap: Record<string, string> = {
   'Bamboo Frame with Wattle and Daub': '/assets/models/bamboo-frame-wattle-daub.pdf',

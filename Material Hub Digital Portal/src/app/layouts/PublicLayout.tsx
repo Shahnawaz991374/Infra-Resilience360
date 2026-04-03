@@ -66,7 +66,7 @@ export function PublicLayout() {
                 }`}
               >
                 <GraduationCap className="h-4 w-4" />
-                <span>Guidance</span>
+                <span>Videos</span>
               </Link>
               <Link
                 to="/about"
@@ -133,7 +133,7 @@ export function PublicLayout() {
             }`}
           >
             <GraduationCap className="h-4 w-4" />
-            <span>Guidance</span>
+            <span>Videos</span>
           </Link>
         </nav>
       </header>
@@ -159,7 +159,7 @@ export function PublicLayout() {
               <ul className="space-y-2 text-sm">
                 <li><Link to="/locations" className="text-gray-400 hover:text-white">Hub Locations</Link></li>
                 <li><Link to="/inventory" className="text-gray-400 hover:text-white">Live Inventory</Link></li>
-                <li><Link to="/training" className="text-gray-400 hover:text-white">Guidance Library</Link></li>
+                <li><Link to="/training" className="text-gray-400 hover:text-white">Video Tutorials</Link></li>
                 <li><Link to="/about" className="text-gray-400 hover:text-white">About Us</Link></li>
               </ul>
             </div>
