@@ -6265,7 +6265,15 @@ function App() {
                 <button
                   key={key}
                   className={`home-card ${homeCardMeta[key].tone}`}
-                  onClick={key === 'costEstimator' ? undefined : () => {
+                  onClick={() => {
+                    if (key === 'costEstimator') {
+                      navigateToSection('designToolkit')
+                      setExpandedPanels((previous) => ({
+                        ...previous,
+                        designKitCostEstimator: true,
+                      }))
+                      return
+                    }
                     if (key === 'riskMaps') {
                       const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
                       window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
