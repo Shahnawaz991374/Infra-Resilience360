@@ -6,6 +6,8 @@ const S3_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/pak_cog.
 const LOCAL_URL = '/data/pak_cog.tif';
 
 const rasterCache = new Map();
+const MAX_RASTER_CACHE_ENTRIES = 400;
+const RASTER_CHUNK_ROWS = 256;
 
 const cityDensity = {
   Karachi: 20000,
@@ -41,9 +43,12 @@ async function getGeoTIFFApi() {
 
   geotiffApiPromise = (async () => {
     const candidates = [
+      'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/+esm',
+      'https://esm.sh/geotiff@2.1.3',
       '/node_modules/geotiff/dist-module/geotiff.js',
       '/node_modules/geotiff/dist-module/geotiff.min.js',
       'https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-module/geotiff.min.js',
+      'https://unpkg.com/geotiff@2.1.3/dist-module/geotiff.min.js',
     ];
 
     let lastError = null;
@@ -62,8 +67,41 @@ async function getGeoTIFFApi() {
   return geotiffApiPromise;
 }
 
+async function openGeoTiffWithFallback(url) {
+  const GeoTIFF = await getGeoTIFFApi();
+
+  // Fast path: let geotiff stream/range if the origin supports it.
+  try {
+    const tiff = await GeoTIFF.fromUrl(url);
+    const img = await tiff.getImage();
+    if (img) return img;
+  } catch (error) {
+    console.warn(`GeoTIFF fromUrl failed for ${url}, trying full fetch fallback`, error);
+  }
+
+  // Compatibility path: full object download avoids range/CORS edge cases.
+  const response = await fetch(url, { mode: 'cors', cache: 'no-store' });
+  if (!response.ok) {
+    throw new Error(`Failed to fetch raster ${url} (${response.status})`);
+  }
+
+  const buffer = await response.arrayBuffer();
+  const tiff = await GeoTIFF.fromArrayBuffer(buffer);
+  return tiff.getImage();
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
+}
+
+function setRasterCache(key, value) {
+  rasterCache.set(key, value);
+  if (rasterCache.size > MAX_RASTER_CACHE_ENTRIES) {
+    const oldestKey = rasterCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      rasterCache.delete(oldestKey);
+    }
+  }
 }
 
 function getCity(location) {
@@ -110,9 +148,7 @@ export async function loadPopulationData() {
   if (image) return true;
 
   try {
-    const GeoTIFF = await getGeoTIFFApi();
-    const tiff = await GeoTIFF.fromUrl(S3_URL);
-    image = await tiff.getImage();
+    image = await openGeoTiffWithFallback(S3_URL);
     rasterSource = 'S3';
     console.log('Loaded raster from S3');
     return true;
@@ -120,9 +156,7 @@ export async function loadPopulationData() {
     console.warn('S3 failed, using local:', err);
 
     try {
-      const GeoTIFF = await getGeoTIFFApi();
-      const tiff = await GeoTIFF.fromUrl(LOCAL_URL);
-      image = await tiff.getImage();
+      image = await openGeoTiffWithFallback(LOCAL_URL);
       rasterSource = 'Local';
       console.log('Loaded raster locally');
       return true;
@@ -167,7 +201,7 @@ export async function getRasterPopulation(lat, lng, radiusKm) {
     const height = Number(image.getHeight() || 0);
 
     if (!Number.isFinite(resX) || !Number.isFinite(resY) || resX === 0 || resY === 0 || width <= 0 || height <= 0) {
-      rasterCache.set(key, 0);
+      setRasterCache(key, 0);
       return 0;
     }
 
@@ -184,28 +218,33 @@ export async function getRasterPopulation(lat, lng, radiusKm) {
     const maxY = clamp(Math.max(pyA, pyB), 1, height);
 
     if (maxX <= minX || maxY <= minY) {
-      rasterCache.set(key, 0);
+      setRasterCache(key, 0);
       return 0;
     }
 
-    const raster = await image.readRasters({
-      window: [minX, minY, maxX, maxY],
-      samples: [0],
-    });
-
-    const band = Array.isArray(raster) ? raster[0] : raster;
     let total = 0;
-    for (let i = 0; i < band.length; i += 1) {
-      const value = Number(band[i]);
-      if (value > 0) total += value;
+
+    // Read in bounded chunks to avoid large allocations that can crash the renderer.
+    for (let y0 = minY; y0 < maxY; y0 += RASTER_CHUNK_ROWS) {
+      const y1 = Math.min(maxY, y0 + RASTER_CHUNK_ROWS);
+      const raster = await image.readRasters({
+        window: [minX, y0, maxX, y1],
+        samples: [0],
+      });
+
+      const band = Array.isArray(raster) ? raster[0] : raster;
+      for (let i = 0; i < band.length; i += 1) {
+        const value = Number(band[i]);
+        if (value > 0) total += value;
+      }
     }
 
     const rounded = Math.round(total);
-    rasterCache.set(key, rounded);
+    setRasterCache(key, rounded);
     return rounded;
   } catch (err) {
     console.error('Raster error:', err);
-    rasterCache.set(key, 0);
+    setRasterCache(key, 0);
     return 0;
   }
 }
