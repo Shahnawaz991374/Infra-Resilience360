@@ -4,6 +4,7 @@ import { useState } from 'react';
 import * as LucideIcons from 'lucide-react';
 import { ArrowLeft, Calendar, Clock, ChevronDown, ChevronUp } from 'lucide-react';
 import PortalBackground from '../components/PortalBackground';
+import { DisasterGuidanceMedia } from '../components/DisasterGuidanceMedia';
 
 type DisasterDetailTheme = {
   iconGradient: string;
@@ -300,6 +301,8 @@ export default function DisasterDetail() {
         </div>
 
         {/* Guidance Section */}
+        <DisasterGuidanceMedia disasterId={disaster.id} disasterName={disaster.name} />
+
         <div className={`rounded-2xl border ${theme.cardBorder} bg-gradient-to-br ${theme.cardTint} shadow-lg ${theme.cardShadow} backdrop-blur-md overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}>
           <button
             onClick={() => setShowGuidance(!showGuidance)}
