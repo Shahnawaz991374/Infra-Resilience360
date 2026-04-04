@@ -1,11 +1,12 @@
 import { ReactNode } from 'react'
+import dashboardBackground from '../../assets/images/disaster_dashboard_bg.png'
 
 type PortalBackgroundProps = {
   children: ReactNode
 }
 
 export default function PortalBackground({ children }: PortalBackgroundProps) {
-  const imageUrl = `${import.meta.env.BASE_URL}assets/images/disaster_dashboard_bg.png`
+  const imageUrl = dashboardBackground
 
   return (
     <div

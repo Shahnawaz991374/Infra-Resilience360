@@ -8,6 +8,49 @@ type VideoTutorial = {
   description: string;
 };
 
+const galleryCardThemes = [
+  {
+    shell: "from-emerald-50/95 via-teal-50/90 to-sky-100/75",
+    border: "border-emerald-200/85",
+    imageBorder: "border-emerald-300/70",
+    title: "text-emerald-950",
+    meta: "text-emerald-900/70",
+    hoverGlow: "hover:shadow-emerald-200/80"
+  },
+  {
+    shell: "from-slate-50/95 via-blue-50/90 to-sky-100/75",
+    border: "border-blue-200/85",
+    imageBorder: "border-blue-300/70",
+    title: "text-slate-900",
+    meta: "text-slate-700/80",
+    hoverGlow: "hover:shadow-blue-200/80"
+  },
+  {
+    shell: "from-amber-50/95 via-orange-50/85 to-stone-100/75",
+    border: "border-amber-200/85",
+    imageBorder: "border-amber-300/70",
+    title: "text-amber-950",
+    meta: "text-amber-900/70",
+    hoverGlow: "hover:shadow-amber-200/80"
+  },
+  {
+    shell: "from-cyan-50/95 via-teal-50/90 to-emerald-100/75",
+    border: "border-teal-200/85",
+    imageBorder: "border-teal-300/70",
+    title: "text-teal-950",
+    meta: "text-teal-900/70",
+    hoverGlow: "hover:shadow-teal-200/80"
+  },
+  {
+    shell: "from-slate-100/95 via-zinc-50/90 to-stone-100/80",
+    border: "border-slate-300/75",
+    imageBorder: "border-slate-300/70",
+    title: "text-slate-900",
+    meta: "text-slate-700/80",
+    hoverGlow: "hover:shadow-slate-300/80"
+  }
+] as const;
+
 const guidanceImageFiles = [
   "bamboo-installation-guide.png",
   "cgi-sheet-roofing.png",
@@ -244,31 +287,39 @@ export function TrainingPortal() {
       </div>
 
       {/* Guidance Gallery Section */}
-      <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-2xl p-8 mb-12 border border-gray-200">
+      <div className="bg-gradient-to-br from-slate-50 via-cyan-50 to-emerald-50/90 rounded-2xl p-8 mb-12 border border-slate-200/80 shadow-sm shadow-slate-200/70">
         <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
           <Images className="h-7 w-7 mr-3 text-emerald-600" />
           Guidance Library
         </h2>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {videosWithThumbnails.map((video, idx) => (
+          {videosWithThumbnails.map((video, idx) => {
+            const theme = galleryCardThemes[idx % galleryCardThemes.length];
+
+            return (
             <button
               key={idx}
               type="button"
               onClick={() => openLightbox(idx)}
-              className="w-full text-left bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-all duration-300 cursor-pointer hover:-translate-y-0.5"
+              className={`
+                group w-full text-left rounded-2xl border ${theme.border}
+                bg-gradient-to-br ${theme.shell} p-4 shadow-md shadow-slate-200/65
+                transition-all duration-300 cursor-pointer
+                hover:-translate-y-1 hover:shadow-xl ${theme.hoverGlow}
+              `}
             >
-              <div className="rounded-lg h-40 mb-4 overflow-hidden border border-gray-200">
+              <div className={`rounded-xl h-40 mb-4 overflow-hidden border ${theme.imageBorder} bg-white/70`}>
                 <img
                   src={video.thumbnail}
                   alt={video.title}
-                  className="h-full w-full object-cover"
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   loading="lazy"
                   decoding="async"
                 />
               </div>
-              <h3 className="font-bold text-gray-900 mb-2">{video.title}</h3>
-              <div className="flex items-center justify-between text-sm text-gray-600">
+              <h3 className={`font-bold mb-2 ${theme.title}`}>{video.title}</h3>
+              <div className={`flex items-center justify-between text-sm ${theme.meta}`}>
                 <span className="flex items-center">
                   <Clock className="h-4 w-4 mr-1" />
                   {video.duration}
@@ -276,7 +327,8 @@ export function TrainingPortal() {
                 <span>{video.views.toLocaleString()} views</span>
               </div>
             </button>
-          ))}
+            );
+          })}
         </div>
       </div>
 

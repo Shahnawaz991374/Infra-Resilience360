@@ -19,6 +19,20 @@ export function PublicLayout() {
     return location.pathname === path;
   };
 
+  const desktopNavBase =
+    "flex items-center space-x-2 px-4 py-2 rounded-xl font-semibold transition-all duration-200 transform active:scale-[0.98]";
+  const desktopNavActive =
+    "bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-[0_8px_18px_rgba(16,185,129,0.35)] ring-1 ring-emerald-300/60";
+  const desktopNavIdle =
+    "text-slate-700 bg-white/65 backdrop-blur-sm border border-slate-200/90 shadow-[0_2px_8px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 hover:bg-gradient-to-br hover:from-slate-50 hover:to-emerald-50 hover:shadow-[0_10px_20px_rgba(15,23,42,0.12)]";
+
+  const mobileNavBase =
+    "flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap font-semibold transition-all duration-200 active:scale-[0.98]";
+  const mobileNavActive =
+    "bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-[0_6px_14px_rgba(16,185,129,0.32)]";
+  const mobileNavIdle =
+    "text-slate-700 bg-white/70 border border-slate-200/90 hover:bg-slate-50";
+
   return (
     <div
       className="min-h-screen w-full bg-cover bg-center bg-no-repeat"
@@ -42,20 +56,20 @@ export function PublicLayout() {
             <nav className="hidden md:flex space-x-1">
               <Link
                 to="/"
-                className={`px-4 py-2 rounded-lg transition-colors ${
+                className={`${desktopNavBase} ${
                   isActive('/') 
-                    ? 'bg-emerald-100 text-emerald-700' 
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? desktopNavActive
+                    : desktopNavIdle
                 }`}
               >
                 Home
               </Link>
               <Link
                 to="/locations"
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
+                className={`${desktopNavBase} ${
                   isActive('/locations') 
-                    ? 'bg-emerald-100 text-emerald-700' 
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? desktopNavActive
+                    : desktopNavIdle
                 }`}
               >
                 <MapPin className="h-4 w-4" />
@@ -63,10 +77,10 @@ export function PublicLayout() {
               </Link>
               <Link
                 to="/inventory"
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
+                className={`${desktopNavBase} ${
                   isActive('/inventory') 
-                    ? 'bg-emerald-100 text-emerald-700' 
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? desktopNavActive
+                    : desktopNavIdle
                 }`}
               >
                 <Package className="h-4 w-4" />
@@ -74,10 +88,10 @@ export function PublicLayout() {
               </Link>
               <Link
                 to="/training"
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
+                className={`${desktopNavBase} ${
                   isActive('/training') 
-                    ? 'bg-emerald-100 text-emerald-700' 
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? desktopNavActive
+                    : desktopNavIdle
                 }`}
               >
                 <GraduationCap className="h-4 w-4" />
@@ -85,10 +99,10 @@ export function PublicLayout() {
               </Link>
               <Link
                 to="/about"
-                className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
+                className={`${desktopNavBase} ${
                   isActive('/about') 
-                    ? 'bg-emerald-100 text-emerald-700' 
-                    : 'text-gray-700 hover:bg-gray-100'
+                    ? desktopNavActive
+                    : desktopNavIdle
                 }`}
               >
                 <Info className="h-4 w-4" />
@@ -98,7 +112,7 @@ export function PublicLayout() {
 
             <a
               href="/"
-              className="px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-100 transition-colors"
+              className="px-4 py-2 rounded-xl border border-slate-300/90 bg-gradient-to-b from-white to-slate-100 text-slate-700 font-semibold shadow-[0_5px_12px_rgba(15,23,42,0.12)] transition-all duration-200 hover:-translate-y-0.5 hover:from-white hover:to-emerald-50 hover:shadow-[0_10px_18px_rgba(15,23,42,0.16)] active:scale-[0.98]"
             >
               ← Back to Resilience Home
             </a>
@@ -109,20 +123,20 @@ export function PublicLayout() {
         <nav className="md:hidden border-t border-gray-200 px-4 py-2 flex overflow-x-auto space-x-2">
           <Link
             to="/"
-            className={`flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap ${
+            className={`${mobileNavBase} ${
               isActive('/') 
-                ? 'bg-emerald-100 text-emerald-700' 
-                : 'text-gray-700 hover:bg-gray-100'
+                ? mobileNavActive
+                : mobileNavIdle
             }`}
           >
             <span>Home</span>
           </Link>
           <Link
             to="/locations"
-            className={`flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap ${
+            className={`${mobileNavBase} ${
               isActive('/locations') 
-                ? 'bg-emerald-100 text-emerald-700' 
-                : 'text-gray-700 hover:bg-gray-100'
+                ? mobileNavActive
+                : mobileNavIdle
             }`}
           >
             <MapPin className="h-4 w-4" />
@@ -130,10 +144,10 @@ export function PublicLayout() {
           </Link>
           <Link
             to="/inventory"
-            className={`flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap ${
+            className={`${mobileNavBase} ${
               isActive('/inventory') 
-                ? 'bg-emerald-100 text-emerald-700' 
-                : 'text-gray-700 hover:bg-gray-100'
+                ? mobileNavActive
+                : mobileNavIdle
             }`}
           >
             <Package className="h-4 w-4" />
@@ -141,10 +155,10 @@ export function PublicLayout() {
           </Link>
           <Link
             to="/training"
-            className={`flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap ${
+            className={`${mobileNavBase} ${
               isActive('/training') 
-                ? 'bg-emerald-100 text-emerald-700' 
-                : 'text-gray-700 hover:bg-gray-100'
+                ? mobileNavActive
+                : mobileNavIdle
             }`}
           >
             <GraduationCap className="h-4 w-4" />
