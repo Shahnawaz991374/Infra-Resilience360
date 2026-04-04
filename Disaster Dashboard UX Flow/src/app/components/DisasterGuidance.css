@@ -63,6 +63,37 @@
   overflow: hidden;
 }
 
+.dg-image-block {
+  width: 100%;
+}
+
+.dg-image-toggle-btn {
+  border: 0;
+  border-radius: 0.7rem;
+  background: linear-gradient(135deg, #1d4ed8, #2563eb);
+  color: #fff;
+  font-weight: 600;
+  padding: 0.65rem 1rem;
+  min-height: 44px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dg-image-collapse {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transition: max-height 260ms ease, opacity 220ms ease, margin-top 220ms ease;
+}
+
+.dg-image-open {
+  max-height: 1200px;
+  opacity: 1;
+  margin-top: 0.75rem;
+}
+
 .dg-media-image-shell {
   border: 0;
   padding: 0;
@@ -275,7 +306,8 @@
 
   .dg-speed-select,
   .dg-audio-btn,
-  .dg-fullscreen-btn {
+  .dg-fullscreen-btn,
+  .dg-image-toggle-btn {
     width: 100%;
   }
 }

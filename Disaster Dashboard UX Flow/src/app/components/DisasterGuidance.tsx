@@ -100,9 +100,11 @@ const findVideoCandidates = (modules: Record<string, string>, folderName: string
 export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterGuidanceProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
+  const [imageVisible, setImageVisible] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
+  const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoSourceIndex, setVideoSourceIndex] = useState(0);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -140,6 +142,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
     setVideoReady(false);
     setVideoError(null);
     setShouldAutoPlay(false);
+    setVideoPlaying(false);
+    setImageVisible(false);
   }, [disaster]);
 
   useEffect(() => {
@@ -241,6 +245,15 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
     setShouldAutoPlay(false);
   };
 
+  const handleVideoPlay = () => {
+    setVideoPlaying(true);
+    setImageVisible(false);
+  };
+
+  const handleVideoPause = () => {
+    setVideoPlaying(false);
+  };
+
   const handleVideoError = () => {
     if (videoSourceIndex < media.videoCandidates.length - 1) {
       setVideoSourceIndex((prev) => prev + 1);
@@ -286,20 +299,40 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
         <div id="disaster-guidance-content" className="dg-content">
           <div className="dg-media-stack">
             {media.image && (
-              <button
-                type="button"
-                className="dg-media-image-shell"
-                onClick={() => setImageModalOpen(true)}
-                aria-label={`Open ${disasterName} guidance image in fullscreen`}
-              >
-                <img
-                  src={media.image}
-                  alt={`${disasterName} guidance illustration`}
-                  className="dg-media-image"
-                  loading="lazy"
-                  decoding="async"
-                />
-              </button>
+              <div className="dg-image-block">
+                <button
+                  type="button"
+                  className="dg-image-toggle-btn"
+                  onClick={() => setImageVisible((prev) => !prev)}
+                  aria-expanded={imageVisible}
+                  aria-controls="dg-image-container"
+                >
+                  {imageVisible ? 'Hide Image' : 'View Image'}
+                </button>
+
+                <div
+                  id="dg-image-container"
+                  className={`dg-image-collapse ${imageVisible ? 'dg-image-open' : ''}`}
+                  aria-hidden={!imageVisible}
+                >
+                  <button
+                    type="button"
+                    className="dg-media-image-shell"
+                    onClick={() => setImageModalOpen(true)}
+                    aria-label={`Open ${disasterName} guidance image in fullscreen`}
+                  >
+                    <img
+                      src={media.image}
+                      alt={`${disasterName} guidance illustration`}
+                      className="dg-media-image"
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </button>
+                </div>
+
+                {videoPlaying && <p className="dg-media-note">Image is hidden while video is playing.</p>}
+              </div>
             )}
 
             {currentVideo && (
@@ -336,6 +369,9 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       preload="metadata"
                       poster={media.image}
                       onCanPlay={handleVideoCanPlay}
+                      onPlay={handleVideoPlay}
+                      onPause={handleVideoPause}
+                      onEnded={handleVideoPause}
                       onError={handleVideoError}
                     >
                       <source src={currentVideo} type={getVideoMimeType(currentVideo)} />
