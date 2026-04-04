@@ -1,18 +1,16 @@
 import { GraduationCap, Clock, PlayCircle } from "lucide-react";
 
 export function TrainingPortal() {
-  const assetBase = import.meta.env.BASE_URL;
-
   const videos = [
-    { title: 'Bamboo Installation Guide', duration: '15 min', views: 1234, thumbnail: `${assetBase}assets/materials/bamboo.jpg` },
-    { title: 'Wooden Stick Chick Mat Application', duration: '12 min', views: 987, thumbnail: `${assetBase}assets/materials/wooden-stick-chick-mat.jpg` },
-    { title: 'Polythene Sheet Usage', duration: '10 min', views: 1543, thumbnail: `${assetBase}assets/materials/polythene-sheet.jpg` },
-    { title: 'Cotton Rope Tying Methods', duration: '9 min', views: 876, thumbnail: `${assetBase}assets/materials/cotton-rope.jpg` },
-    { title: 'Steel Girder Placement', duration: '18 min', views: 1102, thumbnail: `${assetBase}assets/materials/steel-girder.jpg` },
-    { title: 'CGI Sheet Roofing', duration: '20 min', views: 2341, thumbnail: `${assetBase}assets/materials/cgi-sheet.jpg` },
-    { title: 'Wooden Plank Assembly', duration: '14 min', views: 765, thumbnail: `${assetBase}assets/materials/wooden-plank.jpg` },
-    { title: 'EPS Panel Fitting', duration: '16 min', views: 1320, thumbnail: `${assetBase}assets/materials/eps-panel.jpg` },
-    { title: 'Pallet Handling and Storage', duration: '11 min', views: 642, thumbnail: `${assetBase}assets/materials/pallet.jpg` },
+    { title: 'Bamboo Installation Guide', duration: '15 min', views: 1234, thumbnail: '/assets/materials/bamboo.jpg' },
+    { title: 'Wooden Stick Chick Mat Application', duration: '12 min', views: 987, thumbnail: '/assets/materials/wooden-stick-chick-mat.jpg' },
+    { title: 'Polythene Sheet Usage', duration: '10 min', views: 1543, thumbnail: '/assets/materials/polythene-sheet.jpg' },
+    { title: 'Cotton Rope Tying Methods', duration: '9 min', views: 876, thumbnail: '/assets/materials/cotton-rope.jpg' },
+    { title: 'Steel Girder Placement', duration: '18 min', views: 1102, thumbnail: '/assets/materials/steel-girder.jpg' },
+    { title: 'CGI Sheet Roofing', duration: '20 min', views: 2341, thumbnail: '/assets/materials/cgi-sheet.jpg' },
+    { title: 'Wooden Plank Assembly', duration: '14 min', views: 765, thumbnail: '/assets/materials/wooden-plank.jpg' },
+    { title: 'EPS Panel Fitting', duration: '16 min', views: 1320, thumbnail: '/assets/materials/eps-panel.jpg' },
+    { title: 'Pallet Handling and Storage', duration: '11 min', views: 642, thumbnail: '/assets/materials/pallet.jpg' },
   ];
 
   const totalViews = videos.reduce((sum, video) => sum + video.views, 0);
@@ -21,9 +19,9 @@ export function TrainingPortal() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Header */}
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Guidance</h1>
+        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Video Tutorials</h1>
         <p className="text-xl text-gray-600">
-          Image-based guidance resources based on current Material Hub inventory data
+          Video-only learning resources based on current Material Hub inventory data
         </p>
       </div>
 
@@ -38,7 +36,7 @@ export function TrainingPortal() {
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
           <PlayCircle className="h-10 w-10 mb-3 opacity-80" />
           <div className="text-3xl font-bold mb-2">{videos.length}</div>
-          <div className="text-blue-100">Guidance Items</div>
+          <div className="text-blue-100">Video Tutorials</div>
         </div>
 
         <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white shadow-lg">
@@ -48,17 +46,17 @@ export function TrainingPortal() {
         </div>
       </div>
 
-      {/* Guidance Section */}
+      {/* Video Tutorials Section */}
       <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-2xl p-8 mb-12 border border-gray-200">
         <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
           <PlayCircle className="h-7 w-7 mr-3 text-emerald-600" />
-          Guidance Library
+          Video Tutorials Library
         </h2>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {videos.map((video, idx) => (
             <div key={idx} className="bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-shadow cursor-pointer">
-              <div className="relative rounded-lg h-32 overflow-hidden mb-4">
+              <div className="relative rounded-lg h-32 mb-4 overflow-hidden">
                 <img
                   src={video.thumbnail}
                   alt={video.title}
