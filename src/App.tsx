@@ -43,6 +43,7 @@ import {
   listDistrictsByProvince,
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
+import { buildDisasterDashboardPortalCandidates, openInSystemBrowser } from './utils/portalNavigation'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -92,6 +93,7 @@ type SectionKey =
   | 'riskMaps'
   | 'designToolkit'
   | 'infraModels'
+  | 'disasterDashboard'
   | 'coePortal'
   | 'materialHubs'
   | 'pgbc'
@@ -432,6 +434,7 @@ const translations = {
       riskMaps: '🗺️ Risk Zone Maps',
       designToolkit: '🏗️ Design Toolkit',
       infraModels: '🧱 Resilience Infra Models',
+      disasterDashboard: '🚨 Disaster Dashboard',
       coePortal: '🎓 COE Training Portal',
       materialHubs: '🏗️ Material Hubs',
       pgbc: '🏛️ PGBC Portal',
@@ -458,6 +461,7 @@ const translations = {
       riskMaps: '🗺️ رسک زون میپس',
       designToolkit: '🏗️ ڈیزائن ٹول کٹ',
       infraModels: '🧱 ریزیلینس انفرا ماڈلز',
+      disasterDashboard: '🚨 ڈیزاسٹر ڈیش بورڈ',
       coePortal: '🎓 سی او ای ٹریننگ پورٹل',
       materialHubs: '🏗️ میٹریل ہبز',
       pgbc: '🏛️ پی جی بی سی پورٹل',
@@ -617,6 +621,7 @@ const homeSectionKeys: SectionKey[] = [
   'retrofit',
   'costEstimator',
   'infraModels',
+  'disasterDashboard',
   'designToolkit',
   'materialHubs',
   'readiness',
@@ -658,6 +663,12 @@ const homeCardMeta: Record<
     title: 'Resilience Infra Models',
     subtitle: 'AI Visual Catalog',
     tone: 'tone-d',
+  },
+  disasterDashboard: {
+    icon: '🚨',
+    title: 'Disaster Dashboard',
+    subtitle: 'Emergency Monitoring Portal',
+    tone: 'tone-g',
   },
   coePortal: {
     icon: '🎓',
@@ -1507,6 +1518,7 @@ function App() {
   const [infraLayoutPlaybackSrc, setInfraLayoutPlaybackSrc] = useState('')
   const [learnVideoSourceIndex, setLearnVideoSourceIndex] = useState(0)
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
+  const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const t = translations[language]
@@ -1522,7 +1534,8 @@ function App() {
     activeSection === 'pgbc' ||
     activeSection === 'coePortal' ||
     activeSection === 'materialHubs' ||
-    activeSection === 'retrofitCalculator'
+    activeSection === 'retrofitCalculator' ||
+    activeSection === 'disasterDashboard'
   const hasPreviousSection = sectionHistory.length > 0
   const infraLayoutVideoSrc = `${import.meta.env.BASE_URL}videos/layout.mp4`
   const activeLearnVideo = useMemo(
@@ -1586,6 +1599,11 @@ function App() {
   }, [])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
+  const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
+  const activeDisasterDashboardPortalSrc =
+    disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
+    disasterDashboardPortalCandidates[0] ??
+    ''
 
   const handleLearnVideoLoadError = useCallback(() => {
     setLearnVideoSourceIndex((previous) => {
@@ -1604,6 +1622,17 @@ function App() {
       return previous + 1
     })
   }, [infraLayoutVideoSourceCandidates])
+
+  const handleDisasterDashboardPortalLoadError = useCallback(() => {
+    setDisasterDashboardPortalSourceIndex((previous) => {
+      if (previous < disasterDashboardPortalCandidates.length - 1) {
+        return previous + 1
+      }
+
+      void openInSystemBrowser(disasterDashboardPortalCandidates[0] ?? '')
+      return previous
+    })
+  }, [disasterDashboardPortalCandidates])
 
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
@@ -1626,6 +1655,12 @@ function App() {
     setInfraLayoutVideoSourceIndex(0)
     setInfraLayoutPlaybackSrc(infraLayoutVideoSourceCandidates[0] ?? '')
   }, [infraLayoutVideoSourceCandidates, showInfraLayoutVideo])
+
+  useEffect(() => {
+    if (activeSection === 'disasterDashboard') {
+      setDisasterDashboardPortalSourceIndex(0)
+    }
+  }, [activeSection])
 
   const openLearnVideoFullscreen = useCallback(() => {
     const videoElement = learnVideoRef.current as
@@ -6178,6 +6213,35 @@ function App() {
             src={`${import.meta.env.BASE_URL}retrofit-calculator/`}
             loading="lazy"
             referrerPolicy="no-referrer"
+          />
+        </div>
+      )
+    }
+
+    if (activeSection === 'disasterDashboard') {
+      return (
+        <div className="panel section-panel section-pgbc">
+          <h2>{t.sections.disasterDashboard}</h2>
+          <div className="inline-controls">
+            <a
+              href={activeDisasterDashboardPortalSrc}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                event.preventDefault()
+                void openInSystemBrowser(activeDisasterDashboardPortalSrc)
+              }}
+            >
+              Open Disaster Dashboard in browser
+            </a>
+          </div>
+          <iframe
+            title="Disaster Dashboard Portal"
+            className="pgbc-portal-frame"
+            src={activeDisasterDashboardPortalSrc}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={handleDisasterDashboardPortalLoadError}
           />
         </div>
       )

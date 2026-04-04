@@ -21,7 +21,9 @@
     "cap:open:ios": "npx cap open ios",
     "mobile:prepare": "npm run build && npm run cap:sync",
     "material-hubs:sync": "node scripts/sync-material-hubs.mjs",
-    "material-hubs:rebuild": "npm run material-hubs:sync"
+    "material-hubs:rebuild": "npm run material-hubs:sync",
+    "disaster-dashboard:sync": "node scripts/sync-disaster-dashboard.mjs",
+    "disaster-dashboard:rebuild": "npm run disaster-dashboard:sync"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.0",
