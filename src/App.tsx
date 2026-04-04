@@ -699,9 +699,9 @@ const homeCardMeta: Record<
     tone: 'tone-f',
   },
   costEstimator: {
-    icon: '💰',
-    title: 'Cost Estimator',
-    subtitle: 'Project Cost Analysis Tool',
+    icon: '🏗️',
+    title: 'Smart Construction',
+    subtitle: 'Design and Build Intelligence',
     tone: 'tone-f',
   },
   applyRegion: {
@@ -4417,44 +4417,6 @@ function App() {
             </div>
 
             <div className="design-toolkit-column">
-              <div className="retrofit-model-output design-toolkit-card design-toolkit-score-card">
-                <h3>
-                  <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('overallStructuralResilience')} aria-expanded={expandedPanels.overallStructuralResilience}>
-                    <span>Overall Structural Resilience</span>
-                    <span>{expandedPanels.overallStructuralResilience ? '▾' : '▸'}</span>
-                  </button>
-                </h3>
-                {expandedPanels.overallStructuralResilience && (
-                  <>
-                    <div className="design-toolkit-gauge-wrap">
-                      <div
-                        className="design-toolkit-gauge"
-                        style={{
-                          background: `conic-gradient(from 180deg, #2ed7f6 0deg, #30df8e ${scoreSweep * 0.5}deg, #f6d54a ${(scoreSweep * 0.72).toFixed(1)}deg, #ff9058 ${(scoreSweep * 0.88).toFixed(1)}deg, #ea4f76 ${scoreSweep}deg, rgba(54, 86, 118, 0.26) ${scoreSweep}deg 360deg)`,
-                        }}
-                      >
-                        <div className="design-toolkit-gauge-core">
-                          <strong>{overallReadinessScore}</strong>
-                          <span>/100</span>
-                        </div>
-                      </div>
-                    </div>
-                    <p className="design-toolkit-score-label">Overall Readiness Score</p>
-                    <div className="design-toolkit-status-list">
-                      <p>
-                        Material Safety <strong>{materialSafetyLabel}</strong>
-                      </p>
-                      <p>
-                        Slope Stability <strong>{slopeStatusLabel}</strong>
-                      </p>
-                      <p>
-                        Wind Resistance <strong>{windStatusLabel}</strong>
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
-
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('slopeStabilityEstimator')} aria-expanded={expandedPanels.slopeStabilityEstimator}>
@@ -4488,250 +4450,6 @@ function App() {
                 )}
               </div>
 
-              <div className="retrofit-model-output design-toolkit-card">
-                <h3>
-                  <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('designKitCostEstimator')} aria-expanded={expandedPanels.designKitCostEstimator}>
-                    <span>📦 Smart Construction</span>
-                    <span>{expandedPanels.designKitCostEstimator ? '▾' : '▸'}</span>
-                  </button>
-                </h3>
-                {expandedPanels.designKitCostEstimator && (
-                  <>
-                    {/* SECTION 1: Basic Inputs */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🏠 SECTION 1 — Basic Inputs</h4>
-                      <div className="inline-controls design-toolkit-compact-controls">
-                        <label>
-                          City
-                          <select value={designCity} onChange={(event) => setDesignCity(event.target.value)}>
-                            {availableDesignCities.map((city) => (
-                              <option key={city}>{city}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          House Type
-                          <select value={houseTypeForCost} onChange={(event) => setHouseTypeForCost(event.target.value as typeof houseTypeForCost)}>
-                            <option>Single-Storey</option>
-                            <option>Double-Storey</option>
-                            <option>School Block</option>
-                            <option>Clinic Unit</option>
-                          </select>
-                        </label>
-                        <label>
-                          Covered Area (sq ft)
-                          <input
-                            type="number"
-                            min={300}
-                            value={floorAreaSqftCost}
-                            onChange={(event) => setFloorAreaSqftCost(Number(event.target.value) || 300)}
-                          />
-                        </label>
-                        <label>
-                          Floors
-                          <select value={estimatorFloors} onChange={(event) => setEstimatorFloors(Number(event.target.value) || 1)}>
-                            <option value={1}>1 Floor</option>
-                            <option value={2}>2 Floors</option>
-                            <option value={3}>3 Floors</option>
-                            <option value={4}>4+ Floors</option>
-                          </select>
-                        </label>
-                        <label>
-                          Construction Type
-                          <select value={estimatorConstructionType} onChange={(event) => setEstimatorConstructionType(event.target.value as typeof estimatorConstructionType)}>
-                            <option>Grey Structure</option>
-                            <option>Turnkey</option>
-                            <option>Premium</option>
-                          </select>
-                        </label>
-                      </div>
-                    </div>
-
-                    {/* SECTION 2: Hazard-Based Adjustments */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🌍 SECTION 2 — Hazard-Based Adjustments</h4>
-                      <p style={{ fontSize: '0.9em', color: '#1b2430' }}>
-                        Auto-detected: Seismic Zone <strong>{designHazardOverlay.seismicZone}</strong> • Flood Risk <strong>{designHazardOverlay.floodDepth100y.toFixed(1)}m</strong>
-                      </p>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginTop: '10px' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1b2430' }}>
-                          <input
-                            type="checkbox"
-                            checked={estimatorSeismicToggle}
-                            onChange={(event) => setEstimatorSeismicToggle(event.target.checked)}
-                          />
-                          <span>☐ Seismic-Resistant Design</span>
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1b2430' }}>
-                          <input
-                            type="checkbox"
-                            checked={estimatorFloodToggle}
-                            onChange={(event) => setEstimatorFloodToggle(event.target.checked)}
-                          />
-                          <span>☐ Flood-Resistant Plinth</span>
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1b2430' }}>
-                          <input
-                            type="checkbox"
-                            checked={estimatorWindToggle}
-                            onChange={(event) => setEstimatorWindToggle(event.target.checked)}
-                          />
-                          <span>☐ Wind Reinforcement</span>
-                        </label>
-                      </div>
-                    </div>
-
-                    {/* SECTION 3: Structural System */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🧱 SECTION 3 — Structural System</h4>
-                      <label>
-                        <select value={estimatorStructuralSystem} onChange={(event) => setEstimatorStructuralSystem(event.target.value as typeof estimatorStructuralSystem)}>
-                          <option>RC Frame</option>
-                          <option>Confined Masonry</option>
-                          <option>Load Bearing</option>
-                          <option>Steel Structure</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    {/* SECTION 4: Soil Type */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🏗 SECTION 4 — Soil Type</h4>
-                      <label>
-                        <select value={estimatorSoilType} onChange={(event) => setEstimatorSoilType(event.target.value as typeof estimatorSoilType)}>
-                          <option>Soft Soil (+10%)</option>
-                          <option>Medium Soil</option>
-                          <option>Rock</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    {/* Cost Breakdown Summary */}
-                    <div style={{ backgroundColor: 'rgba(37, 99, 235, 0.18)', padding: '14px', borderRadius: '8px', marginBottom: '16px' }}>
-                      <h4 style={{ marginTop: 0, marginBottom: '10px', color: '#ffffff', fontWeight: 'bold' }}>💰 COST BREAKDOWN</h4>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.95em' }}>
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Unit Cost: <strong>PKR {Math.round(designCostEstimate.unitCost).toLocaleString()}/sq ft</strong>
-                        </p>
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Base Cost: <strong>PKR {Math.round(designCostEstimate.subtotal).toLocaleString()}</strong>
-                        </p>
-                        {designCostEstimate.seismicUpgradeCost > 0 && (
-                          <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                            Seismic Upgrade: <strong>PKR {Math.round(designCostEstimate.seismicUpgradeCost).toLocaleString()}</strong>
-                          </p>
-                        )}
-                        {designCostEstimate.floodUpgradeCost > 0 && (
-                          <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                            Flood Plinth Raise: <strong>PKR {Math.round(designCostEstimate.floodUpgradeCost).toLocaleString()}</strong>
-                          </p>
-                        )}
-                        {designCostEstimate.windUpgradeCost > 0 && (
-                          <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                            Wind Reinforcement: <strong>PKR {Math.round(designCostEstimate.windUpgradeCost).toLocaleString()}</strong>
-                          </p>
-                        )}
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Professional Fee: <strong>PKR {Math.round(designCostEstimate.professionalFee).toLocaleString()}</strong>
-                        </p>
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Contingency (10%): <strong>PKR {Math.round(designCostEstimate.contingency).toLocaleString()}</strong>
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Total */}
-                    <div style={{ backgroundColor: '#ea580c', color: '#fff', padding: '14px', borderRadius: '8px', marginBottom: '16px', textAlign: 'center' }}>
-                      <p style={{ marginBottom: '6px', fontSize: '0.9em' }}>Total Estimated Cost</p>
-                      <h3 style={{ marginTop: 0, marginBottom: 0 }}>PKR {Math.round(designCostEstimate.total).toLocaleString()}</h3>
-                    </div>
-
-                    {/* Detailed Component Breakdown Table */}
-                    <details style={{ marginBottom: '16px' }}>
-                      <summary style={{ cursor: 'pointer', fontWeight: 'bold', color: '#2563eb', marginBottom: '10px' }}>
-                        📊 Detailed Component Breakdown
-                      </summary>
-                      <div style={{ overflowX: 'auto' }}>
-                        <table style={{ width: '100%', fontSize: '0.9em', borderCollapse: 'collapse' }}>
-                          <thead>
-                            <tr style={{ backgroundColor: '#f3f4f6', borderBottom: '2px solid #d1d5db' }}>
-                              <th style={{ padding: '8px', textAlign: 'left', color: '#1b2430' }}>Component</th>
-                              <th style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>%</th>
-                              <th style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>Cost (PKR)</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Foundation</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>15%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.foundation).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Structure</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>35%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.structure).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Brickwork</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>15%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.brickwork).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Finishing</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>20%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.finishing).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Electrical</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>8%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.electrical).toLocaleString()}</td>
-                            </tr>
-                            <tr>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Plumbing</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>7%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.plumbing).toLocaleString()}</td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </details>
-
-                    {/* Comparison Panel */}
-                    <details style={{ marginBottom: '16px' }}>
-                      <summary style={{ cursor: 'pointer', fontWeight: 'bold', color: '#2563eb', marginBottom: '10px' }}>
-                        📈 Standard vs Resilient Comparison
-                      </summary>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                        <div style={{ backgroundColor: '#f3f4f6', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Standard Design Cost</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#1b2430', margin: 0 }}>
-                            PKR {Math.round(designCostEstimate.standardCost).toLocaleString()}
-                          </p>
-                        </div>
-                        <div style={{ backgroundColor: '#dcfce7', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Resilient Design Cost</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#16a34a', margin: 0 }}>
-                            PKR {Math.round(designCostEstimate.resillientCost).toLocaleString()}
-                          </p>
-                        </div>
-                        <div style={{ backgroundColor: '#fef3c7', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Difference</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#b45309', margin: 0 }}>
-                            PKR {Math.round(designCostEstimate.costDifference).toLocaleString()}
-                          </p>
-                        </div>
-                        <div style={{ backgroundColor: '#ffe7d9', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Resilience Premium</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#ea580c', margin: 0 }}>
-                            +{designCostEstimate.percentIncrease.toFixed(1)}%
-                          </p>
-                        </div>
-                      </div>
-                    </details>
-
-                  </>
-                )}
-              </div>
             </div>
           </div>
 
@@ -6399,19 +6117,13 @@ function App() {
                     navigateToSection(key)
                   }}
                 >
-                  {key === 'costEstimator' ? (
+                  <>
+                    <span className="home-card-icon">{homeCardMeta[key].icon}</span>
                     <span className="home-card-copy">
-                      <strong>Smart Construction</strong>
+                      <strong>{homeCardMeta[key].title}</strong>
+                      <small>{homeCardMeta[key].subtitle}</small>
                     </span>
-                  ) : (
-                    <>
-                      <span className="home-card-icon">{homeCardMeta[key].icon}</span>
-                      <span className="home-card-copy">
-                        <strong>{homeCardMeta[key].title}</strong>
-                        <small>{homeCardMeta[key].subtitle}</small>
-                      </span>
-                    </>
-                  )}
+                  </>
                 </button>
               ))}
             </section>
