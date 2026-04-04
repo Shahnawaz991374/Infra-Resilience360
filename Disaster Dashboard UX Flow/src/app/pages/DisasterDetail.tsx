@@ -186,6 +186,9 @@ const DETAIL_THEMES: Record<string, DisasterDetailTheme> = {
   }
 };
 
+const DASHBOARD_BACK_BUTTON_CLASS =
+  'inline-flex items-center gap-2 rounded-xl px-4 py-2 font-semibold text-white bg-gradient-to-b from-indigo-400 via-blue-500 to-cyan-600 border border-cyan-300/75 transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_0_rgb(8,98,146),0_10px_20px_rgba(8,98,146,0.35)] hover:-translate-y-[2px] hover:from-indigo-300 hover:via-blue-400 hover:to-cyan-500 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_5px_0_rgb(8,98,146),0_14px_24px_rgba(8,98,146,0.42)] active:translate-y-[1px] active:scale-[0.99]';
+
 export default function DisasterDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -201,7 +204,7 @@ export default function DisasterDetail() {
           <h2 className="text-gray-900 mb-2">Disaster Not Found</h2>
           <button 
             onClick={() => navigate('/')}
-            className="text-blue-600 hover:text-blue-700"
+            className={DASHBOARD_BACK_BUTTON_CLASS}
           >
             Return to Dashboard
           </button>
@@ -229,7 +232,7 @@ export default function DisasterDetail() {
         {/* Back Button */}
         <button
           onClick={() => navigate('/')}
-          className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 transition-colors"
+          className={`${DASHBOARD_BACK_BUTTON_CLASS} mb-6`}
         >
           <ArrowLeft className="w-5 h-5" />
           <span>Back to Dashboard</span>
