@@ -220,6 +220,8 @@ const uploadedGreenCodesDir = path.join(repoRootDir, 'public', 'pgbc', 'All Code
 const earthquakeAlertsDir = path.join(__dirname, 'data', 'earthquake-alerts')
 const earthquakeSubscriptionsFile = path.join(earthquakeAlertsDir, 'subscriptions.json')
 const earthquakeSentAlertsFile = path.join(earthquakeAlertsDir, 'sent-alerts.json')
+const appStateDir = path.join(__dirname, 'data', 'app-state')
+const appStateFile = path.join(appStateDir, 'shared-state.json')
 const EARTHQUAKE_ALERT_MAGNITUDE_THRESHOLD = Math.max(4, Number(process.env.EARTHQUAKE_ALERT_MAGNITUDE_THRESHOLD ?? 5) || 5)
 const EARTHQUAKE_ALERT_POLL_INTERVAL_MS = Math.max(60_000, Number(process.env.EARTHQUAKE_ALERT_POLL_INTERVAL_MS ?? 120_000) || 120_000)
 const EARTHQUAKE_ALERT_MAX_SENT_IDS = Math.max(200, Number(process.env.EARTHQUAKE_ALERT_MAX_SENT_IDS ?? 5000) || 5000)
@@ -2018,6 +2020,60 @@ const writeSentEarthquakeAlerts = async (ids) => {
   await fs.writeFile(earthquakeSentAlertsFile, JSON.stringify(unique, null, 2), 'utf8')
 }
 
+const ensureAppStateStorage = async () => {
+  await fs.mkdir(appStateDir, { recursive: true })
+}
+
+const sanitizeEmergencyKitChecks = (value) => {
+  if (!value || typeof value !== 'object') return {}
+
+  const result = {}
+  for (const [key, rawFlag] of Object.entries(value)) {
+    const normalizedKey = String(key ?? '').trim()
+    if (!normalizedKey) continue
+    result[normalizedKey] = Boolean(rawFlag)
+  }
+
+  return result
+}
+
+const sanitizeSharedAppState = (value) => {
+  if (!value || typeof value !== 'object') {
+    return {
+      offlineMode: false,
+      lightweightMode: false,
+      emergencyKitChecks: {},
+      updatedAt: new Date().toISOString(),
+    }
+  }
+
+  return {
+    offlineMode: Boolean(value.offlineMode),
+    lightweightMode: Boolean(value.lightweightMode),
+    emergencyKitChecks: sanitizeEmergencyKitChecks(value.emergencyKitChecks),
+    updatedAt: String(value.updatedAt ?? new Date().toISOString()),
+  }
+}
+
+const readSharedAppState = async () => {
+  try {
+    const raw = await fs.readFile(appStateFile, 'utf8')
+    return sanitizeSharedAppState(JSON.parse(raw))
+  } catch {
+    return sanitizeSharedAppState(null)
+  }
+}
+
+const writeSharedAppState = async (state) => {
+  await ensureAppStateStorage()
+  const normalized = sanitizeSharedAppState({
+    ...state,
+    updatedAt: new Date().toISOString(),
+  })
+  await fs.writeFile(appStateFile, JSON.stringify(normalized, null, 2), 'utf8')
+  return normalized
+}
+
 // ======================================
 // HYBRID EARTHQUAKE SYSTEM (USGS + EMSC)
 // ======================================
@@ -2736,6 +2792,33 @@ app.get('/health', (_req, res) => {
     earthquakeSources: ['USGS', 'EMSC'],
     earthquakeSystem: 'HYBRID (merged + deduplicated)',
   })
+})
+
+app.get('/api/app/state', async (_req, res) => {
+  try {
+    const state = await readSharedAppState()
+    res.json({
+      ok: true,
+      state,
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unable to load shared app state.'
+    res.status(500).json({ ok: false, error: message })
+  }
+})
+
+app.put('/api/app/state', async (req, res) => {
+  try {
+    const payload = sanitizeSharedAppState(req.body)
+    const state = await writeSharedAppState(payload)
+    res.json({
+      ok: true,
+      state,
+    })
+  } catch (error) {
+    const message = error instanceof Error ? error.message : 'Unable to save shared app state.'
+    res.status(500).json({ ok: false, error: message })
+  }
 })
 
 app.get('/api/earthquake-alerts/subscriptions', async (_req, res) => {

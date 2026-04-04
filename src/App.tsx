@@ -15,6 +15,7 @@ import UserLocationMiniMap from './components/UserLocationMiniMap'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
 import { fetchPmdLiveSnapshot, type PmdLiveSnapshot } from './services/pmdLive'
 import { buildApiTargets } from './services/apiBase'
+import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
 import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
 import {
@@ -1355,6 +1356,8 @@ const nearestHospitalsByProvince: Record<string, string[]> = {
 }
 
 function App() {
+  const appStateSyncHydratedRef = useRef(false)
+  const appStateSyncTimerRef = useRef<number | null>(null)
   const [isQaRoute, setIsQaRoute] = useState<boolean>(() => window.location.hash === '#qa-responsive')
   const [language, setLanguage] = useState<Language>('en')
   const [activeSection, setActiveSection] = useState<SectionKey | null>(null)
@@ -1740,8 +1743,55 @@ function App() {
   }, [activeSection, activeLearnVideoFile])
 
   useEffect(() => {
+    let active = true
+
+    const hydrateSharedAppState = async () => {
+      try {
+        const sharedState = await loadSharedAppState()
+        if (!active || !sharedState) return
+
+        setIsOfflineMode(sharedState.offlineMode)
+        setIsLightweight(sharedState.lightweightMode)
+        setEmergencyKitChecks(sharedState.emergencyKitChecks)
+      } finally {
+        appStateSyncHydratedRef.current = true
+      }
+    }
+
+    void hydrateSharedAppState()
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    localStorage.setItem('r360-offline', String(isOfflineMode))
+    localStorage.setItem('r360-lightweight', String(isLightweight))
     localStorage.setItem('r360-emergency-kit-checks', JSON.stringify(emergencyKitChecks))
-  }, [emergencyKitChecks])
+
+    if (!appStateSyncHydratedRef.current) {
+      return
+    }
+
+    if (appStateSyncTimerRef.current !== null) {
+      window.clearTimeout(appStateSyncTimerRef.current)
+    }
+
+    appStateSyncTimerRef.current = window.setTimeout(() => {
+      void saveSharedAppState({
+        offlineMode: isOfflineMode,
+        lightweightMode: isLightweight,
+        emergencyKitChecks,
+      })
+    }, 500)
+
+    return () => {
+      if (appStateSyncTimerRef.current !== null) {
+        window.clearTimeout(appStateSyncTimerRef.current)
+      }
+    }
+  }, [isOfflineMode, isLightweight, emergencyKitChecks])
 
   // Initialize push notifications for earthquake alerts
   useEffect(() => {
