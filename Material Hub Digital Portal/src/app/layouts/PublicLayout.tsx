@@ -20,18 +20,18 @@ export function PublicLayout() {
   };
 
   const desktopNavBase =
-    "flex items-center space-x-2 px-4 py-2 rounded-xl font-semibold transition-all duration-200 transform active:scale-[0.98]";
+    "relative flex items-center space-x-2 px-4 py-2 rounded-xl font-semibold transition-all duration-300 transform active:translate-y-[1px] active:scale-[0.99]";
   const desktopNavActive =
-    "bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-[0_8px_18px_rgba(16,185,129,0.35)] ring-1 ring-emerald-300/60";
+    "text-white bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-600 border border-emerald-300/70 ring-1 ring-emerald-200/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_6px_0_rgb(5,120,93),0_12px_22px_rgba(5,120,93,0.35)]";
   const desktopNavIdle =
-    "text-slate-700 bg-white/65 backdrop-blur-sm border border-slate-200/90 shadow-[0_2px_8px_rgba(15,23,42,0.08)] hover:-translate-y-0.5 hover:bg-gradient-to-br hover:from-slate-50 hover:to-emerald-50 hover:shadow-[0_10px_20px_rgba(15,23,42,0.12)]";
+    "text-slate-700 bg-gradient-to-b from-white to-slate-100/95 border border-slate-300/85 backdrop-blur-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_3px_0_rgb(203,213,225),0_8px_16px_rgba(15,23,42,0.12)] hover:-translate-y-[2px] hover:text-slate-800 hover:bg-gradient-to-b hover:from-white hover:to-emerald-50 hover:border-emerald-300/80 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_4px_0_rgb(52,211,153),0_12px_20px_rgba(16,185,129,0.22)]";
 
   const mobileNavBase =
-    "flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap font-semibold transition-all duration-200 active:scale-[0.98]";
+    "relative flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap font-semibold transition-all duration-300 active:translate-y-[1px] active:scale-[0.99]";
   const mobileNavActive =
-    "bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-[0_6px_14px_rgba(16,185,129,0.32)]";
+    "text-white bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-600 border border-emerald-300/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.3),0_4px_0_rgb(5,120,93),0_10px_18px_rgba(5,120,93,0.32)]";
   const mobileNavIdle =
-    "text-slate-700 bg-white/70 border border-slate-200/90 hover:bg-slate-50";
+    "text-slate-700 bg-gradient-to-b from-white to-slate-100/95 border border-slate-300/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.8),0_2px_0_rgb(203,213,225),0_6px_12px_rgba(15,23,42,0.1)] hover:-translate-y-[1px] hover:bg-gradient-to-b hover:from-white hover:to-emerald-50 hover:border-emerald-300/80 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_3px_0_rgb(52,211,153),0_10px_16px_rgba(16,185,129,0.2)]";
 
   return (
     <div
@@ -112,7 +112,7 @@ export function PublicLayout() {
 
             <a
               href="/"
-              className="px-4 py-2 rounded-xl border border-slate-300/90 bg-gradient-to-b from-white to-slate-100 text-slate-700 font-semibold shadow-[0_5px_12px_rgba(15,23,42,0.12)] transition-all duration-200 hover:-translate-y-0.5 hover:from-white hover:to-emerald-50 hover:shadow-[0_10px_18px_rgba(15,23,42,0.16)] active:scale-[0.98]"
+              className="relative px-4 py-2 rounded-xl border border-slate-300/90 bg-gradient-to-b from-white to-slate-100 text-slate-700 font-semibold transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_3px_0_rgb(203,213,225),0_8px_16px_rgba(15,23,42,0.14)] hover:-translate-y-[2px] hover:text-slate-800 hover:from-white hover:to-emerald-50 hover:border-emerald-300/85 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_4px_0_rgb(52,211,153),0_12px_20px_rgba(16,185,129,0.22)] active:translate-y-[1px] active:scale-[0.99]"
             >
               ← Back to Resilience Home
             </a>
