@@ -38,6 +38,12 @@ export const buildDisasterDashboardPortalCandidates = (): string[] => {
   const basePath = import.meta.env.BASE_URL
   const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
 
+  const folderCandidates = [
+    `${normalizedBasePath}Disaster%20Dashboard%20UX%20Flow/index.html`,
+    '/Disaster%20Dashboard%20UX%20Flow/index.html',
+    'Disaster Dashboard UX Flow/index.html',
+  ]
+
   const packagedCandidates = [
     `${normalizedBasePath}disaster-dashboard/index.html`,
     '/disaster-dashboard/index.html',
@@ -49,7 +55,7 @@ export const buildDisasterDashboardPortalCandidates = (): string[] => {
     'F:/Resilience360/Disaster Dashboard UX Flow/index.html',
   ].map(toFileUrl)
 
-  return [...new Set([...packagedCandidates, ...localFileCandidates])]
+  return [...new Set([...folderCandidates, ...packagedCandidates, ...localFileCandidates])]
 }
 
 export const openInSystemBrowser = async (url: string): Promise<boolean> => {
