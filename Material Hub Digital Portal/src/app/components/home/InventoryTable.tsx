@@ -2,7 +2,6 @@ type InventoryRow = {
   id: string;
   material: string;
   imageUrl: string;
-  totalQty: number;
   gilgitQty: number;
   muzaffargarhQty: number;
   sukkurQty: number;
@@ -25,7 +24,6 @@ export function InventoryTable({ rows }: InventoryTableProps) {
           <thead className="bg-slate-100 text-slate-700">
             <tr>
               <th className="px-4 py-3 text-left font-semibold">Material</th>
-              <th className="px-4 py-3 text-right font-semibold">Total Qty</th>
               <th className="px-4 py-3 text-right font-semibold">Gilgit</th>
               <th className="px-4 py-3 text-right font-semibold">Muzaffargarh</th>
               <th className="px-4 py-3 text-right font-semibold">Sukkur</th>
@@ -46,7 +44,6 @@ export function InventoryTable({ rows }: InventoryTableProps) {
                     <span className="font-medium text-slate-900">{row.material}</span>
                   </div>
                 </td>
-                <td className="px-4 py-3 text-right font-semibold text-slate-800">{row.totalQty.toLocaleString()}</td>
                 <td className="px-4 py-3 text-right text-emerald-700">{row.gilgitQty.toLocaleString()}</td>
                 <td className="px-4 py-3 text-right text-blue-700">{row.muzaffargarhQty.toLocaleString()}</td>
                 <td className="px-4 py-3 text-right text-indigo-700">{row.sukkurQty.toLocaleString()}</td>

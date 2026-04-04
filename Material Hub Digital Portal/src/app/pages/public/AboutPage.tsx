@@ -170,7 +170,7 @@ export function AboutPage() {
             {
               title: 'Training & Skill Development',
               features: [
-                'Guidance image library',
+                'Video tutorial library',
                 'Certification programs',
                 'Community training camps',
                 'Reconstruction manuals',

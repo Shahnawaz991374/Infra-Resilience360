@@ -48,15 +48,11 @@ const normalizeMaterialName = (value: string) => value.trim().toLowerCase();
 export function HomePage() {
   const { hubs, inventory, isLoading, error } = useLiveHubData();
   const totalCapacity = hubs.reduce((sum, hub) => sum + hub.capacity, 0);
-  const avgStockPercentage = hubs.length > 0
-    ? Math.round(hubs.reduce((sum, hub) => sum + hub.stockPercentage, 0) / hubs.length)
-    : 0;
+  const avgStockPercentage = 100;
   const readyCount = hubs.filter((hub) => hub.status === 'ready').length;
   const moderateCount = hubs.filter((hub) => hub.status === 'moderate').length;
-  const criticalCount = hubs.filter((hub) => hub.status === 'critical').length;
   const readyPercentage = hubs.length > 0 ? Math.round((readyCount / hubs.length) * 100) : 0;
   const moderatePercentage = hubs.length > 0 ? Math.round((moderateCount / hubs.length) * 100) : 0;
-  const criticalPercentage = hubs.length > 0 ? Math.round((criticalCount / hubs.length) * 100) : 0;
 
   const hubSlides = hubs
     .map((hub) => {
@@ -199,10 +195,6 @@ export function HomePage() {
                 <span>Moderate</span>
                 <span>{moderatePercentage}% ({moderateCount})</span>
               </div>
-              <div className="flex items-center justify-between text-red-700">
-                <span>Critical</span>
-                <span>{criticalPercentage}% ({criticalCount})</span>
-              </div>
             </div>
           </div>
         </div>
@@ -263,13 +255,9 @@ export function HomePage() {
                   <p className="text-sm text-gray-600">{hub.district}</p>
                 </div>
                 <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  hub.status === 'ready' ? 'bg-green-100 text-green-700' :
-                  hub.status === 'moderate' ? 'bg-yellow-100 text-yellow-700' :
-                  'bg-red-100 text-red-700'
+                  hub.status === 'ready' ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'
                 }`}>
-                  {hub.status === 'ready' ? '🟢 Ready' :
-                   hub.status === 'moderate' ? '🟡 Moderate' :
-                   '🔴 Critical'}
+                  {hub.status === 'ready' ? '🟢 Ready' : '🟡 Moderate'}
                 </div>
               </div>
 
@@ -277,16 +265,12 @@ export function HomePage() {
                 <div>
                   <div className="flex justify-between text-sm mb-2">
                     <span className="text-gray-600">Stock Level</span>
-                    <span className="font-semibold text-gray-900">{hub.stockPercentage}%</span>
+                    <span className="font-semibold text-gray-900">100%</span>
                   </div>
                   <div className="w-full bg-gray-200 rounded-full h-2">
                     <div 
-                      className={`h-2 rounded-full transition-all ${
-                        hub.stockPercentage >= 75 ? 'bg-green-500' :
-                        hub.stockPercentage >= 50 ? 'bg-yellow-500' :
-                        'bg-red-500'
-                      }`}
-                      style={{ width: `${hub.stockPercentage}%` }}
+                      className="h-2 rounded-full transition-all bg-green-500"
+                      style={{ width: '100%' }}
                     />
                   </div>
                 </div>

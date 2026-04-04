@@ -1,6 +1,5 @@
 import { Outlet, Link, useLocation } from "react-router";
 import { Building2, MapPin, Package, GraduationCap, Info } from "lucide-react";
-import { MaterialHubBackground } from "../components/MaterialHubBackground";
 
 export function PublicLayout() {
   const location = useLocation();
@@ -10,8 +9,7 @@ export function PublicLayout() {
   };
 
   return (
-    <MaterialHubBackground>
-    <div className="min-h-screen">
+    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -68,7 +66,7 @@ export function PublicLayout() {
                 }`}
               >
                 <GraduationCap className="h-4 w-4" />
-                <span>Videos</span>
+                <span>Guidance</span>
               </Link>
               <Link
                 to="/about"
@@ -135,7 +133,7 @@ export function PublicLayout() {
             }`}
           >
             <GraduationCap className="h-4 w-4" />
-            <span>Videos</span>
+            <span>Guidance</span>
           </Link>
         </nav>
       </header>
@@ -161,7 +159,7 @@ export function PublicLayout() {
               <ul className="space-y-2 text-sm">
                 <li><Link to="/locations" className="text-gray-400 hover:text-white">Hub Locations</Link></li>
                 <li><Link to="/inventory" className="text-gray-400 hover:text-white">Live Inventory</Link></li>
-                <li><Link to="/training" className="text-gray-400 hover:text-white">Video Tutorials</Link></li>
+                <li><Link to="/training" className="text-gray-400 hover:text-white">Guidance Library</Link></li>
                 <li><Link to="/about" className="text-gray-400 hover:text-white">About Us</Link></li>
               </ul>
             </div>
@@ -180,6 +178,5 @@ export function PublicLayout() {
         </div>
       </footer>
     </div>
-    </MaterialHubBackground>
   );
 }
