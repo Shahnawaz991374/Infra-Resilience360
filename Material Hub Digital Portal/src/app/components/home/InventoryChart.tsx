@@ -14,13 +14,13 @@ type InventoryChartProps = {
 
 export function InventoryChart({ rows }: InventoryChartProps) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
+    <section className="rounded-2xl border border-cyan-200/70 bg-gradient-to-br from-sky-50/95 to-cyan-100/70 p-5 shadow-md shadow-cyan-500/10 sm:p-6">
       <div className="mb-5">
         <h2 className="text-2xl font-bold text-slate-900">Inventory Status</h2>
         <p className="text-sm text-slate-600">Bar chart comparison of hub quantities per material.</p>
       </div>
 
-      <div className="h-[340px] w-full">
+      <div className="h-[340px] w-full rounded-xl border border-cyan-200/70 bg-white/85 p-2 shadow-inner shadow-cyan-100/60 sm:p-3">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ top: 8, right: 12, left: 0, bottom: 40 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />

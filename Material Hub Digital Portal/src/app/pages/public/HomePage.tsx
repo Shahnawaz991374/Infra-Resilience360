@@ -116,7 +116,7 @@ export function HomePage() {
   }
 
   return (
-    <div>
+    <div className="space-y-1">
       {/* Hero Section */}
       <section className="bg-gradient-to-br from-emerald-600 via-emerald-500 to-blue-600 text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
@@ -156,33 +156,33 @@ export function HomePage() {
       {/* Key Stats */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+          <div className="group rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50 to-emerald-100/80 p-6 shadow-md shadow-emerald-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-200/70">
             <div className="flex items-center justify-between mb-4">
-              <Building2 className="h-10 w-10 text-emerald-600" />
+              <Building2 className="h-10 w-10 text-emerald-700" />
               <span className="text-3xl font-bold text-gray-900">{hubs.length}</span>
             </div>
             <p className="text-sm text-gray-600">Active Material Hubs</p>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+          <div className="group rounded-2xl border border-blue-200/80 bg-gradient-to-br from-blue-50 to-teal-100/70 p-6 shadow-md shadow-cyan-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-200/70">
             <div className="flex items-center justify-between mb-4">
-              <Users className="h-10 w-10 text-blue-600" />
+              <Users className="h-10 w-10 text-blue-700" />
               <span className="text-3xl font-bold text-gray-900">{totalCapacity}</span>
             </div>
             <p className="text-sm text-gray-600">Homes Reconstruction Capacity</p>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+          <div className="group rounded-2xl border border-purple-200/80 bg-gradient-to-br from-purple-50 to-fuchsia-100/70 p-6 shadow-md shadow-purple-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-purple-200/70">
             <div className="flex items-center justify-between mb-4">
-              <TrendingUp className="h-10 w-10 text-purple-600" />
+              <TrendingUp className="h-10 w-10 text-purple-700" />
               <span className="text-3xl font-bold text-gray-900">{avgStockPercentage}%</span>
             </div>
             <p className="text-sm text-gray-600">Average Stock Level</p>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+          <div className="group rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50 to-orange-100/80 p-6 shadow-md shadow-amber-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-amber-200/70">
             <div className="flex items-center justify-between mb-4">
-              <Shield className="h-10 w-10 text-orange-600" />
+              <Shield className="h-10 w-10 text-amber-700" />
               <span className="text-3xl font-bold text-gray-900">{hubs.length}</span>
             </div>
             <p className="text-sm text-gray-600">Hub Status Split</p>
@@ -202,7 +202,7 @@ export function HomePage() {
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <article className="group rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-sky-50/90 via-cyan-50/85 to-blue-100/70 p-4 shadow-md shadow-cyan-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-cyan-200/70 sm:p-5">
             <h2 className="mb-3 text-2xl font-bold text-slate-900">Pakistan Hub Map</h2>
             <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
               <img
@@ -224,7 +224,7 @@ export function HomePage() {
             </div>
           </article>
 
-          <article className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <article className="group rounded-2xl border border-violet-200/80 bg-gradient-to-br from-violet-50/85 to-fuchsia-100/70 p-4 shadow-md shadow-violet-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-violet-200/70 sm:p-5">
             <h2 className="mb-3 text-2xl font-bold text-slate-900">Hub Visuals</h2>
             <HubCarousel slides={hubSlides} intervalMs={4000} />
           </article>
@@ -248,7 +248,7 @@ export function HomePage() {
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {hubs.map((hub) => (
-            <div key={hub.id} className="bg-white rounded-xl shadow-md border border-gray-200 p-6 hover:shadow-xl transition-shadow">
+            <div key={hub.id} className="group rounded-2xl border border-white/70 bg-white/75 backdrop-blur-md p-6 shadow-md shadow-slate-200/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
               <div className="flex items-start justify-between mb-4">
                 <div>
                   <h3 className="text-xl font-bold text-gray-900">{hub.name}</h3>
@@ -309,9 +309,9 @@ export function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-white rounded-xl p-8 shadow-md hover:shadow-xl transition-shadow">
-              <div className="bg-emerald-100 w-14 h-14 rounded-lg flex items-center justify-center mb-6">
-                <Package className="h-7 w-7 text-emerald-600" />
+            <div className="group rounded-2xl border border-emerald-200/80 bg-gradient-to-br from-emerald-50/95 to-green-100/80 p-8 shadow-md shadow-emerald-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-emerald-200/70">
+              <div className="bg-white/90 w-14 h-14 rounded-xl flex items-center justify-center mb-6 shadow-sm">
+                <Package className="h-7 w-7 text-emerald-700" />
               </div>
               <h3 className="text-xl font-bold text-gray-900 mb-3">Live Inventory Tracking</h3>
               <p className="text-gray-600 mb-4">
@@ -323,30 +323,30 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="bg-white rounded-xl p-8 shadow-md hover:shadow-xl transition-shadow">
-              <div className="bg-blue-100 w-14 h-14 rounded-lg flex items-center justify-center mb-6">
-                <GraduationCap className="h-7 w-7 text-blue-600" />
+            <div className="group rounded-2xl border border-violet-200/80 bg-gradient-to-br from-violet-50/95 to-purple-100/75 p-8 shadow-md shadow-violet-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-violet-200/70">
+              <div className="bg-white/90 w-14 h-14 rounded-xl flex items-center justify-center mb-6 shadow-sm">
+                <GraduationCap className="h-7 w-7 text-violet-700" />
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-3">Video Tutorials</h3>
+              <h3 className="text-xl font-bold text-gray-900 mb-3">Guidance Gallery</h3>
               <p className="text-gray-600 mb-4">
-                Step-by-step video tutorials for each material category available in the hubs,
-                including bamboo, CGI sheet, EPS panel, wooden plank, and more.
+                Swipe-friendly guidance image gallery for each material category, including bamboo,
+                CGI sheet, EPS panel, wooden plank, and more.
               </p>
-              <Link to="/training" className="text-blue-600 hover:text-blue-700 font-semibold">
-                Watch Videos →
+              <Link to="/training" className="text-violet-700 hover:text-violet-800 font-semibold">
+                Open Gallery →
               </Link>
             </div>
 
-            <div className="bg-white rounded-xl p-8 shadow-md hover:shadow-xl transition-shadow">
-              <div className="bg-purple-100 w-14 h-14 rounded-lg flex items-center justify-center mb-6">
-                <MapPin className="h-7 w-7 text-purple-600" />
+            <div className="group rounded-2xl border border-cyan-200/80 bg-gradient-to-br from-blue-50/95 to-cyan-100/80 p-8 shadow-md shadow-cyan-100/70 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl hover:shadow-cyan-200/70">
+              <div className="bg-white/90 w-14 h-14 rounded-xl flex items-center justify-center mb-6 shadow-sm">
+                <MapPin className="h-7 w-7 text-cyan-700" />
               </div>
               <h3 className="text-xl font-bold text-gray-900 mb-3">Strategic Hub Locations</h3>
               <p className="text-gray-600 mb-4">
                 Material hubs strategically positioned in Gilgit, Muzaffargarh, and Sukkur to 
                 ensure rapid response to disasters across regions.
               </p>
-              <Link to="/locations" className="text-purple-600 hover:text-purple-700 font-semibold">
+              <Link to="/locations" className="text-cyan-700 hover:text-cyan-800 font-semibold">
                 View Map →
               </Link>
             </div>
@@ -378,7 +378,7 @@ export function HomePage() {
 
       {/* Alert Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
+        <div className="rounded-2xl border border-amber-200/90 bg-gradient-to-br from-amber-50/95 to-yellow-100/85 p-6 shadow-md shadow-amber-100/70">
           <div className="flex items-start space-x-4">
             <AlertCircle className="h-6 w-6 text-amber-600 flex-shrink-0 mt-1" />
             <div>

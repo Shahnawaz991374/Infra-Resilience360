@@ -32,7 +32,7 @@ export function HubCarousel({ slides, intervalMs = 4000 }: HubCarouselProps) {
 
   if (slides.length === 0) {
     return (
-      <div className="h-full min-h-[280px] rounded-2xl border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-500">
+      <div className="h-full min-h-[280px] rounded-2xl border border-violet-200/70 bg-gradient-to-br from-violet-50 to-fuchsia-100/70 flex items-center justify-center text-slate-600 shadow-md">
         Hub images unavailable.
       </div>
     );
@@ -47,7 +47,7 @@ export function HubCarousel({ slides, intervalMs = 4000 }: HubCarouselProps) {
   };
 
   return (
-    <div className="relative h-full min-h-[280px] overflow-hidden rounded-2xl border border-emerald-200 bg-slate-900 shadow-md">
+    <div className="group relative h-full min-h-[280px] overflow-hidden rounded-2xl border border-violet-200/70 bg-gradient-to-br from-slate-900 to-slate-800 shadow-lg shadow-violet-500/20 transition-all duration-300 hover:shadow-xl hover:shadow-violet-500/30">
       {slides.map((slide, index) => {
         const isActive = index === activeIndex;
         return (
@@ -78,7 +78,7 @@ export function HubCarousel({ slides, intervalMs = 4000 }: HubCarouselProps) {
           <button
             type="button"
             onClick={goToPrevious}
-            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-slate-700 shadow hover:bg-white"
+            className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full border border-white/40 bg-white/80 p-2 text-slate-700 shadow-md backdrop-blur transition-all hover:bg-white"
             aria-label="Previous hub"
           >
             <ChevronLeft className="h-4 w-4" />
@@ -86,7 +86,7 @@ export function HubCarousel({ slides, intervalMs = 4000 }: HubCarouselProps) {
           <button
             type="button"
             onClick={goToNext}
-            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/85 p-2 text-slate-700 shadow hover:bg-white"
+            className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full border border-white/40 bg-white/80 p-2 text-slate-700 shadow-md backdrop-blur transition-all hover:bg-white"
             aria-label="Next hub"
           >
             <ChevronRight className="h-4 w-4" />
