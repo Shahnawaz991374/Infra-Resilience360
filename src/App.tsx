@@ -4463,7 +4463,7 @@ function App() {
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('designKitCostEstimator')} aria-expanded={expandedPanels.designKitCostEstimator}>
-                    <span>📦 Resilient Design Kit Cost Estimator</span>
+                    <span>📦 Smart Construction</span>
                     <span>{expandedPanels.designKitCostEstimator ? '▾' : '▸'}</span>
                   </button>
                 </h3>
@@ -6343,7 +6343,7 @@ function App() {
                 >
                   {key === 'costEstimator' ? (
                     <span className="home-card-copy">
-                      <strong>Resilient Design Kit Cost Estimator</strong>
+                      <strong>Smart Construction</strong>
                     </span>
                   ) : (
                     <>
