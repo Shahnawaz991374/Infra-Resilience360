@@ -58,9 +58,9 @@ export const buildSmartConstructionPortalCandidates = (): string[] => {
   const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
 
   const packagedCandidates = [
-    `${normalizedBasePath}smart-construction/index.html`,
-    '/smart-construction/index.html',
-    'smart-construction/index.html',
+    `${normalizedBasePath}smart-construction/`,
+    '/smart-construction/',
+    'smart-construction/',
   ]
 
   const localFileCandidates = [

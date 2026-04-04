@@ -1490,15 +1490,6 @@ function App() {
   const [slopeHeightM, setSlopeHeightM] = useState(4)
   const [shelterAreaSqm, setShelterAreaSqm] = useState(120)
   const [shelterOccupancyType, setShelterOccupancyType] = useState<'School' | 'Mosque' | 'House'>('School')
-  const [houseTypeForCost, setHouseTypeForCost] = useState<'Single-Storey' | 'Double-Storey' | 'School Block' | 'Clinic Unit'>('Single-Storey')
-  const [floorAreaSqftCost, setFloorAreaSqftCost] = useState(1200)
-  const [estimatorFloors, setEstimatorFloors] = useState(1)
-  const [estimatorConstructionType, setEstimatorConstructionType] = useState<'Grey Structure' | 'Turnkey' | 'Premium'>('Turnkey')
-  const [estimatorStructuralSystem, setEstimatorStructuralSystem] = useState<'RC Frame' | 'Confined Masonry' | 'Load Bearing' | 'Steel Structure'>('Confined Masonry')
-  const [estimatorSoilType, setEstimatorSoilType] = useState<'Soft Soil' | 'Medium Soil' | 'Rock'>('Medium Soil')
-  const [estimatorSeismicToggle, setEstimatorSeismicToggle] = useState(true)
-  const [estimatorFloodToggle, setEstimatorFloodToggle] = useState(true)
-  const [estimatorWindToggle, setEstimatorWindToggle] = useState(true)
   const [designSummaryText, _setDesignSummaryText] = useState<string | null>(null)
   const [showTrainingPrograms] = useState(false)
   const [activeLearnVideoFile, setActiveLearnVideoFile] = useState<string | null>(null)
@@ -2165,16 +2156,6 @@ function App() {
 
   const designHazardOverlay = useMemo(() => getHazardOverlay(designProvince, designCity), [designProvince, designCity])
 
-  const designCityRates = useMemo(
-    () =>
-      cityRateByProvince[designProvince]?.[designCity] ?? {
-        laborDaily: 2600,
-        materialIndex: 1,
-        logisticsIndex: 1,
-      },
-    [designProvince, designCity],
-  )
-
   const materialSuitability = useMemo(() => {
     const recommendations: string[] = []
     const flags: string[] = []
@@ -2285,99 +2266,6 @@ function App() {
     ],
     [],
   )
-
-  const designCostEstimate = useMemo(() => {
-    const area = Math.max(300, floorAreaSqftCost)
-    
-    // Base cost by house type
-    const baseByHouseType: Record<typeof houseTypeForCost, number> = {
-      'Single-Storey': 850,
-      'Double-Storey': 980,
-      'School Block': 1220,
-      'Clinic Unit': 1150,
-    }
-    const baseCost = baseByHouseType[houseTypeForCost]
-
-    // Floor multiplier (additional floors increase cost)
-    const floorMultiplier = 1 + (estimatorFloors - 1) * 0.15
-
-    // Soil multiplier
-    const soilMultiplier = estimatorSoilType === 'Soft Soil' ? 1.1 : estimatorSoilType === 'Rock' ? 0.95 : 1.0
-
-    // Structural system multiplier
-    const structuralMultiplier: Record<typeof estimatorStructuralSystem, number> = {
-      'RC Frame': 1.15,
-      'Confined Masonry': 1.0,
-      'Load Bearing': 0.9,
-      'Steel Structure': 1.25,
-    }
-
-    // Construction type multiplier
-    const constructionMultiplier: Record<typeof estimatorConstructionType, number> = {
-      'Grey Structure': 0.7,
-      'Turnkey': 1.0,
-      'Premium': 1.4,
-    }
-
-    // Hazard multiplier (base)
-    const baseHazardMultiplier =
-      (designHazardOverlay.seismicZone >= 4 ? 1.12 : 1.03) *
-      (designHazardOverlay.floodDepth100y >= 1.5 ? 1.1 : 1.02) *
-      (designHazardOverlay.liquefaction === 'High' ? 1.08 : designHazardOverlay.liquefaction === 'Medium' ? 1.04 : 1)
-
-    // Location multiplier based on labor and material rates
-    const locationMultiplier =
-      (designCityRates.laborDaily / 2600) * 0.45 + designCityRates.materialIndex * 0.45 + designCityRates.logisticsIndex * 0.1
-
-    // Calculate components
-    const unitCost = baseCost * floorMultiplier * soilMultiplier * structuralMultiplier[estimatorStructuralSystem] * constructionMultiplier[estimatorConstructionType] * baseHazardMultiplier * locationMultiplier
-    const subtotal = area * unitCost
-    
-    const seismicUpgradeCost = estimatorSeismicToggle && designHazardOverlay.seismicZone >= 4 ? subtotal * 0.08 : 0
-    const floodUpgradeCost = estimatorFloodToggle && designHazardOverlay.floodDepth100y >= 1.5 ? subtotal * 0.06 : 0
-    const windUpgradeCost = estimatorWindToggle ? subtotal * 0.05 : 0
-    const resillienceUpgradeCost = seismicUpgradeCost + floodUpgradeCost + windUpgradeCost
-    
-    const professionalFee = (subtotal + resillienceUpgradeCost) * 0.05
-    const contingency = (subtotal + resillienceUpgradeCost + professionalFee) * 0.1
-    const total = subtotal + resillienceUpgradeCost + professionalFee + contingency
-
-    // Breakdown by component (as percentages of subtotal)
-    const foundation = subtotal * 0.15
-    const structure = subtotal * 0.35
-    const brickwork = subtotal * 0.15
-    const finishing = subtotal * 0.2
-    const electrical = subtotal * 0.08
-    const plumbing = subtotal * 0.07
-
-    // Standard vs resilient comparison
-    const standardCost = subtotal + (subtotal * 0.1)
-    const resillientCost = total
-    const costDifference = resillientCost - standardCost
-    const percentIncrease = (costDifference / standardCost) * 100
-
-    return {
-      unitCost,
-      subtotal,
-      seismicUpgradeCost,
-      floodUpgradeCost,
-      windUpgradeCost,
-      resillienceUpgradeCost,
-      professionalFee,
-      contingency,
-      total,
-      foundation,
-      structure,
-      brickwork,
-      finishing,
-      electrical,
-      plumbing,
-      standardCost,
-      resillientCost,
-      costDifference,
-      percentIncrease,
-    }
-  }, [designCityRates.laborDaily, designCityRates.logisticsIndex, designCityRates.materialIndex, designHazardOverlay.floodDepth100y, designHazardOverlay.liquefaction, designHazardOverlay.seismicZone, floorAreaSqftCost, houseTypeForCost, estimatorFloors, estimatorConstructionType, estimatorStructuralSystem, estimatorSoilType, estimatorSeismicToggle, estimatorFloodToggle, estimatorWindToggle])
 
   const loadResilienceInfraModels = async () => {
     setInfraModelsError(null)
@@ -4203,23 +4091,6 @@ function App() {
 
     if (activeSection === 'designToolkit') {
       const materialSafetyLabel = materialSuitability.flags.length >= 3 ? 'Moderate' : materialSuitability.flags.length >= 1 ? 'Good' : 'Excellent'
-      const windStatusLabel = coastalCities.has(designCity) ? 'Moderate' : 'Good'
-      const slopeStatusLabel = slopeEstimator.stabilityClass === 'High Risk' ? 'Moderate' : slopeEstimator.stabilityClass === 'Moderate Risk' ? 'Good' : 'Excellent'
-      const overallReadinessScore = Math.max(
-        42,
-        Math.min(
-          96,
-          Math.round(
-            92 -
-              designHazardOverlay.seismicZone * 3.2 -
-              designHazardOverlay.floodDepth100y * 4.5 -
-              (designHazardOverlay.liquefaction === 'High' ? 10 : designHazardOverlay.liquefaction === 'Medium' ? 5 : 1) -
-              materialSuitability.flags.length * 3.4 -
-              (slopeEstimator.stabilityClass === 'High Risk' ? 8 : slopeEstimator.stabilityClass === 'Moderate Risk' ? 4 : 1),
-          ),
-        ),
-      )
-      const scoreSweep = Math.max(32, Math.min(180, Math.round((overallReadinessScore / 100) * 180)))
 
       return (
         <div className="panel section-panel section-design-toolkit section-infra-models">
