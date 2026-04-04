@@ -19,12 +19,6 @@ import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
 import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
 import {
-  fetchCommunityIssues,
-  updateCommunityIssueStatus,
-  type CommunityIssueRecord,
-  type CommunityIssueStatus,
-} from './services/communityIssues'
-import {
   generateConstructionGuidance,
   generateGuidanceStepImages,
   type ConstructionGuidanceResult,
@@ -34,7 +28,6 @@ import { fetchResilienceInfraModels, type InfraModel } from './services/infraMod
 import {
   fetchSharedGeneratedInfraModels,
   saveSharedGeneratedInfraModels,
-  syncSharedInfraModelsToGitHub,
 } from './services/infraModelsShared'
 import {
   generateInfraModelResearchImages,
@@ -51,6 +44,11 @@ import {
   listDistrictsByProvince,
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
+import {
+  buildDisasterDashboardPortalCandidates,
+  buildSmartConstructionPortalCandidates,
+  openInSystemBrowser,
+} from './utils/portalNavigation'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -100,6 +98,7 @@ type SectionKey =
   | 'riskMaps'
   | 'designToolkit'
   | 'infraModels'
+  | 'disasterDashboard'
   | 'coePortal'
   | 'materialHubs'
   | 'pgbc'
@@ -203,22 +202,12 @@ type HistoricalDisasterEvent = {
   source: string
 }
 
-type CommunityIssueReport = CommunityIssueRecord
-
 const emergencyKitChecklistItems = [
   'Drinking water (3-day supply)',
   'First aid kit and basic medicines',
   'Battery torch + power bank',
   'Important documents in waterproof pouch',
   'Emergency contacts list',
-]
-
-const communityIssueStatusOptions: CommunityIssueStatus[] = [
-  'Submitted',
-  'In Review',
-  'In Progress',
-  'Resolved',
-  'Rejected',
 ]
 
 const pakistanHistoricalDisasterEvents: HistoricalDisasterEvent[] = [
@@ -450,6 +439,7 @@ const translations = {
       riskMaps: '🗺️ Risk Zone Maps',
       designToolkit: '🏗️ Design Toolkit',
       infraModels: '🧱 Resilience Infra Models',
+      disasterDashboard: '🚨 Disaster Dashboard',
       coePortal: '🎓 COE Training Portal',
       materialHubs: '🏗️ Material Hubs',
       pgbc: '🏛️ PGBC Portal',
@@ -476,6 +466,7 @@ const translations = {
       riskMaps: '🗺️ رسک زون میپس',
       designToolkit: '🏗️ ڈیزائن ٹول کٹ',
       infraModels: '🧱 ریزیلینس انفرا ماڈلز',
+      disasterDashboard: '🚨 ڈیزاسٹر ڈیش بورڈ',
       coePortal: '🎓 سی او ای ٹریننگ پورٹل',
       materialHubs: '🏗️ میٹریل ہبز',
       pgbc: '🏛️ پی جی بی سی پورٹل',
@@ -628,12 +619,14 @@ const getHazardOverlay = (province: string, city: string) => {
   return cityHazardOverrides[city] ?? fallbackByProvince[province] ?? fallbackByProvince.Punjab
 }
 
+const roleOptions = ['Engineer / Planner', 'Government Officer'] as const
 const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
 
 const homeSectionKeys: SectionKey[] = [
   'retrofit',
   'costEstimator',
   'infraModels',
+  'disasterDashboard',
   'designToolkit',
   'materialHubs',
   'readiness',
@@ -676,6 +669,12 @@ const homeCardMeta: Record<
     subtitle: 'AI Visual Catalog',
     tone: 'tone-d',
   },
+  disasterDashboard: {
+    icon: '🚨',
+    title: 'Disaster Dashboard',
+    subtitle: 'Emergency Monitoring Portal',
+    tone: 'tone-g',
+  },
   coePortal: {
     icon: '🎓',
     title: 'COE Training Portal',
@@ -701,9 +700,9 @@ const homeCardMeta: Record<
     tone: 'tone-f',
   },
   costEstimator: {
-    icon: '💰',
-    title: 'Cost Estimator',
-    subtitle: 'Project Cost Analysis Tool',
+    icon: '🏗️',
+    title: 'Smart Construction',
+    subtitle: 'Design and Build Intelligence',
     tone: 'tone-f',
   },
   applyRegion: {
@@ -1368,17 +1367,13 @@ function App() {
   const [isLightweight, setIsLightweight] = useState<boolean>(
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
+  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('Engineer / Planner')
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
   const [districtReportLanguage, setDistrictReportLanguage] = useState<'English' | 'Urdu'>('English')
   const [districtUiLanguage, _setDistrictUiLanguage] = useState<'English' | 'Urdu'>('English')
   const [alertFilterWindow, setAlertFilterWindow] = useState<AlertFilterWindow>('24h')
-  const [communityIssueReports, setCommunityIssueReports] = useState<CommunityIssueReport[]>([])
-  const [communityIssueStatusDrafts, setCommunityIssueStatusDrafts] = useState<Record<string, CommunityIssueStatus>>({})
-  const [communityAdminToken, setCommunityAdminToken] = useState(() => localStorage.getItem('r360-community-admin-token') ?? '')
-  const [isLoadingCommunityIssues, setIsLoadingCommunityIssues] = useState(false)
-  const [isUpdatingCommunityIssueId, setIsUpdatingCommunityIssueId] = useState<string | null>(null)
   const [selfAssessmentYearBuilt, setSelfAssessmentYearBuilt] = useState(2000)
   const [selfAssessmentConstruction, setSelfAssessmentConstruction] = useState('Reinforced Concrete')
   const [selfAssessmentDrainage, setSelfAssessmentDrainage] = useState<'Good' | 'Average' | 'Poor'>('Average')
@@ -1390,7 +1385,7 @@ function App() {
   })
   const [smartDrainageStatus, setSmartDrainageStatus] = useState<string | null>(null)
   const [colorblindFriendlyMap, _setColorblindFriendlyMap] = useState(false)
-  const [districtProfileSavedMsg, setDistrictProfileSavedMsg] = useState<string | null>(null)
+  const [districtProfileSavedMsg] = useState<string | null>(null)
   const [locationAccessMsg, setLocationAccessMsg] = useState<string | null>(null)
   const [isDetectingLocation, setIsDetectingLocation] = useState(false)
   const [detectedUserLocation, setDetectedUserLocation] = useState<{ lat: number; lng: number } | null>(null)
@@ -1413,7 +1408,7 @@ function App() {
   const [buildingType, setBuildingType] = useState('Residential')
   const [locationText, setLocationText] = useState('Lahore, Punjab')
   const [lifeline, setLifeline] = useState('No')
-  const [structureType, setStructureType] = useState('Masonry House')
+  const [structureType] = useState('Masonry House')
   const [retrofitCity, setRetrofitCity] = useState('Lahore')
   const [retrofitLocationMode, setRetrofitLocationMode] = useState<'auto' | 'manual'>('auto')
   const [retrofitManualProvince, setRetrofitManualProvince] = useState('Punjab')
@@ -1470,7 +1465,6 @@ function App() {
   const [infraModels, setInfraModels] = useState<InfraModel[]>(() => buildInitialInfraModels())
   const [isLoadingInfraModels, setIsLoadingInfraModels] = useState(false)
   const [isLoadingSharedInfraModels, setIsLoadingSharedInfraModels] = useState(false)
-  const [isSyncingInfraModels, setIsSyncingInfraModels] = useState(false)
   const [infraModelsSyncMessage, setInfraModelsSyncMessage] = useState<string | null>(null)
   const [infraModelsError, setInfraModelsError] = useState<string | null>(null)
   const [selectedInfraModelId, setSelectedInfraModelId] = useState<string | null>(null)
@@ -1499,15 +1493,6 @@ function App() {
   const [slopeHeightM, setSlopeHeightM] = useState(4)
   const [shelterAreaSqm, setShelterAreaSqm] = useState(120)
   const [shelterOccupancyType, setShelterOccupancyType] = useState<'School' | 'Mosque' | 'House'>('School')
-  const [houseTypeForCost, setHouseTypeForCost] = useState<'Single-Storey' | 'Double-Storey' | 'School Block' | 'Clinic Unit'>('Single-Storey')
-  const [floorAreaSqftCost, setFloorAreaSqftCost] = useState(1200)
-  const [estimatorFloors, setEstimatorFloors] = useState(1)
-  const [estimatorConstructionType, setEstimatorConstructionType] = useState<'Grey Structure' | 'Turnkey' | 'Premium'>('Turnkey')
-  const [estimatorStructuralSystem, setEstimatorStructuralSystem] = useState<'RC Frame' | 'Confined Masonry' | 'Load Bearing' | 'Steel Structure'>('Confined Masonry')
-  const [estimatorSoilType, setEstimatorSoilType] = useState<'Soft Soil' | 'Medium Soil' | 'Rock'>('Medium Soil')
-  const [estimatorSeismicToggle, setEstimatorSeismicToggle] = useState(true)
-  const [estimatorFloodToggle, setEstimatorFloodToggle] = useState(true)
-  const [estimatorWindToggle, setEstimatorWindToggle] = useState(true)
   const [designSummaryText, _setDesignSummaryText] = useState<string | null>(null)
   const [showTrainingPrograms] = useState(false)
   const [activeLearnVideoFile, setActiveLearnVideoFile] = useState<string | null>(null)
@@ -1531,6 +1516,8 @@ function App() {
   const [infraLayoutPlaybackSrc, setInfraLayoutPlaybackSrc] = useState('')
   const [learnVideoSourceIndex, setLearnVideoSourceIndex] = useState(0)
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
+  const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
+  const [smartConstructionPortalSourceIndex, setSmartConstructionPortalSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const t = translations[language]
@@ -1546,7 +1533,9 @@ function App() {
     activeSection === 'pgbc' ||
     activeSection === 'coePortal' ||
     activeSection === 'materialHubs' ||
-    activeSection === 'retrofitCalculator'
+    activeSection === 'retrofitCalculator' ||
+    activeSection === 'disasterDashboard' ||
+    activeSection === 'costEstimator'
   const hasPreviousSection = sectionHistory.length > 0
   const infraLayoutVideoSrc = `${import.meta.env.BASE_URL}videos/layout.mp4`
   const activeLearnVideo = useMemo(
@@ -1610,6 +1599,16 @@ function App() {
   }, [])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
+  const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
+  const smartConstructionPortalCandidates = useMemo(() => buildSmartConstructionPortalCandidates(), [])
+  const activeDisasterDashboardPortalSrc =
+    disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
+    disasterDashboardPortalCandidates[0] ??
+    ''
+  const activeSmartConstructionPortalSrc =
+    smartConstructionPortalCandidates[smartConstructionPortalSourceIndex] ??
+    smartConstructionPortalCandidates[0] ??
+    ''
 
   const handleLearnVideoLoadError = useCallback(() => {
     setLearnVideoSourceIndex((previous) => {
@@ -1628,6 +1627,28 @@ function App() {
       return previous + 1
     })
   }, [infraLayoutVideoSourceCandidates])
+
+  const handleDisasterDashboardPortalLoadError = useCallback(() => {
+    setDisasterDashboardPortalSourceIndex((previous) => {
+      if (previous < disasterDashboardPortalCandidates.length - 1) {
+        return previous + 1
+      }
+
+      void openInSystemBrowser(disasterDashboardPortalCandidates[0] ?? '')
+      return previous
+    })
+  }, [disasterDashboardPortalCandidates])
+
+  const handleSmartConstructionPortalLoadError = useCallback(() => {
+    setSmartConstructionPortalSourceIndex((previous) => {
+      if (previous < smartConstructionPortalCandidates.length - 1) {
+        return previous + 1
+      }
+
+      void openInSystemBrowser(smartConstructionPortalCandidates[0] ?? '')
+      return previous
+    })
+  }, [smartConstructionPortalCandidates])
 
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
@@ -1650,6 +1671,18 @@ function App() {
     setInfraLayoutVideoSourceIndex(0)
     setInfraLayoutPlaybackSrc(infraLayoutVideoSourceCandidates[0] ?? '')
   }, [infraLayoutVideoSourceCandidates, showInfraLayoutVideo])
+
+  useEffect(() => {
+    if (activeSection === 'disasterDashboard') {
+      setDisasterDashboardPortalSourceIndex(0)
+    }
+  }, [activeSection])
+
+  useEffect(() => {
+    if (activeSection === 'costEstimator') {
+      setSmartConstructionPortalSourceIndex(0)
+    }
+  }, [activeSection])
 
   const openLearnVideoFullscreen = useCallback(() => {
     const videoElement = learnVideoRef.current as
@@ -1760,10 +1793,6 @@ function App() {
     }
   }, [isOfflineMode, isLightweight, emergencyKitChecks])
 
-  useEffect(() => {
-    localStorage.setItem('r360-community-admin-token', communityAdminToken)
-  }, [communityAdminToken])
-
   // Initialize push notifications for earthquake alerts
   useEffect(() => {
     const initPushNotifications = async () => {
@@ -1790,17 +1819,6 @@ function App() {
     initPushNotifications()
   }, [])
 
-  useEffect(() => {
-    setCommunityIssueStatusDrafts((previous) => {
-      const next = { ...previous }
-      communityIssueReports.forEach((issue) => {
-        if (!next[issue.id]) {
-          next[issue.id] = (issue.status as CommunityIssueStatus) ?? 'Submitted'
-        }
-      })
-      return next
-    })
-  }, [communityIssueReports])
   const districtRiskLookup = useMemo(() => districtRiskLookupByName(), [])
   const availableMapDistricts = useMemo(() => listDistrictsByProvince(selectedProvince), [selectedProvince])
   const selectedDistrictProfile = useMemo<DistrictRiskProfile | null>(
@@ -2188,16 +2206,6 @@ function App() {
 
   const designHazardOverlay = useMemo(() => getHazardOverlay(designProvince, designCity), [designProvince, designCity])
 
-  const designCityRates = useMemo(
-    () =>
-      cityRateByProvince[designProvince]?.[designCity] ?? {
-        laborDaily: 2600,
-        materialIndex: 1,
-        logisticsIndex: 1,
-      },
-    [designProvince, designCity],
-  )
-
   const materialSuitability = useMemo(() => {
     const recommendations: string[] = []
     const flags: string[] = []
@@ -2309,99 +2317,6 @@ function App() {
     [],
   )
 
-  const designCostEstimate = useMemo(() => {
-    const area = Math.max(300, floorAreaSqftCost)
-    
-    // Base cost by house type
-    const baseByHouseType: Record<typeof houseTypeForCost, number> = {
-      'Single-Storey': 850,
-      'Double-Storey': 980,
-      'School Block': 1220,
-      'Clinic Unit': 1150,
-    }
-    const baseCost = baseByHouseType[houseTypeForCost]
-
-    // Floor multiplier (additional floors increase cost)
-    const floorMultiplier = 1 + (estimatorFloors - 1) * 0.15
-
-    // Soil multiplier
-    const soilMultiplier = estimatorSoilType === 'Soft Soil' ? 1.1 : estimatorSoilType === 'Rock' ? 0.95 : 1.0
-
-    // Structural system multiplier
-    const structuralMultiplier: Record<typeof estimatorStructuralSystem, number> = {
-      'RC Frame': 1.15,
-      'Confined Masonry': 1.0,
-      'Load Bearing': 0.9,
-      'Steel Structure': 1.25,
-    }
-
-    // Construction type multiplier
-    const constructionMultiplier: Record<typeof estimatorConstructionType, number> = {
-      'Grey Structure': 0.7,
-      'Turnkey': 1.0,
-      'Premium': 1.4,
-    }
-
-    // Hazard multiplier (base)
-    const baseHazardMultiplier =
-      (designHazardOverlay.seismicZone >= 4 ? 1.12 : 1.03) *
-      (designHazardOverlay.floodDepth100y >= 1.5 ? 1.1 : 1.02) *
-      (designHazardOverlay.liquefaction === 'High' ? 1.08 : designHazardOverlay.liquefaction === 'Medium' ? 1.04 : 1)
-
-    // Location multiplier based on labor and material rates
-    const locationMultiplier =
-      (designCityRates.laborDaily / 2600) * 0.45 + designCityRates.materialIndex * 0.45 + designCityRates.logisticsIndex * 0.1
-
-    // Calculate components
-    const unitCost = baseCost * floorMultiplier * soilMultiplier * structuralMultiplier[estimatorStructuralSystem] * constructionMultiplier[estimatorConstructionType] * baseHazardMultiplier * locationMultiplier
-    const subtotal = area * unitCost
-    
-    const seismicUpgradeCost = estimatorSeismicToggle && designHazardOverlay.seismicZone >= 4 ? subtotal * 0.08 : 0
-    const floodUpgradeCost = estimatorFloodToggle && designHazardOverlay.floodDepth100y >= 1.5 ? subtotal * 0.06 : 0
-    const windUpgradeCost = estimatorWindToggle ? subtotal * 0.05 : 0
-    const resillienceUpgradeCost = seismicUpgradeCost + floodUpgradeCost + windUpgradeCost
-    
-    const professionalFee = (subtotal + resillienceUpgradeCost) * 0.05
-    const contingency = (subtotal + resillienceUpgradeCost + professionalFee) * 0.1
-    const total = subtotal + resillienceUpgradeCost + professionalFee + contingency
-
-    // Breakdown by component (as percentages of subtotal)
-    const foundation = subtotal * 0.15
-    const structure = subtotal * 0.35
-    const brickwork = subtotal * 0.15
-    const finishing = subtotal * 0.2
-    const electrical = subtotal * 0.08
-    const plumbing = subtotal * 0.07
-
-    // Standard vs resilient comparison
-    const standardCost = subtotal + (subtotal * 0.1)
-    const resillientCost = total
-    const costDifference = resillientCost - standardCost
-    const percentIncrease = (costDifference / standardCost) * 100
-
-    return {
-      unitCost,
-      subtotal,
-      seismicUpgradeCost,
-      floodUpgradeCost,
-      windUpgradeCost,
-      resillienceUpgradeCost,
-      professionalFee,
-      contingency,
-      total,
-      foundation,
-      structure,
-      brickwork,
-      finishing,
-      electrical,
-      plumbing,
-      standardCost,
-      resillientCost,
-      costDifference,
-      percentIncrease,
-    }
-  }, [designCityRates.laborDaily, designCityRates.logisticsIndex, designCityRates.materialIndex, designHazardOverlay.floodDepth100y, designHazardOverlay.liquefaction, designHazardOverlay.seismicZone, floorAreaSqftCost, houseTypeForCost, estimatorFloors, estimatorConstructionType, estimatorStructuralSystem, estimatorSoilType, estimatorSeismicToggle, estimatorFloodToggle, estimatorWindToggle])
-
   const loadResilienceInfraModels = async () => {
     setInfraModelsError(null)
     setInfraModelsSyncMessage(null)
@@ -2466,26 +2381,6 @@ function App() {
       setInfraModelsError(error instanceof Error ? error.message : 'Infra model loading failed.')
     } finally {
       setIsLoadingInfraModels(false)
-    }
-  }
-
-  const syncInfraModelsGitHubNow = async () => {
-    const adminToken = communityAdminToken.trim()
-    if (!adminToken) {
-      setInfraModelsSyncMessage('Admin token is required to sync shared infra models to GitHub.')
-      return
-    }
-
-    setIsSyncingInfraModels(true)
-    setInfraModelsSyncMessage(null)
-
-    try {
-      const syncResult = await syncSharedInfraModelsToGitHub(adminToken)
-      setInfraModelsSyncMessage(syncResult.message)
-    } catch (error) {
-      setInfraModelsSyncMessage(error instanceof Error ? error.message : 'Failed to sync shared infra models to GitHub.')
-    } finally {
-      setIsSyncingInfraModels(false)
     }
   }
 
@@ -3547,48 +3442,6 @@ function App() {
     }
   }, [activeSection, detectedUserLocation, hasTriedApplyAutoLocation])
 
-  const loadCommunityIssueReports = useCallback(async () => {
-    setIsLoadingCommunityIssues(true)
-    try {
-      const issues = await fetchCommunityIssues()
-      setCommunityIssueReports(issues)
-    } catch (error) {
-      setDistrictProfileSavedMsg(error instanceof Error ? error.message : 'Unable to load community issues right now.')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 3200)
-    } finally {
-      setIsLoadingCommunityIssues(false)
-    }
-  }, [])
-
-  useEffect(() => {
-    if (activeSection === 'readiness' || activeSection === 'settings') {
-      void loadCommunityIssueReports()
-    }
-  }, [activeSection, loadCommunityIssueReports])
-
-  const saveCommunityIssueStatusUpdate = async (issueId: string) => {
-    const adminToken = communityAdminToken.trim()
-    if (!adminToken) {
-      setDistrictProfileSavedMsg('Admin token required to update issue status.')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 2600)
-      return
-    }
-
-    const nextStatus = communityIssueStatusDrafts[issueId] ?? 'Submitted'
-    setIsUpdatingCommunityIssueId(issueId)
-    try {
-      const updated = await updateCommunityIssueStatus(issueId, nextStatus, adminToken)
-      setCommunityIssueReports((previous) => previous.map((issue) => (issue.id === issueId ? updated : issue)))
-      setDistrictProfileSavedMsg(`Issue ${issueId} updated to ${updated.status}.`)
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 2600)
-    } catch (error) {
-      setDistrictProfileSavedMsg(error instanceof Error ? error.message : 'Status update failed.')
-      window.setTimeout(() => setDistrictProfileSavedMsg(null), 3200)
-    } finally {
-      setIsUpdatingCommunityIssueId(null)
-    }
-  }
-
   const runSmartDrainageAlertCheck = () => {
     const hasRainSignals =
       filteredHazardAlerts.some((item) => item.type === 'Flood Warning' || item.type === 'Heavy Rain') ||
@@ -4288,23 +4141,6 @@ function App() {
 
     if (activeSection === 'designToolkit') {
       const materialSafetyLabel = materialSuitability.flags.length >= 3 ? 'Moderate' : materialSuitability.flags.length >= 1 ? 'Good' : 'Excellent'
-      const windStatusLabel = coastalCities.has(designCity) ? 'Moderate' : 'Good'
-      const slopeStatusLabel = slopeEstimator.stabilityClass === 'High Risk' ? 'Moderate' : slopeEstimator.stabilityClass === 'Moderate Risk' ? 'Good' : 'Excellent'
-      const overallReadinessScore = Math.max(
-        42,
-        Math.min(
-          96,
-          Math.round(
-            92 -
-              designHazardOverlay.seismicZone * 3.2 -
-              designHazardOverlay.floodDepth100y * 4.5 -
-              (designHazardOverlay.liquefaction === 'High' ? 10 : designHazardOverlay.liquefaction === 'Medium' ? 5 : 1) -
-              materialSuitability.flags.length * 3.4 -
-              (slopeEstimator.stabilityClass === 'High Risk' ? 8 : slopeEstimator.stabilityClass === 'Moderate Risk' ? 4 : 1),
-          ),
-        ),
-      )
-      const scoreSweep = Math.max(32, Math.min(180, Math.round((overallReadinessScore / 100) * 180)))
 
       return (
         <div className="panel section-panel section-design-toolkit section-infra-models">
@@ -4499,46 +4335,6 @@ function App() {
                   </ul>
                 )}
               </div>
-            </div>
-
-            <div className="design-toolkit-column">
-              <div className="retrofit-model-output design-toolkit-card design-toolkit-score-card">
-                <h3>
-                  <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('overallStructuralResilience')} aria-expanded={expandedPanels.overallStructuralResilience}>
-                    <span>Overall Structural Resilience</span>
-                    <span>{expandedPanels.overallStructuralResilience ? '▾' : '▸'}</span>
-                  </button>
-                </h3>
-                {expandedPanels.overallStructuralResilience && (
-                  <>
-                    <div className="design-toolkit-gauge-wrap">
-                      <div
-                        className="design-toolkit-gauge"
-                        style={{
-                          background: `conic-gradient(from 180deg, #2ed7f6 0deg, #30df8e ${scoreSweep * 0.5}deg, #f6d54a ${(scoreSweep * 0.72).toFixed(1)}deg, #ff9058 ${(scoreSweep * 0.88).toFixed(1)}deg, #ea4f76 ${scoreSweep}deg, rgba(54, 86, 118, 0.26) ${scoreSweep}deg 360deg)`,
-                        }}
-                      >
-                        <div className="design-toolkit-gauge-core">
-                          <strong>{overallReadinessScore}</strong>
-                          <span>/100</span>
-                        </div>
-                      </div>
-                    </div>
-                    <p className="design-toolkit-score-label">Overall Readiness Score</p>
-                    <div className="design-toolkit-status-list">
-                      <p>
-                        Material Safety <strong>{materialSafetyLabel}</strong>
-                      </p>
-                      <p>
-                        Slope Stability <strong>{slopeStatusLabel}</strong>
-                      </p>
-                      <p>
-                        Wind Resistance <strong>{windStatusLabel}</strong>
-                      </p>
-                    </div>
-                  </>
-                )}
-              </div>
 
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
@@ -4569,251 +4365,6 @@ function App() {
                       Minimum Embedment: <strong>{slopeEstimator.embedment} m</strong>
                     </p>
                     <p>{slopeEstimator.drainage}</p>
-                  </>
-                )}
-              </div>
-
-              <div className="retrofit-model-output design-toolkit-card">
-                <h3>
-                  <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('designKitCostEstimator')} aria-expanded={expandedPanels.designKitCostEstimator}>
-                    <span>📦 Resilient Design Kit Cost Estimator</span>
-                    <span>{expandedPanels.designKitCostEstimator ? '▾' : '▸'}</span>
-                  </button>
-                </h3>
-                {expandedPanels.designKitCostEstimator && (
-                  <>
-                    {/* SECTION 1: Basic Inputs */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🏠 SECTION 1 — Basic Inputs</h4>
-                      <div className="inline-controls design-toolkit-compact-controls">
-                        <label>
-                          City
-                          <select value={designCity} onChange={(event) => setDesignCity(event.target.value)}>
-                            {availableDesignCities.map((city) => (
-                              <option key={city}>{city}</option>
-                            ))}
-                          </select>
-                        </label>
-                        <label>
-                          House Type
-                          <select value={houseTypeForCost} onChange={(event) => setHouseTypeForCost(event.target.value as typeof houseTypeForCost)}>
-                            <option>Single-Storey</option>
-                            <option>Double-Storey</option>
-                            <option>School Block</option>
-                            <option>Clinic Unit</option>
-                          </select>
-                        </label>
-                        <label>
-                          Covered Area (sq ft)
-                          <input
-                            type="number"
-                            min={300}
-                            value={floorAreaSqftCost}
-                            onChange={(event) => setFloorAreaSqftCost(Number(event.target.value) || 300)}
-                          />
-                        </label>
-                        <label>
-                          Floors
-                          <select value={estimatorFloors} onChange={(event) => setEstimatorFloors(Number(event.target.value) || 1)}>
-                            <option value={1}>1 Floor</option>
-                            <option value={2}>2 Floors</option>
-                            <option value={3}>3 Floors</option>
-                            <option value={4}>4+ Floors</option>
-                          </select>
-                        </label>
-                        <label>
-                          Construction Type
-                          <select value={estimatorConstructionType} onChange={(event) => setEstimatorConstructionType(event.target.value as typeof estimatorConstructionType)}>
-                            <option>Grey Structure</option>
-                            <option>Turnkey</option>
-                            <option>Premium</option>
-                          </select>
-                        </label>
-                      </div>
-                    </div>
-
-                    {/* SECTION 2: Hazard-Based Adjustments */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🌍 SECTION 2 — Hazard-Based Adjustments</h4>
-                      <p style={{ fontSize: '0.9em', color: '#1b2430' }}>
-                        Auto-detected: Seismic Zone <strong>{designHazardOverlay.seismicZone}</strong> • Flood Risk <strong>{designHazardOverlay.floodDepth100y.toFixed(1)}m</strong>
-                      </p>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px', marginTop: '10px' }}>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1b2430' }}>
-                          <input
-                            type="checkbox"
-                            checked={estimatorSeismicToggle}
-                            onChange={(event) => setEstimatorSeismicToggle(event.target.checked)}
-                          />
-                          <span>☐ Seismic-Resistant Design</span>
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1b2430' }}>
-                          <input
-                            type="checkbox"
-                            checked={estimatorFloodToggle}
-                            onChange={(event) => setEstimatorFloodToggle(event.target.checked)}
-                          />
-                          <span>☐ Flood-Resistant Plinth</span>
-                        </label>
-                        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#1b2430' }}>
-                          <input
-                            type="checkbox"
-                            checked={estimatorWindToggle}
-                            onChange={(event) => setEstimatorWindToggle(event.target.checked)}
-                          />
-                          <span>☐ Wind Reinforcement</span>
-                        </label>
-                      </div>
-                    </div>
-
-                    {/* SECTION 3: Structural System */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🧱 SECTION 3 — Structural System</h4>
-                      <label>
-                        <select value={estimatorStructuralSystem} onChange={(event) => setEstimatorStructuralSystem(event.target.value as typeof estimatorStructuralSystem)}>
-                          <option>RC Frame</option>
-                          <option>Confined Masonry</option>
-                          <option>Load Bearing</option>
-                          <option>Steel Structure</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    {/* SECTION 4: Soil Type */}
-                    <div style={{ marginBottom: '20px' }}>
-                      <h4 style={{ color: '#2563eb', marginBottom: '12px' }}>🏗 SECTION 4 — Soil Type</h4>
-                      <label>
-                        <select value={estimatorSoilType} onChange={(event) => setEstimatorSoilType(event.target.value as typeof estimatorSoilType)}>
-                          <option>Soft Soil (+10%)</option>
-                          <option>Medium Soil</option>
-                          <option>Rock</option>
-                        </select>
-                      </label>
-                    </div>
-
-                    {/* Cost Breakdown Summary */}
-                    <div style={{ backgroundColor: 'rgba(37, 99, 235, 0.18)', padding: '14px', borderRadius: '8px', marginBottom: '16px' }}>
-                      <h4 style={{ marginTop: 0, marginBottom: '10px', color: '#ffffff', fontWeight: 'bold' }}>💰 COST BREAKDOWN</h4>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px', fontSize: '0.95em' }}>
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Unit Cost: <strong>PKR {Math.round(designCostEstimate.unitCost).toLocaleString()}/sq ft</strong>
-                        </p>
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Base Cost: <strong>PKR {Math.round(designCostEstimate.subtotal).toLocaleString()}</strong>
-                        </p>
-                        {designCostEstimate.seismicUpgradeCost > 0 && (
-                          <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                            Seismic Upgrade: <strong>PKR {Math.round(designCostEstimate.seismicUpgradeCost).toLocaleString()}</strong>
-                          </p>
-                        )}
-                        {designCostEstimate.floodUpgradeCost > 0 && (
-                          <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                            Flood Plinth Raise: <strong>PKR {Math.round(designCostEstimate.floodUpgradeCost).toLocaleString()}</strong>
-                          </p>
-                        )}
-                        {designCostEstimate.windUpgradeCost > 0 && (
-                          <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                            Wind Reinforcement: <strong>PKR {Math.round(designCostEstimate.windUpgradeCost).toLocaleString()}</strong>
-                          </p>
-                        )}
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Professional Fee: <strong>PKR {Math.round(designCostEstimate.professionalFee).toLocaleString()}</strong>
-                        </p>
-                        <p style={{ color: '#ffffff', margin: '4px 0' }}>
-                          Contingency (10%): <strong>PKR {Math.round(designCostEstimate.contingency).toLocaleString()}</strong>
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Total */}
-                    <div style={{ backgroundColor: '#ea580c', color: '#fff', padding: '14px', borderRadius: '8px', marginBottom: '16px', textAlign: 'center' }}>
-                      <p style={{ marginBottom: '6px', fontSize: '0.9em' }}>Total Estimated Cost</p>
-                      <h3 style={{ marginTop: 0, marginBottom: 0 }}>PKR {Math.round(designCostEstimate.total).toLocaleString()}</h3>
-                    </div>
-
-                    {/* Detailed Component Breakdown Table */}
-                    <details style={{ marginBottom: '16px' }}>
-                      <summary style={{ cursor: 'pointer', fontWeight: 'bold', color: '#2563eb', marginBottom: '10px' }}>
-                        📊 Detailed Component Breakdown
-                      </summary>
-                      <div style={{ overflowX: 'auto' }}>
-                        <table style={{ width: '100%', fontSize: '0.9em', borderCollapse: 'collapse' }}>
-                          <thead>
-                            <tr style={{ backgroundColor: '#f3f4f6', borderBottom: '2px solid #d1d5db' }}>
-                              <th style={{ padding: '8px', textAlign: 'left', color: '#1b2430' }}>Component</th>
-                              <th style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>%</th>
-                              <th style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>Cost (PKR)</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Foundation</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>15%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.foundation).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Structure</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>35%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.structure).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Brickwork</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>15%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.brickwork).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Finishing</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>20%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.finishing).toLocaleString()}</td>
-                            </tr>
-                            <tr style={{ borderBottom: '1px solid #e5e7eb' }}>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Electrical</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>8%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.electrical).toLocaleString()}</td>
-                            </tr>
-                            <tr>
-                              <td style={{ padding: '8px', color: '#1b2430' }}>Plumbing</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>7%</td>
-                              <td style={{ padding: '8px', textAlign: 'right', color: '#1b2430' }}>{Math.round(designCostEstimate.plumbing).toLocaleString()}</td>
-                            </tr>
-                          </tbody>
-                        </table>
-                      </div>
-                    </details>
-
-                    {/* Comparison Panel */}
-                    <details style={{ marginBottom: '16px' }}>
-                      <summary style={{ cursor: 'pointer', fontWeight: 'bold', color: '#2563eb', marginBottom: '10px' }}>
-                        📈 Standard vs Resilient Comparison
-                      </summary>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
-                        <div style={{ backgroundColor: '#f3f4f6', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Standard Design Cost</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#1b2430', margin: 0 }}>
-                            PKR {Math.round(designCostEstimate.standardCost).toLocaleString()}
-                          </p>
-                        </div>
-                        <div style={{ backgroundColor: '#dcfce7', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Resilient Design Cost</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#16a34a', margin: 0 }}>
-                            PKR {Math.round(designCostEstimate.resillientCost).toLocaleString()}
-                          </p>
-                        </div>
-                        <div style={{ backgroundColor: '#fef3c7', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Difference</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#b45309', margin: 0 }}>
-                            PKR {Math.round(designCostEstimate.costDifference).toLocaleString()}
-                          </p>
-                        </div>
-                        <div style={{ backgroundColor: '#ffe7d9', padding: '12px', borderRadius: '6px' }}>
-                          <p style={{ fontSize: '0.9em', color: '#1b2430', marginBottom: '6px' }}>Resilience Premium</p>
-                          <p style={{ fontSize: '1.2em', fontWeight: 'bold', color: '#ea580c', margin: 0 }}>
-                            +{designCostEstimate.percentIncrease.toFixed(1)}%
-                          </p>
-                        </div>
-                      </div>
-                    </details>
-
                   </>
                 )}
               </div>
@@ -5739,18 +5290,6 @@ function App() {
           </div>
 
           <div className="retrofit-main-card">
-            <div className="inline-controls retrofit-construction-control">
-              <label>
-                Construction Type
-                <select value={structureType} onChange={(event) => setStructureType(event.target.value)}>
-                  <option>Masonry House</option>
-                  <option>RC Frame</option>
-                  <option>School Block</option>
-                  <option>Bridge Approach</option>
-                </select>
-              </label>
-            </div>
-
             <div className="retrofit-model-output retrofit-location-card">
               <h3>Location for Labor/Material Rates</h3>
               <div className="retrofit-action-row retrofit-location-actions" role="group" aria-label="Retrofit location mode">
@@ -6343,28 +5882,63 @@ function App() {
       )
     }
 
-    if (activeSection === 'costEstimator') {
-      const costEstimatorUrl = `${import.meta.env.BASE_URL}cost-estimator/?v=20260306-1`
+    if (activeSection === 'disasterDashboard') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.costEstimator}</h2>
+          <h2>{t.sections.disasterDashboard}</h2>
           <div className="inline-controls">
-            <a href={costEstimatorUrl} target="_blank" rel="noreferrer">
-              Open Cost Estimator in new tab
+            <a
+              href={activeDisasterDashboardPortalSrc}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                event.preventDefault()
+                void openInSystemBrowser(activeDisasterDashboardPortalSrc)
+              }}
+            >
+              Open Disaster Dashboard in browser
             </a>
           </div>
           <iframe
-            title="Cost Estimator"
+            title="Disaster Dashboard Portal"
             className="pgbc-portal-frame"
-            src={costEstimatorUrl}
+            src={activeDisasterDashboardPortalSrc}
             loading="lazy"
             referrerPolicy="no-referrer"
+            onError={handleDisasterDashboardPortalLoadError}
           />
         </div>
       )
     }
 
-
+    if (activeSection === 'costEstimator') {
+      return (
+        <div className="panel section-panel section-pgbc">
+          <h2>🏗️ Smart Construction</h2>
+          <div className="inline-controls">
+            <a
+              href={activeSmartConstructionPortalSrc}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                event.preventDefault()
+                void openInSystemBrowser(activeSmartConstructionPortalSrc)
+              }}
+            >
+              Open Smart Construction in browser
+            </a>
+          </div>
+          <iframe
+            title="Smart Construction Portal"
+            className="pgbc-portal-frame"
+            src={activeSmartConstructionPortalSrc}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={handleSmartConstructionPortalLoadError}
+          />
+        </div>
+      )
+    }
 
     return (
       <div className="panel section-panel section-settings">
@@ -6395,76 +5969,6 @@ function App() {
         </label>
         <p>Backend Mode: Firebase / Node or Django REST API compatible interface.</p>
         <p>Kiosk Mode: Solar-ready simplified layout for rural centers and field offices.</p>
-        <div className="retrofit-model-output">
-          <h3>🗂️ Community Issues Admin Dashboard</h3>
-          <div className="inline-controls">
-            <label>
-              Admin Token
-              <input
-                type="password"
-                value={communityAdminToken}
-                onChange={(event) => setCommunityAdminToken(event.target.value)}
-                placeholder="Enter shared admin token"
-              />
-            </label>
-            <button type="button" onClick={() => void loadCommunityIssueReports()} disabled={isLoadingCommunityIssues}>
-              {isLoadingCommunityIssues ? '🔄 Loading Issues...' : '🔄 Reload Issues'}
-            </button>
-            <button type="button" onClick={() => void syncInfraModelsGitHubNow()} disabled={isSyncingInfraModels || !communityAdminToken.trim()}>
-              {isSyncingInfraModels ? '⬆️ Syncing Infra Models...' : '⬆️ Sync Shared Infra Models to GitHub'}
-            </button>
-          </div>
-          <p>Status updates are admin-protected and require a valid shared token.</p>
-          <p>Infra models generated in the app are saved server-side for cross-device access. Use sync to commit/push the shared storage file.</p>
-          {infraModelsSyncMessage && <p>{infraModelsSyncMessage}</p>}
-          {communityIssueReports.length === 0 ? (
-            <p>No community issue submissions yet.</p>
-          ) : (
-            <div className="alerts">
-              {communityIssueReports.slice(0, 25).map((issue) => (
-                <div key={issue.id} style={{ marginBottom: 12 }}>
-                  <p>
-                    <strong>{issue.category}</strong> • {new Date(issue.submittedAt).toLocaleString()} •{' '}
-                    {issue.province ?? 'Pakistan'}{issue.district ? ` / ${issue.district}` : ''}
-                  </p>
-                  <p>{issue.notes}</p>
-                  <div className="inline-controls">
-                    <label>
-                      Status
-                      <select
-                        value={communityIssueStatusDrafts[issue.id] ?? (issue.status as CommunityIssueStatus) ?? 'Submitted'}
-                        onChange={(event) =>
-                          setCommunityIssueStatusDrafts((previous) => ({
-                            ...previous,
-                            [issue.id]: event.target.value as CommunityIssueStatus,
-                          }))
-                        }
-                      >
-                        {communityIssueStatusOptions.map((status) => (
-                          <option key={status} value={status}>
-                            {status}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() => void saveCommunityIssueStatusUpdate(issue.id)}
-                      disabled={isUpdatingCommunityIssueId === issue.id || !communityAdminToken.trim()}
-                    >
-                      {isUpdatingCommunityIssueId === issue.id ? '🔄 Updating...' : '✅ Update Status'}
-                    </button>
-                    {issue.imageUrl ? (
-                      <a href={issue.imageUrl} target="_blank" rel="noreferrer">
-                        View Photo
-                      </a>
-                    ) : null}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
     )
   }
@@ -6495,6 +5999,17 @@ function App() {
               <option value="en">🇬🇧 English</option>
             </select>
           </label>
+          <label>
+            {t.navbarRole}
+            <select
+              value={selectedRole}
+              onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
+            >
+              {roleOptions.map((role) => (
+                <option key={role}>{role}</option>
+              ))}
+            </select>
+          </label>
           <button onClick={() => navigateToSection(null)}>{isHomeView ? '🏠 Pakistan Home' : `🏠 ${t.home}`}</button>
         </div>
       </header>
@@ -6508,6 +6023,10 @@ function App() {
                   key={key}
                   className={`home-card ${homeCardMeta[key].tone}`}
                   onClick={() => {
+                    if (key === 'costEstimator') {
+                      navigateToSection('costEstimator')
+                      return
+                    }
                     if (key === 'riskMaps') {
                       const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
                       window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
@@ -6516,11 +6035,13 @@ function App() {
                     navigateToSection(key)
                   }}
                 >
-                  <span className="home-card-icon">{homeCardMeta[key].icon}</span>
-                  <span className="home-card-copy">
-                    <strong>{homeCardMeta[key].title}</strong>
-                    <small>{homeCardMeta[key].subtitle}</small>
-                  </span>
+                  <>
+                    <span className="home-card-icon">{homeCardMeta[key].icon}</span>
+                    <span className="home-card-copy">
+                      <strong>{homeCardMeta[key].title}</strong>
+                      <small>{homeCardMeta[key].subtitle}</small>
+                    </span>
+                  </>
                 </button>
               ))}
             </section>
@@ -6530,7 +6051,7 @@ function App() {
                 Building a <strong>Resilient Pakistan</strong> – Safer Infrastructure, Stronger Communities
               </p>
               <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>Build Version: {BUILD_VERSION_LABEL}</p>
-              <button onClick={() => navigateToSection('settings')}>⚙️ {t.sections.settings}</button>
+              <button onClick={() => navigateToSection('settings')}>{t.sections.settings}</button>
             </section>
           </>
         )}
