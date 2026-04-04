@@ -6331,11 +6331,6 @@ function App() {
                   className={`home-card ${homeCardMeta[key].tone}`}
                   onClick={() => {
                     if (key === 'costEstimator') {
-                      navigateToSection('designToolkit')
-                      setExpandedPanels((previous) => ({
-                        ...previous,
-                        designKitCostEstimator: true,
-                      }))
                       return
                     }
                     if (key === 'riskMaps') {
