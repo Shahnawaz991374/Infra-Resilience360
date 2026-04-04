@@ -1,10 +1,12 @@
 import { disasters } from '../data/disasters';
 import { DisasterCard } from '../components/DisasterCard';
 import { ShieldAlert } from 'lucide-react';
+import PortalBackground from '../components/PortalBackground';
 
 export default function Dashboard() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+    <PortalBackground>
+    <div className="min-h-screen">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         {/* Header */}
         <div className="text-center mb-12">
@@ -41,5 +43,6 @@ export default function Dashboard() {
         </div>
       </div>
     </div>
+    </PortalBackground>
   );
 }

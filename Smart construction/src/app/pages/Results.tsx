@@ -1,0 +1,349 @@
+import { useLocation, Link } from 'react-router';
+import { ArrowLeft, MapPin, Home, Truck, Users, Clock, DollarSign, CheckCircle2, Shield, Hammer, ChevronDown, ChevronUp } from 'lucide-react';
+import { calculateConstructionPlan, ConstructionInput } from '../utils/calculator';
+import { useState } from 'react';
+import ModuleBackground from '../components/ModuleBackground';
+
+export default function Results() {
+  const location = useLocation();
+  const formData = location.state as ConstructionInput;
+  const [expandedTips, setExpandedTips] = useState<string[]>([]);
+  const [expandedSteps, setExpandedSteps] = useState(true);
+
+  if (!formData) {
+    return (
+      <ModuleBackground>
+      <div className="min-h-screen flex items-center justify-center p-4">
+        <div className="text-center">
+          <h2 className="text-2xl font-bold text-gray-900 mb-4">No Data Available</h2>
+          <p className="text-gray-600 mb-6">Please complete the planner form first.</p>
+          <Link
+            to="/planner"
+            className="inline-flex items-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors"
+          >
+            Go to Planner
+          </Link>
+        </div>
+      </div>
+      </ModuleBackground>
+    );
+  }
+
+  const results = calculateConstructionPlan(formData);
+
+  const toggleTip = (category: string) => {
+    if (expandedTips.includes(category)) {
+      setExpandedTips(expandedTips.filter((c) => c !== category));
+    } else {
+      setExpandedTips([...expandedTips, category]);
+    }
+  };
+
+  const getConstructionTypeName = (type: string) => {
+    const types: { [key: string]: string } = {
+      masonry_gader: 'Masonry with Gader/T-beam roof',
+      masonry_confined: 'Masonry + Reinforced Columns',
+      mud_house: 'Mud house (Kacha)',
+      rcc_frame: 'RCC frame structure',
+    };
+    return types[type] || type;
+  };
+
+  const getSoilName = (soil: string) => {
+    const soils: { [key: string]: string } = {
+      sandy: 'Sandy',
+      clay: 'Clay',
+      rocky: 'Rocky',
+      mixed: 'Mixed',
+    };
+    return soils[soil] || soil;
+  };
+
+  return (
+    <ModuleBackground>
+    <div className="min-h-screen">
+      <div className="max-w-7xl mx-auto px-4 py-8">
+        {/* Header */}
+        <div className="mb-8">
+          <Link
+            to="/planner"
+            className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4 transition-colors"
+          >
+            <ArrowLeft className="w-5 h-5" />
+            Back to Planner
+          </Link>
+
+          <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-2">
+            Your Construction Plan
+          </h1>
+          <p className="text-gray-600">Detailed estimates and recommendations for your project</p>
+        </div>
+
+        {/* Project Summary */}
+        <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl p-6 md:p-8 mb-6 text-white">
+          <h2 className="text-2xl font-bold mb-4">Project Summary</h2>
+          <div className="grid md:grid-cols-3 gap-4">
+            <div className="flex items-start gap-3">
+              <MapPin className="w-5 h-5 mt-1 flex-shrink-0" />
+              <div>
+                <div className="text-sm text-indigo-100">Location</div>
+                <div className="font-semibold">
+                  {formData.location.district && `${formData.location.district}, `}
+                  {formData.location.province}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Home className="w-5 h-5 mt-1 flex-shrink-0" />
+              <div>
+                <div className="text-sm text-indigo-100">Construction Type</div>
+                <div className="font-semibold">{getConstructionTypeName(formData.constructionType)}</div>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Hammer className="w-5 h-5 mt-1 flex-shrink-0" />
+              <div>
+                <div className="text-sm text-indigo-100">Specifications</div>
+                <div className="font-semibold">
+                  {formData.rooms} rooms × {formData.roomSize.length}×{formData.roomSize.width} ft
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Key Metrics */}
+        <div className="grid md:grid-cols-4 gap-4 mb-6">
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                <Home className="w-5 h-5 text-blue-600" />
+              </div>
+              <div className="text-sm text-gray-600">Total Area</div>
+            </div>
+            <div className="text-2xl font-bold text-gray-900">{results.totalArea} sq ft</div>
+          </div>
+
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                <DollarSign className="w-5 h-5 text-green-600" />
+              </div>
+              <div className="text-sm text-gray-600">Est. Cost</div>
+            </div>
+            <div className="text-2xl font-bold text-gray-900">
+              ₨{results.estimatedCost.toLocaleString()}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                <Users className="w-5 h-5 text-purple-600" />
+              </div>
+              <div className="text-sm text-gray-600">Labor</div>
+            </div>
+            <div className="text-2xl font-bold text-gray-900">{results.labor.workers}</div>
+          </div>
+
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
+                <Clock className="w-5 h-5 text-orange-600" />
+              </div>
+              <div className="text-sm text-gray-600">Duration</div>
+            </div>
+            <div className="text-2xl font-bold text-gray-900">{results.labor.days}</div>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-2 gap-6 mb-6">
+          {/* Materials Required */}
+          <div className="bg-white rounded-2xl p-6 shadow-lg">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
+                <Truck className="w-5 h-5 text-indigo-600" />
+              </div>
+              <h2 className="text-xl font-bold text-gray-900">Materials Required</h2>
+            </div>
+
+            <div className="space-y-4">
+              {results.materials.bricks > 0 && (
+                <div className="flex items-center justify-between py-3 border-b border-gray-100">
+                  <span className="text-gray-700">Bricks</span>
+                  <span className="font-semibold text-gray-900">
+                    {results.materials.bricks.toLocaleString()} pieces
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between py-3 border-b border-gray-100">
+                <span className="text-gray-700">Cement</span>
+                <span className="font-semibold text-gray-900">
+                  {results.materials.cementBags} bags
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-3 border-b border-gray-100">
+                <span className="text-gray-700">Sand</span>
+                <span className="font-semibold text-gray-900">
+                  {results.materials.sand} cu ft
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-3 border-b border-gray-100">
+                <span className="text-gray-700">Aggregate</span>
+                <span className="font-semibold text-gray-900">
+                  {results.materials.aggregate} cu ft
+                </span>
+              </div>
+              {results.materials.steel > 0 && (
+                <div className="flex items-center justify-between py-3">
+                  <span className="text-gray-700">Steel Reinforcement</span>
+                  <span className="font-semibold text-gray-900">
+                    {results.materials.steel} kg
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Foundation Recommendation */}
+          <div className="bg-white rounded-2xl p-6 shadow-lg">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                <Shield className="w-5 h-5 text-green-600" />
+              </div>
+              <h2 className="text-xl font-bold text-gray-900">Foundation Design</h2>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <div className="text-sm text-gray-600 mb-1">Soil Type</div>
+                <div className="font-semibold text-gray-900 text-lg">
+                  {getSoilName(formData.soil)}
+                </div>
+              </div>
+              <div>
+                <div className="text-sm text-gray-600 mb-1">Recommended Foundation</div>
+                <div className="font-semibold text-gray-900 text-lg">
+                  {results.foundation.type}
+                </div>
+              </div>
+              <div>
+                <div className="text-sm text-gray-600 mb-1">Depth</div>
+                <div className="font-semibold text-gray-900 text-lg">
+                  {results.foundation.depth}
+                </div>
+              </div>
+              <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                <p className="text-sm text-blue-800">{results.foundation.description}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Construction Steps */}
+        <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
+          <button
+            onClick={() => setExpandedSteps(!expandedSteps)}
+            className="w-full flex items-center justify-between mb-4"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
+                <Hammer className="w-5 h-5 text-orange-600" />
+              </div>
+              <h2 className="text-xl font-bold text-gray-900">Step-by-Step Construction Guide</h2>
+            </div>
+            {expandedSteps ? (
+              <ChevronUp className="w-6 h-6 text-gray-400" />
+            ) : (
+              <ChevronDown className="w-6 h-6 text-gray-400" />
+            )}
+          </button>
+
+          {expandedSteps && (
+            <div className="space-y-3">
+              {results.constructionSteps.map((step, index) => (
+                <div
+                  key={index}
+                  className="flex items-start gap-4 p-4 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors"
+                >
+                  <div className="w-8 h-8 bg-indigo-600 text-white rounded-full flex items-center justify-center font-semibold flex-shrink-0">
+                    {index + 1}
+                  </div>
+                  <div className="flex-1">
+                    <p className="text-gray-900">{step}</p>
+                  </div>
+                  <CheckCircle2 className="w-5 h-5 text-gray-300 flex-shrink-0 mt-1" />
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Resilience Tips */}
+        <div className="bg-white rounded-2xl p-6 shadow-lg mb-8">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-10 h-10 bg-red-100 rounded-lg flex items-center justify-center">
+              <Shield className="w-5 h-5 text-red-600" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">Disaster Resilience Recommendations</h2>
+              <p className="text-sm text-gray-600">
+                Critical safety measures for your selected hazards
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-4">
+            {Object.entries(results.resilienceTips).map(([category, tips]) => (
+              <div key={category} className="border border-gray-200 rounded-lg overflow-hidden">
+                <button
+                  onClick={() => toggleTip(category)}
+                  className="w-full flex items-center justify-between p-4 bg-gray-50 hover:bg-gray-100 transition-colors"
+                >
+                  <h3 className="font-semibold text-gray-900">{category}</h3>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm text-gray-600">{tips.length} tips</span>
+                    {expandedTips.includes(category) ? (
+                      <ChevronUp className="w-5 h-5 text-gray-400" />
+                    ) : (
+                      <ChevronDown className="w-5 h-5 text-gray-400" />
+                    )}
+                  </div>
+                </button>
+                {expandedTips.includes(category) && (
+                  <div className="p-4 bg-white">
+                    <ul className="space-y-2">
+                      {tips.map((tip, index) => (
+                        <li key={index} className="flex items-start gap-3">
+                          <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
+                          <span className="text-gray-700">{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="flex items-center justify-center gap-4">
+          <Link
+            to="/planner"
+            className="px-6 py-3 rounded-lg border-2 border-indigo-600 text-indigo-600 hover:bg-indigo-50 transition-colors font-semibold"
+          >
+            Plan Another Project
+          </Link>
+          <Link
+            to="/"
+            className="px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors font-semibold"
+          >
+            Back to Home
+          </Link>
+        </div>
+      </div>
+    </div>
+    </ModuleBackground>
+  );
+}

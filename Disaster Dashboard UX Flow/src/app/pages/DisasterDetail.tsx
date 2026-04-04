@@ -3,6 +3,7 @@ import { disasters } from '../data/disasters';
 import { useState } from 'react';
 import * as LucideIcons from 'lucide-react';
 import { ArrowLeft, Calendar, Clock, ChevronDown, ChevronUp } from 'lucide-react';
+import PortalBackground from '../components/PortalBackground';
 
 export default function DisasterDetail() {
   const { id } = useParams();
@@ -13,7 +14,8 @@ export default function DisasterDetail() {
 
   if (!disaster) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <PortalBackground>
+      <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
           <h2 className="text-gray-900 mb-2">Disaster Not Found</h2>
           <button 
@@ -24,6 +26,7 @@ export default function DisasterDetail() {
           </button>
         </div>
       </div>
+      </PortalBackground>
     );
   }
 
@@ -38,7 +41,8 @@ export default function DisasterDetail() {
   const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+    <PortalBackground>
+    <div className="min-h-screen">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Back Button */}
         <button
@@ -208,5 +212,6 @@ export default function DisasterDetail() {
         </div>
       </div>
     </div>
+    </PortalBackground>
   );
 }
