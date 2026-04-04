@@ -43,7 +43,11 @@ import {
   listDistrictsByProvince,
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
-import { buildDisasterDashboardPortalCandidates, openInSystemBrowser } from './utils/portalNavigation'
+import {
+  buildDisasterDashboardPortalCandidates,
+  buildSmartConstructionPortalCandidates,
+  openInSystemBrowser,
+} from './utils/portalNavigation'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -1519,6 +1523,7 @@ function App() {
   const [learnVideoSourceIndex, setLearnVideoSourceIndex] = useState(0)
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
   const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
+  const [smartConstructionPortalSourceIndex, setSmartConstructionPortalSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const t = translations[language]
@@ -1535,7 +1540,8 @@ function App() {
     activeSection === 'coePortal' ||
     activeSection === 'materialHubs' ||
     activeSection === 'retrofitCalculator' ||
-    activeSection === 'disasterDashboard'
+    activeSection === 'disasterDashboard' ||
+    activeSection === 'costEstimator'
   const hasPreviousSection = sectionHistory.length > 0
   const infraLayoutVideoSrc = `${import.meta.env.BASE_URL}videos/layout.mp4`
   const activeLearnVideo = useMemo(
@@ -1600,9 +1606,14 @@ function App() {
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
   const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
+  const smartConstructionPortalCandidates = useMemo(() => buildSmartConstructionPortalCandidates(), [])
   const activeDisasterDashboardPortalSrc =
     disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
     disasterDashboardPortalCandidates[0] ??
+    ''
+  const activeSmartConstructionPortalSrc =
+    smartConstructionPortalCandidates[smartConstructionPortalSourceIndex] ??
+    smartConstructionPortalCandidates[0] ??
     ''
 
   const handleLearnVideoLoadError = useCallback(() => {
@@ -1634,6 +1645,17 @@ function App() {
     })
   }, [disasterDashboardPortalCandidates])
 
+  const handleSmartConstructionPortalLoadError = useCallback(() => {
+    setSmartConstructionPortalSourceIndex((previous) => {
+      if (previous < smartConstructionPortalCandidates.length - 1) {
+        return previous + 1
+      }
+
+      void openInSystemBrowser(smartConstructionPortalCandidates[0] ?? '')
+      return previous
+    })
+  }, [smartConstructionPortalCandidates])
+
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
       setLearnVideoPlaybackSrc('')
@@ -1659,6 +1681,12 @@ function App() {
   useEffect(() => {
     if (activeSection === 'disasterDashboard') {
       setDisasterDashboardPortalSourceIndex(0)
+    }
+  }, [activeSection])
+
+  useEffect(() => {
+    if (activeSection === 'costEstimator') {
+      setSmartConstructionPortalSourceIndex(0)
     }
   }, [activeSection])
 
@@ -6247,6 +6275,35 @@ function App() {
       )
     }
 
+    if (activeSection === 'costEstimator') {
+      return (
+        <div className="panel section-panel section-pgbc">
+          <h2>🏗️ Smart Construction</h2>
+          <div className="inline-controls">
+            <a
+              href={activeSmartConstructionPortalSrc}
+              target="_blank"
+              rel="noreferrer"
+              onClick={(event) => {
+                event.preventDefault()
+                void openInSystemBrowser(activeSmartConstructionPortalSrc)
+              }}
+            >
+              Open Smart Construction in browser
+            </a>
+          </div>
+          <iframe
+            title="Smart Construction Portal"
+            className="pgbc-portal-frame"
+            src={activeSmartConstructionPortalSrc}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={handleSmartConstructionPortalLoadError}
+          />
+        </div>
+      )
+    }
+
     return (
       <div className="panel section-panel section-settings">
         <h2>{t.sections.settings}</h2>
@@ -6331,6 +6388,7 @@ function App() {
                   className={`home-card ${homeCardMeta[key].tone}`}
                   onClick={() => {
                     if (key === 'costEstimator') {
+                      navigateToSection('costEstimator')
                       return
                     }
                     if (key === 'riskMaps') {
