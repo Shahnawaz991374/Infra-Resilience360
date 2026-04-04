@@ -1,10 +1,9 @@
 import { useParams, useNavigate } from 'react-router';
 import { disasters } from '../data/disasters';
-import { useState } from 'react';
 import * as LucideIcons from 'lucide-react';
-import { ArrowLeft, Calendar, Clock, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowLeft, Calendar, Clock } from 'lucide-react';
 import PortalBackground from '../components/PortalBackground';
-import { DisasterGuidanceMedia } from '../components/DisasterGuidanceMedia';
+import { DisasterGuidance } from '../components/DisasterGuidance';
 
 type DisasterDetailTheme = {
   iconGradient: string;
@@ -192,7 +191,6 @@ const DASHBOARD_BACK_BUTTON_CLASS =
 export default function DisasterDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [showGuidance, setShowGuidance] = useState(false);
 
   const disaster = disasters.find(d => d.id === id);
 
@@ -304,84 +302,11 @@ export default function DisasterDetail() {
         </div>
 
         {/* Guidance Section */}
-        <DisasterGuidanceMedia disasterId={disaster.id} disasterName={disaster.name} />
-
-        <div className={`rounded-2xl border ${theme.cardBorder} bg-gradient-to-br ${theme.cardTint} shadow-lg ${theme.cardShadow} backdrop-blur-md overflow-hidden transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}>
-          <button
-            onClick={() => setShowGuidance(!showGuidance)}
-            className={`w-full px-8 py-6 flex items-center justify-between ${theme.guidanceButton} transition-colors`}
-          >
-            <div className="flex items-center gap-3">
-              <div className={`bg-gradient-to-br ${theme.guidanceIcon} w-10 h-10 rounded-xl flex items-center justify-center shadow-md`}>
-                <LucideIcons.BookOpen className="w-5 h-5 text-white" />
-              </div>
-              <h2 className="text-slate-900">View Guidance</h2>
-            </div>
-            {showGuidance ? (
-              <ChevronUp className={`w-6 h-6 ${theme.guidanceChevron}`} />
-            ) : (
-              <ChevronDown className={`w-6 h-6 ${theme.guidanceChevron}`} />
-            )}
-          </button>
-
-          {showGuidance && (
-            <div className="px-8 pb-8 space-y-6">
-              {/* Before Disaster */}
-              <div className="border-t pt-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className={`bg-white/80 border ${theme.cardBorder} p-2 rounded-lg`}> 
-                    <LucideIcons.Shield className={`w-5 h-5 ${theme.timelineYear}`} />
-                  </div>
-                  <h3 className="text-slate-900">Before Disaster (Preparedness)</h3>
-                </div>
-                <ul className="space-y-3">
-                  {disaster.guidance.before.map((item, index) => (
-                    <li key={index} className="flex items-start gap-3">
-                      <div className={`w-2 h-2 ${theme.timelineDot} rounded-full mt-2 flex-shrink-0`}></div>
-                      <span className="text-slate-700">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* During Disaster */}
-              <div className="border-t pt-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="bg-red-100/90 border border-red-200 p-2 rounded-lg">
-                    <LucideIcons.AlertTriangle className="w-5 h-5 text-red-600" />
-                  </div>
-                  <h3 className="text-slate-900">During Disaster</h3>
-                </div>
-                <ul className="space-y-3">
-                  {disaster.guidance.during.map((item, index) => (
-                    <li key={index} className="flex items-start gap-3">
-                      <div className="w-2 h-2 bg-red-600 rounded-full mt-2 flex-shrink-0"></div>
-                      <span className="text-slate-700">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* After Disaster */}
-              <div className="border-t pt-6">
-                <div className="flex items-center gap-3 mb-4">
-                  <div className="bg-green-100/90 border border-green-200 p-2 rounded-lg">
-                    <LucideIcons.CheckCircle className="w-5 h-5 text-green-600" />
-                  </div>
-                  <h3 className="text-slate-900">After Disaster</h3>
-                </div>
-                <ul className="space-y-3">
-                  {disaster.guidance.after.map((item, index) => (
-                    <li key={index} className="flex items-start gap-3">
-                      <div className="w-2 h-2 bg-green-600 rounded-full mt-2 flex-shrink-0"></div>
-                      <span className="text-slate-700">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-        </div>
+        <DisasterGuidance
+          disaster={disaster.id}
+          disasterName={disaster.name}
+          guidance={disaster.guidance}
+        />
 
         {/* Emergency Note */}
         <div className="mt-6 bg-red-50 border border-red-200 rounded-xl p-6">
