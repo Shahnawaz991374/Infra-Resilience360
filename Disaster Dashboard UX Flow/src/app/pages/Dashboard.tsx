@@ -7,23 +7,23 @@ export default function Dashboard() {
   return (
     <PortalBackground>
     <div className="min-h-screen">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8 lg:py-14">
         {/* Header */}
-        <div className="text-center mb-12">
-          <div className="flex justify-center mb-4">
-            <div className="bg-blue-600 w-20 h-20 rounded-2xl flex items-center justify-center shadow-lg">
+        <div className="mb-12 text-center lg:mb-14">
+          <div className="mb-5 flex justify-center">
+            <div className="flex h-20 w-20 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 shadow-xl shadow-blue-300/40">
               <ShieldAlert className="w-10 h-10 text-white" />
             </div>
           </div>
-          <h1 className="text-gray-900 mb-3">Disaster Dashboard</h1>
-          <p className="text-gray-600 max-w-2xl mx-auto">
+          <h1 className="mb-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Disaster Dashboard</h1>
+          <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
             Comprehensive disaster information and safety guidance for Pakistan. 
             Select a disaster type to learn about preparedness, response, and recovery measures.
           </p>
         </div>
 
         {/* Disaster Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {disasters.map((disaster) => (
             <DisasterCard
               key={disaster.id}
@@ -36,8 +36,8 @@ export default function Dashboard() {
         </div>
 
         {/* Footer Note */}
-        <div className="mt-12 text-center">
-          <p className="text-gray-500 text-sm">
+        <div className="mt-12 text-center lg:mt-14">
+          <p className="text-sm font-medium tracking-wide text-slate-500">
             Stay informed. Stay prepared. Stay safe.
           </p>
         </div>
