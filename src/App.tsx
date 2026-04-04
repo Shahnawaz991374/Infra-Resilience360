@@ -4285,9 +4285,7 @@ function App() {
                   </ul>
                 )}
               </div>
-            </div>
 
-            <div className="design-toolkit-column">
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('slopeStabilityEstimator')} aria-expanded={expandedPanels.slopeStabilityEstimator}>
@@ -4320,7 +4318,6 @@ function App() {
                   </>
                 )}
               </div>
-
             </div>
           </div>
 

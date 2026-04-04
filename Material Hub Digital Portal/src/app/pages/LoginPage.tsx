@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Shield, Lock, Mail } from "lucide-react";
 import { signInAdmin } from "../services/authService";
+import { MaterialHubBackground } from "../components/MaterialHubBackground";
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -27,7 +28,8 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-600 via-emerald-500 to-blue-600 flex items-center justify-center p-4">
+    <MaterialHubBackground>
+    <div className="min-h-screen flex items-center justify-center p-4">
       <div className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-8">
         <div className="text-center mb-8">
           <div className="bg-gradient-to-br from-emerald-600 to-blue-600 w-16 h-16 rounded-xl flex items-center justify-center mx-auto mb-4">
@@ -117,5 +119,6 @@ export function LoginPage() {
         </div>
       </div>
     </div>
+    </MaterialHubBackground>
   );
 }

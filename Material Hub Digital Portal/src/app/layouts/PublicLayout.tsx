@@ -1,5 +1,6 @@
 import { Outlet, Link, useLocation } from "react-router";
 import { Building2, MapPin, Package, GraduationCap, Info } from "lucide-react";
+import { MaterialHubBackground } from "../components/MaterialHubBackground";
 
 export function PublicLayout() {
   const location = useLocation();
@@ -9,7 +10,8 @@ export function PublicLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50">
+    <MaterialHubBackground>
+    <div className="min-h-screen">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -178,5 +180,6 @@ export function PublicLayout() {
         </div>
       </footer>
     </div>
+    </MaterialHubBackground>
   );
 }

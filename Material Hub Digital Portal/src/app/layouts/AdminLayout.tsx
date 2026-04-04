@@ -3,6 +3,7 @@ import { Outlet, Link, useLocation, useNavigate } from "react-router";
 import { LayoutDashboard, Package, FileText, AlertTriangle, BarChart3, LogOut, Bot } from "lucide-react";
 import { getCurrentSession, onAuthStateChanged, signOutAdmin } from "../services/authService";
 import { useLiveHubData } from "../hooks/useLiveHubData";
+import { MaterialHubBackground } from "../components/MaterialHubBackground";
 
 export function AdminLayout() {
   const location = useLocation();
@@ -52,14 +53,17 @@ export function AdminLayout() {
 
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center text-gray-600">
-        Checking admin session...
-      </div>
+      <MaterialHubBackground>
+        <div className="min-h-screen flex items-center justify-center text-gray-700">
+          Checking admin session...
+        </div>
+      </MaterialHubBackground>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <MaterialHubBackground>
+    <div className="min-h-screen">
       {/* Top Bar */}
       <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
         <div className="px-4 sm:px-6 lg:px-8">
@@ -197,5 +201,6 @@ export function AdminLayout() {
         </main>
       </div>
     </div>
+    </MaterialHubBackground>
   );
 }
