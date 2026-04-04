@@ -6282,7 +6282,11 @@ function App() {
                     navigateToSection(key)
                   }}
                 >
-                  {key !== 'costEstimator' && (
+                  {key === 'costEstimator' ? (
+                    <span className="home-card-copy">
+                      <strong>Resilient Design Kit Cost Estimator</strong>
+                    </span>
+                  ) : (
                     <>
                       <span className="home-card-icon">{homeCardMeta[key].icon}</span>
                       <span className="home-card-copy">
