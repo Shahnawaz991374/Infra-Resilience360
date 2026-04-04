@@ -1,19 +1,80 @@
 import { GraduationCap, Clock, PlayCircle } from "lucide-react";
 
+type VideoTutorial = {
+  title: string;
+  duration: string;
+  views: number;
+};
+
+const guidanceImageFiles = [
+  "bamboo-installation-guide.png",
+  "cgi-sheet-roofing.png",
+  "disaster-resilient-rope-tying-methods.png",
+  "durable-wooden-plank-assembly-guide.png",
+  "eps-panel-fitting-guide.png",
+  "pallet-handling-and-storage.png",
+  "polythene-sheet-installation-guide.png",
+  "steel-girder-placement-guide.png",
+  "wooden-stick-chick-mat-application.png",
+] as const;
+
+const normalizeTokens = (value: string): string[] =>
+  value
+    .toLowerCase()
+    .replace(/\.png$/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+
+const scoreTitleMatch = (title: string, imageName: string): number => {
+  const titleTokens = normalizeTokens(title);
+  const imageTokens = normalizeTokens(imageName);
+  const imageTokenSet = new Set(imageTokens);
+
+  let score = 0;
+  for (const token of titleTokens) {
+    if (imageTokenSet.has(token)) {
+      score += 3;
+    } else if (imageTokens.some((imageToken) => imageToken.includes(token) || token.includes(imageToken))) {
+      score += 1;
+    }
+  }
+
+  if (imageName.includes("guide")) {
+    score += 0.25;
+  }
+
+  return score;
+};
+
+const getGuidanceThumbnail = (title: string): string => {
+  const bestImage = guidanceImageFiles
+    .map((fileName) => ({ fileName, score: scoreTitleMatch(title, fileName) }))
+    .sort((a, b) => b.score - a.score)[0]?.fileName;
+
+  return bestImage ? `./assets/guidance/${bestImage}` : "./assets/guidance/bamboo-installation-guide.png";
+};
+
 export function TrainingPortal() {
-  const videos = [
-    { title: 'Bamboo Installation Guide', duration: '15 min', views: 1234, thumbnail: './assets/guidance/bamboo-installation-guide.png' },
-    { title: 'Wooden Stick Chick Mat Application', duration: '12 min', views: 987, thumbnail: './assets/guidance/wooden-stick-chick-mat-application.png' },
-    { title: 'Polythene Sheet Usage', duration: '10 min', views: 1543, thumbnail: './assets/guidance/polythene-sheet-usage.png' },
-    { title: 'Cotton Rope Tying Methods', duration: '9 min', views: 876, thumbnail: './assets/guidance/cotton-rope-tying-methods.png' },
-    { title: 'Steel Girder Placement', duration: '18 min', views: 1102, thumbnail: './assets/guidance/steel-girder-placement.png' },
-    { title: 'CGI Sheet Roofing', duration: '20 min', views: 2341, thumbnail: './assets/guidance/cgi-sheet-roofing.png' },
-    { title: 'Wooden Plank Assembly', duration: '14 min', views: 765, thumbnail: './assets/guidance/wooden-plank-assembly.png' },
-    { title: 'EPS Panel Fitting', duration: '16 min', views: 1320, thumbnail: './assets/guidance/eps-panel-fitting.png' },
-    { title: 'Pallet Handling and Storage', duration: '11 min', views: 642, thumbnail: './assets/guidance/pallet-handling-and-storage.png' },
+  const videos: VideoTutorial[] = [
+    { title: 'Bamboo Installation Guide', duration: '15 min', views: 1234 },
+    { title: 'Wooden Stick Chick Mat Application', duration: '12 min', views: 987 },
+    { title: 'Polythene Sheet Usage', duration: '10 min', views: 1543 },
+    { title: 'Cotton Rope Tying Methods', duration: '9 min', views: 876 },
+    { title: 'Steel Girder Placement', duration: '18 min', views: 1102 },
+    { title: 'CGI Sheet Roofing', duration: '20 min', views: 2341 },
+    { title: 'Wooden Plank Assembly', duration: '14 min', views: 765 },
+    { title: 'EPS Panel Fitting', duration: '16 min', views: 1320 },
+    { title: 'Pallet Handling and Storage', duration: '11 min', views: 642 },
   ];
 
-  const totalViews = videos.reduce((sum, video) => sum + video.views, 0);
+  const videosWithThumbnails = videos.map((video) => ({
+    ...video,
+    thumbnail: getGuidanceThumbnail(video.title),
+  }));
+
+  const totalViews = videosWithThumbnails.reduce((sum, video) => sum + video.views, 0);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -35,7 +96,7 @@ export function TrainingPortal() {
 
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
           <PlayCircle className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">{videos.length}</div>
+          <div className="text-3xl font-bold mb-2">{videosWithThumbnails.length}</div>
           <div className="text-blue-100">Video Tutorials</div>
         </div>
 
@@ -54,7 +115,7 @@ export function TrainingPortal() {
         </h2>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {videos.map((video, idx) => (
+          {videosWithThumbnails.map((video, idx) => (
             <div key={idx} className="bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-shadow cursor-pointer">
               <div className="relative rounded-lg h-32 mb-4 overflow-hidden">
                 <img

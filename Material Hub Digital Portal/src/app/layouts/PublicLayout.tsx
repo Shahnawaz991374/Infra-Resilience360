@@ -1,6 +1,17 @@
 import { Outlet, Link, useLocation } from "react-router";
 import { Building2, MapPin, Package, GraduationCap, Info } from "lucide-react";
 
+const resolveMaterialHubBackgroundUrl = () => {
+  if (typeof window === "undefined") {
+    return "/assets/images/material_hub_bg.png";
+  }
+
+  const marker = "/material-hubs";
+  const markerIndex = window.location.pathname.indexOf(marker);
+  const basePath = markerIndex === -1 ? "" : window.location.pathname.slice(0, markerIndex + marker.length);
+  return `${basePath}/assets/images/material_hub_bg.png`;
+};
+
 export function PublicLayout() {
   const location = useLocation();
   
@@ -9,7 +20,11 @@ export function PublicLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50">
+    <div
+      className="min-h-screen w-full bg-cover bg-center bg-no-repeat"
+      style={{ backgroundImage: `url(${resolveMaterialHubBackgroundUrl()})` }}
+    >
+      <div className="min-h-screen w-full bg-white/15">
       {/* Header */}
       <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -177,6 +192,7 @@ export function PublicLayout() {
           </div>
         </div>
       </footer>
+      </div>
     </div>
   );
 }
