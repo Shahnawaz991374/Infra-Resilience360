@@ -23,7 +23,8 @@
     "material-hubs:sync": "node scripts/sync-material-hubs.mjs",
     "material-hubs:rebuild": "npm run material-hubs:sync",
     "disaster-dashboard:sync": "node scripts/sync-disaster-dashboard.mjs",
-    "disaster-dashboard:rebuild": "npm run disaster-dashboard:sync"
+    "disaster-dashboard:rebuild": "npm run disaster-dashboard:sync",
+    "disaster-subtitles": "node scripts/generate-disaster-subtitles.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.1.0",

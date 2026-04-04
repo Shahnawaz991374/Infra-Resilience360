@@ -76,7 +76,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [subtitleLang, setSubtitleLang] = useState<SubtitleOption>('off');
+  const [subtitleLang, setSubtitleLang] = useState<SubtitleOption>('en');
   const [media, setMedia] = useState<{ image?: string; video?: string; audio?: string; subtitleEn?: string; subtitleUr?: string }>({});
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -147,6 +147,28 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
       track.mode = showEnglish || showUrdu ? 'showing' : 'disabled';
     }
   }, [subtitleLang, videoReady]);
+
+  useEffect(() => {
+    if (subtitleLang === 'en' && media.subtitleEn) {
+      return;
+    }
+
+    if (subtitleLang === 'ur' && media.subtitleUr) {
+      return;
+    }
+
+    if (media.subtitleEn) {
+      setSubtitleLang('en');
+      return;
+    }
+
+    if (media.subtitleUr) {
+      setSubtitleLang('ur');
+      return;
+    }
+
+    setSubtitleLang('off');
+  }, [media.subtitleEn, media.subtitleUr, subtitleLang]);
 
   useEffect(() => {
     if (!imageModalOpen) {
@@ -297,7 +319,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                           srcLang="en"
                           label="English"
                           src={media.subtitleEn}
-                          default={false}
+                          default
                         />
                       )}
                       {media.subtitleUr && (
@@ -365,6 +387,10 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
               </div>
             )}
 
+            {!media.video && (
+              <p className="dg-media-note">Guidance video is not available for this disaster yet.</p>
+            )}
+
             {media.audio && (
               <div className="dg-media-audio-shell">
                 <audio
@@ -405,6 +431,10 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                   </span>
                 </div>
               </div>
+            )}
+
+            {!media.audio && (
+              <p className="dg-media-note">Guidance audio is not available for this disaster yet.</p>
             )}
           </div>
 
