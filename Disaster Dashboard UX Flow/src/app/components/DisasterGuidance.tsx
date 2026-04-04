@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Play, Volume2, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
 import './DisasterGuidance.css';
 
 type GuidanceContent = {
@@ -20,6 +20,7 @@ type AssetImporter = () => Promise<ImportedAsset>;
 const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}') as Record<string, AssetImporter>;
 const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm,mov}') as Record<string, AssetImporter>;
 const audioModules = import.meta.glob('../../../view guidance/*/*.{mp3,m4a,wav,ogg}') as Record<string, AssetImporter>;
+const subtitleModules = import.meta.glob('../../../view guidance/*/*.vtt') as Record<string, AssetImporter>;
 
 const FOLDER_BY_DISASTER: Record<string, string> = {
   flood: 'Flood',
@@ -35,8 +36,21 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
 };
 
 const SPEED_OPTIONS = [0.5, 1, 1.25, 1.5, 2] as const;
+const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
+type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
+
+const getVideoMimeType = (videoSrc: string): string => {
+  const src = videoSrc.toLowerCase();
+  if (src.endsWith('.webm')) {
+    return 'video/webm';
+  }
+  if (src.endsWith('.mov')) {
+    return 'video/quicktime';
+  }
+  return 'video/mp4';
+};
 
 const findAssetLoader = (
   modules: Record<string, AssetImporter>,
@@ -58,9 +72,12 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const [isOpen, setIsOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
+  const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
-  const [media, setMedia] = useState<{ image?: string; video?: string; audio?: string }>({});
+  const [subtitleLang, setSubtitleLang] = useState<SubtitleOption>('off');
+  const [media, setMedia] = useState<{ image?: string; video?: string; audio?: string; subtitleEn?: string; subtitleUr?: string }>({});
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -78,18 +95,24 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
       const imageLoader = findAssetLoader(imageModules, folderName, /\/(image|thumbnail)\./);
       const videoLoader = findAssetLoader(videoModules, folderName, /\/video\./);
       const audioLoader = findAssetLoader(audioModules, folderName, /\/(audio|auio)\./);
+      const subtitleEnLoader = findAssetLoader(subtitleModules, folderName, /\/subtitles_en\.vtt$/);
+      const subtitleUrLoader = findAssetLoader(subtitleModules, folderName, /\/subtitles_ur\.vtt$/);
 
-      const [imageResult, videoResult, audioResult] = await Promise.all([
+      const [imageResult, videoResult, audioResult, subtitleEnResult, subtitleUrResult] = await Promise.all([
         imageLoader?.(),
         videoLoader?.(),
-        audioLoader?.()
+        audioLoader?.(),
+        subtitleEnLoader?.(),
+        subtitleUrLoader?.()
       ]);
 
       if (!isCancelled) {
         setMedia({
           image: imageResult?.default,
           video: videoResult?.default,
-          audio: audioResult?.default
+          audio: audioResult?.default,
+          subtitleEn: subtitleEnResult?.default,
+          subtitleUr: subtitleUrResult?.default
         });
       }
     };
@@ -99,7 +122,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
     return () => {
       isCancelled = true;
     };
-  }, [folderName, isOpen, media.audio, media.image, media.video]);
+  }, [folderName, isOpen, media.audio, media.image, media.subtitleEn, media.subtitleUr, media.video]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -109,6 +132,21 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
       audioRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate, videoReady]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) {
+      return;
+    }
+
+    for (let index = 0; index < video.textTracks.length; index += 1) {
+      const track = video.textTracks[index];
+      const language = track.language?.toLowerCase();
+      const showEnglish = subtitleLang === 'en' && language.startsWith('en');
+      const showUrdu = subtitleLang === 'ur' && language.startsWith('ur');
+      track.mode = showEnglish || showUrdu ? 'showing' : 'disabled';
+    }
+  }, [subtitleLang, videoReady]);
 
   useEffect(() => {
     if (!imageModalOpen) {
@@ -145,14 +183,26 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
     }
   };
 
-  const openVideo = async () => {
+  const openVideo = () => {
+    setVideoError(null);
     setVideoReady(true);
-    requestAnimationFrame(() => {
-      if (videoRef.current) {
-        videoRef.current.playbackRate = playbackRate;
-        void videoRef.current.play();
-      }
+    setShouldAutoPlay(true);
+  };
+
+  const handleVideoCanPlay = () => {
+    if (!shouldAutoPlay || !videoRef.current) {
+      return;
+    }
+
+    videoRef.current.playbackRate = playbackRate;
+    void videoRef.current.play().catch(() => {
+      setVideoError('Tap play to start the video on your device.');
     });
+    setShouldAutoPlay(false);
+  };
+
+  const handleVideoError = () => {
+    setVideoError('Unable to load this video format on your device.');
   };
 
   const openVideoFullscreen = async () => {
@@ -232,12 +282,36 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                   <div className="dg-video-player-wrap">
                     <video
                       ref={videoRef}
-                      src={media.video}
                       className="dg-video-player"
                       controls
                       playsInline
                       preload="metadata"
-                    />
+                      poster={media.image}
+                      onCanPlay={handleVideoCanPlay}
+                      onError={handleVideoError}
+                    >
+                      <source src={media.video} type={getVideoMimeType(media.video)} />
+                      {media.subtitleEn && (
+                        <track
+                          kind="subtitles"
+                          srcLang="en"
+                          label="English"
+                          src={media.subtitleEn}
+                          default={false}
+                        />
+                      )}
+                      {media.subtitleUr && (
+                        <track
+                          kind="subtitles"
+                          srcLang="ur"
+                          label="Urdu"
+                          src={media.subtitleUr}
+                          default={false}
+                        />
+                      )}
+                      Your browser does not support HTML5 video.
+                    </video>
+
                     <div className="dg-controls-row">
                       <label className="dg-speed-label" htmlFor="dg-video-speed">
                         Speed
@@ -255,6 +329,22 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                           </option>
                         ))}
                       </select>
+
+                      <label className="dg-speed-label" htmlFor="dg-subtitle-language">
+                        Subtitles
+                      </label>
+                      <select
+                        id="dg-subtitle-language"
+                        className="dg-speed-select"
+                        value={subtitleLang}
+                        onChange={(event) => setSubtitleLang(event.target.value as SubtitleOption)}
+                        aria-label="Select subtitle language"
+                      >
+                        <option value="off">Off</option>
+                        <option value="en" disabled={!media.subtitleEn}>English</option>
+                        <option value="ur" disabled={!media.subtitleUr}>Urdu</option>
+                      </select>
+
                       <button
                         type="button"
                         className="dg-fullscreen-btn"
@@ -265,6 +355,11 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                         Fullscreen
                       </button>
                     </div>
+
+                    {videoError && <p className="dg-media-error">{videoError}</p>}
+                    {!media.subtitleEn && !media.subtitleUr && (
+                      <p className="dg-media-note">Subtitles are currently unavailable for this video.</p>
+                    )}
                   </div>
                 )}
               </div>
