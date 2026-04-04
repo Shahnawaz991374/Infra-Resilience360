@@ -1,9 +1,11 @@
-import { GraduationCap, Clock, PlayCircle } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { GraduationCap, Clock, Images, ChevronLeft, ChevronRight, X } from "lucide-react";
 
 type VideoTutorial = {
   title: string;
   duration: string;
   views: number;
+  description: string;
 };
 
 const guidanceImageFiles = [
@@ -58,31 +60,165 @@ const getGuidanceThumbnail = (title: string): string => {
 
 export function TrainingPortal() {
   const videos: VideoTutorial[] = [
-    { title: 'Bamboo Installation Guide', duration: '15 min', views: 1234 },
-    { title: 'Wooden Stick Chick Mat Application', duration: '12 min', views: 987 },
-    { title: 'Polythene Sheet Usage', duration: '10 min', views: 1543 },
-    { title: 'Cotton Rope Tying Methods', duration: '9 min', views: 876 },
-    { title: 'Steel Girder Placement', duration: '18 min', views: 1102 },
-    { title: 'CGI Sheet Roofing', duration: '20 min', views: 2341 },
-    { title: 'Wooden Plank Assembly', duration: '14 min', views: 765 },
-    { title: 'EPS Panel Fitting', duration: '16 min', views: 1320 },
-    { title: 'Pallet Handling and Storage', duration: '11 min', views: 642 },
+    {
+      title: "Bamboo Installation Guide",
+      duration: "15 min",
+      views: 1234,
+      description: "Step-by-step bamboo pole setup with correct spacing and secure anchoring for shelter frames.",
+    },
+    {
+      title: "Wooden Stick Chick Mat Application",
+      duration: "12 min",
+      views: 987,
+      description: "How to weave, align, and fix chick mats onto structural members for durable wall sections.",
+    },
+    {
+      title: "Polythene Sheet Usage",
+      duration: "10 min",
+      views: 1543,
+      description: "Best practices for waterproof polythene sheet layering, overlap direction, and edge sealing.",
+    },
+    {
+      title: "Cotton Rope Tying Methods",
+      duration: "9 min",
+      views: 876,
+      description: "Reliable knotting and lashing methods to increase joint strength and material stability.",
+    },
+    {
+      title: "Steel Girder Placement",
+      duration: "18 min",
+      views: 1102,
+      description: "Safe girder positioning sequence, alignment checks, and load path considerations on site.",
+    },
+    {
+      title: "CGI Sheet Roofing",
+      duration: "20 min",
+      views: 2341,
+      description: "Proper corrugated sheet overlap, fastener spacing, and ridge detailing for leak-resistant roofs.",
+    },
+    {
+      title: "Wooden Plank Assembly",
+      duration: "14 min",
+      views: 765,
+      description: "Plank joining and frame integration workflow to improve rigidity and long-term performance.",
+    },
+    {
+      title: "EPS Panel Fitting",
+      duration: "16 min",
+      views: 1320,
+      description: "Correct EPS panel placement and fixing methods to ensure thermal efficiency and fit accuracy.",
+    },
+    {
+      title: "Pallet Handling and Storage",
+      duration: "11 min",
+      views: 642,
+      description: "Material handling and stacking standards to prevent moisture damage and keep pallet stock organized.",
+    },
   ];
 
-  const videosWithThumbnails = videos.map((video) => ({
+  const videosWithThumbnails = useMemo(() => videos.map((video) => ({
     ...video,
     thumbnail: getGuidanceThumbnail(video.title),
-  }));
+  })), [videos]);
+
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const [touchEndX, setTouchEndX] = useState<number | null>(null);
+
+  const openLightbox = (index: number) => {
+    setActiveIndex(index);
+    setLightboxOpen(true);
+  };
+
+  const closeLightbox = () => {
+    setLightboxOpen(false);
+  };
+
+  const goNext = () => {
+    setActiveIndex((prev) => (prev + 1) % videosWithThumbnails.length);
+  };
+
+  const goPrev = () => {
+    setActiveIndex((prev) => (prev - 1 + videosWithThumbnails.length) % videosWithThumbnails.length);
+  };
+
+  useEffect(() => {
+    if (!lightboxOpen) {
+      return;
+    }
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        closeLightbox();
+      }
+      if (event.key === "ArrowRight") {
+        goNext();
+      }
+      if (event.key === "ArrowLeft") {
+        goPrev();
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [lightboxOpen, videosWithThumbnails.length]);
+
+  useEffect(() => {
+    if (!lightboxOpen) {
+      return;
+    }
+
+    const current = videosWithThumbnails[activeIndex]?.thumbnail;
+    const prev = videosWithThumbnails[(activeIndex - 1 + videosWithThumbnails.length) % videosWithThumbnails.length]?.thumbnail;
+    const next = videosWithThumbnails[(activeIndex + 1) % videosWithThumbnails.length]?.thumbnail;
+
+    [current, prev, next].forEach((src) => {
+      if (!src) {
+        return;
+      }
+      const img = new Image();
+      img.src = src;
+    });
+  }, [activeIndex, lightboxOpen, videosWithThumbnails]);
+
+  const onTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    setTouchStartX(event.changedTouches[0]?.clientX ?? null);
+    setTouchEndX(null);
+  };
+
+  const onTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    setTouchEndX(event.changedTouches[0]?.clientX ?? null);
+  };
+
+  const onTouchEnd = () => {
+    if (touchStartX === null || touchEndX === null) {
+      return;
+    }
+
+    const swipeDistance = touchStartX - touchEndX;
+    const minSwipe = 45;
+
+    if (swipeDistance > minSwipe) {
+      goNext();
+    } else if (swipeDistance < -minSwipe) {
+      goPrev();
+    }
+  };
 
   const totalViews = videosWithThumbnails.reduce((sum, video) => sum + video.views, 0);
+
+  const activeItem = videosWithThumbnails[activeIndex];
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Header */}
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Video Tutorials</h1>
+        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Guidance Gallery</h1>
         <p className="text-xl text-gray-600">
-          Video-only learning resources based on current Material Hub inventory data
+          Image-first guidance resources based on current Material Hub inventory data
         </p>
       </div>
 
@@ -95,9 +231,9 @@ export function TrainingPortal() {
         </div>
 
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
-          <PlayCircle className="h-10 w-10 mb-3 opacity-80" />
+          <Images className="h-10 w-10 mb-3 opacity-80" />
           <div className="text-3xl font-bold mb-2">{videosWithThumbnails.length}</div>
-          <div className="text-blue-100">Video Tutorials</div>
+          <div className="text-blue-100">Guidance Images</div>
         </div>
 
         <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white shadow-lg">
@@ -107,17 +243,22 @@ export function TrainingPortal() {
         </div>
       </div>
 
-      {/* Video Tutorials Section */}
+      {/* Guidance Gallery Section */}
       <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-2xl p-8 mb-12 border border-gray-200">
         <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-          <PlayCircle className="h-7 w-7 mr-3 text-emerald-600" />
+          <Images className="h-7 w-7 mr-3 text-emerald-600" />
           Guidance Library
         </h2>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {videosWithThumbnails.map((video, idx) => (
-            <div key={idx} className="bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-shadow cursor-pointer">
-              <div className="relative rounded-lg h-32 mb-4 overflow-hidden">
+            <button
+              key={idx}
+              type="button"
+              onClick={() => openLightbox(idx)}
+              className="w-full text-left bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-all duration-300 cursor-pointer hover:-translate-y-0.5"
+            >
+              <div className="rounded-lg h-40 mb-4 overflow-hidden border border-gray-200">
                 <img
                   src={video.thumbnail}
                   alt={video.title}
@@ -125,9 +266,6 @@ export function TrainingPortal() {
                   loading="lazy"
                   decoding="async"
                 />
-                <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-                  <PlayCircle className="h-12 w-12 text-white" />
-                </div>
               </div>
               <h3 className="font-bold text-gray-900 mb-2">{video.title}</h3>
               <div className="flex items-center justify-between text-sm text-gray-600">
@@ -137,10 +275,77 @@ export function TrainingPortal() {
                 </span>
                 <span>{video.views.toLocaleString()} views</span>
               </div>
-            </div>
+            </button>
           ))}
         </div>
       </div>
+
+      {lightboxOpen && activeItem && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm p-3 sm:p-6"
+          onClick={closeLightbox}
+          aria-modal="true"
+          role="dialog"
+        >
+          <div
+            className="relative mx-auto flex h-full w-full max-w-6xl items-center justify-center"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={closeLightbox}
+              className="absolute right-2 top-2 z-20 rounded-full bg-white/12 p-2 text-white hover:bg-white/20 transition-colors sm:right-4 sm:top-4"
+              aria-label="Close gallery"
+            >
+              <X className="h-6 w-6" />
+            </button>
+
+            <button
+              type="button"
+              onClick={goPrev}
+              className="absolute left-1 z-20 rounded-full bg-white/12 p-2 text-white hover:bg-white/20 transition-colors sm:left-4"
+              aria-label="Previous image"
+            >
+              <ChevronLeft className="h-7 w-7" />
+            </button>
+
+            <button
+              type="button"
+              onClick={goNext}
+              className="absolute right-1 z-20 rounded-full bg-white/12 p-2 text-white hover:bg-white/20 transition-colors sm:right-4"
+              aria-label="Next image"
+            >
+              <ChevronRight className="h-7 w-7" />
+            </button>
+
+            <div className="w-full max-w-5xl overflow-hidden rounded-2xl bg-slate-950/60 shadow-2xl ring-1 ring-white/15">
+              <div
+                className="relative flex items-center justify-center bg-black/50 px-2 py-4 sm:px-6 sm:py-6"
+                onTouchStart={onTouchStart}
+                onTouchMove={onTouchMove}
+                onTouchEnd={onTouchEnd}
+              >
+                <img
+                  key={activeItem.thumbnail}
+                  src={activeItem.thumbnail}
+                  alt={activeItem.title}
+                  className="max-h-[62vh] w-full rounded-lg object-contain transition-all duration-300"
+                  loading="eager"
+                  decoding="async"
+                />
+              </div>
+
+              <div className="border-t border-white/10 bg-slate-900/80 px-4 py-4 sm:px-6">
+                <div className="mb-1 text-base font-semibold text-white sm:text-lg">{activeItem.title}</div>
+                <p className="text-sm text-slate-200 sm:text-base">{activeItem.description}</p>
+                <div className="mt-2 text-xs text-slate-400 sm:text-sm">
+                  {activeIndex + 1} / {videosWithThumbnails.length}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
