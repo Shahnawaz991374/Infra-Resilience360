@@ -4141,6 +4141,8 @@ function App() {
 
     if (activeSection === 'designToolkit') {
       const materialSafetyLabel = materialSuitability.flags.length >= 3 ? 'Moderate' : materialSuitability.flags.length >= 1 ? 'Good' : 'Excellent'
+      const floodRiskBand = designHazardOverlay.floodDepth100y >= 1.5 ? 'High' : designHazardOverlay.floodDepth100y >= 0.8 ? 'Medium' : 'Low'
+      const windExposureLabel = coastalCities.has(designCity) ? 'Coastal High' : 'Inland Moderate'
 
       return (
         <div className="panel section-panel section-design-toolkit section-infra-models">
@@ -4194,18 +4196,22 @@ function App() {
           </div>
 
           <div className="design-toolkit-summary-strip">
-            <p>
-              Seismic Zone <strong>{designHazardOverlay.seismicZone}/5</strong>
-            </p>
-            <p>
-              Flood Depth (1-in-100y) <strong>{designHazardOverlay.floodDepth100y.toFixed(1)} m</strong>
-            </p>
-            <p>
-              Liquefaction Risk <strong>{designHazardOverlay.liquefaction}</strong>
-            </p>
-            <p>
-              Wind Exposure <strong>{coastalCities.has(designCity) ? 'Coastal High' : 'Inland Moderate'}</strong>
-            </p>
+            <div className="design-toolkit-summary-card">
+              <span>Seismic Zone</span>
+              <strong>{designHazardOverlay.seismicZone}/5</strong>
+            </div>
+            <div className="design-toolkit-summary-card">
+              <span>Flood Depth (1-in-100y)</span>
+              <strong>{designHazardOverlay.floodDepth100y.toFixed(1)} m</strong>
+            </div>
+            <div className="design-toolkit-summary-card">
+              <span>Liquefaction Risk</span>
+              <strong>{designHazardOverlay.liquefaction}</strong>
+            </div>
+            <div className="design-toolkit-summary-card">
+              <span>Wind Exposure</span>
+              <strong>{windExposureLabel}</strong>
+            </div>
           </div>
 
           <div className="design-toolkit-grid">
@@ -4367,6 +4373,51 @@ function App() {
                     <p>{slopeEstimator.drainage}</p>
                   </>
                 )}
+              </div>
+            </div>
+
+            <div className="design-toolkit-column design-toolkit-column-visual">
+              <div className="retrofit-model-output design-toolkit-card design-toolkit-visual-hero">
+                <div className="design-toolkit-visual-media" role="img" aria-label="Regional resilience visual backdrop" />
+                <h3>📍 Regional Design Snapshot</h3>
+                <p>
+                  {designCity}, {designProvince} profile tuned for {designSoilType.toLowerCase()} soil and {designHumidity.toLowerCase()} humidity.
+                </p>
+                <div className="design-toolkit-badge-row">
+                  <span>Flood Risk: {floodRiskBand}</span>
+                  <span>Material Suitability: {materialSafetyLabel}</span>
+                </div>
+              </div>
+
+              <div className="retrofit-model-output design-toolkit-card">
+                <h3>⚖️ Hazard Balance</h3>
+                <div className="design-toolkit-status-list">
+                  <p>
+                    <span>Seismic Intensity</span>
+                    <strong>Zone {designHazardOverlay.seismicZone}</strong>
+                  </p>
+                  <p>
+                    <span>Flood Exposure</span>
+                    <strong>{designHazardOverlay.floodDepth100y.toFixed(1)} m</strong>
+                  </p>
+                  <p>
+                    <span>Liquefaction</span>
+                    <strong>{designHazardOverlay.liquefaction}</strong>
+                  </p>
+                  <p>
+                    <span>Wind Profile</span>
+                    <strong>{windExposureLabel}</strong>
+                  </p>
+                </div>
+              </div>
+
+              <div className="retrofit-model-output design-toolkit-card">
+                <h3>🧭 Implementation Focus</h3>
+                <ul>
+                  <li>Prioritize soil-specific foundation detailing before superstructure work.</li>
+                  <li>Use flood and wind checks as mandatory gates before material issuance.</li>
+                  <li>Track shelter sizing and retaining wall checks for field readiness.</li>
+                </ul>
               </div>
             </div>
           </div>

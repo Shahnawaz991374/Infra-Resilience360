@@ -1180,6 +1180,8 @@ img {
   background-repeat: no-repeat;
   border: 1px solid rgba(111, 143, 188, 0.38);
   box-shadow: 0 14px 30px rgba(4, 10, 28, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  width: min(100%, 1480px);
+  margin-inline: auto;
 }
 
 .section-design-toolkit h2,
@@ -1212,6 +1214,8 @@ img {
 }
 
 .section-design-toolkit .design-toolkit-filters {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border: 1px solid rgba(97, 132, 181, 0.46);
   border-radius: 13px;
   background: rgba(16, 30, 67, 0.62);
@@ -1222,8 +1226,8 @@ img {
 }
 
 .section-design-toolkit .design-toolkit-filters label {
-  min-width: 145px;
-  flex: 1 1 160px;
+  min-width: 0;
+  width: 100%;
   gap: 4px;
   font-size: 0.76rem;
   letter-spacing: 0.025em;
@@ -1256,31 +1260,52 @@ img {
 .design-toolkit-summary-strip {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  gap: 10px;
   margin-bottom: 12px;
 }
 
-.design-toolkit-summary-strip p {
+.design-toolkit-summary-card {
   margin: 0;
-  padding: 7px 9px;
+  min-height: 76px;
+  padding: 9px 10px;
   border-radius: 10px;
   border: 1px solid rgba(88, 121, 172, 0.5);
   background: rgba(11, 24, 58, 0.72);
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   line-height: 1.26;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 5px;
+}
+
+.design-toolkit-summary-card span {
+  color: rgba(224, 238, 255, 0.85);
+  font-size: 0.76rem;
+}
+
+.design-toolkit-summary-card strong {
+  color: #f5fbff;
+  font-size: 0.95rem;
 }
 
 .design-toolkit-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+  gap: 12px;
   align-items: start;
 }
 
 .design-toolkit-column {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  gap: 10px;
+  min-width: 0;
+}
+
+.design-toolkit-column-visual {
+  position: sticky;
+  top: 10px;
 }
 
 .section-design-toolkit .design-toolkit-card {
@@ -1290,6 +1315,39 @@ img {
   padding: 12px;
   background: linear-gradient(180deg, rgba(13, 28, 66, 0.8) 0%, rgba(11, 24, 58, 0.72) 100%);
   box-shadow: 0 8px 16px rgba(4, 9, 28, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+.design-toolkit-visual-hero {
+  overflow: hidden;
+}
+
+.design-toolkit-visual-media {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 10px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(105, 138, 182, 0.55);
+  background:
+    linear-gradient(160deg, rgba(10, 20, 48, 0.6), rgba(10, 16, 40, 0.7)),
+    url('/app-background.png');
+  background-size: cover;
+  background-position: center;
+}
+
+.design-toolkit-badge-row {
+  margin-top: 8px;
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.design-toolkit-badge-row span {
+  border: 1px solid rgba(116, 153, 205, 0.6);
+  background: rgba(8, 21, 52, 0.72);
+  border-radius: 999px;
+  padding: 4px 9px;
+  font-size: 0.75rem;
+  color: rgba(226, 242, 255, 0.95);
 }
 
 .section-design-toolkit .design-toolkit-card h3 {
@@ -3736,6 +3794,10 @@ progress {
     align-items: stretch;
   }
 
+  .section-design-toolkit .design-toolkit-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .section-retrofit .retrofit-action-row {
     flex-wrap: wrap;
     overflow-x: visible;
@@ -3793,12 +3855,16 @@ progress {
   }
 
   .design-toolkit-summary-strip {
-    grid-template-columns: 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .design-toolkit-grid {
     grid-template-columns: 1fr;
     gap: 9px;
+  }
+
+  .design-toolkit-column-visual {
+    position: static;
   }
 
   .design-toolkit-gauge-wrap {
@@ -3853,6 +3919,18 @@ progress {
 }
 
 @media (max-width: 520px) {
+    .section-design-toolkit .design-toolkit-filters {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .design-toolkit-summary-strip {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .design-toolkit-summary-card {
+      min-height: 0;
+    }
+
   .app-shell,
   .qa-shell {
     padding: var(--space-2);
