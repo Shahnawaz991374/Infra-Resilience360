@@ -23,32 +23,32 @@ export default function Home() {
 
         {/* Features Grid */}
         <div className="grid md:grid-cols-3 gap-6 mb-12">
-          <div className="bg-white rounded-xl p-6 shadow-md hover:shadow-lg transition-shadow">
-            <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center mb-4">
-              <Calculator className="w-6 h-6 text-indigo-600" />
+          <div className="rounded-xl p-6 border border-indigo-400/30 bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shadow-[0_10px_24px_rgba(30,41,59,0.45)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(79,70,229,0.38)] hover:border-indigo-300/50">
+            <div className="w-12 h-12 bg-indigo-400/20 rounded-lg border border-indigo-300/35 flex items-center justify-center mb-4">
+              <Calculator className="w-6 h-6 text-indigo-200" />
             </div>
-            <h3 className="font-semibold text-gray-900 mb-2">Material Estimation</h3>
-            <p className="text-gray-600 text-sm">
+            <h3 className="font-semibold text-white mb-2">Material Estimation</h3>
+            <p className="text-indigo-100/90 text-sm">
               Calculate exact quantities of bricks, cement, sand, steel, and other materials needed for your project.
             </p>
           </div>
 
-          <div className="bg-white rounded-xl p-6 shadow-md hover:shadow-lg transition-shadow">
-            <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center mb-4">
-              <Shield className="w-6 h-6 text-green-600" />
+          <div className="rounded-xl p-6 border border-emerald-400/30 bg-gradient-to-br from-slate-900 via-emerald-950 to-slate-900 text-white shadow-[0_10px_24px_rgba(30,41,59,0.45)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(16,185,129,0.35)] hover:border-emerald-300/50">
+            <div className="w-12 h-12 bg-emerald-400/20 rounded-lg border border-emerald-300/35 flex items-center justify-center mb-4">
+              <Shield className="w-6 h-6 text-emerald-200" />
             </div>
-            <h3 className="font-semibold text-gray-900 mb-2">Disaster Resilience</h3>
-            <p className="text-gray-600 text-sm">
+            <h3 className="font-semibold text-white mb-2">Disaster Resilience</h3>
+            <p className="text-emerald-100/90 text-sm">
               Get engineering recommendations for earthquake, flood, fire, and storm protection tailored to your location.
             </p>
           </div>
 
-          <div className="bg-white rounded-xl p-6 shadow-md hover:shadow-lg transition-shadow">
-            <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center mb-4">
-              <HardHat className="w-6 h-6 text-orange-600" />
+          <div className="rounded-xl p-6 border border-amber-400/30 bg-gradient-to-br from-slate-900 via-orange-950 to-slate-900 text-white shadow-[0_10px_24px_rgba(30,41,59,0.45)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_16px_34px_rgba(249,115,22,0.34)] hover:border-amber-300/50">
+            <div className="w-12 h-12 bg-amber-400/20 rounded-lg border border-amber-300/35 flex items-center justify-center mb-4">
+              <HardHat className="w-6 h-6 text-amber-200" />
             </div>
-            <h3 className="font-semibold text-gray-900 mb-2">Step-by-Step Guide</h3>
-            <p className="text-gray-600 text-sm">
+            <h3 className="font-semibold text-white mb-2">Step-by-Step Guide</h3>
+            <p className="text-amber-100/90 text-sm">
               Follow detailed construction steps from site clearing to finishing, with labor and time estimates.
             </p>
           </div>
