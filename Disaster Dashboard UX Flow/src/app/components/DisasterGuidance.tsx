@@ -14,13 +14,22 @@ type DisasterGuidanceProps = {
   guidance: GuidanceContent;
 };
 
-type ImportedAsset = { default: string };
-type AssetImporter = () => Promise<ImportedAsset>;
-
-const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}') as Record<string, AssetImporter>;
-const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm,mov}') as Record<string, AssetImporter>;
-const audioModules = import.meta.glob('../../../view guidance/*/*.{mp3,m4a,wav,ogg}') as Record<string, AssetImporter>;
-const subtitleModules = import.meta.glob('../../../view guidance/*/*.vtt') as Record<string, AssetImporter>;
+const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>;
+const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm,mov}', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>;
+const audioModules = import.meta.glob('../../../view guidance/*/*.{mp3,m4a,wav,ogg}', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>;
+const subtitleModules = import.meta.glob('../../../view guidance/*/*.vtt', {
+  eager: true,
+  import: 'default'
+}) as Record<string, string>;
 
 const FOLDER_BY_DISASTER: Record<string, string> = {
   flood: 'Flood',
@@ -52,11 +61,11 @@ const getVideoMimeType = (videoSrc: string): string => {
   return 'video/mp4';
 };
 
-const findAssetLoader = (
-  modules: Record<string, AssetImporter>,
+const findAsset = (
+  modules: Record<string, string>,
   folderName: string,
   preferredPattern: RegExp
-): AssetImporter | undefined => {
+): string | undefined => {
   const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
   const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
 
@@ -65,7 +74,27 @@ const findAssetLoader = (
   }
 
   const preferred = entries.find(([path]) => preferredPattern.test(normalizePath(path)));
-  return (preferred ?? entries[0])[1];
+  return (preferred ?? entries[0])?.[1];
+};
+
+const findVideoCandidates = (modules: Record<string, string>, folderName: string): string[] => {
+  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
+  const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
+
+  const extPriority = (pathValue: string): number => {
+    const value = normalizePath(pathValue);
+    if (value.endsWith('.mp4')) {
+      return 0;
+    }
+    if (value.endsWith('.webm')) {
+      return 1;
+    }
+    return 2;
+  };
+
+  return entries
+    .sort(([pathA], [pathB]) => extPriority(pathA) - extPriority(pathB))
+    .map(([, assetUrl]) => assetUrl);
 };
 
 export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterGuidanceProps) {
@@ -74,55 +103,44 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
+  const [videoSourceIndex, setVideoSourceIndex] = useState(0);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [subtitleLang, setSubtitleLang] = useState<SubtitleOption>('en');
-  const [media, setMedia] = useState<{ image?: string; video?: string; audio?: string; subtitleEn?: string; subtitleUr?: string }>({});
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const folderName = useMemo(() => FOLDER_BY_DISASTER[disaster], [disaster]);
 
-  useEffect(() => {
-    if (!isOpen || !folderName || media.image || media.video || media.audio) {
-      return;
+  const media = useMemo(() => {
+    if (!folderName) {
+      return {
+        image: undefined,
+        videoCandidates: [] as string[],
+        audio: undefined,
+        subtitleEn: undefined,
+        subtitleUr: undefined
+      };
     }
 
-    let isCancelled = false;
-
-    const loadMedia = async () => {
-      const imageLoader = findAssetLoader(imageModules, folderName, /\/(image|thumbnail)\./);
-      const videoLoader = findAssetLoader(videoModules, folderName, /\/video\./);
-      const audioLoader = findAssetLoader(audioModules, folderName, /\/(audio|auio)\./);
-      const subtitleEnLoader = findAssetLoader(subtitleModules, folderName, /\/subtitles_en\.vtt$/);
-      const subtitleUrLoader = findAssetLoader(subtitleModules, folderName, /\/subtitles_ur\.vtt$/);
-
-      const [imageResult, videoResult, audioResult, subtitleEnResult, subtitleUrResult] = await Promise.all([
-        imageLoader?.(),
-        videoLoader?.(),
-        audioLoader?.(),
-        subtitleEnLoader?.(),
-        subtitleUrLoader?.()
-      ]);
-
-      if (!isCancelled) {
-        setMedia({
-          image: imageResult?.default,
-          video: videoResult?.default,
-          audio: audioResult?.default,
-          subtitleEn: subtitleEnResult?.default,
-          subtitleUr: subtitleUrResult?.default
-        });
-      }
+    return {
+      image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
+      videoCandidates: findVideoCandidates(videoModules, folderName),
+      audio: findAsset(audioModules, folderName, /\/(audio|auio)\./),
+      subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
+      subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
     };
+  }, [folderName]);
 
-    void loadMedia();
+  const currentVideo = media.videoCandidates[videoSourceIndex];
 
-    return () => {
-      isCancelled = true;
-    };
-  }, [folderName, isOpen, media.audio, media.image, media.subtitleEn, media.subtitleUr, media.video]);
+  useEffect(() => {
+    setVideoSourceIndex(0);
+    setVideoReady(false);
+    setVideoError(null);
+    setShouldAutoPlay(false);
+  }, [disaster]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -224,6 +242,13 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   };
 
   const handleVideoError = () => {
+    if (videoSourceIndex < media.videoCandidates.length - 1) {
+      setVideoSourceIndex((prev) => prev + 1);
+      setVideoError('Trying an alternate video format...');
+      setShouldAutoPlay(true);
+      return;
+    }
+
     setVideoError('Unable to load this video format on your device.');
   };
 
@@ -277,7 +302,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
               </button>
             )}
 
-            {media.video && (
+            {currentVideo && (
               <div className="dg-media-video-shell">
                 {!videoReady ? (
                   <button
@@ -304,6 +329,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                   <div className="dg-video-player-wrap">
                     <video
                       ref={videoRef}
+                      src={currentVideo}
                       className="dg-video-player"
                       controls
                       playsInline
@@ -312,7 +338,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       onCanPlay={handleVideoCanPlay}
                       onError={handleVideoError}
                     >
-                      <source src={media.video} type={getVideoMimeType(media.video)} />
+                      <source src={currentVideo} type={getVideoMimeType(currentVideo)} />
                       {media.subtitleEn && (
                         <track
                           kind="subtitles"
