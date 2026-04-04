@@ -2,15 +2,15 @@ import { GraduationCap, Clock, PlayCircle } from "lucide-react";
 
 export function TrainingPortal() {
   const videos = [
-    { title: 'Bamboo Installation Guide', duration: '15 min', views: 1234, thumbnail: '/assets/guidance/bamboo-installation-guide.png' },
-    { title: 'Wooden Stick Chick Mat Application', duration: '12 min', views: 987, thumbnail: '/assets/guidance/wooden-stick-chick-mat-application.png' },
-    { title: 'Polythene Sheet Usage', duration: '10 min', views: 1543, thumbnail: '/assets/guidance/polythene-sheet-usage.png' },
-    { title: 'Cotton Rope Tying Methods', duration: '9 min', views: 876, thumbnail: '/assets/guidance/cotton-rope-tying-methods.png' },
-    { title: 'Steel Girder Placement', duration: '18 min', views: 1102, thumbnail: '/assets/guidance/steel-girder-placement.png' },
-    { title: 'CGI Sheet Roofing', duration: '20 min', views: 2341, thumbnail: '/assets/guidance/cgi-sheet-roofing.png' },
-    { title: 'Wooden Plank Assembly', duration: '14 min', views: 765, thumbnail: '/assets/guidance/wooden-plank-assembly.png' },
-    { title: 'EPS Panel Fitting', duration: '16 min', views: 1320, thumbnail: '/assets/guidance/eps-panel-fitting.png' },
-    { title: 'Pallet Handling and Storage', duration: '11 min', views: 642, thumbnail: '/assets/guidance/pallet-handling-and-storage.png' },
+    { title: 'Bamboo Installation Guide', duration: '15 min', views: 1234, thumbnail: './assets/guidance/bamboo-installation-guide.png' },
+    { title: 'Wooden Stick Chick Mat Application', duration: '12 min', views: 987, thumbnail: './assets/guidance/wooden-stick-chick-mat-application.png' },
+    { title: 'Polythene Sheet Usage', duration: '10 min', views: 1543, thumbnail: './assets/guidance/polythene-sheet-usage.png' },
+    { title: 'Cotton Rope Tying Methods', duration: '9 min', views: 876, thumbnail: './assets/guidance/cotton-rope-tying-methods.png' },
+    { title: 'Steel Girder Placement', duration: '18 min', views: 1102, thumbnail: './assets/guidance/steel-girder-placement.png' },
+    { title: 'CGI Sheet Roofing', duration: '20 min', views: 2341, thumbnail: './assets/guidance/cgi-sheet-roofing.png' },
+    { title: 'Wooden Plank Assembly', duration: '14 min', views: 765, thumbnail: './assets/guidance/wooden-plank-assembly.png' },
+    { title: 'EPS Panel Fitting', duration: '16 min', views: 1320, thumbnail: './assets/guidance/eps-panel-fitting.png' },
+    { title: 'Pallet Handling and Storage', duration: '11 min', views: 642, thumbnail: './assets/guidance/pallet-handling-and-storage.png' },
   ];
 
   const totalViews = videos.reduce((sum, video) => sum + video.views, 0);
