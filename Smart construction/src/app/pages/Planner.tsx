@@ -210,7 +210,7 @@ export default function Planner() {
         spaces.length > 0 &&
         spaces.every((space) => Number(space.lengthFt) > 0 && Number(space.widthFt) > 0) &&
         usedAreaFromSpaces(spaces) <= Number(formData.totalPlotAreaSqFt ?? 0);
-      return Boolean(isValid && formData.constructionType && formData.soil);
+      return Boolean(isValid && formData.soil);
     }
     if (step === 3) {
       return formData.hazards && formData.hazards.length > 0;
