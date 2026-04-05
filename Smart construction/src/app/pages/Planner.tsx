@@ -7,31 +7,7 @@ import HazardSelector from '../components/HazardSelector';
 import { calculateConstructionPlan, ConstructionInput, ProvinceRateCard } from '../utils/calculator';
 import ModuleBackground from '../components/ModuleBackground';
 import { fetchProvinceRates } from '../utils/provinceRates';
-
-const ensureArray = <T,>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
-
-const normalizeFormData = (state: Partial<ConstructionInput>): Partial<ConstructionInput> => {
-  const boundary = state.boundaryWall
-    ? {
-        ...state.boundaryWall,
-        boundaryDoors: ensureArray(state.boundaryWall.boundaryDoors),
-        boundaryWindows: ensureArray(state.boundaryWall.boundaryWindows),
-      }
-    : state.boundaryWall;
-
-  return {
-    ...state,
-    doors: ensureArray(state.doors),
-    windows: ensureArray(state.windows),
-    roomTemplates: ensureArray(state.roomTemplates),
-    livingSpaces: ensureArray(state.livingSpaces),
-    kitchenSpaces: ensureArray(state.kitchenSpaces),
-    bathroomSpaces: ensureArray(state.bathroomSpaces),
-    loungeSpaces: ensureArray(state.loungeSpaces),
-    otherSpaces: ensureArray(state.otherSpaces),
-    boundaryWall: boundary,
-  };
-};
+import { ensureArray, normalizeFormData } from '../utils/formDataNormalizer';
 
 const usedAreaFromSpaces = (spaces: ConstructionInput['roomTemplates']): number =>
   (Array.isArray(spaces) ? spaces : []).reduce((sum, space) => {
@@ -184,15 +160,19 @@ export default function Planner() {
       return;
     }
 
-    navigate('/results', {
-      state: {
-        ...formData,
-        location: {
-          country: 'Pakistan',
-          province: formData.location?.province || '',
-          district: formData.location?.district || '',
-        },
+    const safeData = normalizeFormData({
+      ...formData,
+      location: {
+        country: 'Pakistan',
+        province: formData.location?.province || '',
+        district: formData.location?.district || '',
       },
+    });
+
+    console.log('Planner → Results Data:', safeData);
+
+    navigate('/results', {
+      state: safeData,
     });
   };
 

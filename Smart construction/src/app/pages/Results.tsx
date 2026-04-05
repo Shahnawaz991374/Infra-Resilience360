@@ -4,23 +4,15 @@ import { calculateConstructionPlan, ConstructionInput } from '../utils/calculato
 import { useEffect, useMemo, useState } from 'react';
 import ModuleBackground from '../components/ModuleBackground';
 import { fetchProvinceRates } from '../utils/provinceRates';
+import { normalizeFormData } from '../utils/formDataNormalizer';
 
-export default function Results() {
-  const location = useLocation();
-  const formData = location.state as ConstructionInput;
-  const [expandedTips, setExpandedTips] = useState<string[]>([]);
-  const [expandedSteps, setExpandedSteps] = useState(true);
-  const [rates, setRates] = useState<Record<string, number>>({});
-  const [materials, setMaterials] = useState<Record<string, number>>({});
-  const [liveTotalCost, setLiveTotalCost] = useState(0);
-
-  if (!formData) {
-    return (
-      <ModuleBackground>
+function NoData({ message = 'Please complete the planner form first.' }: { message?: string }) {
+  return (
+    <ModuleBackground>
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="text-center">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">No Data Available</h2>
-          <p className="text-gray-600 mb-6">Please complete the planner form first.</p>
+          <p className="text-gray-600 mb-6">{message}</p>
           <Link
             to="/planner"
             className="inline-flex items-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors"
@@ -29,33 +21,56 @@ export default function Results() {
           </Link>
         </div>
       </div>
-      </ModuleBackground>
-    );
+    </ModuleBackground>
+  );
+}
+
+export default function Results() {
+  const location = useLocation();
+  const rawData = location.state;
+  const [expandedTips, setExpandedTips] = useState<string[]>([]);
+  const [expandedSteps, setExpandedSteps] = useState(true);
+  const [rates, setRates] = useState<Record<string, number>>({});
+  const [materials, setMaterials] = useState<Record<string, number>>({});
+  const [liveTotalCost, setLiveTotalCost] = useState(0);
+
+  if (!rawData) {
+    return <NoData />;
   }
 
-  const results = calculateConstructionPlan(formData);
+  const formData = normalizeFormData(rawData as ConstructionInput & Record<string, unknown>);
+
+  if (!formData || !formData.totalArea) {
+    console.error('Invalid formData');
+    return <NoData message="Unable to process planner data. Please re-open planner and submit again." />;
+  }
+
+  const results = calculateConstructionPlan(formData as ConstructionInput);
   const materialObject = useMemo(
     () => ({
-      bricks: results.materials.bricks,
-      cementBags: results.materials.cementBags,
-      sandCft: results.materials.sand,
-      aggregateCft: results.materials.aggregate,
-      steelKg: results.materials.steel,
-      concreteCft: results.materials.concreteCft,
-      plasterSqFt: results.materials.plasterAreaSqFt,
-      paintSqFt: results.materials.paintSqFt,
-      tilesSqFt: results.materials.tilesSqFt,
-      tileCount: results.materials.tileCount,
-      doorsCount: results.materials.doorsCount,
-      windowsCount: results.materials.windowsCount,
-      waterproofAreaSqFt: results.materials.waterproofAreaSqFt,
-      woodCft: results.materials.woodCft,
-      gaderCount: results.materials.gaderCount,
-      beamConcreteCft: results.materials.beamConcreteCft,
-      columnConcreteCft: results.materials.columnConcreteCft,
-      gravelCft: results.materials.gravelCft,
-      bitumenSqFt: results.materials.bitumenSqFt,
-      insulationSqFt: results.materials.insulationSqFt,
+      bricks: results?.materials?.bricks ?? 0,
+      cementBags: results?.materials?.cementBags ?? 0,
+      sandCft: results?.materials?.sand ?? (results?.materials as Record<string, number> | undefined)?.sandCft ?? 0,
+      aggregateCft: results?.materials?.aggregate ?? (results?.materials as Record<string, number> | undefined)?.aggregateCft ?? 0,
+      steelKg: results?.materials?.steel ?? (results?.materials as Record<string, number> | undefined)?.steelKg ?? 0,
+      tiles: results?.materials?.tileCount ?? (results?.materials as Record<string, number> | undefined)?.tiles ?? 0,
+      plasterSqFt: results?.materials?.plasterAreaSqFt ?? (results?.materials as Record<string, number> | undefined)?.plasterSqFt ?? 0,
+      doors: results?.materials?.doorsCount ?? (results?.materials as Record<string, number> | undefined)?.doors ?? 0,
+      windows: results?.materials?.windowsCount ?? (results?.materials as Record<string, number> | undefined)?.windows ?? 0,
+      concreteCft: results?.materials?.concreteCft ?? 0,
+      paintSqFt: results?.materials?.paintSqFt ?? 0,
+      tilesSqFt: results?.materials?.tilesSqFt ?? 0,
+      tileCount: results?.materials?.tileCount ?? 0,
+      doorsCount: results?.materials?.doorsCount ?? 0,
+      windowsCount: results?.materials?.windowsCount ?? 0,
+      waterproofAreaSqFt: results?.materials?.waterproofAreaSqFt ?? 0,
+      woodCft: results?.materials?.woodCft ?? 0,
+      gaderCount: results?.materials?.gaderCount ?? 0,
+      beamConcreteCft: results?.materials?.beamConcreteCft ?? 0,
+      columnConcreteCft: results?.materials?.columnConcreteCft ?? 0,
+      gravelCft: results?.materials?.gravelCft ?? 0,
+      bitumenSqFt: results?.materials?.bitumenSqFt ?? 0,
+      insulationSqFt: results?.materials?.insulationSqFt ?? 0,
     }),
     [
       results.materials.bricks,
@@ -320,7 +335,7 @@ export default function Results() {
                 </tr>
               </thead>
               <tbody>
-                {results.spaces.map((space) => (
+                {(results.spaces || []).map((space) => (
                   <tr key={space.id} className="border-b border-gray-100 text-gray-800">
                     <td className="py-2 pr-3">{space.roomType}</td>
                     <td className="py-2 pr-3">{space.areaSqFt.toFixed(1)}</td>
@@ -342,7 +357,7 @@ export default function Results() {
         <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
           <h2 className="text-xl font-bold text-gray-900 mb-4">Per-Space Cost Breakdown</h2>
           <div className="space-y-4">
-            {results.spaceCosts.map((space) => (
+            {(results.spaceCosts || []).map((space) => (
               <div key={space.id} className="rounded-lg border border-gray-200 p-4">
                 <div className="flex items-center justify-between mb-2">
                   <h3 className="font-semibold text-gray-900">{space.title} COST</h3>
@@ -574,7 +589,7 @@ export default function Results() {
 
           {expandedSteps && (
             <div className="space-y-3">
-              {results.constructionSteps.map((step, index) => (
+              {(results.constructionSteps || []).map((step, index) => (
                 <div
                   key={index}
                   className="flex items-start gap-4 p-4 rounded-lg bg-gray-50 hover:bg-gray-100 transition-colors"
@@ -607,7 +622,7 @@ export default function Results() {
           </div>
 
           <div className="space-y-4">
-            {Object.entries(results.resilienceTips).map(([category, tips]) => (
+            {Object.entries(results.resilienceTips || {}).map(([category, tips]) => (
               <div key={category} className="border border-gray-200 rounded-lg overflow-hidden">
                 <button
                   onClick={() => toggleTip(category)}
@@ -626,7 +641,7 @@ export default function Results() {
                 {expandedTips.includes(category) && (
                   <div className="p-4 bg-white">
                     <ul className="space-y-2">
-                      {tips.map((tip, index) => (
+                      {(tips || []).map((tip, index) => (
                         <li key={index} className="flex items-start gap-3">
                           <CheckCircle2 className="w-5 h-5 text-green-500 flex-shrink-0 mt-0.5" />
                           <span className="text-gray-700">{tip}</span>
