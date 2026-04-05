@@ -204,6 +204,39 @@ export default function Results() {
           </div>
         </div>
 
+        <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">Space-wise Civil Breakdown</h2>
+          <div className="overflow-x-auto">
+            <table className="min-w-full text-sm">
+              <thead>
+                <tr className="text-left text-gray-600 border-b border-gray-200">
+                  <th className="py-2 pr-3">Space</th>
+                  <th className="py-2 pr-3">Area (sq ft)</th>
+                  <th className="py-2 pr-3">Openings (sq ft)</th>
+                  <th className="py-2 pr-3">Net Plaster (sq ft)</th>
+                  <th className="py-2">Footing Concrete (cu ft)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.spaces.map((space) => (
+                  <tr key={space.id} className="border-b border-gray-100 text-gray-800">
+                    <td className="py-2 pr-3">{space.roomType}</td>
+                    <td className="py-2 pr-3">{space.areaSqFt.toFixed(1)}</td>
+                    <td className="py-2 pr-3">{space.openingAreaSqFt.toFixed(1)}</td>
+                    <td className="py-2 pr-3">{space.netPlasterAreaSqFt.toFixed(1)}</td>
+                    <td className="py-2">{space.footingConcreteCft.toFixed(1)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-4 grid md:grid-cols-3 gap-3 text-sm text-gray-800">
+            <div className="rounded-lg border border-gray-200 p-3">Plaster area: <span className="font-semibold">{results.geometry.plasterAreaSqFt.toFixed(1)} sq ft</span></div>
+            <div className="rounded-lg border border-gray-200 p-3">Footing concrete: <span className="font-semibold">{results.geometry.footingConcreteVolumeCft.toFixed(1)} cu ft</span></div>
+            <div className="rounded-lg border border-gray-200 p-3">Circulation/Lounge area: <span className="font-semibold">{results.geometry.circulationAreaSqFt.toFixed(1)} sq ft</span></div>
+          </div>
+        </div>
+
         <div className="grid md:grid-cols-2 gap-6 mb-6">
           {/* Materials Required */}
           <div className="bg-white rounded-2xl p-6 shadow-lg">
@@ -267,6 +300,10 @@ export default function Results() {
                   <span className="font-semibold text-gray-900">{results.materials.woodCft} cu ft</span>
                 </div>
               )}
+              <div className="flex items-center justify-between py-3 border-t border-gray-100">
+                <span className="text-gray-700">Plaster Finish</span>
+                <span className="font-semibold text-gray-900">{results.materials.plasterAreaSqFt.toFixed(1)} sq ft</span>
+              </div>
             </div>
 
             <div className="mt-5 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
@@ -279,6 +316,9 @@ export default function Results() {
               </p>
               <p>
                 Boundary foundation concrete: {results.geometry.boundaryFoundationVolumeCft.toFixed(1)} cu ft | Net total masonry: {results.geometry.netTotalMasonryVolumeCft.toFixed(1)} cu ft
+              </p>
+              <p>
+                Total footing concrete: {results.geometry.footingConcreteVolumeCft.toFixed(1)} cu ft | Net plaster area: {results.geometry.plasterAreaSqFt.toFixed(1)} sq ft
               </p>
               <p>
                 Openings area: {results.geometry.openingsAreaSqFt.toFixed(1)} sq ft | Concrete volume: {results.geometry.concreteVolumeCft.toFixed(1)} cu ft
@@ -333,6 +373,7 @@ export default function Results() {
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Doors/Gates</span><span className="font-semibold">Rs {results.costBreakdown.doorsCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Windows</span><span className="font-semibold">Rs {results.costBreakdown.windowsCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Wood</span><span className="font-semibold">Rs {results.costBreakdown.woodCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Plaster</span><span className="font-semibold">Rs {results.costBreakdown.plasterCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Labor</span><span className="font-semibold">Rs {results.costBreakdown.laborCost.toLocaleString()}</span></div>
           </div>
 
