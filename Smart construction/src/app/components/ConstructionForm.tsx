@@ -21,6 +21,11 @@ type FormData = {
   stores?: number;
   otherRooms?: number;
   roomTemplates?: RoomTemplateInput[];
+  livingSpaces?: RoomTemplateInput[];
+  kitchenSpaces?: RoomTemplateInput[];
+  bathroomSpaces?: RoomTemplateInput[];
+  loungeSpaces?: RoomTemplateInput[];
+  otherSpaces?: RoomTemplateInput[];
   wallHeightFt?: number;
   ceilingHeightFt?: number;
   wallThicknessIn?: number;
@@ -136,7 +141,19 @@ const numberValue = (value: string, fallback: number) => {
   return Number.isFinite(n) ? n : fallback;
 };
 
+const splitTemplateBuckets = (templates: RoomTemplateInput[]) => ({
+  livingSpaces: templates.filter((item) => (item.category ?? 'other') === 'living' || (item.category ?? 'other') === 'bedroom'),
+  kitchenSpaces: templates.filter((item) => (item.category ?? 'other') === 'kitchen'),
+  bathroomSpaces: templates.filter((item) => (item.category ?? 'other') === 'bathroom'),
+  loungeSpaces: templates.filter((item) => (item.category ?? 'other') === 'lounge'),
+  otherSpaces: templates.filter((item) => !['living', 'bedroom', 'kitchen', 'bathroom', 'lounge'].includes(item.category ?? 'other')),
+});
+
 export default function ConstructionForm({ data, onChange }: ConstructionFormProps) {
+  const applyRoomTemplates = (templates: RoomTemplateInput[]) => {
+    onChange({ roomTemplates: templates, ...splitTemplateBuckets(templates) });
+  };
+
   useEffect(() => {
     const totalRooms = Math.max(1, Number(data.totalRooms ?? data.rooms) || 1);
     const suggestedCounts = defaultCounts(totalRooms);
@@ -155,7 +172,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
     if (data.otherRooms === undefined) updates.otherRooms = suggestedCounts.otherRooms;
 
     if (!data.roomTemplates || data.roomTemplates.length === 0) {
-      updates.roomTemplates = suggestRoomTemplates({
+      const templates = suggestRoomTemplates({
         totalRooms,
         kitchens: data.kitchens ?? suggestedCounts.kitchens,
         bathrooms: data.bathrooms ?? suggestedCounts.bathrooms,
@@ -163,6 +180,8 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
         stores: data.stores ?? suggestedCounts.stores,
         otherRooms: data.otherRooms ?? suggestedCounts.otherRooms,
       });
+      updates.roomTemplates = templates;
+      Object.assign(updates, splitTemplateBuckets(templates));
     }
 
     if (!data.boundaryWall) updates.boundaryWall = suggestBoundaryFromPlot(updates.totalPlotAreaSqFt ?? data.totalPlotAreaSqFt ?? 1200);
@@ -186,7 +205,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
   const resetRoomTemplatesFromCounts = (partial?: Partial<typeof roomCounts>) => {
     const merged = { ...roomCounts, ...(partial ?? {}) };
-    onChange({ roomTemplates: suggestRoomTemplates(merged) });
+    applyRoomTemplates(suggestRoomTemplates(merged));
   };
 
   const updateRoomTemplate = (templateId: string, field: keyof RoomTemplateInput, value: string) => {
@@ -196,7 +215,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       if (field === 'category') return { ...template, category: value as RoomCategory };
       return { ...template, [field]: Number(value) || 0 };
     });
-    onChange({ roomTemplates: templates });
+    applyRoomTemplates(templates);
   };
 
   const updateRoomOpening = (
@@ -216,7 +235,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       });
       return { ...template, [openingType]: updatedList };
     });
-    onChange({ roomTemplates: templates });
+    applyRoomTemplates(templates);
   };
 
   const addRoomOpening = (templateId: string, openingType: 'doors' | 'windows') => {
@@ -228,7 +247,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       const list = template[openingType] ?? [];
       return { ...template, [openingType]: [...list, { ...base, roomCategory: template.category }] };
     });
-    onChange({ roomTemplates: templates });
+    applyRoomTemplates(templates);
   };
 
   const removeRoomOpening = (templateId: string, openingType: 'doors' | 'windows', openingId: string) => {
@@ -242,12 +261,12 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
   const addRoomTemplate = () => {
     const templates = data.roomTemplates ?? [];
-    onChange({ roomTemplates: [...templates, buildRoomTemplate('other', 1)] });
+    applyRoomTemplates([...templates, buildRoomTemplate('other', 1)]);
   };
 
   const removeRoomTemplate = (templateId: string) => {
     const templates = (data.roomTemplates ?? []).filter((template) => template.id !== templateId);
-    onChange({ roomTemplates: templates.length > 0 ? templates : suggestRoomTemplates(roomCounts) });
+    applyRoomTemplates(templates.length > 0 ? templates : suggestRoomTemplates(roomCounts));
   };
 
   const updateBoundary = (field: keyof BoundaryWallConfig, value: string | boolean) => {
@@ -317,12 +336,6 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       payload.totalRooms = Math.max(1, parsed);
     }
     onChange(payload);
-    const nextCounts = {
-      ...roomCounts,
-      [field]: field === 'totalRooms' ? Math.max(1, parsed) : parsed,
-      totalRooms: field === 'totalRooms' ? Math.max(1, parsed) : roomCounts.totalRooms,
-    };
-    resetRoomTemplatesFromCounts(nextCounts);
   };
 
   const boundary = data.boundaryWall ?? suggestBoundaryFromPlot(data.totalPlotAreaSqFt ?? 1200);
@@ -392,7 +405,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
             </div>
           </div>
 
-          {(data.roomTemplates ?? []).map((template) => (
+          {(Array.isArray(data.roomTemplates) ? data.roomTemplates : []).map((template) => (
             <div key={template.id} className="rounded-md border border-gray-200 p-3 space-y-3">
               <div className="grid grid-cols-12 gap-2 items-end">
                 <div className="col-span-3">
@@ -420,7 +433,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
                     <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Doors</p>
                     <button type="button" onClick={() => addRoomOpening(template.id, 'doors')} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-300 hover:bg-gray-50"><Plus className="w-3 h-3" /> Add</button>
                   </div>
-                  {(template.doors ?? []).map((door) => (
+                  {(Array.isArray(template.doors) ? template.doors : []).map((door) => (
                     <div key={door.id} className="grid grid-cols-12 gap-1 items-end">
                       <div className="col-span-4"><input type="text" value={door.label} onChange={(e) => updateRoomOpening(template.id, 'doors', door.id, 'label', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                       <div className="col-span-2"><input type="number" min="1" step="0.1" value={door.widthFt} onChange={(e) => updateRoomOpening(template.id, 'doors', door.id, 'widthFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
@@ -436,7 +449,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
                     <p className="text-xs font-semibold text-gray-700 uppercase tracking-wide">Windows</p>
                     <button type="button" onClick={() => addRoomOpening(template.id, 'windows')} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-300 hover:bg-gray-50"><Plus className="w-3 h-3" /> Add</button>
                   </div>
-                  {(template.windows ?? []).map((windowItem) => (
+                  {(Array.isArray(template.windows) ? template.windows : []).map((windowItem) => (
                     <div key={windowItem.id} className="grid grid-cols-12 gap-1 items-end">
                       <div className="col-span-4"><input type="text" value={windowItem.label} onChange={(e) => updateRoomOpening(template.id, 'windows', windowItem.id, 'label', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                       <div className="col-span-2"><input type="number" min="1" step="0.1" value={windowItem.widthFt} onChange={(e) => updateRoomOpening(template.id, 'windows', windowItem.id, 'widthFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
@@ -519,7 +532,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
               <div className="grid md:grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <div className="flex items-center justify-between"><p className="text-xs font-semibold text-gray-700 uppercase">Boundary Doors/Gates</p><button type="button" onClick={() => addBoundaryOpening('boundaryDoors')} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-300"><Plus className="w-3 h-3" /> Add</button></div>
-                  {(boundary.boundaryDoors ?? []).map((door) => (
+                  {(Array.isArray(boundary.boundaryDoors) ? boundary.boundaryDoors : []).map((door) => (
                     <div key={door.id} className="grid grid-cols-12 gap-1 items-end">
                       <div className="col-span-4"><input type="text" value={door.label} onChange={(e) => updateBoundaryOpening('boundaryDoors', door.id, 'label', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                       <div className="col-span-2"><input type="number" min="1" step="0.1" value={door.widthFt} onChange={(e) => updateBoundaryOpening('boundaryDoors', door.id, 'widthFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
@@ -532,7 +545,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
                 <div className="space-y-2">
                   <div className="flex items-center justify-between"><p className="text-xs font-semibold text-gray-700 uppercase">Boundary Windows/Vents</p><button type="button" onClick={() => addBoundaryOpening('boundaryWindows')} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-300"><Plus className="w-3 h-3" /> Add</button></div>
-                  {(boundary.boundaryWindows ?? []).map((windowItem) => (
+                  {(Array.isArray(boundary.boundaryWindows) ? boundary.boundaryWindows : []).map((windowItem) => (
                     <div key={windowItem.id} className="grid grid-cols-12 gap-1 items-end">
                       <div className="col-span-4"><input type="text" value={windowItem.label} onChange={(e) => updateBoundaryOpening('boundaryWindows', windowItem.id, 'label', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                       <div className="col-span-2"><input type="number" min="1" step="0.1" value={windowItem.widthFt} onChange={(e) => updateBoundaryOpening('boundaryWindows', windowItem.id, 'widthFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>

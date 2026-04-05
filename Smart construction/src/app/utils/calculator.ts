@@ -68,6 +68,11 @@ export interface ConstructionInput {
   stores?: number;
   otherRooms?: number;
   roomTemplates?: RoomTemplateInput[];
+  livingSpaces?: RoomTemplateInput[];
+  kitchenSpaces?: RoomTemplateInput[];
+  bathroomSpaces?: RoomTemplateInput[];
+  loungeSpaces?: RoomTemplateInput[];
+  otherSpaces?: RoomTemplateInput[];
   wallHeightFt?: number;
   ceilingHeightFt?: number;
   wallThicknessIn?: number;
@@ -286,6 +291,15 @@ const withDefaults = (input: ConstructionInput): ConstructionInput => {
     ...input,
     wallHeightFt: asPositiveNumber(input.wallHeightFt, 10),
     wallThicknessIn: asPositiveNumber(input.wallThicknessIn, 9),
+    doors: Array.isArray(input.doors) ? input.doors : [],
+    windows: Array.isArray(input.windows) ? input.windows : [],
+    boundaryWall: input.boundaryWall
+      ? {
+          ...input.boundaryWall,
+          boundaryDoors: Array.isArray(input.boundaryWall.boundaryDoors) ? input.boundaryWall.boundaryDoors : [],
+          boundaryWindows: Array.isArray(input.boundaryWall.boundaryWindows) ? input.boundaryWall.boundaryWindows : [],
+        }
+      : input.boundaryWall,
     floorConfig,
     ceilingConfig,
   };
@@ -328,13 +342,16 @@ const resolveRateCard = (rateCard: ProvinceRateCard | undefined, province: strin
 };
 
 const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] => {
-  const templates = (input.roomTemplates ?? []).filter((item) => (Number(item.count) || 0) > 0);
+  const templateList = Array.isArray(input.roomTemplates) ? input.roomTemplates : [];
+  const templates = templateList.filter((item) => (Number(item.count) || 0) > 0);
 
   if (templates.length > 0) {
     return templates.map((item) => {
       const category = normalizeRoomCategory(item.roomType, item.category);
-      const doors = (item.doors ?? []).map((opening) => ({ ...opening, roomCategory: category }));
-      const windows = (item.windows ?? []).map((opening) => ({ ...opening, roomCategory: category }));
+      const doorList = Array.isArray(item.doors) ? item.doors : [];
+      const windowList = Array.isArray(item.windows) ? item.windows : [];
+      const doors = doorList.map((opening) => ({ ...opening, roomCategory: category }));
+      const windows = windowList.map((opening) => ({ ...opening, roomCategory: category }));
       return {
         ...item,
         category,
@@ -377,9 +394,12 @@ const getBoundaryOpenings = (boundary?: BoundaryWallConfig): { boundaryDoors: Op
     roomCategory: 'boundary',
   };
 
+  const boundaryDoors = Array.isArray(boundary.boundaryDoors) ? boundary.boundaryDoors : [];
+  const boundaryWindows = Array.isArray(boundary.boundaryWindows) ? boundary.boundaryWindows : [];
+
   return {
-    boundaryDoors: boundary.boundaryDoors && boundary.boundaryDoors.length > 0 ? boundary.boundaryDoors : [defaultGate],
-    boundaryWindows: boundary.boundaryWindows ?? [],
+    boundaryDoors: boundaryDoors.length > 0 ? boundaryDoors : [defaultGate],
+    boundaryWindows,
   };
 };
 
@@ -393,10 +413,10 @@ const aggregateOpenings = (
   const roomWindows: OpeningInput[] = [];
 
   for (const room of templates) {
-    const roomDoorList = room.doors && room.doors.length > 0
+    const roomDoorList = Array.isArray(room.doors) && room.doors.length > 0
       ? room.doors
       : [{ id: `${room.id}-door-default`, label: `${room.roomType} Door`, widthFt: 3, heightFt: 7, count: 1, roomCategory: room.category }];
-    const roomWindowList = room.windows && room.windows.length > 0
+    const roomWindowList = Array.isArray(room.windows) && room.windows.length > 0
       ? room.windows
       : [{ id: `${room.id}-window-default`, label: `${room.roomType} Window`, widthFt: 4, heightFt: 4, count: room.category === 'bathroom' ? 1 : 2, roomCategory: room.category }];
 
@@ -417,10 +437,13 @@ const aggregateOpenings = (
     });
   }
 
-  if (legacyDoors && legacyDoors.length > 0) {
+  const normalizedLegacyDoors = Array.isArray(legacyDoors) ? legacyDoors : [];
+  const normalizedLegacyWindows = Array.isArray(legacyWindows) ? legacyWindows : [];
+
+  if (normalizedLegacyDoors.length > 0) {
     return {
-      roomDoors: legacyDoors.map((door) => ({ ...door, roomCategory: door.roomCategory ?? 'other' })),
-      roomWindows: (legacyWindows ?? []).map((windowItem) => ({ ...windowItem, roomCategory: windowItem.roomCategory ?? 'other' })),
+      roomDoors: normalizedLegacyDoors.map((door) => ({ ...door, roomCategory: door.roomCategory ?? 'other' })),
+      roomWindows: normalizedLegacyWindows.map((windowItem) => ({ ...windowItem, roomCategory: windowItem.roomCategory ?? 'other' })),
       ...getBoundaryOpenings(boundary),
     };
   }

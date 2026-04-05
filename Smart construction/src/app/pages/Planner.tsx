@@ -8,6 +8,31 @@ import { calculateConstructionPlan, ConstructionInput, ProvinceRateCard } from '
 import ModuleBackground from '../components/ModuleBackground';
 import { fetchProvinceRates } from '../utils/provinceRates';
 
+const ensureArray = <T,>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
+
+const normalizeFormData = (state: Partial<ConstructionInput>): Partial<ConstructionInput> => {
+  const boundary = state.boundaryWall
+    ? {
+        ...state.boundaryWall,
+        boundaryDoors: ensureArray(state.boundaryWall.boundaryDoors),
+        boundaryWindows: ensureArray(state.boundaryWall.boundaryWindows),
+      }
+    : state.boundaryWall;
+
+  return {
+    ...state,
+    doors: ensureArray(state.doors),
+    windows: ensureArray(state.windows),
+    roomTemplates: ensureArray(state.roomTemplates),
+    livingSpaces: ensureArray(state.livingSpaces),
+    kitchenSpaces: ensureArray(state.kitchenSpaces),
+    bathroomSpaces: ensureArray(state.bathroomSpaces),
+    loungeSpaces: ensureArray(state.loungeSpaces),
+    otherSpaces: ensureArray(state.otherSpaces),
+    boundaryWall: boundary,
+  };
+};
+
 export default function Planner() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
@@ -35,7 +60,22 @@ export default function Planner() {
   const totalSteps = 3;
 
   const updateFormData = (data: Partial<ConstructionInput>) => {
-    setFormData({ ...formData, ...data });
+    setFormData((prev) => {
+      const mergedBoundary = data.boundaryWall
+        ? {
+            ...(prev.boundaryWall ?? {}),
+            ...data.boundaryWall,
+            boundaryDoors: ensureArray(data.boundaryWall.boundaryDoors ?? prev.boundaryWall?.boundaryDoors),
+            boundaryWindows: ensureArray(data.boundaryWall.boundaryWindows ?? prev.boundaryWall?.boundaryWindows),
+          }
+        : prev.boundaryWall;
+
+      return normalizeFormData({
+        ...prev,
+        ...data,
+        boundaryWall: mergedBoundary,
+      });
+    });
   };
 
   const handleRateFieldChange = (
@@ -67,7 +107,7 @@ export default function Planner() {
       const rates = await fetchProvinceRates(province);
       updateFormData({
         location: {
-          country: 'Pakistan',
+          country: formData.location?.country || 'Pakistan',
           province,
           district: formData.location?.district || '',
         },
