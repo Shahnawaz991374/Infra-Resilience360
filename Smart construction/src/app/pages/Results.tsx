@@ -107,6 +107,12 @@ export default function Results() {
                 <div className="font-semibold">
                   {formData.rooms} rooms × {formData.roomSize.length}×{formData.roomSize.width} ft
                 </div>
+                <div className="text-xs text-indigo-100 mt-1">
+                  Wall: {formData.wallHeightFt ?? 10} ft H × {formData.wallThicknessIn ?? 9}" thick
+                </div>
+                <div className="text-xs text-indigo-100">
+                  Openings: {(formData.doors ?? []).reduce((sum, item) => sum + item.count, 0)} doors, {(formData.windows ?? []).reduce((sum, item) => sum + item.count, 0)} windows
+                </div>
               </div>
             </div>
           </div>
@@ -183,6 +189,18 @@ export default function Results() {
                 </span>
               </div>
               <div className="flex items-center justify-between py-3 border-b border-gray-100">
+                <span className="text-gray-700">Masonry Volume</span>
+                <span className="font-semibold text-gray-900">
+                  {results.materials.masonryVolumeM3.toFixed(2)} m3
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-3 border-b border-gray-100">
+                <span className="text-gray-700">Mortar</span>
+                <span className="font-semibold text-gray-900">
+                  {results.materials.mortarM3.toFixed(2)} m3 ({results.materials.mortarCft} cu ft)
+                </span>
+              </div>
+              <div className="flex items-center justify-between py-3 border-b border-gray-100">
                 <span className="text-gray-700">Sand</span>
                 <span className="font-semibold text-gray-900">
                   {results.materials.sand} cu ft
@@ -202,6 +220,16 @@ export default function Results() {
                   </span>
                 </div>
               )}
+            </div>
+
+            <div className="mt-5 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
+              <p className="font-semibold mb-1">Wall Volume Method</p>
+              <p>
+                Gross wall volume: {results.geometry.grossWallVolumeCft.toFixed(1)} cu ft | Openings removed: {results.geometry.openingsVolumeCft.toFixed(1)} cu ft
+              </p>
+              <p>
+                Net wall volume: {results.geometry.netWallVolumeCft.toFixed(1)} cu ft | Openings area: {results.geometry.openingsAreaSqFt.toFixed(1)} sq ft
+              </p>
             </div>
           </div>
 

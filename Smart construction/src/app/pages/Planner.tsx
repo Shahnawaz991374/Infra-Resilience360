@@ -19,6 +19,8 @@ export default function Planner() {
     constructionType: '',
     rooms: 1,
     roomSize: { length: 10, width: 12 },
+    wallHeightFt: 10,
+    wallThicknessIn: 9,
     soil: '',
     hazards: [],
   });
@@ -139,6 +141,10 @@ export default function Planner() {
         constructionType: formData.constructionType || '',
         rooms: formData.rooms || 1,
         roomSize: formData.roomSize || { length: 10, width: 12 },
+        wallHeightFt: formData.wallHeightFt ?? 10,
+        wallThicknessIn: formData.wallThicknessIn ?? 9,
+        doors: formData.doors,
+        windows: formData.windows,
         soil: formData.soil || 'mixed',
         hazards: formData.hazards || [],
         location: {
@@ -226,6 +232,11 @@ export default function Planner() {
                 constructionType: formData.constructionType || '',
                 rooms: formData.rooms || 1,
                 roomSize: formData.roomSize || { length: 10, width: 12 },
+                wallHeightFt: formData.wallHeightFt ?? 10,
+                wallThicknessIn: formData.wallThicknessIn ?? 9,
+                doors: formData.doors,
+                windows: formData.windows,
+                openingDefaultsLocked: formData.openingDefaultsLocked,
                 soil: formData.soil || '',
               }}
               onChange={updateFormData}

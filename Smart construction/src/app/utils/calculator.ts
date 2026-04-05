@@ -2,6 +2,11 @@ export interface ConstructionInput {
   constructionType: string;
   rooms: number;
   roomSize: { length: number; width: number };
+  wallHeightFt?: number;
+  wallThicknessIn?: number;
+  doors?: OpeningInput[];
+  windows?: OpeningInput[];
+  openingDefaultsLocked?: boolean;
   soil: string;
   hazards: string[];
   location: {
@@ -10,6 +15,14 @@ export interface ConstructionInput {
     district: string;
   };
   rates?: ProvinceRateCard;
+}
+
+export interface OpeningInput {
+  id: string;
+  label: string;
+  widthFt: number;
+  heightFt: number;
+  count: number;
 }
 
 export interface ProvinceRateCard {
@@ -62,6 +75,9 @@ export interface MaterialEstimate {
   sand: number; // cubic feet
   aggregate: number; // cubic feet
   steel: number; // kg
+  mortarM3: number;
+  mortarCft: number;
+  masonryVolumeM3: number;
 }
 
 export interface FoundationRecommendation {
@@ -81,6 +97,7 @@ export interface LaborEstimate {
 export interface CalculationResult {
   totalArea: number;
   materials: MaterialEstimate;
+  geometry: GeometryEstimate;
   foundation: FoundationRecommendation;
   labor: LaborEstimate;
   estimatedCost: number;
@@ -90,6 +107,27 @@ export interface CalculationResult {
   };
   appliedRates: ProvinceRateCard;
 }
+
+export interface GeometryEstimate {
+  perimeterPerRoomFt: number;
+  totalWallPerimeterFt: number;
+  wallHeightFt: number;
+  wallThicknessIn: number;
+  grossWallVolumeCft: number;
+  openingsAreaSqFt: number;
+  openingsVolumeCft: number;
+  netWallVolumeCft: number;
+}
+
+const FT3_TO_M3 = 0.0283168;
+const M3_TO_FT3 = 35.3147;
+const CEMENT_BAG_VOLUME_M3 = 0.0347; // 50kg bag volume
+const DEFAULT_WALL_HEIGHT_FT = 10;
+const DEFAULT_WALL_THICKNESS_IN = 9;
+const BRICK_DENSITY_PER_M3 = 500;
+const MORTAR_SHARE = 0.27;
+const MASONRY_MIX_CEMENT_PART = 1;
+const MASONRY_MIX_SAND_PART = 6;
 
 const asPositiveNumber = (value: unknown, fallback: number): number => {
   const numeric = Number(value);
@@ -137,40 +175,90 @@ export function calculateArea(rooms: number, roomSize: { length: number; width: 
   return rooms * roomSize.length * roomSize.width;
 }
 
-// Estimate materials based on area and construction type
-export function estimateMaterials(
-  area: number,
-  constructionType: string
-): MaterialEstimate {
-  const per100SqFt = {
-    bricks: 500,
-    cementBags: 1,
-    sand: 50, // cubic feet
-    aggregate: 40, // cubic feet
-  };
+const getOpeningTotals = (openings: OpeningInput[], wallThicknessFt: number): { areaSqFt: number; volumeCft: number } => {
+  return openings.reduce(
+    (acc, opening) => {
+      const width = Math.max(0, Number(opening.widthFt) || 0);
+      const height = Math.max(0, Number(opening.heightFt) || 0);
+      const count = Math.max(0, Number(opening.count) || 0);
 
-  const multiplier = area / 100;
-  
+      acc.areaSqFt += width * height * count;
+      acc.volumeCft += width * height * wallThicknessFt * count;
+      return acc;
+    },
+    { areaSqFt: 0, volumeCft: 0 },
+  );
+};
+
+const estimateGeometry = (input: ConstructionInput): GeometryEstimate => {
+  const rooms = Math.max(1, Number(input.rooms) || 1);
+  const roomLength = Math.max(5, Number(input.roomSize?.length) || 10);
+  const roomWidth = Math.max(5, Number(input.roomSize?.width) || 12);
+  const wallHeightFt = Math.max(8, Number(input.wallHeightFt) || DEFAULT_WALL_HEIGHT_FT);
+  const wallThicknessIn = Math.max(4.5, Number(input.wallThicknessIn) || DEFAULT_WALL_THICKNESS_IN);
+  const wallThicknessFt = wallThicknessIn / 12;
+
+  const perimeterPerRoomFt = 2 * (roomLength + roomWidth);
+  const totalWallPerimeterFt = perimeterPerRoomFt * rooms;
+  const grossWallVolumeCft = totalWallPerimeterFt * wallHeightFt * wallThicknessFt;
+
+  const doorTotals = getOpeningTotals(input.doors ?? [], wallThicknessFt);
+  const windowTotals = getOpeningTotals(input.windows ?? [], wallThicknessFt);
+  const openingsAreaSqFt = doorTotals.areaSqFt + windowTotals.areaSqFt;
+  const openingsVolumeCft = doorTotals.volumeCft + windowTotals.volumeCft;
+  const netWallVolumeCft = Math.max(0, grossWallVolumeCft - openingsVolumeCft);
+
+  return {
+    perimeterPerRoomFt,
+    totalWallPerimeterFt,
+    wallHeightFt,
+    wallThicknessIn,
+    grossWallVolumeCft,
+    openingsAreaSqFt,
+    openingsVolumeCft,
+    netWallVolumeCft,
+  };
+};
+
+// Estimate materials using masonry wall volume and openings-adjusted geometry
+export function estimateMaterials(
+  geometry: GeometryEstimate,
+  area: number,
+  constructionType: string,
+): MaterialEstimate {
+  const masonryVolumeM3 = geometry.netWallVolumeCft * FT3_TO_M3;
+  const mortarM3 = masonryVolumeM3 * MORTAR_SHARE;
+  const mortarCft = mortarM3 * M3_TO_FT3;
+
+  const mixTotal = MASONRY_MIX_CEMENT_PART + MASONRY_MIX_SAND_PART;
+  const cementVolumeM3 = mortarM3 * (MASONRY_MIX_CEMENT_PART / mixTotal);
+  const sandVolumeM3 = mortarM3 * (MASONRY_MIX_SAND_PART / mixTotal);
+
   let materials: MaterialEstimate = {
-    bricks: Math.ceil(per100SqFt.bricks * multiplier),
-    cementBags: Math.ceil(per100SqFt.cementBags * multiplier),
-    sand: Math.ceil(per100SqFt.sand * multiplier),
-    aggregate: Math.ceil(per100SqFt.aggregate * multiplier),
+    bricks: Math.ceil(masonryVolumeM3 * BRICK_DENSITY_PER_M3),
+    cementBags: Math.ceil(cementVolumeM3 / CEMENT_BAG_VOLUME_M3),
+    sand: Math.ceil(sandVolumeM3 * M3_TO_FT3),
+    aggregate: Math.ceil(Math.max(0, area * 0.2)),
     steel: 0,
+    masonryVolumeM3: Number(masonryVolumeM3.toFixed(2)),
+    mortarM3: Number(mortarM3.toFixed(2)),
+    mortarCft: Math.ceil(mortarCft),
   };
 
   // Adjust based on construction type
   if (constructionType === 'rcc_frame') {
-    materials.cementBags = Math.ceil(materials.cementBags * 1.5);
-    materials.steel = Math.ceil(area * 2); // ~2 kg per sq ft
-    materials.aggregate = Math.ceil(materials.aggregate * 1.3);
+    materials.cementBags = Math.ceil(materials.cementBags * 1.4);
+    materials.steel = Math.ceil(area * 2.2);
+    materials.aggregate = Math.ceil(materials.aggregate * 1.45);
   } else if (constructionType === 'masonry_confined') {
-    materials.cementBags = Math.ceil(materials.cementBags * 1.2);
-    materials.steel = Math.ceil(area * 0.8);
+    materials.cementBags = Math.ceil(materials.cementBags * 1.25);
+    materials.steel = Math.ceil(area * 0.95);
+    materials.aggregate = Math.ceil(materials.aggregate * 1.2);
   } else if (constructionType === 'mud_house') {
     materials.bricks = 0;
-    materials.cementBags = Math.ceil(materials.cementBags * 0.3);
+    materials.cementBags = Math.ceil(materials.cementBags * 0.35);
     materials.steel = 0;
+    materials.aggregate = Math.ceil(materials.aggregate * 0.4);
   }
 
   return materials;
@@ -211,11 +299,33 @@ export function getFoundationRecommendation(
   }
 }
 
-// Estimate labor and time
-export function estimateLabor(area: number, rooms: number, rates: ProvinceRateCard): LaborEstimate {
-  const baseWorkers = Math.max(3, Math.round((area / 100) * rates.laborRates.workersPer100SqFt));
+// Estimate labor and time from masonry quantity and productivity rates
+export function estimateLabor(
+  area: number,
+  rooms: number,
+  geometry: GeometryEstimate,
+  constructionType: string,
+  rates: ProvinceRateCard,
+): LaborEstimate {
+  const wallThicknessFt = geometry.wallThicknessIn / 12;
+  const equivalentWallAreaSqFt = wallThicknessFt > 0 ? geometry.netWallVolumeCft / wallThicknessFt : 0;
+
+  const baseWorkers = Math.max(
+    3,
+    Math.round((Math.max(area, equivalentWallAreaSqFt) / 100) * rates.laborRates.workersPer100SqFt),
+  );
   const productivity = Math.max(1, rates.laborRates.productivitySqFtPerWorkerDay);
-  const durationDays = Math.max(5, Math.ceil(area / (baseWorkers * productivity)));
+
+  const masonryDays = equivalentWallAreaSqFt / (baseWorkers * productivity);
+  const constructionFactor =
+    constructionType === 'rcc_frame'
+      ? 1.45
+      : constructionType === 'masonry_confined'
+      ? 1.35
+      : constructionType === 'mud_house'
+      ? 1.15
+      : 1.25;
+  const durationDays = Math.max(6, Math.ceil(masonryDays * constructionFactor));
 
   const workerDisplayMin = Math.max(2, baseWorkers - (rooms > 3 ? 2 : 1));
   const workerDisplayMax = baseWorkers + (rooms > 3 ? 2 : 1);
@@ -349,9 +459,10 @@ export function getResilienceTips(
 export function calculateConstructionPlan(input: ConstructionInput): CalculationResult {
   const totalArea = calculateArea(input.rooms, input.roomSize);
   const appliedRates = resolveRateCard(input.rates, input.location?.province || DEFAULT_PROVINCE_RATES.province);
-  const materials = estimateMaterials(totalArea, input.constructionType);
+  const geometry = estimateGeometry(input);
+  const materials = estimateMaterials(geometry, totalArea, input.constructionType);
   const foundation = getFoundationRecommendation(input.soil, input.hazards);
-  const labor = estimateLabor(totalArea, input.rooms, appliedRates);
+  const labor = estimateLabor(totalArea, input.rooms, geometry, input.constructionType, appliedRates);
   const estimatedCost = estimateCost(materials, labor, appliedRates);
   const constructionSteps = getConstructionSteps();
   const resilienceTips = getResilienceTips(input.hazards, input.soil, input.constructionType);
@@ -359,6 +470,7 @@ export function calculateConstructionPlan(input: ConstructionInput): Calculation
   return {
     totalArea,
     materials,
+    geometry,
     foundation,
     labor,
     estimatedCost,
