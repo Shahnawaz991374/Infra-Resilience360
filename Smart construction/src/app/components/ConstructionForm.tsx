@@ -1,15 +1,20 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Home, Plus, Trash2 } from 'lucide-react';
 import type {
+  BeamConfig,
   BoundaryWallConfig,
   CeilingConfig,
+  ColumnConfig,
+  DoorType,
   FinishingConfig,
   FloorConfig,
   FootingConfig,
   OpeningInput,
   RoomCategory,
   RoomTemplateInput,
+  WaterproofingType,
   WallMaterialType,
+  WindowType,
 } from '../utils/calculator';
 
 type FormData = {
@@ -70,37 +75,63 @@ const defaultCeiling = (constructionType: string): CeilingConfig => ({
   steelGrade: 'Grade-60',
   barDiameterMm: 12,
   barSpacingIn: 6,
+  gaderCount: 4,
+  stripSpacingFt: 2,
+  gaderMaterial: 'steel',
+  woodenBeamCount: 8,
+  woodenBeamSpacingFt: 2.5,
 });
 
 const defaultFooting = (category: RoomCategory): FootingConfig => {
   if (category === 'bathroom' || category === 'kitchen') {
-    return { type: 'strip', depthFt: 3.5, widthFt: 2.25, concreteGrade: 'M20' };
+    return { type: 'strip', depthFt: 3, widthFt: 2, concreteGrade: 'M20' };
   }
   if (category === 'store') {
-    return { type: 'strip', depthFt: 3.25, widthFt: 2, concreteGrade: 'M20' };
+    return { type: 'strip', depthFt: 2.75, widthFt: 1.75, concreteGrade: 'M20' };
   }
-  return { type: 'strip', depthFt: 3, widthFt: 2, concreteGrade: 'M20' };
+  return { type: 'strip', depthFt: 2.5, widthFt: 1.75, concreteGrade: 'M20' };
 };
 
 const defaultFinishing = (category: RoomCategory): FinishingConfig => {
   if (category === 'bathroom') {
-    return { plasterEnabled: true, wallTilesHeightFt: 7, waterproofingEnabled: true };
+    return { plasterEnabled: true, wallTilesHeightFt: 7, waterproofingEnabled: true, waterproofingType: 'chemical' };
   }
   if (category === 'kitchen') {
-    return { plasterEnabled: true, wallTilesHeightFt: 4, waterproofingEnabled: true };
+    return { plasterEnabled: true, wallTilesHeightFt: 3, waterproofingEnabled: true, waterproofingType: 'bitumen' };
   }
-  return { plasterEnabled: true, wallTilesHeightFt: 0, waterproofingEnabled: false };
+  return { plasterEnabled: true, wallTilesHeightFt: 0, waterproofingEnabled: false, waterproofingType: 'bitumen' };
+};
+
+const defaultBeam = (): BeamConfig => ({
+  enabled: false,
+  widthIn: 9,
+  depthIn: 12,
+  steelBars: 4,
+  stirrupSpacingIn: 6,
+});
+
+const defaultColumns = (): ColumnConfig => ({
+  enabled: false,
+  columnSize: '9x9',
+  steelBars: 4,
+  stirrupSpacingIn: 6,
+});
+
+const getSquarePlotDimensions = (plotAreaSqFt: number): { sideFt: number; perimeterFt: number } => {
+  const area = Math.max(300, Number(plotAreaSqFt) || 1200);
+  const sideFt = Math.sqrt(area);
+  return {
+    sideFt,
+    perimeterFt: 4 * sideFt,
+  };
 };
 
 const defaultBoundary = (plotAreaSqFt: number): BoundaryWallConfig => {
-  const area = Math.max(400, Number(plotAreaSqFt) || 1200);
-  const ratio = 1.2;
-  const width = Math.sqrt(area / ratio);
-  const length = ratio * width;
+  const { sideFt } = getSquarePlotDimensions(plotAreaSqFt);
   return {
     enabled: false,
-    plotLengthFt: Math.round(length),
-    plotWidthFt: Math.round(width),
+    plotLengthFt: Number(sideFt.toFixed(1)),
+    plotWidthFt: Number(sideFt.toFixed(1)),
     heightFt: 7,
     thicknessIn: 9,
     foundationDepthFt: 3,
@@ -109,11 +140,18 @@ const defaultBoundary = (plotAreaSqFt: number): BoundaryWallConfig => {
     gateWidthFt: 10,
     gateHeightFt: 7,
     gatesCount: 1,
-    footing: { type: 'strip', depthFt: 3, widthFt: 2, concreteGrade: 'M20' },
+    footing: { type: 'strip', depthFt: 2.5, widthFt: 1.75, concreteGrade: 'M20' },
     plasterEnabled: true,
     boundaryDoors: [{ id: createId('boundary-gate'), label: 'Main Gate', widthFt: 10, heightFt: 7, count: 1, roomCategory: 'boundary' }],
     boundaryWindows: [],
   };
+};
+
+const getSpaceTitle = (space: RoomTemplateInput, index: number): string => {
+  if (space.category === 'kitchen') return `Kitchen ${index + 1}`;
+  if (space.category === 'bathroom') return `Bathroom ${index + 1}`;
+  if (space.category === 'store') return `Store ${index + 1}`;
+  return `Room ${index + 1}`;
 };
 
 const ensureArray = <T,>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
@@ -235,10 +273,12 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       wallMaterial: (kind === 'bathroom' ? 'block' : 'brick') as WallMaterialType,
       footing: defaultFooting(def.category),
       finishing: defaultFinishing(def.category),
+      rccBeam: defaultBeam(),
+      rccColumns: defaultColumns(),
       floorConfig: defaultFloor(),
       ceilingConfig: defaultCeiling(data.constructionType || ''),
-      doors: [{ id: createId('door'), label: `${def.roomType} Door`, widthFt: 3, heightFt: 7, count: 1, roomCategory: def.category }],
-      windows: [{ id: createId('window'), label: `${def.roomType} Window`, widthFt: 4, heightFt: 4, count: kind === 'bathroom' ? 1 : 2, roomCategory: def.category }],
+      doors: [{ id: createId('door'), label: `${def.roomType} Door`, openingType: 'wooden', widthFt: 3, heightFt: 7, count: 1, roomCategory: def.category }],
+      windows: [{ id: createId('window'), label: `${def.roomType} Window`, openingType: 'aluminum', widthFt: 4, heightFt: 4, count: kind === 'bathroom' ? 1 : 2, roomCategory: def.category }],
     };
 
     const nextSpaces = [...spaces, space];
@@ -310,8 +350,34 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
         ...space,
         finishing: {
           ...finishing,
-          [field]: typeof value === 'boolean' ? value : Number(value) || 0,
+          [field]: field === 'waterproofingType' ? value : typeof value === 'boolean' ? value : Number(value) || 0,
         } as FinishingConfig,
+      };
+    });
+  };
+
+  const updateSpaceBeam = (spaceId: string, field: keyof BeamConfig, value: string | boolean) => {
+    updateSpace(spaceId, (space) => {
+      const beam = space.rccBeam ?? defaultBeam();
+      return {
+        ...space,
+        rccBeam: {
+          ...beam,
+          [field]: typeof value === 'boolean' ? value : Number(value) || 0,
+        } as BeamConfig,
+      };
+    });
+  };
+
+  const updateSpaceColumns = (spaceId: string, field: keyof ColumnConfig, value: string | boolean) => {
+    updateSpace(spaceId, (space) => {
+      const columns = space.rccColumns ?? defaultColumns();
+      return {
+        ...space,
+        rccColumns: {
+          ...columns,
+          [field]: field === 'columnSize' ? value : typeof value === 'boolean' ? value : Number(value) || 0,
+        } as ColumnConfig,
       };
     });
   };
@@ -324,6 +390,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
         [type]: list.map((item) => {
           if (item.id !== openingId) return item;
           if (field === 'label') return { ...item, label: value };
+          if (field === 'openingType') return { ...item, openingType: value as DoorType | WindowType };
           return { ...item, [field]: Number(value) || 0 };
         }),
       } as RoomTemplateInput;
@@ -335,8 +402,8 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       const list = ensureArray(space[type]);
       const opening: OpeningInput =
         type === 'doors'
-          ? { id: createId('door'), label: 'Door', widthFt: 3, heightFt: 7, count: 1, roomCategory: space.category }
-          : { id: createId('window'), label: 'Window', widthFt: 4, heightFt: 4, count: 1, roomCategory: space.category };
+          ? { id: createId('door'), label: 'Door', openingType: 'wooden', widthFt: 3, heightFt: 7, count: 1, roomCategory: space.category }
+          : { id: createId('window'), label: 'Window', openingType: 'aluminum', widthFt: 4, heightFt: 4, count: 1, roomCategory: space.category };
       return { ...space, [type]: [...list, opening] } as RoomTemplateInput;
     });
   };
@@ -368,7 +435,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
         ...space,
         ceilingConfig: {
           ...ceiling,
-          [field]: field === 'ceilingType' || field === 'steelGrade' ? value : Number(value) || 0,
+          [field]: field === 'ceilingType' || field === 'steelGrade' || field === 'gaderMaterial' ? value : Number(value) || 0,
         } as CeilingConfig,
       };
     });
@@ -399,6 +466,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
   const boundary = data.boundaryWall ?? defaultBoundary(totalArea || 1200);
   const boundaryFooting = boundary.footing ?? { type: 'strip', depthFt: 3, widthFt: 2, concreteGrade: 'M20' };
+  const squareBoundary = getSquarePlotDimensions(totalArea || 1200);
 
   return (
     <div>
@@ -451,6 +519,8 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
             const ceiling = space.ceilingConfig ?? defaultCeiling(data.constructionType || '');
             const footing = space.footing ?? defaultFooting(space.category ?? 'other');
             const finishing = space.finishing ?? defaultFinishing(space.category ?? 'other');
+            const beam = space.rccBeam ?? defaultBeam();
+            const columns = space.rccColumns ?? defaultColumns();
             const area = calcSpaceArea(space);
             const isActive = activeSpaceId === space.id || spaces.length === 1;
             return (
@@ -461,7 +531,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
                     onClick={() => setActiveSpaceId(isActive ? null : space.id)}
                     className="text-left"
                   >
-                    <h3 className="text-sm font-semibold text-gray-800">[{space.roomType || 'Space'} {index + 1}]</h3>
+                    <h3 className="text-sm font-semibold text-gray-800">[{getSpaceTitle(space, index)}]</h3>
                     <p className="text-xs text-gray-500">Area: {area.toFixed(1)} sq ft</p>
                   </button>
                   <button type="button" onClick={() => removeSpace(space.id)} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-red-200 text-red-700 hover:bg-red-50"><Trash2 className="w-3 h-3" /> Remove</button>
@@ -469,11 +539,10 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
                 {isActive && (
                   <div className="space-y-3">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                      <label className="block"><span className="text-xs text-gray-600">Room Type</span><input type="text" value={space.roomType} onChange={(e) => updateSpaceField(space.id, 'roomType', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Space Class</span><input type="text" value={space.category ?? 'other'} readOnly className="mt-1 w-full px-2 py-2 rounded-md border border-gray-200 bg-gray-50" /></label>
+                    <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                       <label className="block"><span className="text-xs text-gray-600">Length (ft)</span><input type="number" min="4" step="0.5" value={space.lengthFt} onChange={(e) => updateSpaceField(space.id, 'lengthFt', Number(e.target.value) || 0)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
                       <label className="block"><span className="text-xs text-gray-600">Width (ft)</span><input type="number" min="4" step="0.5" value={space.widthFt} onChange={(e) => updateSpaceField(space.id, 'widthFt', Number(e.target.value) || 0)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                      <label className="block"><span className="text-xs text-gray-600">Area (sq ft)</span><input type="text" readOnly value={area.toFixed(1)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-200 bg-gray-50" /></label>
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -490,21 +559,27 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
                     <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                       <label className="block"><span className="text-xs text-gray-600">Wall Height (ft)</span><input type="number" min="8" max="15" step="0.5" value={space.wallHeightFt ?? 10} onChange={(e) => updateSpaceField(space.id, 'wallHeightFt', Number(e.target.value) || 10)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Wall Thickness (in)</span><input type="number" min="4.5" max="13.5" step="0.5" value={space.wallThicknessIn ?? 9} onChange={(e) => updateSpaceField(space.id, 'wallThicknessIn', Number(e.target.value) || 9)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Wall Material</span><select value={space.wallMaterial ?? 'brick'} onChange={(e) => updateSpaceField(space.id, 'wallMaterial', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="brick">Brick</option><option value="block">Block</option><option value="stone">Stone</option></select></label>
+                      <label className="block"><span className="text-xs text-gray-600">Wall Thickness (in)</span><select value={space.wallThicknessIn ?? 9} onChange={(e) => updateSpaceField(space.id, 'wallThicknessIn', Number(e.target.value) || 9)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value={4.5}>4.5</option><option value={9}>9</option></select></label>
+                      <label className="block"><span className="text-xs text-gray-600">Wall Material</span><select value={space.wallMaterial ?? 'brick'} onChange={(e) => updateSpaceField(space.id, 'wallMaterial', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="brick">Brick</option><option value="block">Block</option></select></label>
                       <label className="block"><span className="text-xs text-gray-600">Floor Type</span><select value={floor.floorType} onChange={(e) => updateSpaceFloor(space.id, 'floorType', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="tiles">Tiles</option><option value="concrete">Concrete</option><option value="masonry">Masonry</option></select></label>
-                      <label className="block"><span className="text-xs text-gray-600">Tile L (mm)</span><input type="number" min="100" value={floor.tileLengthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileLengthMm', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Tile W (mm)</span><input type="number" min="100" value={floor.tileWidthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileWidthMm', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                      {floor.floorType === 'tiles' && <label className="block"><span className="text-xs text-gray-600">Tile L (mm)</span><input type="number" min="100" value={floor.tileLengthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileLengthMm', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
+                      {floor.floorType === 'tiles' && <label className="block"><span className="text-xs text-gray-600">Tile W (mm)</span><input type="number" min="100" value={floor.tileWidthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileWidthMm', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-6 gap-3 p-3 rounded-md bg-gray-50 border border-gray-200">
                       <label className="block"><span className="text-xs text-gray-600">Footing Type</span><select value={footing.type} onChange={(e) => updateSpaceFooting(space.id, 'type', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="strip">Strip</option><option value="isolated">Isolated</option><option value="raft">Raft</option></select></label>
                       <label className="block"><span className="text-xs text-gray-600">Footing Depth (ft)</span><input type="number" min="1.5" step="0.25" value={footing.depthFt} onChange={(e) => updateSpaceFooting(space.id, 'depthFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
                       <label className="block"><span className="text-xs text-gray-600">Footing Width (ft)</span><input type="number" min="1" step="0.25" value={footing.widthFt} onChange={(e) => updateSpaceFooting(space.id, 'widthFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Concrete Grade</span><input type="text" value={footing.concreteGrade} onChange={(e) => updateSpaceFooting(space.id, 'concreteGrade', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                      <label className="block"><span className="text-xs text-gray-600">Concrete Grade</span><select value={footing.concreteGrade} onChange={(e) => updateSpaceFooting(space.id, 'concreteGrade', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="M10">M10</option><option value="M15">M15</option><option value="M20">M20</option><option value="M25">M25</option></select></label>
                       <label className="inline-flex items-center gap-2 text-xs text-gray-700 mt-6"><input type="checkbox" checked={Boolean(finishing.plasterEnabled)} onChange={(e) => updateSpaceFinishing(space.id, 'plasterEnabled', e.target.checked)} /> Plaster Enabled</label>
                       <label className="inline-flex items-center gap-2 text-xs text-gray-700 mt-6"><input type="checkbox" checked={Boolean(finishing.waterproofingEnabled)} onChange={(e) => updateSpaceFinishing(space.id, 'waterproofingEnabled', e.target.checked)} /> Waterproofing</label>
                     </div>
+
+                    {finishing.waterproofingEnabled && (
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                        <label className="block"><span className="text-xs text-gray-600">Waterproofing Type</span><select value={finishing.waterproofingType ?? 'bitumen'} onChange={(e) => updateSpaceFinishing(space.id, 'waterproofingType', e.target.value as WaterproofingType)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="bitumen">Bitumen</option><option value="plastic_sheet">Plastic Sheet</option><option value="chemical">Chemical</option><option value="membrane">Membrane</option></select></label>
+                      </div>
+                    )}
 
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                       <label className="block"><span className="text-xs text-gray-600">Wall Tiles Height (ft)</span><input type="number" min="0" max="10" step="0.5" value={finishing.wallTilesHeightFt} onChange={(e) => updateSpaceFinishing(space.id, 'wallTilesHeightFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
@@ -512,27 +587,49 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
                     </div>
 
                     <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-                      <label className="block"><span className="text-xs text-gray-600">Ceiling Type</span><select value={ceiling.ceilingType} onChange={(e) => updateSpaceCeiling(space.id, 'ceilingType', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="rcc_slab">RCC</option><option value="t_beam_girder">T-beam/Girder</option><option value="wooden">Wooden</option></select></label>
+                      <label className="block"><span className="text-xs text-gray-600">Ceiling Type</span><select value={ceiling.ceilingType} onChange={(e) => updateSpaceCeiling(space.id, 'ceilingType', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="rcc_slab">RCC Slab</option><option value="t_beam_girder">Gader/Tear + Strip</option><option value="wooden">Wooden</option></select></label>
                       <label className="block"><span className="text-xs text-gray-600">Ceiling Height (ft)</span><input type="number" min="8" step="0.5" value={ceiling.ceilingHeightFt} onChange={(e) => updateSpaceCeiling(space.id, 'ceilingHeightFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Slab/Beam Thickness (in)</span><input type="number" min="3" step="0.5" value={ceiling.slabThicknessIn} onChange={(e) => updateSpaceCeiling(space.id, 'slabThicknessIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Steel Grade</span><input type="text" value={ceiling.steelGrade} onChange={(e) => updateSpaceCeiling(space.id, 'steelGrade', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                      <label className="block"><span className="text-xs text-gray-600">Bar Dia/Spacing</span><input type="text" value={`${ceiling.barDiameterMm} mm @ ${ceiling.barSpacingIn} in`} readOnly className="mt-1 w-full px-2 py-2 rounded-md border border-gray-200 bg-gray-50" /></label>
+                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-gray-600">Slab Thickness (in)</span><input type="number" min="3" step="0.5" value={ceiling.slabThicknessIn} onChange={(e) => updateSpaceCeiling(space.id, 'slabThicknessIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
+                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-gray-600">Steel Grade</span><input type="text" value={ceiling.steelGrade} onChange={(e) => updateSpaceCeiling(space.id, 'steelGrade', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
+                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-gray-600">Bar Spacing (in)</span><input type="number" min="3" step="0.5" value={ceiling.barSpacingIn} onChange={(e) => updateSpaceCeiling(space.id, 'barSpacingIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
                     </div>
 
                     {ceiling.ceilingType === 't_beam_girder' && (
                       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 p-3 rounded-md bg-amber-50 border border-amber-200">
-                        <label className="block"><span className="text-xs text-gray-600">Bar Diameter (mm)</span><input type="number" min="8" value={ceiling.barDiameterMm} onChange={(e) => updateSpaceCeiling(space.id, 'barDiameterMm', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                        <label className="block"><span className="text-xs text-gray-600">Bar Spacing (in)</span><input type="number" min="3" step="0.5" value={ceiling.barSpacingIn} onChange={(e) => updateSpaceCeiling(space.id, 'barSpacingIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-                        <label className="block"><span className="text-xs text-gray-600">Beam/Slab Thickness (in)</span><input type="number" min="4" step="0.5" value={ceiling.slabThicknessIn} onChange={(e) => updateSpaceCeiling(space.id, 'slabThicknessIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                        <label className="block"><span className="text-xs text-gray-600">Number of Gader</span><input type="number" min="1" value={ceiling.gaderCount ?? 4} onChange={(e) => updateSpaceCeiling(space.id, 'gaderCount', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                        <label className="block"><span className="text-xs text-gray-600">Strip Spacing (ft)</span><input type="number" min="1" step="0.25" value={ceiling.stripSpacingFt ?? 2} onChange={(e) => updateSpaceCeiling(space.id, 'stripSpacingFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                        <label className="block"><span className="text-xs text-gray-600">Gader Material</span><select value={ceiling.gaderMaterial ?? 'steel'} onChange={(e) => updateSpaceCeiling(space.id, 'gaderMaterial', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="steel">Steel</option><option value="precast_concrete">Precast Concrete</option><option value="timber">Timber</option></select></label>
                       </div>
                     )}
+
+                    {ceiling.ceilingType === 'wooden' && (
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 p-3 rounded-md bg-amber-50 border border-amber-200">
+                        <label className="block"><span className="text-xs text-gray-600">Wooden Beams Count</span><input type="number" min="1" value={ceiling.woodenBeamCount ?? 8} onChange={(e) => updateSpaceCeiling(space.id, 'woodenBeamCount', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                        <label className="block"><span className="text-xs text-gray-600">Beam Spacing (ft)</span><input type="number" min="1" step="0.25" value={ceiling.woodenBeamSpacingFt ?? 2.5} onChange={(e) => updateSpaceCeiling(space.id, 'woodenBeamSpacingFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 rounded-md bg-gray-50 border border-gray-200">
+                      <label className="inline-flex items-center gap-2 text-xs text-gray-700 mt-6"><input type="checkbox" checked={Boolean(beam.enabled)} onChange={(e) => updateSpaceBeam(space.id, 'enabled', e.target.checked)} /> RCC Beam Above Openings</label>
+                      {beam.enabled && <label className="block"><span className="text-xs text-gray-600">Beam Width (in)</span><input type="number" min="6" value={beam.widthIn} onChange={(e) => updateSpaceBeam(space.id, 'widthIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
+                      {beam.enabled && <label className="block"><span className="text-xs text-gray-600">Beam Depth (in)</span><input type="number" min="9" value={beam.depthIn} onChange={(e) => updateSpaceBeam(space.id, 'depthIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
+                      {beam.enabled && <label className="block"><span className="text-xs text-gray-600">Steel Bars</span><select value={beam.steelBars} onChange={(e) => updateSpaceBeam(space.id, 'steelBars', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value={2}>2 bars</option><option value={4}>4 bars</option><option value={6}>6 bars</option></select></label>}
+                      {beam.enabled && <label className="block"><span className="text-xs text-gray-600">Stirrups Spacing (in)</span><input type="number" min="3" step="0.5" value={beam.stirrupSpacingIn} onChange={(e) => updateSpaceBeam(space.id, 'stirrupSpacingIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-3 rounded-md bg-gray-50 border border-gray-200">
+                      <label className="inline-flex items-center gap-2 text-xs text-gray-700 mt-6"><input type="checkbox" checked={Boolean(columns.enabled)} onChange={(e) => updateSpaceColumns(space.id, 'enabled', e.target.checked)} /> RCC Columns at Corners</label>
+                      {columns.enabled && <label className="block"><span className="text-xs text-gray-600">Column Size</span><select value={columns.columnSize} onChange={(e) => updateSpaceColumns(space.id, 'columnSize', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="9x9">9x9</option><option value="12x12">12x12</option></select></label>}
+                      {columns.enabled && <label className="block"><span className="text-xs text-gray-600">Steel Bars</span><select value={columns.steelBars} onChange={(e) => updateSpaceColumns(space.id, 'steelBars', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value={4}>4 bars</option><option value={6}>6 bars</option><option value={8}>8 bars</option></select></label>}
+                      {columns.enabled && <label className="block"><span className="text-xs text-gray-600">Stirrups Spacing (in)</span><input type="number" min="3" step="0.5" value={columns.stirrupSpacingIn} onChange={(e) => updateSpaceColumns(space.id, 'stirrupSpacingIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>}
+                    </div>
 
                     <div className="grid md:grid-cols-2 gap-3">
                       <div className="space-y-2">
                         <div className="flex items-center justify-between"><p className="text-xs font-semibold text-gray-700 uppercase">Doors</p><button type="button" onClick={() => addSpaceOpening(space.id, 'doors')} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-300"><Plus className="w-3 h-3" /> Add</button></div>
                         {ensureArray(space.doors).map((door) => (
                           <div key={door.id} className="grid grid-cols-12 gap-1 items-end">
-                            <div className="col-span-4"><input type="text" value={door.label} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'label', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
+                            <div className="col-span-4"><select value={String(door.openingType ?? 'wooden')} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'openingType', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs bg-white"><option value="wooden">Wooden</option><option value="steel">Steel</option><option value="aluminum">Aluminum</option></select></div>
                             <div className="col-span-2"><input type="number" min="1" step="0.1" value={door.widthFt} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'widthFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                             <div className="col-span-2"><input type="number" min="1" step="0.1" value={door.heightFt} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'heightFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                             <div className="col-span-2"><input type="number" min="0" value={door.count} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'count', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
@@ -545,7 +642,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
                         <div className="flex items-center justify-between"><p className="text-xs font-semibold text-gray-700 uppercase">Windows</p><button type="button" onClick={() => addSpaceOpening(space.id, 'windows')} className="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-md border border-gray-300"><Plus className="w-3 h-3" /> Add</button></div>
                         {ensureArray(space.windows).map((windowItem) => (
                           <div key={windowItem.id} className="grid grid-cols-12 gap-1 items-end">
-                            <div className="col-span-4"><input type="text" value={windowItem.label} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'label', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
+                            <div className="col-span-4"><select value={String(windowItem.openingType ?? 'aluminum')} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'openingType', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs bg-white"><option value="aluminum">Aluminum</option><option value="wooden">Wooden</option><option value="glass">Glass</option></select></div>
                             <div className="col-span-2"><input type="number" min="1" step="0.1" value={windowItem.widthFt} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'widthFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                             <div className="col-span-2"><input type="number" min="1" step="0.1" value={windowItem.heightFt} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'heightFt', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
                             <div className="col-span-2"><input type="number" min="0" value={windowItem.count} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'count', e.target.value)} className="w-full px-2 py-1 rounded-md border border-gray-300 text-xs" /></div>
@@ -571,14 +668,13 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
           {boundary.enabled && (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              <label className="block"><span className="text-xs text-gray-600">Plot Length (ft)</span><input type="number" min="10" value={boundary.plotLengthFt} onChange={(e) => updateBoundary('plotLengthFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-              <label className="block"><span className="text-xs text-gray-600">Plot Width (ft)</span><input type="number" min="10" value={boundary.plotWidthFt} onChange={(e) => updateBoundary('plotWidthFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+              <label className="block"><span className="text-xs text-gray-600">Square Plot Side (ft)</span><input type="text" value={squareBoundary.sideFt.toFixed(1)} readOnly className="mt-1 w-full px-2 py-2 rounded-md border border-gray-200 bg-gray-50" /></label>
+              <label className="block"><span className="text-xs text-gray-600">Boundary Perimeter (ft)</span><input type="text" value={squareBoundary.perimeterFt.toFixed(1)} readOnly className="mt-1 w-full px-2 py-2 rounded-md border border-gray-200 bg-gray-50" /></label>
               <label className="block"><span className="text-xs text-gray-600">Height (ft)</span><input type="number" min="5" step="0.5" value={boundary.heightFt} onChange={(e) => updateBoundary('heightFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-              <label className="block"><span className="text-xs text-gray-600">Thickness (in)</span><input type="number" min="4.5" step="0.5" value={boundary.thicknessIn} onChange={(e) => updateBoundary('thicknessIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
+              <label className="block"><span className="text-xs text-gray-600">Thickness (in)</span><select value={boundary.thicknessIn} onChange={(e) => updateBoundary('thicknessIn', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value={4.5}>4.5</option><option value={9}>9</option></select></label>
               <label className="block"><span className="text-xs text-gray-600">Material Type</span><select value={boundary.materialType} onChange={(e) => updateBoundary('materialType', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="masonry">Masonry</option><option value="block">Block</option><option value="rcc">RCC</option></select></label>
               <label className="block"><span className="text-xs text-gray-600">Gate Width (ft)</span><input type="number" min="0" step="0.5" value={boundary.gateWidthFt} onChange={(e) => updateBoundary('gateWidthFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
               <label className="block"><span className="text-xs text-gray-600">Gate Height (ft)</span><input type="number" min="0" step="0.5" value={boundary.gateHeightFt} onChange={(e) => updateBoundary('gateHeightFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
-              <label className="block"><span className="text-xs text-gray-600">Foundation Depth (ft)</span><input type="number" min="1.5" step="0.5" value={boundary.foundationDepthFt} onChange={(e) => updateBoundary('foundationDepthFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>
               <label className="inline-flex items-center gap-2 text-xs text-gray-700 mt-6"><input type="checkbox" checked={Boolean(boundary.plasterEnabled ?? true)} onChange={(e) => updateBoundary('plasterEnabled', e.target.checked)} /> Boundary Plaster</label>
               <label className="block"><span className="text-xs text-gray-600">Footing Type</span><select value={boundaryFooting.type} onChange={(e) => updateBoundaryFooting('type', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300 bg-white"><option value="strip">Strip</option><option value="isolated">Isolated</option><option value="raft">Raft</option></select></label>
               <label className="block"><span className="text-xs text-gray-600">Footing Width (ft)</span><input type="number" min="1" step="0.25" value={boundaryFooting.widthFt} onChange={(e) => updateBoundaryFooting('widthFt', e.target.value)} className="mt-1 w-full px-2 py-2 rounded-md border border-gray-300" /></label>

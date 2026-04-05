@@ -25,6 +25,7 @@ const DEFAULT_RATE_CARD: ProvinceRateCard = {
     windowPerSqFt: 540,
     woodPerCft: 4200,
     plasterPerSqFt: 65,
+    beamPerRft: 450,
   },
   laborRates: {
     dailyWageMason: 2500,
@@ -72,6 +73,7 @@ const normalizeRateCard = (raw: unknown, province: string): ProvinceRateCard => 
       windowPerSqFt: asPositiveNumber(materialRatesRaw.windowPerSqFt, DEFAULT_RATE_CARD.materialRates.windowPerSqFt),
       woodPerCft: asPositiveNumber(materialRatesRaw.woodPerCft, DEFAULT_RATE_CARD.materialRates.woodPerCft),
       plasterPerSqFt: asPositiveNumber(materialRatesRaw.plasterPerSqFt, DEFAULT_RATE_CARD.materialRates.plasterPerSqFt),
+      beamPerRft: asPositiveNumber(materialRatesRaw.beamPerRft, DEFAULT_RATE_CARD.materialRates.beamPerRft),
     },
     laborRates: {
       dailyWageMason: asPositiveNumber(laborRatesRaw.dailyWageMason, DEFAULT_RATE_CARD.laborRates.dailyWageMason),

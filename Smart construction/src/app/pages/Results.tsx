@@ -41,6 +41,8 @@ export default function Results() {
   );
   const totalDoors = results.openings.totalDoors;
   const totalWindows = results.openings.totalWindows;
+  const spaceWiseTotal = results.spaceCosts.reduce((sum, item) => sum + item.total, 0);
+  const grandTotal = spaceWiseTotal + results.boundaryWallCost + results.loungeCost;
 
   const toggleTip = (category: string) => {
     if (expandedTips.includes(category)) {
@@ -237,6 +239,32 @@ export default function Results() {
           </div>
         </div>
 
+        <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">Per-Space Cost Breakdown</h2>
+          <div className="space-y-4">
+            {results.spaceCosts.map((space) => (
+              <div key={space.id} className="rounded-lg border border-gray-200 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="font-semibold text-gray-900">{space.title} COST</h3>
+                  <span className="font-semibold text-indigo-700">Rs {space.total.toLocaleString()}</span>
+                </div>
+                <div className="grid md:grid-cols-2 gap-2 text-sm text-gray-700">
+                  <div className="flex justify-between"><span>Bricks</span><span>Rs {space.brickCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Cement</span><span>Rs {space.cementCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Sand</span><span>Rs {space.sandCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Aggregate</span><span>Rs {space.aggregateCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Steel</span><span>Rs {space.steelCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Plaster</span><span>Rs {space.plasterCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Tiles</span><span>Rs {space.tileCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Doors</span><span>Rs {space.doorsCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Windows</span><span>Rs {space.windowsCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>Structural</span><span>Rs {space.structuralCost.toLocaleString()}</span></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
         <div className="grid md:grid-cols-2 gap-6 mb-6">
           {/* Materials Required */}
           <div className="bg-white rounded-2xl p-6 shadow-lg">
@@ -374,12 +402,16 @@ export default function Results() {
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Windows</span><span className="font-semibold">Rs {results.costBreakdown.windowsCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Wood</span><span className="font-semibold">Rs {results.costBreakdown.woodCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Plaster</span><span className="font-semibold">Rs {results.costBreakdown.plasterCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Structural</span><span className="font-semibold">Rs {results.costBreakdown.structuralCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>Labor</span><span className="font-semibold">Rs {results.costBreakdown.laborCost.toLocaleString()}</span></div>
           </div>
 
-          <div className="mt-4 rounded-lg bg-indigo-50 border border-indigo-200 p-4 flex justify-between items-center">
-            <span className="font-semibold text-indigo-900">Total Project Cost</span>
-            <span className="text-xl font-bold text-indigo-900">Rs {results.costBreakdown.total.toLocaleString()}</span>
+          <div className="mt-4 rounded-lg bg-indigo-50 border border-indigo-200 p-4 space-y-2 text-sm">
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Material-wise Total</span><span className="text-lg font-bold text-indigo-900">Rs {results.costBreakdown.total.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Space-wise Total</span><span className="text-lg font-bold text-indigo-900">Rs {spaceWiseTotal.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Boundary Wall Cost</span><span className="text-lg font-bold text-indigo-900">Rs {results.boundaryWallCost.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Lounge Cost</span><span className="text-lg font-bold text-indigo-900">Rs {results.loungeCost.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center border-t border-indigo-200 pt-2"><span className="font-semibold text-indigo-900">Final Grand Total</span><span className="text-xl font-bold text-indigo-900">Rs {grandTotal.toLocaleString()}</span></div>
           </div>
         </div>
 

@@ -4,6 +4,9 @@ export type FloorType = 'tiles' | 'concrete' | 'masonry';
 export type CeilingType = 'rcc_slab' | 't_beam_girder' | 'wooden';
 export type FootingType = 'strip' | 'isolated' | 'raft';
 export type WallMaterialType = 'brick' | 'block' | 'stone';
+export type WaterproofingType = 'bitumen' | 'plastic_sheet' | 'chemical' | 'membrane';
+export type DoorType = 'wooden' | 'steel' | 'aluminum';
+export type WindowType = 'aluminum' | 'wooden' | 'glass';
 
 export interface FootingConfig {
   type: FootingType;
@@ -16,11 +19,28 @@ export interface FinishingConfig {
   plasterEnabled: boolean;
   wallTilesHeightFt: number;
   waterproofingEnabled: boolean;
+  waterproofingType?: WaterproofingType;
+}
+
+export interface BeamConfig {
+  enabled: boolean;
+  widthIn: number;
+  depthIn: number;
+  steelBars: 2 | 4 | 6;
+  stirrupSpacingIn: number;
+}
+
+export interface ColumnConfig {
+  enabled: boolean;
+  columnSize: '9x9' | '12x12';
+  steelBars: 4 | 6 | 8;
+  stirrupSpacingIn: number;
 }
 
 export interface OpeningInput {
   id: string;
   label: string;
+  openingType?: DoorType | WindowType;
   widthFt: number;
   heightFt: number;
   count: number;
@@ -43,6 +63,8 @@ export interface RoomTemplateInput {
   wallMaterial?: WallMaterialType;
   footing?: FootingConfig;
   finishing?: FinishingConfig;
+  rccBeam?: BeamConfig;
+  rccColumns?: ColumnConfig;
   floorConfig?: FloorConfig;
   ceilingConfig?: CeilingConfig;
   doors?: OpeningInput[];
@@ -82,6 +104,11 @@ export interface CeilingConfig {
   steelGrade: string;
   barDiameterMm: number;
   barSpacingIn: number;
+  gaderCount?: number;
+  stripSpacingFt?: number;
+  gaderMaterial?: 'steel' | 'precast_concrete' | 'timber';
+  woodenBeamCount?: number;
+  woodenBeamSpacingFt?: number;
 }
 
 export interface ConstructionInput {
@@ -137,6 +164,7 @@ export interface ProvinceRateCard {
     windowPerSqFt: number;
     woodPerCft: number;
     plasterPerSqFt: number;
+    beamPerRft: number;
   };
   laborRates: {
     dailyWageMason: number;
@@ -164,6 +192,7 @@ const DEFAULT_PROVINCE_RATES: ProvinceRateCard = {
     windowPerSqFt: 540,
     woodPerCft: 4200,
     plasterPerSqFt: 65,
+    beamPerRft: 450,
   },
   laborRates: {
     dailyWageMason: 2500,
@@ -218,6 +247,8 @@ export interface MaterialEstimate {
   aggregate: number;
   steel: number;
   woodCft: number;
+  beamRft: number;
+  woodenBeamRft: number;
   plasterAreaSqFt: number;
   mortarM3: number;
   mortarCft: number;
@@ -235,7 +266,24 @@ export interface CostBreakdown {
   windowsCost: number;
   woodCost: number;
   plasterCost: number;
+  structuralCost: number;
   laborCost: number;
+  total: number;
+}
+
+export interface SpaceCostBreakdown {
+  id: string;
+  title: string;
+  brickCost: number;
+  cementCost: number;
+  sandCost: number;
+  aggregateCost: number;
+  steelCost: number;
+  plasterCost: number;
+  tileCost: number;
+  doorsCost: number;
+  windowsCost: number;
+  structuralCost: number;
   total: number;
 }
 
@@ -275,6 +323,7 @@ export interface CalculationResult {
   openings: OpeningsSummary;
   tile: TileEstimate;
   spaces: SpaceEstimate[];
+  spaceCosts: SpaceCostBreakdown[];
   materials: MaterialEstimate;
   geometry: GeometryEstimate;
   foundation: FoundationRecommendation;
@@ -286,6 +335,8 @@ export interface CalculationResult {
     [key: string]: string[];
   };
   appliedRates: ProvinceRateCard;
+  boundaryWallCost: number;
+  loungeCost: number;
 }
 
 const FT3_TO_M3 = 0.0283168;
@@ -299,9 +350,24 @@ const CONCRETE_DRY_FACTOR = 1.54;
 
 const DEFAULT_FOOTING: FootingConfig = {
   type: 'strip',
-  depthFt: 3,
-  widthFt: 2,
+  depthFt: 2.5,
+  widthFt: 1.75,
   concreteGrade: 'M20',
+};
+
+const DEFAULT_BEAM: BeamConfig = {
+  enabled: false,
+  widthIn: 9,
+  depthIn: 12,
+  steelBars: 4,
+  stirrupSpacingIn: 6,
+};
+
+const DEFAULT_COLUMNS: ColumnConfig = {
+  enabled: false,
+  columnSize: '9x9',
+  steelBars: 4,
+  stirrupSpacingIn: 6,
 };
 
 const asPositiveNumber = (value: unknown, fallback: number): number => {
@@ -327,14 +393,14 @@ const defaultFootingForCategory = (category: RoomCategory): FootingConfig => {
   if (category === 'bathroom' || category === 'kitchen') {
     return {
       ...DEFAULT_FOOTING,
-      depthFt: 3.5,
-      widthFt: 2.25,
+      depthFt: 3,
+      widthFt: 2,
     };
   }
   if (category === 'store') {
     return {
       ...DEFAULT_FOOTING,
-      depthFt: 3.25,
+      depthFt: 2.75,
     };
   }
   return { ...DEFAULT_FOOTING };
@@ -346,19 +412,22 @@ const defaultFinishingForCategory = (category: RoomCategory): FinishingConfig =>
       plasterEnabled: true,
       wallTilesHeightFt: 7,
       waterproofingEnabled: true,
+      waterproofingType: 'chemical',
     };
   }
   if (category === 'kitchen') {
     return {
       plasterEnabled: true,
-      wallTilesHeightFt: 4,
+      wallTilesHeightFt: 3,
       waterproofingEnabled: true,
+      waterproofingType: 'bitumen',
     };
   }
   return {
     plasterEnabled: true,
     wallTilesHeightFt: 0,
     waterproofingEnabled: false,
+    waterproofingType: 'bitumen',
   };
 };
 
@@ -370,6 +439,16 @@ const openingAreaTotal = (openings?: OpeningInput[]): number => {
     const count = Math.max(0, Number(opening.count) || 0);
     return sum + width * height * count;
   }, 0);
+};
+
+const normalizeDoorType = (value: unknown): DoorType => {
+  if (value === 'steel' || value === 'aluminum') return value;
+  return 'wooden';
+};
+
+const normalizeWindowType = (value: unknown): WindowType => {
+  if (value === 'wooden' || value === 'glass') return value;
+  return 'aluminum';
 };
 
 const withDefaults = (input: ConstructionInput): ConstructionInput => {
@@ -388,6 +467,11 @@ const withDefaults = (input: ConstructionInput): ConstructionInput => {
     steelGrade: String(input.ceilingConfig?.steelGrade ?? 'Grade-60'),
     barDiameterMm: asPositiveNumber(input.ceilingConfig?.barDiameterMm, 12),
     barSpacingIn: asPositiveNumber(input.ceilingConfig?.barSpacingIn, 6),
+    gaderCount: asPositiveNumber(input.ceilingConfig?.gaderCount, 4),
+    stripSpacingFt: asPositiveNumber(input.ceilingConfig?.stripSpacingFt, 2),
+    gaderMaterial: input.ceilingConfig?.gaderMaterial ?? 'steel',
+    woodenBeamCount: asPositiveNumber(input.ceilingConfig?.woodenBeamCount, 8),
+    woodenBeamSpacingFt: asPositiveNumber(input.ceilingConfig?.woodenBeamSpacingFt, 2.5),
   };
 
   return {
@@ -439,6 +523,7 @@ const resolveRateCard = (rateCard: ProvinceRateCard | undefined, province: strin
       windowPerSqFt: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.windowPerSqFt, DEFAULT_PROVINCE_RATES.materialRates.windowPerSqFt),
       woodPerCft: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.woodPerCft, DEFAULT_PROVINCE_RATES.materialRates.woodPerCft),
       plasterPerSqFt: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.plasterPerSqFt, DEFAULT_PROVINCE_RATES.materialRates.plasterPerSqFt),
+      beamPerRft: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.beamPerRft, DEFAULT_PROVINCE_RATES.materialRates.beamPerRft),
     },
     laborRates: {
       dailyWageMason: asPositiveNumber(rateCard.laborRates?.dailyWageMason, DEFAULT_PROVINCE_RATES.laborRates.dailyWageMason),
@@ -459,8 +544,8 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
       const category = normalizeRoomCategory(item.roomType, item.category);
       const doorList = Array.isArray(item.doors) ? item.doors : [];
       const windowList = Array.isArray(item.windows) ? item.windows : [];
-      const doors = doorList.map((opening) => ({ ...opening, roomCategory: category }));
-      const windows = windowList.map((opening) => ({ ...opening, roomCategory: category }));
+      const doors = doorList.map((opening) => ({ ...opening, roomCategory: category, openingType: normalizeDoorType(opening.openingType) }));
+      const windows = windowList.map((opening) => ({ ...opening, roomCategory: category, openingType: normalizeWindowType(opening.openingType) }));
       const repeatCount = Math.max(1, Number(item.count) || 1);
       const normalized = {
         ...item,
@@ -482,6 +567,14 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
         finishing: {
           ...defaultFinishingForCategory(category),
           ...(item.finishing ?? {}),
+        },
+        rccBeam: {
+          ...DEFAULT_BEAM,
+          ...(item.rccBeam ?? {}),
+        },
+        rccColumns: {
+          ...DEFAULT_COLUMNS,
+          ...(item.rccColumns ?? {}),
         },
         floorConfig: item.floorConfig ?? input.floorConfig,
         ceilingConfig: item.ceilingConfig ?? input.ceilingConfig,
@@ -517,10 +610,12 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
       wallMaterial: 'brick' as WallMaterialType,
       footing: { ...defaultFootingForCategory('living') },
       finishing: { ...defaultFinishingForCategory('living') },
+      rccBeam: { ...DEFAULT_BEAM },
+      rccColumns: { ...DEFAULT_COLUMNS },
       floorConfig: input.floorConfig,
       ceilingConfig: input.ceilingConfig,
-      doors: [{ id: 'living-door', label: 'Living Door', widthFt: 3, heightFt: 7, count: 1, roomCategory: 'living' as RoomCategory }],
-      windows: [{ id: 'living-window', label: 'Living Window', widthFt: 4, heightFt: 4, count: 2, roomCategory: 'living' as RoomCategory }],
+      doors: [{ id: 'living-door', label: 'Living Door', openingType: 'wooden' as DoorType, widthFt: 3, heightFt: 7, count: 1, roomCategory: 'living' as RoomCategory }],
+      windows: [{ id: 'living-window', label: 'Living Window', openingType: 'aluminum' as WindowType, widthFt: 4, heightFt: 4, count: 2, roomCategory: 'living' as RoomCategory }],
     },
   ].flatMap((room) =>
     Array.from({ length: rooms }).map((_, index) => ({
@@ -720,7 +815,9 @@ const estimateGeometry = (
 
   if (input.boundaryWall?.enabled) {
     const boundary = input.boundaryWall;
-    const perimeter = 2 * (Math.max(10, boundary.plotLengthFt) + Math.max(10, boundary.plotWidthFt));
+    const totalAreaSqFt = Math.max(300, Number(input.totalPlotAreaSqFt) || 300);
+    const side = Math.sqrt(totalAreaSqFt);
+    const perimeter = 4 * side;
     const boundaryHeightFt = Math.max(5, boundary.heightFt);
     const boundaryThicknessFt = Math.max(4.5, boundary.thicknessIn) / 12;
     const boundaryOpenings = [...allOpenings.boundaryDoors, ...allOpenings.boundaryWindows];
@@ -863,12 +960,40 @@ const estimateMaterials = (
     return sum + room.lengthFt * room.widthFt * roomFactor;
   }, 0);
 
-  const steel = Math.ceil(steelBaseFromConstruction + roomSteel + (input.boundaryWall?.materialType === 'rcc' ? geometry.boundaryFoundationVolumeCft * FT3_TO_M3 * 35 : 0));
+  const beamSteelKg = templates.reduce((sum, room) => {
+    if (!room.rccBeam?.enabled) return sum;
+    const openingCount = (room.doors ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0) + (room.windows ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0);
+    const avgSpanFt = Math.max(3, Math.max(room.lengthFt, room.widthFt) * 0.45);
+    return sum + openingCount * avgSpanFt * room.rccBeam.steelBars * 0.4;
+  }, 0);
+
+  const columnSteelKg = templates.reduce((sum, room) => {
+    if (!room.rccColumns?.enabled) return sum;
+    const columns = 4;
+    const heightFt = Math.max(8, Number(room.wallHeightFt) || 10);
+    return sum + columns * heightFt * room.rccColumns.steelBars * 0.45;
+  }, 0);
+
+  const steel = Math.ceil(steelBaseFromConstruction + roomSteel + beamSteelKg + columnSteelKg + (input.boundaryWall?.materialType === 'rcc' ? geometry.boundaryFoundationVolumeCft * FT3_TO_M3 * 35 : 0));
+
+  const beamRft = Math.ceil(templates.reduce((sum, room) => {
+    if (!room.rccBeam?.enabled) return sum;
+    const openingCount = (room.doors ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0) + (room.windows ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0);
+    const avgSpanFt = Math.max(3, Math.max(room.lengthFt, room.widthFt) * 0.45);
+    return sum + openingCount * avgSpanFt;
+  }, 0));
+
+  const woodenBeamRft = Math.ceil(templates.reduce((sum, room) => {
+    const roomCeiling = room.ceilingConfig ?? ceiling;
+    if (roomCeiling.ceilingType !== 'wooden') return sum;
+    const count = Math.max(1, Number(roomCeiling.woodenBeamCount) || 0);
+    return sum + count * Math.max(room.lengthFt, room.widthFt);
+  }, 0));
 
   const woodCft = Math.ceil(templates.reduce((sum, room) => {
     const roomCeiling = room.ceilingConfig ?? ceiling;
-    return sum + (roomCeiling.ceilingType === 'wooden' ? room.lengthFt * room.widthFt * 0.06 : 0);
-  }, 0));
+    return sum + (roomCeiling.ceilingType === 'wooden' ? room.lengthFt * room.widthFt * 0.06 : 0) + (roomCeiling.ceilingType === 'wooden' ? Math.max(room.lengthFt, room.widthFt) * 0.02 : 0);
+  }, 0)) + Math.ceil(woodenBeamRft * 0.08);
 
   return {
     bricks,
@@ -877,6 +1002,8 @@ const estimateMaterials = (
     aggregate: Math.ceil(Math.max(aggregateVolumeFromConcreteM3 * M3_TO_FT3, tiles.tiledAreaSqFt * 0.15)),
     steel,
     woodCft,
+    beamRft,
+    woodenBeamRft,
     plasterAreaSqFt: Number(geometry.plasterAreaSqFt.toFixed(1)),
     masonryVolumeM3: Number(masonryVolumeM3.toFixed(2)),
     mortarM3: Number(mortarM3.toFixed(2)),
@@ -951,8 +1078,9 @@ const estimateCost = (
   const windowsCost = Math.ceil(openings.windowAreaSqFt * rates.materialRates.windowPerSqFt);
   const woodCost = Math.ceil(materials.woodCft * rates.materialRates.woodPerCft);
   const plasterCost = Math.ceil(materials.plasterAreaSqFt * rates.materialRates.plasterPerSqFt);
+  const structuralCost = Math.ceil(materials.beamRft * rates.materialRates.beamPerRft);
   const laborCost = labor.totalLaborCost;
-  const total = brickCost + cementCost + sandCost + aggregateCost + steelCost + tileCost + doorsCost + windowsCost + woodCost + plasterCost + laborCost;
+  const total = brickCost + cementCost + sandCost + aggregateCost + steelCost + tileCost + doorsCost + windowsCost + woodCost + plasterCost + structuralCost + laborCost;
 
   return {
     brickCost,
@@ -965,10 +1093,60 @@ const estimateCost = (
     windowsCost,
     woodCost,
     plasterCost,
+    structuralCost,
     laborCost,
     total,
   };
 };
+
+const buildSpaceCosts = (
+  spaces: SpaceEstimate[],
+  rates: ProvinceRateCard,
+  templates: RoomTemplateInput[],
+): SpaceCostBreakdown[] =>
+  spaces.map((space, index) => {
+    const room = templates.find((item) => item.id === space.id);
+    const wallThicknessFt = Math.max(4.5, Number(room?.wallThicknessIn) || 9) / 12;
+    const wallVolumeCft = (space.netPlasterAreaSqFt / Math.max(8, Number(room?.wallHeightFt) || 10)) * Math.max(8, Number(room?.wallHeightFt) || 10) * wallThicknessFt;
+    const masonryM3 = wallVolumeCft * FT3_TO_M3;
+    const bricks = Math.ceil(masonryM3 * BRICK_DENSITY_PER_M3);
+    const cementBags = Math.ceil((masonryM3 * 0.10) / CEMENT_BAG_VOLUME_M3);
+    const sandCft = Math.ceil(masonryM3 * M3_TO_FT3 * 0.22);
+    const aggregateCft = Math.ceil(Math.max(5, space.footingConcreteCft * 0.55));
+    const steelKg = Math.ceil(space.footingConcreteCft * 0.7 + (room?.rccBeam?.enabled ? 20 : 0) + (room?.rccColumns?.enabled ? 25 : 0));
+    const tileArea = (room?.floorConfig?.floorType ?? 'tiles') === 'tiles' ? space.areaSqFt : 0;
+    const doorsArea = (room?.doors ?? []).reduce((sum, item) => sum + (Number(item.widthFt) || 0) * (Number(item.heightFt) || 0) * (Number(item.count) || 0), 0);
+    const windowsArea = (room?.windows ?? []).reduce((sum, item) => sum + (Number(item.widthFt) || 0) * (Number(item.heightFt) || 0) * (Number(item.count) || 0), 0);
+    const structuralCost = (room?.rccBeam?.enabled ? rates.materialRates.beamPerRft * 10 : 0) + (room?.rccColumns?.enabled ? rates.materialRates.beamPerRft * 8 : 0);
+
+    const title = `${space.roomType.toUpperCase()} ${index + 1}`;
+    const brickCost = Math.ceil(bricks * rates.materialRates.brickPerPiece);
+    const cementCost = Math.ceil(cementBags * rates.materialRates.cementPerBag);
+    const sandCost = Math.ceil(sandCft * rates.materialRates.sandPerCft);
+    const aggregateCost = Math.ceil(aggregateCft * rates.materialRates.aggregatePerCft);
+    const steelCost = Math.ceil(steelKg * rates.materialRates.steelPerKg);
+    const plasterCost = Math.ceil(space.netPlasterAreaSqFt * rates.materialRates.plasterPerSqFt);
+    const tileCost = Math.ceil(tileArea * rates.materialRates.tilePerSqFt);
+    const doorsCost = Math.ceil(doorsArea * rates.materialRates.doorPerSqFt);
+    const windowsCost = Math.ceil(windowsArea * rates.materialRates.windowPerSqFt);
+    const total = brickCost + cementCost + sandCost + aggregateCost + steelCost + plasterCost + tileCost + doorsCost + windowsCost + structuralCost;
+
+    return {
+      id: space.id,
+      title,
+      brickCost,
+      cementCost,
+      sandCost,
+      aggregateCost,
+      steelCost,
+      plasterCost,
+      tileCost,
+      doorsCost,
+      windowsCost,
+      structuralCost,
+      total,
+    };
+  });
 
 const countRoomTypes = (templates: RoomTemplateInput[]): CalculationResult['roomCountSummary'] => {
   const summary = {
@@ -1117,10 +1295,16 @@ export function calculateConstructionPlan(rawInput: ConstructionInput): Calculat
   const foundation = getFoundationRecommendation(input.soil, input.hazards);
   const labor = estimateLabor(input, geometry, roomCountSummary.totalRooms, rates);
   const costBreakdown = estimateCost(materials, openingsSummaryData, tile, labor, rates);
+  const spaceCosts = buildSpaceCosts(spaces, rates, templates);
   const resilienceTips = getResilienceTips(input.hazards, input.soil, input.constructionType);
 
   const plotArea = Math.max(0, Number(input.totalPlotAreaSqFt) || 0);
   const totalArea = plotArea > 0 ? Math.min(plotArea, geometry.floorAreaSqFt) : geometry.floorAreaSqFt;
+  const boundaryWallCost = Math.ceil(
+    Math.max(0, geometry.netBoundaryWallVolumeCft * FT3_TO_M3 * BRICK_DENSITY_PER_M3 * rates.materialRates.brickPerPiece * 0.15) +
+    Math.max(0, geometry.boundaryFoundationVolumeCft * rates.materialRates.aggregatePerCft * 0.2),
+  );
+  const loungeCost = Math.ceil(Math.max(0, geometry.circulationAreaSqFt) * (rates.materialRates.tilePerSqFt * 0.35 + rates.materialRates.cementPerBag * 0.01));
 
   return {
     totalArea: Number(totalArea.toFixed(1)),
@@ -1128,6 +1312,7 @@ export function calculateConstructionPlan(rawInput: ConstructionInput): Calculat
     openings: openingsSummaryData,
     tile,
     spaces,
+    spaceCosts,
     materials,
     geometry,
     foundation,
@@ -1137,5 +1322,7 @@ export function calculateConstructionPlan(rawInput: ConstructionInput): Calculat
     constructionSteps: getConstructionSteps(input),
     resilienceTips,
     appliedRates: rates,
+    boundaryWallCost,
+    loungeCost,
   };
 }

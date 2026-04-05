@@ -429,6 +429,66 @@ export default function Planner() {
                             className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
                           />
                         </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Tiles (per sq ft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.tilePerSqFt}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'tilePerSqFt', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Plaster (per sq ft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.plasterPerSqFt}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'plasterPerSqFt', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Doors (per sq ft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.doorPerSqFt}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'doorPerSqFt', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Windows (per sq ft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.windowPerSqFt}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'windowPerSqFt', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Wood (per cu ft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.woodPerCft}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'woodPerCft', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Beam/Structural (per rft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.beamPerRft}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'beamPerRft', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
                       </div>
                     </div>
 
