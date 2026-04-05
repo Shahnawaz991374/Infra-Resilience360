@@ -50,15 +50,25 @@ type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
 
-const getVideoMimeType = (videoSrc: string): string => {
-  const src = videoSrc.toLowerCase();
-  if (src.endsWith('.webm')) {
-    return 'video/webm';
+const toSlug = (value: string): string => value.toLowerCase().replace(/\s+/g, '-');
+
+const resolveDashboardBasePath = (): string => {
+  if (typeof window === 'undefined') {
+    return '';
   }
-  if (src.endsWith('.mov')) {
-    return 'video/quicktime';
-  }
-  return 'video/mp4';
+
+  const marker = '/disaster-dashboard';
+  const markerIndex = window.location.pathname.indexOf(marker);
+  return markerIndex === -1 ? '' : window.location.pathname.slice(0, markerIndex + marker.length);
+};
+
+const buildPublicVideoCandidates = (folderName: string): string[] => {
+  const basePath = resolveDashboardBasePath();
+  const slug = toSlug(folderName);
+  return [
+    `${basePath}/assets/videos/${slug}/video_h264.mp4`,
+    `${basePath}/assets/videos/${slug}/video.mp4`
+  ];
 };
 
 const findAsset = (
@@ -77,24 +87,20 @@ const findAsset = (
   return (preferred ?? entries[0])?.[1];
 };
 
-const findVideoCandidates = (modules: Record<string, string>, folderName: string): string[] => {
-  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
-  const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
 
-  const extPriority = (pathValue: string): number => {
-    const value = normalizePath(pathValue);
-    if (value.endsWith('.mp4')) {
-      return 0;
-    }
-    if (value.endsWith('.webm')) {
-      return 1;
-    }
-    return 2;
-  };
-
-  return entries
-    .sort(([pathA], [pathB]) => extPriority(pathA) - extPriority(pathB))
-    .map(([, assetUrl]) => assetUrl);
+const getMediaErrorDescription = (code?: number): string => {
+  switch (code) {
+    case 1:
+      return 'aborted';
+    case 2:
+      return 'network error';
+    case 3:
+      return 'decode error';
+    case 4:
+      return 'unsupported format';
+    default:
+      return 'unknown error';
+  }
 };
 
 export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterGuidanceProps) {
@@ -102,6 +108,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [imageVisible, setImageVisible] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const [videoLoading, setVideoLoading] = useState(false);
+  const [videoUnavailable, setVideoUnavailable] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
@@ -128,7 +136,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
     return {
       image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: findVideoCandidates(videoModules, folderName),
+      videoCandidates: buildPublicVideoCandidates(folderName),
       audio: findAsset(audioModules, folderName, /\/(audio|auio)\./),
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
@@ -140,11 +148,21 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   useEffect(() => {
     setVideoSourceIndex(0);
     setVideoReady(false);
+    setVideoLoading(false);
+    setVideoUnavailable(false);
     setVideoError(null);
     setShouldAutoPlay(false);
     setVideoPlaying(false);
     setImageVisible(false);
   }, [disaster]);
+
+  useEffect(() => {
+    if (!videoRef.current) {
+      return;
+    }
+    videoRef.current.setAttribute('playsinline', 'true');
+    videoRef.current.setAttribute('webkit-playsinline', 'true');
+  }, [videoReady, currentVideo]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -228,12 +246,17 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   };
 
   const openVideo = () => {
+    setVideoSourceIndex(0);
     setVideoError(null);
+    setVideoUnavailable(false);
     setVideoReady(true);
+    setVideoLoading(true);
     setShouldAutoPlay(true);
   };
 
   const handleVideoCanPlay = () => {
+    setVideoLoading(false);
+
     if (!shouldAutoPlay || !videoRef.current) {
       return;
     }
@@ -255,14 +278,27 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   };
 
   const handleVideoError = () => {
+    const mediaError = videoRef.current?.error;
+    const errorDetail = getMediaErrorDescription(mediaError?.code);
+    console.error('Video error:', {
+      src: currentVideo,
+      code: mediaError?.code,
+      message: mediaError?.message,
+      detail: errorDetail
+    });
+
     if (videoSourceIndex < media.videoCandidates.length - 1) {
       setVideoSourceIndex((prev) => prev + 1);
       setVideoError('Trying an alternate video format...');
+      setVideoLoading(true);
       setShouldAutoPlay(true);
       return;
     }
 
-    setVideoError('Unable to load this video format on your device.');
+    setVideoReady(false);
+    setVideoLoading(false);
+    setVideoUnavailable(true);
+    setVideoError('Video not supported or failed to load.');
   };
 
   const openVideoFullscreen = async () => {
@@ -335,7 +371,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
               </div>
             )}
 
-            {currentVideo && (
+            {!videoUnavailable && currentVideo && (
               <div className="dg-media-video-shell">
                 {!videoReady ? (
                   <button
@@ -361,11 +397,13 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                 ) : (
                   <div className="dg-video-player-wrap">
                     <video
+                      key={currentVideo}
                       ref={videoRef}
                       src={currentVideo}
                       className="dg-video-player"
                       controls
                       playsInline
+                      muted={shouldAutoPlay}
                       preload="metadata"
                       poster={media.image}
                       onCanPlay={handleVideoCanPlay}
@@ -374,7 +412,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       onEnded={handleVideoPause}
                       onError={handleVideoError}
                     >
-                      <source src={currentVideo} type={getVideoMimeType(currentVideo)} />
+                      <source src={currentVideo} type="video/mp4" />
                       {media.subtitleEn && (
                         <track
                           kind="subtitles"
@@ -395,6 +433,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       )}
                       Your browser does not support HTML5 video.
                     </video>
+
+                    {videoLoading && <div className="dg-video-loading">Loading video...</div>}
 
                     <div className="dg-controls-row">
                       <label className="dg-speed-label" htmlFor="dg-video-speed">
@@ -449,8 +489,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
               </div>
             )}
 
-            {!media.video && (
-              <p className="dg-media-note">Guidance video is not available for this disaster yet.</p>
+            {(videoUnavailable || !media.videoCandidates.length) && (
+              <p className="dg-media-error">Video not supported or failed to load on this device.</p>
             )}
 
             {media.audio && (

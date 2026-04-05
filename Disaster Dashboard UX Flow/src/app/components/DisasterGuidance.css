@@ -156,6 +156,7 @@
 }
 
 .dg-video-player-wrap {
+  position: relative;
   aspect-ratio: 16 / 9;
   background: #0f172a;
 }
@@ -209,6 +210,17 @@
 .dg-speed-current {
   color: #475569;
   font-weight: 600;
+}
+
+.dg-video-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(15, 23, 42, 0.35);
+  color: #fff;
+  font-weight: 600;
+  pointer-events: none;
 }
 
 .dg-media-error {
