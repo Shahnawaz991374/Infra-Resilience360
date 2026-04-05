@@ -18,8 +18,15 @@ export default function Planner() {
     location: { country: 'Pakistan', province: '', district: '' },
     constructionType: '',
     rooms: 1,
+    totalRooms: 1,
+    kitchens: 0,
+    bathrooms: 0,
+    lounges: 0,
+    stores: 0,
+    otherRooms: 0,
     roomSize: { length: 10, width: 12 },
     wallHeightFt: 10,
+    ceilingHeightFt: 10,
     wallThicknessIn: 9,
     soil: '',
     hazards: [],
@@ -131,6 +138,8 @@ export default function Planner() {
           formData.soil &&
           formData.totalPlotAreaSqFt &&
           formData.totalPlotAreaSqFt > 0 &&
+          formData.floorConfig &&
+          formData.ceilingConfig &&
           totalRooms > 0 &&
           hasValidTemplates,
       );
@@ -160,11 +169,19 @@ export default function Planner() {
         totalPlotAreaSqFt: formData.totalPlotAreaSqFt,
         totalRooms: formData.totalRooms,
         roomTemplates: formData.roomTemplates,
+        kitchens: formData.kitchens,
+        bathrooms: formData.bathrooms,
+        lounges: formData.lounges,
+        stores: formData.stores,
+        otherRooms: formData.otherRooms,
         wallHeightFt: formData.wallHeightFt ?? 10,
+        ceilingHeightFt: formData.ceilingHeightFt ?? 10,
         wallThicknessIn: formData.wallThicknessIn ?? 9,
         doors: formData.doors,
         windows: formData.windows,
         boundaryWall: formData.boundaryWall,
+        floorConfig: formData.floorConfig,
+        ceilingConfig: formData.ceilingConfig,
         soil: formData.soil || 'mixed',
         hazards: formData.hazards || [],
         location: {
@@ -254,13 +271,21 @@ export default function Planner() {
                 roomSize: formData.roomSize || { length: 10, width: 12 },
                 totalPlotAreaSqFt: formData.totalPlotAreaSqFt,
                 totalRooms: formData.totalRooms,
+                kitchens: formData.kitchens,
+                bathrooms: formData.bathrooms,
+                lounges: formData.lounges,
+                stores: formData.stores,
+                otherRooms: formData.otherRooms,
                 roomTemplates: formData.roomTemplates,
                 wallHeightFt: formData.wallHeightFt ?? 10,
+                ceilingHeightFt: formData.ceilingHeightFt ?? 10,
                 wallThicknessIn: formData.wallThicknessIn ?? 9,
                 doors: formData.doors,
                 windows: formData.windows,
                 openingDefaultsLocked: formData.openingDefaultsLocked,
                 boundaryWall: formData.boundaryWall,
+                floorConfig: formData.floorConfig,
+                ceilingConfig: formData.ceilingConfig,
                 soil: formData.soil || '',
               }}
               onChange={updateFormData}

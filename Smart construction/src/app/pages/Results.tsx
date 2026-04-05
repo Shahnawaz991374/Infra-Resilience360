@@ -39,8 +39,8 @@ export default function Results() {
     (sum, room) => sum + room.lengthFt * room.widthFt * room.count,
     0,
   );
-  const totalDoors = (formData.doors ?? []).reduce((sum, item) => sum + item.count, 0);
-  const totalWindows = (formData.windows ?? []).reduce((sum, item) => sum + item.count, 0);
+  const totalDoors = results.openings.totalDoors;
+  const totalWindows = results.openings.totalWindows;
 
   const toggleTip = (category: string) => {
     if (expandedTips.includes(category)) {
@@ -124,6 +124,9 @@ export default function Results() {
                 <div className="text-xs text-indigo-100">
                   Openings: {totalDoors} doors, {totalWindows} windows | Boundary wall: {formData.boundaryWall?.enabled ? 'Enabled' : 'Disabled'}
                 </div>
+                <div className="text-xs text-indigo-100">
+                  Floor: {formData.floorConfig?.floorType ?? 'tiles'} | Ceiling: {formData.ceilingConfig?.ceilingType ?? 'rcc_slab'}
+                </div>
               </div>
             </div>
           </div>
@@ -139,6 +142,7 @@ export default function Results() {
               <div className="text-sm text-gray-600">Total Area</div>
             </div>
             <div className="text-2xl font-bold text-gray-900">{results.totalArea} sq ft</div>
+            <div className="text-xs text-gray-500 mt-1">Floor area: {results.geometry.floorAreaSqFt.toFixed(1)} sq ft</div>
           </div>
 
           <div className="bg-white rounded-xl p-6 shadow-md">
@@ -171,6 +175,32 @@ export default function Results() {
               <div className="text-sm text-gray-600">Duration</div>
             </div>
             <div className="text-2xl font-bold text-gray-900">{results.labor.days}</div>
+          </div>
+        </div>
+
+        <div className="grid md:grid-cols-3 gap-4 mb-6">
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <div className="text-sm text-gray-600 mb-1">Room Distribution</div>
+            <div className="text-sm text-gray-800">Kitchens: <span className="font-semibold">{results.roomCountSummary.kitchens}</span></div>
+            <div className="text-sm text-gray-800">Bathrooms: <span className="font-semibold">{results.roomCountSummary.bathrooms}</span></div>
+            <div className="text-sm text-gray-800">Lounges: <span className="font-semibold">{results.roomCountSummary.lounges}</span></div>
+            <div className="text-sm text-gray-800">Other spaces: <span className="font-semibold">{results.roomCountSummary.others}</span></div>
+          </div>
+
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <div className="text-sm text-gray-600 mb-1">Tile Estimation</div>
+            <div className="text-sm text-gray-800">Tile size: <span className="font-semibold">{results.tile.tileLengthMm} x {results.tile.tileWidthMm} mm</span></div>
+            <div className="text-sm text-gray-800">Tiled area: <span className="font-semibold">{results.tile.tiledAreaSqFt.toFixed(1)} sq ft</span></div>
+            <div className="text-sm text-gray-800">Tiles required: <span className="font-semibold">{results.tile.tilesRequired}</span></div>
+            <div className="text-sm text-gray-800">Wastage: <span className="font-semibold">{results.tile.wastagePercent}%</span></div>
+          </div>
+
+          <div className="bg-white rounded-xl p-6 shadow-md">
+            <div className="text-sm text-gray-600 mb-1">Ceiling Parameters</div>
+            <div className="text-sm text-gray-800">Type: <span className="font-semibold">{formData.ceilingConfig?.ceilingType ?? 'rcc_slab'}</span></div>
+            <div className="text-sm text-gray-800">Slab thickness: <span className="font-semibold">{formData.ceilingConfig?.slabThicknessIn ?? 5} in</span></div>
+            <div className="text-sm text-gray-800">Steel: <span className="font-semibold">{formData.ceilingConfig?.steelGrade ?? 'Grade-60'}</span></div>
+            <div className="text-sm text-gray-800">Bar: <span className="font-semibold">{formData.ceilingConfig?.barDiameterMm ?? 12} mm @ {formData.ceilingConfig?.barSpacingIn ?? 6} in</span></div>
           </div>
         </div>
 
@@ -231,6 +261,12 @@ export default function Results() {
                   </span>
                 </div>
               )}
+              {results.materials.woodCft > 0 && (
+                <div className="flex items-center justify-between py-3 border-t border-gray-100">
+                  <span className="text-gray-700">Timber/Wood</span>
+                  <span className="font-semibold text-gray-900">{results.materials.woodCft} cu ft</span>
+                </div>
+              )}
             </div>
 
             <div className="mt-5 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
@@ -245,7 +281,7 @@ export default function Results() {
                 Boundary foundation concrete: {results.geometry.boundaryFoundationVolumeCft.toFixed(1)} cu ft | Net total masonry: {results.geometry.netTotalMasonryVolumeCft.toFixed(1)} cu ft
               </p>
               <p>
-                Openings area: {results.geometry.openingsAreaSqFt.toFixed(1)} sq ft
+                Openings area: {results.geometry.openingsAreaSqFt.toFixed(1)} sq ft | Concrete volume: {results.geometry.concreteVolumeCft.toFixed(1)} cu ft
               </p>
             </div>
           </div>
@@ -282,6 +318,27 @@ export default function Results() {
                 <p className="text-sm text-blue-800">{results.foundation.description}</p>
               </div>
             </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">Itemized Cost Breakdown</h2>
+          <div className="grid md:grid-cols-2 gap-3 text-sm">
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Bricks</span><span className="font-semibold">Rs {results.costBreakdown.brickCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Cement</span><span className="font-semibold">Rs {results.costBreakdown.cementCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Sand</span><span className="font-semibold">Rs {results.costBreakdown.sandCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Aggregate</span><span className="font-semibold">Rs {results.costBreakdown.aggregateCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Steel</span><span className="font-semibold">Rs {results.costBreakdown.steelCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Tiles</span><span className="font-semibold">Rs {results.costBreakdown.tileCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Doors/Gates</span><span className="font-semibold">Rs {results.costBreakdown.doorsCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Windows</span><span className="font-semibold">Rs {results.costBreakdown.windowsCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Wood</span><span className="font-semibold">Rs {results.costBreakdown.woodCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>Labor</span><span className="font-semibold">Rs {results.costBreakdown.laborCost.toLocaleString()}</span></div>
+          </div>
+
+          <div className="mt-4 rounded-lg bg-indigo-50 border border-indigo-200 p-4 flex justify-between items-center">
+            <span className="font-semibold text-indigo-900">Total Project Cost</span>
+            <span className="text-xl font-bold text-indigo-900">Rs {results.costBreakdown.total.toLocaleString()}</span>
           </div>
         </div>
 
