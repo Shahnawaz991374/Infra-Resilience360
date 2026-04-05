@@ -93,7 +93,7 @@ const getVideoMimeType = (videoSrc: string): string => {
   if (src.endsWith('.mov')) {
     return 'video/quicktime';
   }
-  return 'video/mp4';
+  return 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"';
 };
 
 const findAsset = (
@@ -124,6 +124,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [imageVisible, setImageVisible] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
+  const [playVideoRequested, setPlayVideoRequested] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
@@ -161,6 +162,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
   useEffect(() => {
     setVideoReady(false);
+    setPlayVideoRequested(false);
     setVideoError(null);
     setShouldAutoPlay(false);
     setVideoPlaying(false);
@@ -249,6 +251,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   };
 
   const openVideo = () => {
+    setPlayVideoRequested(true);
     setVideoError(null);
     setVideoReady(true);
     setShouldAutoPlay(true);
@@ -288,7 +291,9 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
     setVideoPlaying(false);
     setVideoReady(false);
+    setPlayVideoRequested(false);
     setShouldAutoPlay(false);
+    setImageVisible(true);
     setVideoError('Unable to load this guidance video. Check console for source and codec diagnostics.');
   };
 
@@ -477,11 +482,22 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       </button>
                     </div>
 
-                    {videoError && <p className="dg-media-error">{videoError}</p>}
                     {!media.subtitleEn && !media.subtitleUr && (
                       <p className="dg-media-note">Subtitles are currently unavailable for this video.</p>
                     )}
                   </div>
+                )}
+
+                {videoError && (
+                  <p className="dg-media-error" role="status" aria-live="polite">
+                    {videoError}
+                  </p>
+                )}
+
+                {!videoReady && playVideoRequested && !videoError && (
+                  <p className="dg-media-note" role="status" aria-live="polite">
+                    Loading video...
+                  </p>
                 )}
               </div>
             )}
