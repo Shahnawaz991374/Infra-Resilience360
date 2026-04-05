@@ -208,9 +208,8 @@ export default function Planner() {
       const isValid =
         Number(formData.totalPlotAreaSqFt ?? 0) > 0 &&
         spaces.length > 0 &&
-        spaces.every((space) => Number(space.lengthFt) > 0 && Number(space.widthFt) > 0) &&
-        usedAreaFromSpaces(spaces) <= Number(formData.totalPlotAreaSqFt ?? 0);
-      return Boolean(isValid && formData.soil);
+        spaces.every((space) => Number(space.lengthFt) > 0 && Number(space.widthFt) > 0);
+      return Boolean(isValid);
     }
     if (step === 3) {
       return formData.hazards && formData.hazards.length > 0;
