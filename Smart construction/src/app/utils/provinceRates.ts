@@ -1,4 +1,4 @@
-import type { ProvinceRateCard } from './calculator';
+import type { ProvinceRateCard } from './calculator.ts';
 
 const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string> }).env ?? {};
 const API_BASE_URL = String(viteEnv.VITE_API_BASE_URL ?? '')
