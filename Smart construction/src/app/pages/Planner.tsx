@@ -47,6 +47,7 @@ export default function Planner() {
   const [isFetchingRates, setIsFetchingRates] = useState(false);
   const [showRateReview, setShowRateReview] = useState(false);
   const [rateFetchError, setRateFetchError] = useState('');
+  const [validationError, setValidationError] = useState('');
   const [formData, setFormData] = useState<Partial<ConstructionInput>>({
     location: { country: 'Pakistan', province: '', district: '' },
     constructionType: '',
@@ -161,7 +162,17 @@ export default function Planner() {
   };
 
   const handleNext = async () => {
-    if (!isStepValid()) return;
+    const error = getStepValidationError();
+    if (error) {
+      setValidationError(error);
+      return;
+    }
+
+    setValidationError('');
+
+    if (step === totalSteps && isFetchingRates) {
+      return;
+    }
 
     if (step < totalSteps) {
       setStep(step + 1);
@@ -199,22 +210,41 @@ export default function Planner() {
     }
   };
 
-  const isStepValid = () => {
+  const getStepValidationError = (): string | null => {
     if (step === 1) {
-      return Boolean(formData.location?.province);
+      if (!formData.location?.province) {
+        return 'Select a province to continue.';
+      }
+      return null;
     }
+
     if (step === 2) {
       const spaces = formData.roomTemplates ?? [];
-      const isValid =
-        Number(formData.totalPlotAreaSqFt ?? 0) > 0 &&
-        spaces.length > 0 &&
-        spaces.every((space) => Number(space.lengthFt) > 0 && Number(space.widthFt) > 0);
-      return Boolean(isValid);
+      if (Number(formData.totalPlotAreaSqFt ?? 0) <= 0) {
+        return 'Enter a valid total plot area.';
+      }
+
+      if (spaces.length === 0) {
+        return 'Add at least one space.';
+      }
+
+      for (const space of spaces) {
+        if (Number(space.lengthFt) <= 0 || Number(space.widthFt) <= 0) {
+          return 'Each space must have valid length and width.';
+        }
+      }
+
+      return null;
     }
+
     if (step === 3) {
-      return formData.hazards && formData.hazards.length > 0;
+      if (!formData.hazards || formData.hazards.length === 0) {
+        return 'Select at least one hazard to continue.';
+      }
+      return null;
     }
-    return false;
+
+    return null;
   };
 
   const canPreviewCalculation = Boolean(
@@ -582,8 +612,7 @@ export default function Planner() {
 
           <button
             onClick={handleNext}
-            disabled={!isStepValid() || (step === totalSteps && isFetchingRates)}
-            className="flex items-center gap-2 px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors font-semibold"
+            className="flex items-center gap-2 px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors font-semibold"
           >
             {step === totalSteps
               ? isFetchingRates
@@ -595,6 +624,12 @@ export default function Planner() {
             <ArrowRight className="w-5 h-5" />
           </button>
         </div>
+
+        {validationError && (
+          <div className="mt-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+            {validationError}
+          </div>
+        )}
 
         {/* Step Counter */}
         <div className="text-center mt-6 text-sm text-gray-500">
