@@ -71,6 +71,19 @@ export interface RoomTemplateInput {
   ceilingConfig?: CeilingConfig;
   doors?: OpeningInput[];
   windows?: OpeningInput[];
+  waterproofing?: boolean;
+  rccBeamAboveOpenings?: boolean;
+  rccColumnsEnabled?: boolean;
+  plaster?: boolean;
+  beam?: {
+    width: number;
+    depth: number;
+    steelBars: number;
+  };
+  column?: {
+    size: '9x9' | '12x12';
+    steelBars: number;
+  };
 }
 
 export interface BoundaryWallConfig {
@@ -1043,23 +1056,30 @@ const estimateMaterials = (
   }, 0);
 
   const beamSteelKg = templates.reduce((sum, room) => {
-    if (!room.rccBeam?.enabled) return sum;
+    const beamEnabled = Boolean(room.rccBeam?.enabled ?? room.rccBeamAboveOpenings ?? false);
+    if (!beamEnabled) return sum;
+    const beamWidthIn = safe(room.rccBeam?.widthIn) || safe(room.beam?.width) || 9;
+    const beamDepthIn = safe(room.rccBeam?.depthIn) || safe(room.beam?.depth) || 12;
+    const beamBars = safe(room.rccBeam?.steelBars) || safe(room.beam?.steelBars) || 4;
     const openingCount = (room.doors ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0) + (room.windows ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0);
     const avgSpanFt = Math.max(3, Math.max(room.lengthFt, room.widthFt) * 0.45);
-    return sum + openingCount * avgSpanFt * room.rccBeam.steelBars * 0.4;
+    return sum + openingCount * avgSpanFt * beamBars * 0.4 + (beamWidthIn + beamDepthIn) * 0.2;
   }, 0);
 
   const columnSteelKg = templates.reduce((sum, room) => {
-    if (!room.rccColumns?.enabled) return sum;
+    const columnsEnabled = Boolean(room.rccColumns?.enabled ?? room.rccColumnsEnabled ?? false);
+    if (!columnsEnabled) return sum;
+    const columnBars = safe(room.rccColumns?.steelBars) || safe(room.column?.steelBars) || 4;
     const columns = 4;
     const heightFt = Math.max(8, Number(room.wallHeightFt) || 10);
-    return sum + columns * heightFt * room.rccColumns.steelBars * 0.45;
+    return sum + columns * heightFt * columnBars * 0.45;
   }, 0);
 
   const steel = Math.ceil(steelBaseFromConstruction + roomSteel + beamSteelKg + columnSteelKg + (input.boundaryWall?.materialType === 'rcc' ? geometry.boundaryFoundationVolumeCft * FT3_TO_M3 * 35 : 0));
 
   const beamRft = Math.ceil(templates.reduce((sum, room) => {
-    if (!room.rccBeam?.enabled) return sum;
+    const beamEnabled = Boolean(room.rccBeam?.enabled ?? room.rccBeamAboveOpenings ?? false);
+    if (!beamEnabled) return sum;
     const openingCount = (room.doors ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0) + (room.windows ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0);
     const avgSpanFt = Math.max(3, Math.max(room.lengthFt, room.widthFt) * 0.45);
     return sum + openingCount * avgSpanFt;
@@ -1081,23 +1101,28 @@ const estimateMaterials = (
   const windowsCount = templates.reduce((sum, room) => sum + (room.windows ?? []).reduce((s, w) => s + (Number(w.count) || 0), 0), 0);
   const waterproofAreaSqFt = templates.reduce((sum, room) => {
     const area = room.lengthFt * room.widthFt;
-    return sum + (room.finishing?.waterproofingEnabled ? area : 0);
+    const waterproofEnabled = Boolean(room.finishing?.waterproofingEnabled ?? room.waterproofing ?? false);
+    return sum + (waterproofEnabled ? area : 0);
   }, 0);
   const gaderCount = templates.reduce((sum, room) => {
     const ceilingCfg = room.ceilingConfig ?? input.ceilingConfig!;
     return sum + (ceilingCfg.ceilingType === 't_beam_girder' ? Math.max(0, Number(ceilingCfg.gaderCount) || 0) : 0);
   }, 0);
   const beamConcreteCft = templates.reduce((sum, room) => {
-    if (!room.rccBeam?.enabled) return sum;
+    const beamEnabled = Boolean(room.rccBeam?.enabled ?? room.rccBeamAboveOpenings ?? false);
+    if (!beamEnabled) return sum;
+    const beamWidthIn = safe(room.rccBeam?.widthIn) || safe(room.beam?.width) || 9;
+    const beamDepthIn = safe(room.rccBeam?.depthIn) || safe(room.beam?.depth) || 12;
     const openingCount = (room.doors ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0) + (room.windows ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0);
     const spanFt = Math.max(3, Math.max(room.lengthFt, room.widthFt) * 0.45);
-    const beamWidthFt = Math.max(6, Number(room.rccBeam.widthIn) || 9) / 12;
-    const beamDepthFt = Math.max(9, Number(room.rccBeam.depthIn) || 12) / 12;
+    const beamWidthFt = Math.max(6, beamWidthIn) / 12;
+    const beamDepthFt = Math.max(9, beamDepthIn) / 12;
     return sum + openingCount * spanFt * beamWidthFt * beamDepthFt;
   }, 0);
   const columnConcreteCft = templates.reduce((sum, room) => {
-    if (!room.rccColumns?.enabled) return sum;
-    const size = room.rccColumns.columnSize === '12x12' ? 1 : 0.75;
+    const columnsEnabled = Boolean(room.rccColumns?.enabled ?? room.rccColumnsEnabled ?? false);
+    if (!columnsEnabled) return sum;
+    const size = (room.rccColumns?.columnSize ?? room.column?.size) === '12x12' ? 1 : 0.75;
     const height = Math.max(8, Number(room.wallHeightFt) || 10);
     return sum + 4 * size * size * height;
   }, 0);
@@ -1256,18 +1281,23 @@ const buildSpaceCosts = (
       : 0;
 
     const beam = room?.rccBeam;
-    const beamVolumeCft = beam?.enabled
-      ? perimeterFt * (Math.max(6, safe(beam.widthIn) || 9) / 12) * (Math.max(9, safe(beam.depthIn) || 12) / 12)
+    const beamEnabled = Boolean(beam?.enabled ?? room?.rccBeamAboveOpenings ?? false);
+    const beamWidthIn = safe(beam?.widthIn) || safe(room?.beam?.width) || 9;
+    const beamDepthIn = safe(beam?.depthIn) || safe(room?.beam?.depth) || 12;
+    const beamVolumeCft = beamEnabled
+      ? perimeterFt * (Math.max(6, beamWidthIn) / 12) * (Math.max(9, beamDepthIn) / 12)
       : 0;
 
     const columns = room?.rccColumns;
-    const columnSizeFt = columns?.columnSize === '12x12' ? 1 : 0.75;
-    const columnVolumeCft = columns?.enabled ? 4 * columnSizeFt * columnSizeFt * H : 0;
+    const columnsEnabled = Boolean(columns?.enabled ?? room?.rccColumnsEnabled ?? false);
+    const columnSizeFt = (columns?.columnSize ?? room?.column?.size) === '12x12' ? 1 : 0.75;
+    const columnVolumeCft = columnsEnabled ? 4 * columnSizeFt * columnSizeFt * H : 0;
     const rccVolumeCft = footingVolumeCft + slabVolumeCft + beamVolumeCft + columnVolumeCft;
     const steelQty = Math.max(0, rccVolumeCft * 100);
 
     const plasterAreaSqFt = Math.max(0, perimeterFt * H - (doorAreaSqFt + windowAreaSqFt));
-    const waterproofAreaSqFt = room?.finishing?.waterproofingEnabled ? footingAreaSqFt : 0;
+    const waterproofEnabled = Boolean(room?.finishing?.waterproofingEnabled ?? room?.waterproofing ?? false);
+    const waterproofAreaSqFt = waterproofEnabled ? footingAreaSqFt : 0;
 
     const title = `${space.roomType.toUpperCase()} ${index + 1}`;
     const brickCost = Math.ceil(bricksQty * safe(rates.materialRates.brickPerPiece));

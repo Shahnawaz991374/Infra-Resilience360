@@ -229,6 +229,10 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   }, [spaces]);
 
   useEffect(() => {
+    console.log('SPACE DATA:', spaces);
+  }, [spaces]);
+
+  useEffect(() => {
     const updates: Partial<FormData> = {};
 
     if (!data.totalPlotAreaSqFt) updates.totalPlotAreaSqFt = 1200;
@@ -314,13 +318,36 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       wallThicknessIn: 9,
       wallMaterial: (kind === 'bathroom' ? 'block' : 'brick') as WallMaterialType,
       footing: defaultFooting(def.category),
-      finishing: defaultFinishing(def.category),
-      rccBeam: defaultBeam(),
-      rccColumns: defaultColumns(),
+      finishing: {
+        ...defaultFinishing(def.category),
+        plasterEnabled: true,
+        waterproofingEnabled: true,
+      },
+      rccBeam: {
+        ...defaultBeam(),
+        enabled: true,
+      },
+      rccColumns: {
+        ...defaultColumns(),
+        enabled: true,
+      },
       floorConfig: defaultFloor(),
       ceilingConfig: defaultCeiling(data.constructionType || ''),
       doors: [{ id: createId('door'), label: `${def.roomType} Door`, openingType: 'wooden', widthFt: 3, heightFt: 7, count: 1, roomCategory: def.category }],
       windows: [{ id: createId('window'), label: `${def.roomType} Window`, openingType: 'aluminum', widthFt: 4, heightFt: 4, count: kind === 'bathroom' ? 1 : 2, roomCategory: def.category }],
+      waterproofing: true,
+      rccBeamAboveOpenings: true,
+      rccColumnsEnabled: true,
+      plaster: true,
+      beam: {
+        width: 9,
+        depth: 12,
+        steelBars: 4,
+      },
+      column: {
+        size: '9x9',
+        steelBars: 4,
+      },
     };
 
     const nextSpaces = [...spaces, space];
@@ -388,12 +415,15 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
     updateSpace(spaceId, (space) => {
       const category = space.category ?? 'other';
       const finishing = space.finishing ?? defaultFinishing(category);
+      const nextFinishing = {
+        ...finishing,
+        [field]: field === 'waterproofingType' ? value : typeof value === 'boolean' ? value : Number(value) || 0,
+      } as FinishingConfig;
       return {
         ...space,
-        finishing: {
-          ...finishing,
-          [field]: field === 'waterproofingType' ? value : typeof value === 'boolean' ? value : Number(value) || 0,
-        } as FinishingConfig,
+        finishing: nextFinishing,
+        waterproofing: nextFinishing.waterproofingEnabled,
+        plaster: nextFinishing.plasterEnabled,
       };
     });
   };
@@ -401,12 +431,19 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   const updateSpaceBeam = (spaceId: string, field: keyof BeamConfig, value: string | boolean) => {
     updateSpace(spaceId, (space) => {
       const beam = space.rccBeam ?? defaultBeam();
+      const nextBeam = {
+        ...beam,
+        [field]: typeof value === 'boolean' ? value : Number(value) || 0,
+      } as BeamConfig;
       return {
         ...space,
-        rccBeam: {
-          ...beam,
-          [field]: typeof value === 'boolean' ? value : Number(value) || 0,
-        } as BeamConfig,
+        rccBeam: nextBeam,
+        rccBeamAboveOpenings: nextBeam.enabled,
+        beam: {
+          width: nextBeam.widthIn,
+          depth: nextBeam.depthIn,
+          steelBars: nextBeam.steelBars,
+        },
       };
     });
   };
@@ -414,12 +451,18 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   const updateSpaceColumns = (spaceId: string, field: keyof ColumnConfig, value: string | boolean) => {
     updateSpace(spaceId, (space) => {
       const columns = space.rccColumns ?? defaultColumns();
+      const nextColumns = {
+        ...columns,
+        [field]: field === 'columnSize' ? value : typeof value === 'boolean' ? value : Number(value) || 0,
+      } as ColumnConfig;
       return {
         ...space,
-        rccColumns: {
-          ...columns,
-          [field]: field === 'columnSize' ? value : typeof value === 'boolean' ? value : Number(value) || 0,
-        } as ColumnConfig,
+        rccColumns: nextColumns,
+        rccColumnsEnabled: nextColumns.enabled,
+        column: {
+          size: nextColumns.columnSize,
+          steelBars: nextColumns.steelBars,
+        },
       };
     });
   };
