@@ -133,16 +133,7 @@ type RetrofitGuidanceResult = {
   summary: string
   safetyNote: string
   visibility: 'excellent' | 'good' | 'fair' | 'poor'
-  damageClassification: string
-  severityLevel: 'Low' | 'Medium' | 'High'
-  probableCauses: string[]
-  riskAssessment: string[]
-  retrofitMeasures: string[]
-  requiredMaterials: string[]
-  requiredTools: string[]
-  estimatedQuantities: string[]
-  safetyPrecautions: string[]
-  locationCostEstimation: string[]
+  recommendations: string[]
 }
 
 type RetrofitFinalEstimate = {
@@ -175,46 +166,19 @@ type AlertFilterWindow = '24h' | '7d' | 'ongoing'
 
 type HazardAlertOverlay = {
   id: string
-type RetrofitAutoLocation = {
-  city: string
-  province: string
-  lat: number
-  lng: number
-}
   title: string
   type: 'Flood Warning' | 'Heavy Rain' | 'Earthquake' | 'Relief Point'
   severity: 'Low' | 'Medium' | 'High'
   advisory: string
-  const [retrofitAutoLocation, setRetrofitAutoLocation] = useState<RetrofitAutoLocation | null>(null)
   icon: string
   publishedAt: string
   isOngoing: boolean
   lat: number
-  const retrofitEffectiveLocation = useMemo(() => {
-    if (retrofitAutoLocation) {
-      return {
-        city: retrofitAutoLocation.city,
-        province: retrofitAutoLocation.province,
-        source: 'auto' as const,
-        gps: { lat: retrofitAutoLocation.lat, lng: retrofitAutoLocation.lng },
-      }
-    }
-
-    return {
-      city: retrofitManualCity,
-      province: retrofitManualProvince,
-      source: 'manual' as const,
-      gps: null,
-    }
-  }, [retrofitAutoLocation, retrofitManualCity, retrofitManualProvince])
   lng: number
 }
 
 type GlobalEarthquake = {
   id: string
-        const nearestCity = hasDistrictInDropdown
-          ? nearestDistrict
-          : nearestProvinceCities[0] ?? nearestDistrict ?? retrofitManualCity
   magnitude: number
   place: string
   time: string
@@ -224,16 +188,6 @@ type GlobalEarthquake = {
   url: string
 }
 
-
-        if (nearestProvince) {
-          setRetrofitCity(nearestCity)
-          setRetrofitAutoLocation({
-            city: nearestCity,
-            province: nearestProvince,
-            lat: rawLat,
-            lng: rawLng,
-          })
-        }
 type HistoricalDisasterEvent = {
   id: string
   hazard: 'Flood' | 'Earthquake'
@@ -241,32 +195,7 @@ type HistoricalDisasterEvent = {
   year: number
   lat: number
   lng: number
-            const reverseData = await reverseResponse.json() as {
-              display_name?: string
-              address?: {
-                city?: string
-                town?: string
-                village?: string
-                county?: string
-                state?: string
-              }
-            }
-            const resolvedCity =
-              reverseData.address?.city ??
-              reverseData.address?.town ??
-              reverseData.address?.village ??
-              reverseData.address?.county ??
-              nearestCity
-            const resolvedProvince = reverseData.address?.state ?? nearestProvince ?? retrofitManualProvince
-
-            setRetrofitCity(resolvedCity)
-            setRetrofitAutoLocation({
-              city: resolvedCity,
-              province: resolvedProvince,
-              lat: rawLat,
-              lng: rawLng,
-            })
-
+  extentKm: number
   livesLost: number
   economicCostUsdBn?: number
   affectedPeopleMillions?: number
@@ -277,62 +206,52 @@ const emergencyKitChecklistItems = [
   'Drinking water (3-day supply)',
   'First aid kit and basic medicines',
   'Battery torch + power bank',
-        setRetrofitLocationMode('manual')
   'Important documents in waterproof pouch',
   'Emergency contacts list',
 ]
-    const locationProvince = retrofitEffectiveLocation.province
-    const locationCity = retrofitEffectiveLocation.city || pakistanCitiesByProvince[locationProvince]?.[0] || 'Lahore'
-    const locationProvince = retrofitEffectiveLocation.province
-    const locationCity = retrofitEffectiveLocation.city || pakistanCitiesByProvince[locationProvince]?.[0] || 'Lahore'
+
+const pakistanHistoricalDisasterEvents: HistoricalDisasterEvent[] = [
+  {
+    id: 'pk-eq-2005-kashmir',
+    hazard: 'Earthquake',
+    title: 'Kashmir Earthquake',
+    year: 2005,
+    lat: 34.49,
+    lng: 73.63,
+    extentKm: 130,
     livesLost: 87350,
-                <>
-                  <div className="inline-controls retrofit-manual-controls">
-                    <label>
-                      Province (Pakistan)
-                      <select
-                        value={retrofitManualProvince}
-                        onChange={(event) => {
-                          const province = event.target.value
-                          setRetrofitManualProvince(province)
-                          setRetrofitManualCity((pakistanCitiesByProvince[province] ?? [])[0] ?? '')
-                        }}
-                      >
-                        {Object.keys(provinceRisk).map((province) => (
-                          <option key={province}>{province}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      City / District (Pakistan)
-                      <select value={retrofitManualCity} onChange={(event) => setRetrofitManualCity(event.target.value)}>
-                        {availableRetrofitManualCities.map((city) => (
-                          <option key={city}>{city}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <p className="retrofit-location-target">
-                    Manual Location: <strong>{retrofitManualCity}</strong>, <strong>{retrofitManualProvince}</strong>
-                  </p>
-                  {retrofitAutoLocation && (
-                    <p className="retrofit-location-msg">
-                      Auto-detected location is available and will be prioritized for calculations: <strong>{retrofitAutoLocation.city}</strong>,{' '}
-                      <strong>{retrofitAutoLocation.province}</strong> (GPS: {retrofitAutoLocation.lat.toFixed(4)}, {retrofitAutoLocation.lng.toFixed(4)})
-                    </p>
-                  )}
-                </>
+    economicCostUsdBn: 5.2,
+    affectedPeopleMillions: 3.5,
+    source: 'Government of Pakistan / UN reports',
+  },
+  {
+    id: 'pk-eq-2013-awaran',
+    hazard: 'Earthquake',
+    title: 'Awaran Earthquake',
+    year: 2013,
+    lat: 26.97,
+    lng: 65.5,
+    extentKm: 95,
+    livesLost: 825,
+    economicCostUsdBn: 0.25,
+    source: 'USGS + provincial situation reports',
+  },
+  {
+    id: 'pk-eq-2019-mirpur',
+    hazard: 'Earthquake',
+    title: 'Mirpur Earthquake',
+    year: 2019,
+    lat: 33.13,
+    lng: 73.79,
+    extentKm: 70,
+    livesLost: 40,
     economicCostUsdBn: 0.09,
     source: 'NDMA / media-verified summaries',
-                  Auto-detected Location:{' '}
-                  <strong>{retrofitAutoLocation?.city || retrofitCity || 'Nearest city'}</strong>,{' '}
-                  <strong>{retrofitAutoLocation?.province || selectedProvince}</strong>
-                  {(retrofitAutoLocation || detectedUserLocation) && (
+  },
+  {
     id: 'pk-flood-2010-super',
     hazard: 'Flood',
-                      (GPS:{' '}
-                      {(retrofitAutoLocation?.lat ?? detectedUserLocation?.lat ?? 0).toFixed(4)},{' '}
-                      {(retrofitAutoLocation?.lng ?? detectedUserLocation?.lng ?? 0).toFixed(4)})
+    title: 'Pakistan Super Floods',
     year: 2010,
     lat: 30.5,
     lng: 71.0,
@@ -395,19 +314,19 @@ type LearnTrainingVideo = {
 }
 
 const learnVideoIconById: Record<string, string> = {
-  'flood-barriers': 'ğŸŒŠ',
-  'monsoon-damages': 'â˜”',
-  'global-best-practice': 'ğŸŒ',
-  'building-resilience-audit': 'ğŸ—ï¸',
-  'floodplain-recovery': 'ğŸï¸',
-  'infra-damages': 'ğŸ§±',
-  'innovative-tech': 'ğŸ’¡',
-  'innovative-tech-sound': 'ğŸ”Š',
-  'modular-bridge': 'ğŸ›¤ï¸',
-  'resilient-structures': 'ğŸŒ',
-  'stormwater-management': 'ğŸ’§',
-  'arc-overview': 'â•',
-  'video-3': 'ğŸª–',
+  'flood-barriers': '=ƒîè',
+  'monsoon-damages': 'Gÿö',
+  'global-best-practice': '=ƒîì',
+  'building-resilience-audit': '=ƒÅùn+Å',
+  'floodplain-recovery': '=ƒÅPn+Å',
+  'infra-damages': '=ƒº¦',
+  'innovative-tech': '=ƒÆí',
+  'innovative-tech-sound': '=ƒöè',
+  'modular-bridge': '=ƒ¢ñn+Å',
+  'resilient-structures': '=ƒîÉ',
+  'stormwater-management': '=ƒÆº',
+  'arc-overview': 'GPò',
+  'video-3': '=ƒ¬û',
 }
 
 const learnTrainingVideos: LearnTrainingVideo[] = [
@@ -508,7 +427,7 @@ const buildLearnVideoFileNameVariants = (fileName: string): string[] => {
 
 const translations = {
   en: {
-    appTitle: 'Resilience360 â€“ Infrastructure Safety & Disaster Engineering Toolkit',
+    appTitle: 'Resilience360 GÇô Infrastructure Safety & Disaster Engineering Toolkit',
     logoText: 'R360',
     language: 'Language',
     navbarRole: 'Role',
@@ -516,49 +435,49 @@ const translations = {
     lightweight: 'Lightweight mode',
     home: 'Home',
     sections: {
-      bestPractices: 'ğŸ“˜ Best Practices',
-      riskMaps: 'ğŸ—ºï¸ Risk Zone Maps',
-      designToolkit: 'ğŸ—ï¸ Design Toolkit',
-      infraModels: 'ğŸ§± Resilience Infra Models',
-      disasterDashboard: 'ğŸš¨ Disaster Dashboard',
-      coePortal: 'ğŸ“ COE Training Portal',
-      materialHubs: 'ğŸ—ï¸ Material Hubs',
-      pgbc: 'ğŸ›ï¸ PGBC Portal',
-      retrofitCalculator: 'ğŸ§® Retrofit Calculator',
-      costEstimator: 'ğŸ’° Cost Estimator',
-      applyRegion: 'ğŸ“ Construct in my Region',
-      readiness: 'ğŸ“Š Readiness Calculator',
-      retrofit: 'ğŸ§° Retrofit Guide',
-      warning: 'ğŸ“¢ Early Warning System',
-      learn: 'ğŸ“š Learn & Train',
-      settings: 'âš™ï¸ Settings',
+      bestPractices: '=ƒôÿ Best Practices',
+      riskMaps: '=ƒù¦n+Å Risk Zone Maps',
+      designToolkit: '=ƒÅùn+Å Design Toolkit',
+      infraModels: '=ƒº¦ Resilience Infra Models',
+      disasterDashboard: '=ƒÜ¿ Disaster Dashboard',
+      coePortal: '=ƒÄô COE Training Portal',
+      materialHubs: '=ƒÅùn+Å Material Hubs',
+      pgbc: '=ƒÅ¢n+Å PGBC Portal',
+      retrofitCalculator: '=ƒº« Retrofit Calculator',
+      costEstimator: '=ƒÆ¦ Cost Estimator',
+      applyRegion: '=ƒôì Construct in my Region',
+      readiness: '=ƒôè Readiness Calculator',
+      retrofit: '=ƒº¦ Retrofit Guide',
+      warning: '=ƒôó Early Warning System',
+      learn: '=ƒôÜ Learn & Train',
+      settings: 'GÜÖn+Å Settings',
     },
   },
   ur: {
-    appTitle: 'Ø±ÛŒØ²ÛŒÙ„ÛŒÙ†Ø³360 â€“ Ø¨Ù†ÛŒØ§Ø¯ÛŒ ÚˆÚ¾Ø§Ù†Ú†Û’ Ú©ÛŒ Ø­ÙØ§Ø¸Øª Ø§ÙˆØ± ÚˆÛŒØ²Ø§Ø³Ù¹Ø± Ø§Ù†Ø¬ÛŒÙ†Ø¦Ø±Ù†Ú¯ Ù¹ÙˆÙ„ Ú©Ù¹',
-    logoText: 'Ø¢Ø±360',
-    language: 'Ø²Ø¨Ø§Ù†',
-    navbarRole: 'Ú©Ø±Ø¯Ø§Ø±',
-    offline: 'Ø¢Ù Ù„Ø§Ø¦Ù† Ù…ÙˆÚˆ',
-    lightweight: 'Ù„Ø§Ø¦Ù¹ ÙˆÛŒÙ¹ Ù…ÙˆÚˆ',
-    home: 'ÛÙˆÙ…',
+    appTitle: '+¦¦î+¦¦î+ä¦î+å+¦360 GÇô +¿+å¦î+º+»¦î +ê+++º+å+å¦Æ +¬¦î +¡+ü+º+++¬ +º+ê+¦ +ê¦î+¦+º+¦+¦+¦ +º+å+¼¦î+å+ª+¦+å+» +¦+ê+ä +¬+¦',
+    logoText: '+ó+¦360',
+    language: '+¦+¿+º+å',
+    navbarRole: '+¬+¦+»+º+¦',
+    offline: '+ó+ü +ä+º+ª+å +à+ê+ê',
+    lightweight: '+ä+º+ª+¦ +ê¦î+¦ +à+ê+ê',
+    home: '¦ü+ê+à',
     sections: {
-      bestPractices: 'ğŸ“˜ Ø¨ÛØªØ±ÛŒÙ† Ø·Ø±ÛŒÙ‚Û Ú©Ø§Ø±',
-      riskMaps: 'ğŸ—ºï¸ Ø±Ø³Ú© Ø²ÙˆÙ† Ù…ÛŒÙ¾Ø³',
-      designToolkit: 'ğŸ—ï¸ ÚˆÛŒØ²Ø§Ø¦Ù† Ù¹ÙˆÙ„ Ú©Ù¹',
-      infraModels: 'ğŸ§± Ø±ÛŒØ²ÛŒÙ„ÛŒÙ†Ø³ Ø§Ù†ÙØ±Ø§ Ù…Ø§ÚˆÙ„Ø²',
-      disasterDashboard: 'ğŸš¨ ÚˆÛŒØ²Ø§Ø³Ù¹Ø± ÚˆÛŒØ´ Ø¨ÙˆØ±Úˆ',
-      coePortal: 'ğŸ“ Ø³ÛŒ Ø§Ùˆ Ø§ÛŒ Ù¹Ø±ÛŒÙ†Ù†Ú¯ Ù¾ÙˆØ±Ù¹Ù„',
-      materialHubs: 'ğŸ—ï¸ Ù…ÛŒÙ¹Ø±ÛŒÙ„ ÛØ¨Ø²',
-      pgbc: 'ğŸ›ï¸ Ù¾ÛŒ Ø¬ÛŒ Ø¨ÛŒ Ø³ÛŒ Ù¾ÙˆØ±Ù¹Ù„',
-      retrofitCalculator: 'ğŸ§® Ø±ÛŒÙ¹Ø±ÙˆÙÙ¹ Ú©ÛŒÙ„Ú©ÙˆÙ„ÛŒÙ¹Ø±',
-      costEstimator: 'ğŸ’° Ù„Ø§Ú¯Øª Ú©Ø§ ØªØ®Ù…ÛŒÙ†Û',
-      applyRegion: 'ğŸ“ Ø§Ù¾Ù†Û’ Ø¹Ù„Ø§Ù‚Û’ Ù…ÛŒÚº ØªØ¹Ù…ÛŒØ±',
-      readiness: 'ğŸ“Š ØªÛŒØ§Ø±ÛŒ Ú©ÛŒÙ„Ú©ÙˆÙ„ÛŒÙ¹Ø±',
-      retrofit: 'ğŸ§° Ø±ÛŒÙ¹Ø±ÙˆÙÙ¹ Ú¯Ø§Ø¦ÛŒÚˆ',
-      warning: 'ğŸ“¢ Ø§Ø¨ØªØ¯Ø§Ø¦ÛŒ ÙˆØ§Ø±Ù†Ù†Ú¯ Ø³Ø³Ù¹Ù…',
-      learn: 'ğŸ“š Ø³ÛŒÚ©Ú¾ÛŒÚº Ø§ÙˆØ± ØªØ±Ø¨ÛŒØª',
-      settings: 'âš™ï¸ Ø³ÛŒÙ¹Ù†Ú¯Ø²',
+      bestPractices: '=ƒôÿ +¿¦ü+¬+¦¦î+å +++¦¦î+é¦ü +¬+º+¦',
+      riskMaps: '=ƒù¦n+Å +¦+¦+¬ +¦+ê+å +à¦î+++¦',
+      designToolkit: '=ƒÅùn+Å +ê¦î+¦+º+ª+å +¦+ê+ä +¬+¦',
+      infraModels: '=ƒº¦ +¦¦î+¦¦î+ä¦î+å+¦ +º+å+ü+¦+º +à+º+ê+ä+¦',
+      disasterDashboard: '=ƒÜ¿ +ê¦î+¦+º+¦+¦+¦ +ê¦î+¦ +¿+ê+¦+ê',
+      coePortal: '=ƒÄô +¦¦î +º+ê +º¦î +¦+¦¦î+å+å+» +++ê+¦+¦+ä',
+      materialHubs: '=ƒÅùn+Å +à¦î+¦+¦¦î+ä ¦ü+¿+¦',
+      pgbc: '=ƒÅ¢n+Å ++¦î +¼¦î +¿¦î +¦¦î +++ê+¦+¦+ä',
+      retrofitCalculator: '=ƒº« +¦¦î+¦+¦+ê+ü+¦ +¬¦î+ä+¬+ê+ä¦î+¦+¦',
+      costEstimator: '=ƒÆ¦ +ä+º+»+¬ +¬+º +¬+«+à¦î+å¦ü',
+      applyRegion: '=ƒôì +º+++å¦Æ +¦+ä+º+é¦Æ +à¦î+¦ +¬+¦+à¦î+¦',
+      readiness: '=ƒôè +¬¦î+º+¦¦î +¬¦î+ä+¬+ê+ä¦î+¦+¦',
+      retrofit: '=ƒº¦ +¦¦î+¦+¦+ê+ü+¦ +»+º+ª¦î+ê',
+      warning: '=ƒôó +º+¿+¬+»+º+ª¦î +ê+º+¦+å+å+» +¦+¦+¦+à',
+      learn: '=ƒôÜ +¦¦î+¬++¦î+¦ +º+ê+¦ +¬+¦+¿¦î+¬',
+      settings: 'GÜÖn+Å +¦¦î+¦+å+»+¦',
     },
   },
 } as const
@@ -727,97 +646,97 @@ const homeCardMeta: Record<
   }
 > = {
   bestPractices: {
-    icon: 'ğŸ“˜',
+    icon: '=ƒôÿ',
     title: 'Best Practices',
     subtitle: 'Global Infrastructure Solutions',
     tone: 'tone-a',
   },
   riskMaps: {
-    icon: 'ğŸŒ',
+    icon: '=ƒîì',
     title: 'Live Earthquake Alerts',
     subtitle: 'View Live Earthquake Alerts',
     tone: 'tone-b',
   },
   designToolkit: {
-    icon: 'ğŸ—ï¸',
+    icon: '=ƒÅùn+Å',
     title: 'Design Toolkit',
     subtitle: 'Tools for Engineers',
     tone: 'tone-c',
   },
   infraModels: {
-    icon: 'ğŸ§±',
+    icon: '=ƒº¦',
     title: 'Resilience Infra Models',
     subtitle: 'AI Visual Catalog',
     tone: 'tone-d',
   },
   disasterDashboard: {
-    icon: 'ğŸš¨',
+    icon: '=ƒÜ¿',
     title: 'Disaster Dashboard',
     subtitle: 'Emergency Monitoring Portal',
     tone: 'tone-g',
   },
   coePortal: {
-    icon: 'ğŸ“',
+    icon: '=ƒÄô',
     title: 'COE Training Portal',
     subtitle: 'Enroll in COE Lectures',
     tone: 'tone-h',
   },
   materialHubs: {
-    icon: 'ğŸ—ï¸',
+    icon: '=ƒÅùn+Å',
     title: 'Material Hubs',
     subtitle: 'Digital Material Hub Portal',
     tone: 'tone-b',
   },
   pgbc: {
-    icon: 'ğŸ›ï¸',
+    icon: '=ƒÅ¢n+Å',
     title: 'Building Codes',
     subtitle: 'Sustainable Building Standards',
     tone: 'tone-c',
   },
   retrofitCalculator: {
-    icon: 'ğŸ§®',
+    icon: '=ƒº«',
     title: 'Retrofit Calculator',
     subtitle: 'AI Defect Cost Workflow',
     tone: 'tone-f',
   },
   costEstimator: {
-    icon: 'ğŸ—ï¸',
+    icon: '=ƒÅùn+Å',
     title: 'Smart Construction',
     subtitle: 'Design and Build Intelligence',
     tone: 'tone-f',
   },
   applyRegion: {
-    icon: 'ğŸ“',
+    icon: '=ƒôì',
     title: 'Construct in my Region',
     subtitle: 'District-Specific Guidance',
     tone: 'tone-d',
   },
   readiness: {
-    icon: 'ğŸ“Š',
+    icon: '=ƒôè',
     title: 'Readiness Calculator',
     subtitle: 'Assess Your Preparedness',
     tone: 'tone-e',
   },
   retrofit: {
-    icon: 'ğŸ§°',
+    icon: '=ƒº¦',
     title: 'Retrofit Guide',
     subtitle: 'Upgrade Existing Structures',
     tone: 'tone-f',
   },
   warning: {
-    icon: 'ğŸ“¢',
+    icon: '=ƒôó',
     title: 'Early Warning System',
     subtitle: 'Get Real-Time Alerts',
     tone: 'tone-g',
   },
   learn: {
-    icon: 'ğŸ“š',
+    icon: '=ƒôÜ',
     title: 'Learn & Train',
     subtitle: 'Guides, Courses, Videos',
     tone: 'tone-h',
   },
   settings: {
-    icon: 'âš™ï¸',
+    icon: 'GÜÖn+Å',
     title: 'Settings',
     subtitle: 'Manage Preferences',
     tone: 'tone-e',
@@ -1053,17 +972,17 @@ const getInfraModelImage = (id: string, title?: string) =>
 
 const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
   const signature = `${model.id} ${model.title}`.toLowerCase()
-  if (signature.includes('flood')) return 'ğŸ '
-  if (signature.includes('school')) return 'ğŸ«'
-  if (signature.includes('bridge')) return 'ğŸŒ‰'
-  if (signature.includes('shelter')) return 'ğŸ›Ÿ'
-  if (signature.includes('health')) return 'ğŸ¥'
-  if (signature.includes('water')) return 'ğŸ’§'
-  if (signature.includes('utility')) return 'âš¡'
-  if (signature.includes('drainage') || signature.includes('sponge')) return 'ğŸ›£ï¸'
-  if (signature.includes('market')) return 'ğŸ¬'
-  if (signature.includes('eoc') || signature.includes('operations')) return 'ğŸ“¡'
-  return 'ğŸ—ï¸'
+  if (signature.includes('flood')) return '=ƒÅá'
+  if (signature.includes('school')) return '=ƒÅ½'
+  if (signature.includes('bridge')) return '=ƒîë'
+  if (signature.includes('shelter')) return '=ƒ¢ƒ'
+  if (signature.includes('health')) return '=ƒÅÑ'
+  if (signature.includes('water')) return '=ƒÆº'
+  if (signature.includes('utility')) return 'GÜí'
+  if (signature.includes('drainage') || signature.includes('sponge')) return '=ƒ¢ún+Å'
+  if (signature.includes('market')) return '=ƒÅ¼'
+  if (signature.includes('eoc') || signature.includes('operations')) return '=ƒôí'
+  return '=ƒÅùn+Å'
 }
 
 const preloadedInfraModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
@@ -1883,7 +1802,7 @@ function App() {
 
         // Subscribe to app-level earthquake alert events
         const handleEarthquakeAlert = (event: CustomEvent) => {
-          console.log('ğŸŒ Received earthquake alert event:', event.detail)
+          console.log('=ƒîì Received earthquake alert event:', event.detail)
           // Could trigger app-level UI notification or state update here
         }
 
@@ -1893,7 +1812,7 @@ function App() {
           window.removeEventListener('earthquake-alert', handleEarthquakeAlert as EventListener)
         }
       } catch (error) {
-        console.log('â„¹ï¸ Push notifications not available on this platform')
+        console.log('Gä¦n+Å Push notifications not available on this platform')
       }
     }
 
@@ -1926,7 +1845,7 @@ function App() {
         : lower.includes('moderate')
           ? 'Medium'
           : 'Low'
-      const icon = inferredType === 'Flood Warning' ? 'âš ï¸' : inferredType === 'Heavy Rain' ? 'ğŸŒ§ï¸' : inferredType === 'Earthquake' ? 'ğŸ§¯' : 'ğŸ›°ï¸'
+      const icon = inferredType === 'Flood Warning' ? 'GÜán+Å' : inferredType === 'Heavy Rain' ? '=ƒîºn+Å' : inferredType === 'Earthquake' ? '=ƒº»' : '=ƒ¢¦n+Å'
       const publishedAt = alert.publishedAt ?? new Date(Date.now() - index * 6 * 60 * 60 * 1000).toISOString()
 
       return {
@@ -2183,17 +2102,17 @@ function App() {
       const renderedAt = new Date().toLocaleString()
       const reportTitle = isEnglishReport
       ? 'Resilience360 Construction Guidance in English Report'
-      : 'Resilience360 ØªØ¹Ù…ÛŒØ±Ø§ØªÛŒ Ø±ÛÙ†Ù…Ø§Ø¦ÛŒ Ø±Ù¾ÙˆØ±Ù¹ (Ø§Ø±Ø¯Ùˆ)'
-      const areaLabel = isEnglishReport ? 'Area' : 'Ø¹Ù„Ø§Ù‚Û'
-      const hazardLabel = isEnglishReport ? 'Hazard' : 'Ø®Ø·Ø±Û'
-      const bestPracticeLabel = isEnglishReport ? 'Best Practice' : 'Ø¨ÛØªØ±ÛŒÙ† Ø·Ø±ÛŒÙ‚Û Ú©Ø§Ø±'
-      const generatedLabel = isEnglishReport ? 'Generated' : 'ØªÛŒØ§Ø± Ú©Ø±Ø¯Û ÙˆÙ‚Øª'
-      const summaryHeading = isEnglishReport ? 'Executive Summary' : 'Ø®Ù„Ø§ØµÛ'
-      const materialsHeading = isEnglishReport ? 'Recommended Materials' : 'ØªØ¬ÙˆÛŒØ² Ú©Ø±Ø¯Û Ù…ÙˆØ§Ø¯'
-      const safetyHeading = isEnglishReport ? 'Safety Requirements' : 'Ø­ÙØ§Ø¸ØªÛŒ ÛØ¯Ø§ÛŒØ§Øª'
-      const stepLabel = isEnglishReport ? 'Step' : 'Ù…Ø±Ø­Ù„Û'
-      const keyChecksHeading = isEnglishReport ? 'Key Checks' : 'Ø§ÛÙ… Ø¬Ø§Ù†Ú† Ù†Ú©Ø§Øª'
-      const stepVisualCaption = isEnglishReport ? 'Step visual' : 'Ù…Ø±Ø­Ù„Û’ Ú©ÛŒ ØªØµÙˆÛŒØ±'
+      : 'Resilience360 +¬+¦+à¦î+¦+º+¬¦î +¦¦ü+å+à+º+ª¦î +¦+++ê+¦+¦ (+º+¦+»+ê)'
+      const areaLabel = isEnglishReport ? 'Area' : '+¦+ä+º+é¦ü'
+      const hazardLabel = isEnglishReport ? 'Hazard' : '+«+++¦¦ü'
+      const bestPracticeLabel = isEnglishReport ? 'Best Practice' : '+¿¦ü+¬+¦¦î+å +++¦¦î+é¦ü +¬+º+¦'
+      const generatedLabel = isEnglishReport ? 'Generated' : '+¬¦î+º+¦ +¬+¦+»¦ü +ê+é+¬'
+      const summaryHeading = isEnglishReport ? 'Executive Summary' : '+«+ä+º+¦¦ü'
+      const materialsHeading = isEnglishReport ? 'Recommended Materials' : '+¬+¼+ê¦î+¦ +¬+¦+»¦ü +à+ê+º+»'
+      const safetyHeading = isEnglishReport ? 'Safety Requirements' : '+¡+ü+º+++¬¦î ¦ü+»+º¦î+º+¬'
+      const stepLabel = isEnglishReport ? 'Step' : '+à+¦+¡+ä¦ü'
+      const keyChecksHeading = isEnglishReport ? 'Key Checks' : '+º¦ü+à +¼+º+å+å +å+¬+º+¬'
+      const stepVisualCaption = isEnglishReport ? 'Step visual' : '+à+¦+¡+ä¦Æ +¬¦î +¬+¦+ê¦î+¦'
       const reportSummary = isEnglishReport ? constructionGuidance.summary : constructionGuidance.summaryUrdu
       const reportMaterials = isEnglishReport ? constructionGuidance.materials : constructionGuidance.materialsUrdu
       const reportSafety = isEnglishReport ? constructionGuidance.safety : constructionGuidance.safetyUrdu
@@ -2380,8 +2299,8 @@ function App() {
   const windStormGuide = useMemo(() => {
     const coastal = coastalCities.has(designCity)
     return {
-      roofAngle: coastal ? '22Â°â€“30Â°' : '18Â°â€“25Â°',
-      openings: coastal ? 'Openings â‰¤20% on windward wall with storm shutters' : 'Openings â‰¤30% with lintel anchorage',
+      roofAngle: coastal ? '22-¦GÇô30-¦' : '18-¦GÇô25-¦',
+      openings: coastal ? 'Openings Gëñ20% on windward wall with storm shutters' : 'Openings Gëñ30% with lintel anchorage',
       tieBeams: coastal ? 'Continuous tie beams with corrosion-resistant anchors at all wall junctions' : 'Tie beams at plinth/lintel/roof levels',
       note: coastal ? 'High storm exposure: prioritize roof hold-down anchors and edge detailing.' : 'Standard wind resistance detailing is sufficient with proper anchorage.',
     }
@@ -2659,6 +2578,72 @@ function App() {
   }, [readinessScore])
 
   const readinessGaugeAngle = useMemo(() => Math.round((readinessScore / 100) * 180), [readinessScore])
+
+  const readinessCustomRecommendation = useMemo(() => {
+    const recommendations: string[] = []
+    
+    // Critical issues first (immediate action required)
+    if (selfAssessmentConstruction === 'Unreinforced Masonry') {
+      recommendations.push('URGENT: Schedule professional structural assessment for unreinforced masonry')
+      recommendations.push('Consider seismic retrofitting with confining bands or steel bracing')
+    }
+    
+    if (selfAssessmentFoundation === 'Unknown') {
+      recommendations.push('Conduct subsurface investigation to identify foundation type')
+    }
+    
+    if (selfAssessmentFoundation === 'Stone Masonry') {
+      recommendations.push('Evaluate foundation for differential settlement and consider underpinning')
+    }
+    
+    // Age-related recommendations
+    if (selfAssessmentYearBuilt < 1990) {
+      recommendations.push('Building predates modern seismic codes - retrofit assessment recommended')
+    }
+    
+    // Drainage and flood protection
+    if (selfAssessmentDrainage === 'Poor') {
+      recommendations.push('PRIORITY: Improve drainage system to prevent foundation undermining')
+      recommendations.push('Install perimeter drains and slope grading away from structure')
+    } else if (selfAssessmentDrainage === 'Average') {
+      recommendations.push('Enhance drainage with french drains or channel improvements')
+    }
+    
+    // Seismic zone specific
+    if (selfAssessmentSeismicZone === 'High') {
+      recommendations.push('High seismic zone: Verify lateral force-resisting system adequacy')
+      recommendations.push('Secure heavy furniture, water heaters, and non-structural elements')
+      if (buildingType === 'Critical Infrastructure') {
+        recommendations.push('Critical facility in high seismic zone requires immediate structural evaluation')
+      }
+    }
+    
+    // Lifeline improvements
+    if (lifeline === 'No') {
+      recommendations.push('Install backup power (generator or solar) and water storage')
+      recommendations.push('Establish emergency communication systems')
+    }
+    
+    // Building type specific
+    if (buildingType === 'Critical Infrastructure') {
+      recommendations.push('Critical infrastructure requires higher performance standards - conduct detailed evaluation')
+    }
+    
+    // General maintenance
+    recommendations.push('Conduct annual structural inspection and maintain documentation')
+    recommendations.push('Develop and practice emergency evacuation plan')
+    
+    // Return top 3-4 most relevant recommendations
+    return recommendations.slice(0, 4).join('. ') + '.'
+  }, [
+    selfAssessmentYearBuilt,
+    selfAssessmentConstruction,
+    selfAssessmentDrainage,
+    selfAssessmentSeismicZone,
+    selfAssessmentFoundation,
+    buildingType,
+    lifeline,
+  ])
 
   const isQuotaError = useCallback(
     (message: string): boolean =>
@@ -3120,85 +3105,6 @@ function App() {
       const provinceProfile = provinceRisk[locationProvince] ?? provinceRisk.Punjab
       const riskProfile = `EQ:${provinceProfile.earthquake}, Flood:${provinceProfile.flood}, Landslide:${provinceProfile.landslide}`
       const guidanceResults: RetrofitGuidanceResult[] = []
-      const cityRates = cityRateByProvince[locationProvince]?.[locationCity] ?? {
-        laborDaily: 2600,
-        materialIndex: 1,
-        logisticsIndex: 1,
-        equipmentIndex: 1,
-      }
-
-      const inferSeverityLevel = (analysis: VisionAnalysisResult): 'Low' | 'Medium' | 'High' => {
-        const signal = analysis.costSignals?.assessedDamageLevel
-        if (signal === 'high') return 'High'
-        if (signal === 'low') return 'Low'
-
-        const avg = analysis.defects.length
-          ? analysis.defects.reduce((sum, defect) => {
-              const base = defect.severity === 'high' ? 85 : defect.severity === 'medium' ? 60 : 35
-              return sum + base * defect.confidence
-            }, 0) / analysis.defects.length
-          : 45
-
-        if (avg >= 72) return 'High'
-        if (avg <= 42) return 'Low'
-        return 'Medium'
-      }
-
-      const damageLabelByType: Record<string, string> = {
-        crack: 'structural cracking pattern',
-        spalling: 'concrete spalling and section loss',
-        corrosion: 'reinforcement corrosion distress',
-        moisture: 'moisture ingress and dampness damage',
-        deformation: 'deformation/shear-settlement indicators',
-        other: 'localized structural defects',
-      }
-
-      const causeMap: Record<string, string[]> = {
-        crack: [
-          'Repeated load reversals and poor confinement detailing in wall/beam junctions',
-          'Thermal-shrinkage movement without crack control joints',
-          'Foundation movement due to differential soil bearing response',
-        ],
-        spalling: [
-          'Low cover depth and carbonation/chloride ingress',
-          'Moisture ingress causing matrix disintegration and delamination',
-          'Inadequate compaction and poor concrete quality control',
-        ],
-        corrosion: [
-          'Water penetration and prolonged humidity at reinforcement level',
-          'Insufficient anti-corrosion treatment and cover defects',
-          'Poor drainage and water ponding near structural elements',
-        ],
-        moisture: [
-          'Roof/plumbing leakage and capillary rise in masonry',
-          'Inadequate site drainage and plinth protection',
-          'Missing damp-proof treatment and sealing details',
-        ],
-        deformation: [
-          'Shear distress under lateral loading with insufficient reinforcement',
-          'Differential settlement and unsupported foundation edges',
-          'Progressive stiffness degradation of load-bearing members',
-        ],
-        other: [
-          'Localized workmanship defects and aging deterioration',
-          'Unplanned modifications affecting load path continuity',
-        ],
-      }
-
-      const baseAreaByStructure: Record<string, number> = {
-        'Masonry House': 520,
-        'RC Frame': 760,
-        'School Block': 980,
-        'Bridge Approach': 1200,
-      }
-
-      const methodRates = {
-        crackStitchingPerM: 2200,
-        epoxyInjectionPerM: 2800,
-        jacketingPerM3: 92000,
-        underpinningPerM2: 14500,
-        steelReinforcementPerKg: 380,
-      }
 
       for (let index = 0; index < retrofitImageSeriesFiles.length; index += 1) {
         const file = retrofitImageSeriesFiles[index]
@@ -3210,108 +3116,12 @@ function App() {
           riskProfile,
         })
 
-        const defects = analysis.defects ?? []
-        const severityLevel = inferSeverityLevel(analysis)
-        const affectedPercent = Math.max(
-          8,
-          Math.min(100, Number(analysis.costSignals?.estimatedAffectedAreaPercent) || 28 + defects.length * 6),
-        )
-        const inferredAreaSqft = Math.max(
-          220,
-          Math.round((baseAreaByStructure[structureType] ?? 520) * (0.75 + affectedPercent / 120)),
-        )
-
-        const defectCounts = defects.reduce<Record<string, number>>((acc, defect) => {
-          acc[defect.type] = (acc[defect.type] ?? 0) + 1
-          return acc
-        }, {})
-
-        const dominantDamageTypes = Object.entries(defectCounts)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 2)
-          .map(([type]) => damageLabelByType[type] ?? damageLabelByType.other)
-
-        const damageClassification =
-          dominantDamageTypes.length > 0
-            ? `${severityLevel} priority with ${dominantDamageTypes.join(' + ')}`
-            : `${severityLevel} priority with visual distress requiring confirmation testing`
-
-        const probableCauses = Array.from(
-          new Set(
-            defects.flatMap((defect) => causeMap[defect.type] ?? causeMap.other),
-          ),
-        ).slice(0, 4)
-
-        const riskAssessment = [
-          `Structural impact: ${severityLevel} severity over approximately ${affectedPercent}% of the observed element area.`,
-          `Hazard context: Earthquake ${provinceProfile.earthquake}, Flood ${provinceProfile.flood}, Landslide ${provinceProfile.landslide} for ${locationCity}.`,
-          `Failure risk if untreated: ${severityLevel === 'High' ? 'progressive member weakening and local instability' : severityLevel === 'Medium' ? 'accelerated deterioration with serviceability loss' : 'localized deterioration requiring preventive intervention'}.`,
-          `Urgency: ${analysis.costSignals?.urgencyLevel ?? (severityLevel === 'High' ? 'critical' : severityLevel === 'Medium' ? 'priority' : 'routine')} intervention with supervised quality checks.`,
+        const recommendations = [
+          ...analysis.priorityActions,
+          ...analysis.retrofitPlan.immediate,
+          ...analysis.retrofitPlan.shortTerm,
         ]
-
-        const crackLengthM = Math.max(6, Math.round((inferredAreaSqft * affectedPercent) / 3600))
-        const jacketVolumeM3 = Math.max(0.35, Number(((inferredAreaSqft / 800) * (affectedPercent / 100)).toFixed(2)))
-        const underpinningAreaM2 = Math.max(1.2, Number(((inferredAreaSqft / 900) * (affectedPercent / 100)).toFixed(2)))
-        const reinforcementKg = Math.max(90, Math.round(jacketVolumeM3 * 120))
-
-        const retrofitMeasures = [
-          '1) Site stabilization and marking: isolate damaged bays, map crack trajectories, and establish temporary propping where required.',
-          `2) Crack treatment: perform crack stitching at ${crackLengthM} m (U-bars/staples at staggered spacing), then epoxy injection for through-cracks after surface preparation.`,
-          `3) Section restoration and confinement: execute RC/steel jacketing for critical members (estimated jacket concrete ${jacketVolumeM3} mÂ³) with proper anchorage and shear connectors.`,
-          '4) Settlement/shear distress correction: where deformation signs persist, perform localized underpinning and subgrade densification before superstructure strengthening.',
-          '5) Reinforcement and durability upgrades: install corrosion protection, cover restoration mortar, and moisture barriers to prevent recurrence.',
-          '6) Quality assurance and commissioning: carry out pull-off/injection checks, alignment checks, and post-retrofit monitoring schedule for at least one seasonal cycle.',
-        ]
-
-        const requiredMaterials = [
-          'Epoxy injection resin and low-viscosity crack sealant',
-          'Non-shrink repair mortar and polymer-modified bonding slurry',
-          'Reinforcement steel bars/ties and shear connectors',
-          'M20-M25 jacketing concrete or approved micro-concrete',
-          'Corrosion inhibitor/anti-rust primer and protective coating',
-          'Waterproofing membrane and damp-proof sealant',
-        ]
-
-        const requiredTools = [
-          'Crack width gauge, rebound hammer, and moisture meter',
-          'Injection pump, grout mixer, and pressure hoses',
-          'Rotary hammer drill, cutter, and rebar bending tools',
-          'Needle vibrator, shuttering/formwork tools, and leveling instruments',
-          'Safety gear: helmets, gloves, goggles, respirators, and harnesses',
-        ]
-
-        const estimatedQuantities = [
-          `Crack stitching/injection length: approximately ${crackLengthM} m`,
-          `Epoxy resin: approximately ${Math.max(12, Math.round(crackLengthM * 0.6))} liters`,
-          `Jacketing concrete/micro-concrete: approximately ${jacketVolumeM3} mÂ³`,
-          `Steel reinforcement: approximately ${reinforcementKg} kg`,
-          `Underpinning treatment area (if settlement confirmed): approximately ${underpinningAreaM2} mÂ²`,
-        ]
-
-        const safetyPrecautions = [
-          analysis.safetyNote,
-          'Do not execute heavy chipping/injection without temporary support at distressed zones.',
-          'Maintain exclusion zone below overhead work and enforce permit-to-work for structural interventions.',
-          'Verify utility isolation and fire readiness before epoxy/grout operations.',
-          'Assign qualified civil/structural engineer for method statement approval and stage inspections.',
-        ]
-
-        const locationMultiplier = cityRates.materialIndex * 0.55 + cityRates.logisticsIndex * 0.25 + (cityRates.laborDaily / 2600) * 0.2
-        const crackCost = crackLengthM * (methodRates.crackStitchingPerM + methodRates.epoxyInjectionPerM) * locationMultiplier
-        const jacketingCost = jacketVolumeM3 * methodRates.jacketingPerM3 * locationMultiplier
-        const underpinningCost = underpinningAreaM2 * methodRates.underpinningPerM2 * locationMultiplier
-        const steelCost = reinforcementKg * methodRates.steelReinforcementPerKg * cityRates.materialIndex
-        const subtotal = crackCost + jacketingCost + underpinningCost + steelCost
-        const laborAllowance = (cityRates.laborDaily * (severityLevel === 'High' ? 12 : severityLevel === 'Medium' ? 8 : 5))
-        const totalEstimate = Math.round((subtotal + laborAllowance) * 1.12)
-
-        const locationCostEstimation = [
-          `Location basis: ${locationCity}, ${locationProvince} | labor PKR ${cityRates.laborDaily.toLocaleString()}/day | material index ${cityRates.materialIndex.toFixed(2)} | logistics index ${cityRates.logisticsIndex.toFixed(2)}.`,
-          `Crack stitching + epoxy injection: PKR ${Math.round(crackCost).toLocaleString()}.`,
-          `Jacketing works: PKR ${Math.round(jacketingCost).toLocaleString()} and steel reinforcement: PKR ${Math.round(steelCost).toLocaleString()}.`,
-          `Settlement/underpinning allowance: PKR ${Math.round(underpinningCost).toLocaleString()} (apply if field verification confirms settlement).`,
-          `Indicative total retrofit cost for this image scope: PKR ${totalEstimate.toLocaleString()} (includes 12% contingency).`,
-        ]
+        const uniqueRecommendations = Array.from(new Set(recommendations.map((item) => item.trim()).filter(Boolean))).slice(0, 8)
 
         guidanceResults.push({
           id: `guidance-${Date.now()}-${index}`,
@@ -3319,16 +3129,7 @@ function App() {
           summary: analysis.summary,
           safetyNote: analysis.safetyNote,
           visibility: analysis.imageQuality.visibility,
-          damageClassification,
-          severityLevel,
-          probableCauses,
-          riskAssessment,
-          retrofitMeasures,
-          requiredMaterials,
-          requiredTools,
-          estimatedQuantities,
-          safetyPrecautions,
-          locationCostEstimation,
+          recommendations: uniqueRecommendations,
         })
       }
 
@@ -3399,36 +3200,36 @@ function App() {
     const profile = selectedDistrictProfile
     if (!profile) {
       return districtUiLanguage === 'Urdu'
-        ? 'Ø¨Ø±Ø§ÛÙ Ú©Ø±Ù… Ù¾ÛÙ„Û’ ØµÙˆØ¨Û Ø§ÙˆØ± Ø¶Ù„Ø¹ Ù…Ù†ØªØ®Ø¨ Ú©Ø±ÛŒÚº ØªØ§Ú©Û Ù…ÛŒÚº Ù…Ù‚Ø§Ù…ÛŒ Ø±Ø³Ú© Ø§ÛŒÚ©Ø´Ù† Ø¯Û’ Ø³Ú©ÙˆÚºÛ”'
+        ? '+¿+¦+º¦ü+É +¬+¦+à ++¦ü+ä¦Æ +¦+ê+¿¦ü +º+ê+¦ +¦+ä+¦ +à+å+¬+«+¿ +¬+¦¦î+¦ +¬+º+¬¦ü +à¦î+¦ +à+é+º+à¦î +¦+¦+¬ +º¦î+¬+¦+å +»¦Æ +¦+¬+ê+¦¦ö'
         : 'Please select your province and district first so I can provide local NDMA-style risk actions.'
     }
 
     const nextStep =
-      districtUiLanguage === 'Urdu' ? 'Ø§Ú¯Ù„Ø§ Ù‚Ø¯Ù…: Ø¶Ù„Ø¹ÛŒ Ø±Ù¾ÙˆØ±Ù¹ ÚˆØ§Ø¤Ù† Ù„ÙˆÚˆ Ú©Ø±ÛŒÚº Ø§ÙˆØ± Ú©Ù…ÛŒÙˆÙ†Ù¹ÛŒ Ù¾Ù„Ø§Ù† Ø´ÛŒØ¦Ø± Ú©Ø±ÛŒÚºÛ”' : "Here's what you can do next: download the district report and share the checklist with your community."
+      districtUiLanguage === 'Urdu' ? '+º+»+ä+º +é+»+à: +¦+ä+¦¦î +¦+++ê+¦+¦ +ê+º+ñ+å +ä+ê+ê +¬+¦¦î+¦ +º+ê+¦ +¬+à¦î+ê+å+¦¦î +++ä+º+å +¦¦î+ª+¦ +¬+¦¦î+¦¦ö' : "Here's what you can do next: download the district report and share the checklist with your community."
 
     if (lower.includes('flood')) {
       return districtUiLanguage === 'Urdu'
-        ? `${profile.district}: Ø³ÛŒÙ„Ø§Ø¨ Ø±Ø³Ú© ${profile.flood} ÛÛ’Û” Ù¾Ù„Ù†ØªÚ¾ Ø§ÙˆÙ†Ú†ÛŒ Ú©Ø±ÛŒÚºØŒ Ù†Ú©Ø§Ø³ÛŒ ØµØ§Ù Ø±Ú©Ú¾ÛŒÚºØŒ Ø§ÙˆØ± Ø¨Ø±Ù‚ÛŒ Ù¾ÙˆØ§Ø¦Ù†Ù¹Ø³ Ù…Ø­ÙÙˆØ¸ Ú©Ø±ÛŒÚºÛ” ${nextStep}`
+        ? `${profile.district}: +¦¦î+ä+º+¿ +¦+¦+¬ ${profile.flood} ¦ü¦Æ¦ö +++ä+å+¬++ +º+ê+å+å¦î +¬+¦¦î+¦+î +å+¬+º+¦¦î +¦+º+ü +¦+¬++¦î+¦+î +º+ê+¦ +¿+¦+é¦î +++ê+º+ª+å+¦+¦ +à+¡+ü+ê++ +¬+¦¦î+¦¦ö ${nextStep}`
         : `${profile.district}: flood risk is ${profile.flood}. Prioritize plinth elevation, drain clearance, and safe power routing. ${nextStep}`
     }
     if (lower.includes('earthquake') || lower.includes('seismic')) {
       return districtUiLanguage === 'Urdu'
-        ? `${profile.district}: Ø²Ù„Ø²Ù„Û Ø±Ø³Ú© ${profile.earthquake} ÛÛ’Û” Ú©Ù†ÙØ§Ø¦Ù†Ù…Ù†Ù¹ Ø¨ÛŒÙ†ÚˆØŒ Ø±ÙˆÙ ÙˆØ§Ù„ Ø§ÛŒÙ†Ú©Ø±Ù†Ú¯ØŒ Ø§ÙˆØ± Ø³ÛŒÚ‘Ú¾ÛŒ Ú©ÙˆØ± Ú©ÛŒ Ù…Ø¶Ø¨ÙˆØ·ÛŒ Ù¾Ø± ØªÙˆØ¬Û Ø¯ÛŒÚºÛ” ${nextStep}`
+        ? `${profile.district}: +¦+ä+¦+ä¦ü +¦+¦+¬ ${profile.earthquake} ¦ü¦Æ¦ö +¬+å+ü+º+ª+å+à+å+¦ +¿¦î+å+ê+î +¦+ê+ü +ê+º+ä +º¦î+å+¬+¦+å+»+î +º+ê+¦ +¦¦î+æ++¦î +¬+ê+¦ +¬¦î +à+¦+¿+ê++¦î +++¦ +¬+ê+¼¦ü +»¦î+¦¦ö ${nextStep}`
         : `${profile.district}: earthquake risk is ${profile.earthquake}. Focus on confinement bands, roof-wall anchorage, and stair core safety. ${nextStep}`
     }
     if (lower.includes('school') || lower.includes('hospital') || lower.includes('critical')) {
       return districtUiLanguage === 'Urdu'
-        ? `${profile.district} Ù…ÛŒÚº Ø§ÛÙ… Ø¹Ù…Ø§Ø±ØªÙˆÚº Ú©Û’ Ù„ÛŒÛ’ Ù¾ÛÙ„Û’ Ù†Ø§Ù† Ø§Ø³Ù¹Ø±Ú©Ú†Ø±Ù„ Ø®Ø·Ø±Ø§Øª Ø¯ÙˆØ± Ú©Ø±ÛŒÚºØŒ Ù¾Ú¾Ø± Ø§Ø³Ù¹Ø±Ú©Ú†Ø±Ù„ Ú©Ù…Ø²ÙˆØ±ÛŒÙˆÚº Ù¾Ø± Ú©Ø§Ù… Ú©Ø±ÛŒÚºÛ” Ø¢ØºØ§Ø²: ${profile.resilienceActions[0]}`
+        ? `${profile.district} +à¦î+¦ +º¦ü+à +¦+à+º+¦+¬+ê+¦ +¬¦Æ +ä¦î¦Æ ++¦ü+ä¦Æ +å+º+å +º+¦+¦+¦+¬+å+¦+ä +«+++¦+º+¬ +»+ê+¦ +¬+¦¦î+¦+î +++++¦ +º+¦+¦+¦+¬+å+¦+ä +¬+à+¦+ê+¦¦î+ê+¦ +++¦ +¬+º+à +¬+¦¦î+¦¦ö +ó+¦+º+¦: ${profile.resilienceActions[0]}`
         : `For critical facilities in ${profile.district}, first retrofit non-structural hazards, then structural weak points. Start with: ${profile.resilienceActions[0]}`
     }
     if (lower.includes('cost') || lower.includes('budget')) {
       return districtUiLanguage === 'Urdu'
-        ? `Ø¶Ù„Ø¹ Ú©Û’ Ù…Ø·Ø§Ø¨Ù‚ Ù„Ø§Ú¯Øª Ú©Û’ Ù„ÛŒÛ’ Retrofit Guide Ú©Ú¾ÙˆÙ„ÛŒÚºÛ” ${profile.district} Ù…ÛŒÚº Ø¢ØºØ§Ø² Ø§Ù† Ø§Ù‚Ø¯Ø§Ù…Ø§Øª Ø³Û’ Ú©Ø±ÛŒÚº: ${profile.resilienceActions.slice(0, 2).join(' | ')}Û”`
+        ? `+¦+ä+¦ +¬¦Æ +à+++º+¿+é +ä+º+»+¬ +¬¦Æ +ä¦î¦Æ Retrofit Guide +¬+++ê+ä¦î+¦¦ö ${profile.district} +à¦î+¦ +ó+¦+º+¦ +º+å +º+é+»+º+à+º+¬ +¦¦Æ +¬+¦¦î+¦: ${profile.resilienceActions.slice(0, 2).join(' | ')}¦ö`
         : `Open Retrofit Guide for district-adjusted costing. For ${profile.district}, begin with high-impact actions: ${profile.resilienceActions.slice(0, 2).join(' | ')}.`
     }
 
     return districtUiLanguage === 'Urdu'
-      ? `${profile.district} Ù…ÛŒÚº Ø§Ù†ÙØ±Ø§ Ø±Ø³Ú© ${profile.infraRisk} ÛÛ’Û” Ø¨Ù†ÛŒØ§Ø¯ÛŒ Ú©Ù…Ø²ÙˆØ±ÛŒ: ${profile.dominantStructure}Û” ØªØ¬ÙˆÛŒØ² Ú©Ø±Ø¯Û Ø§Ù‚Ø¯Ø§Ù…Ø§Øª: ${profile.resilienceActions.join(' | ')}`
+      ? `${profile.district} +à¦î+¦ +º+å+ü+¦+º +¦+¦+¬ ${profile.infraRisk} ¦ü¦Æ¦ö +¿+å¦î+º+»¦î +¬+à+¦+ê+¦¦î: ${profile.dominantStructure}¦ö +¬+¼+ê¦î+¦ +¬+¦+»¦ü +º+é+»+º+à+º+¬: ${profile.resilienceActions.join(' | ')}`
       : `${profile.district} infrastructure risk is ${profile.infraRisk}. Dominant vulnerability: ${profile.dominantStructure}. Recommended actions: ${profile.resilienceActions.join(' | ')}`
   }
 
@@ -3960,7 +3761,7 @@ function App() {
                     navigateToSection('applyRegion')
                   }}
                 >
-                  ğŸ“ Construct in my Region
+                  =ƒôì Construct in my Region
                 </button>
               </details>
             )
@@ -3968,7 +3769,7 @@ function App() {
 
           {bestPracticeVisibleCount < globalPracticeLibrary[bestPracticeHazard].length && (
             <button className="best-practices-load-more" onClick={() => setBestPracticeVisibleCount((value) => value + 2)}>
-              â• Load More Global Practices
+              GPò Load More Global Practices
             </button>
           )}
         </div>
@@ -4056,7 +3857,7 @@ function App() {
           </div>
           <div className="inline-controls risk-action-controls">
             <button onClick={requestCurrentUserLocation} disabled={isDetectingLocation}>
-              {isDetectingLocation ? 'ğŸ“¡ Detecting Location...' : 'ğŸ“¡ Use My Location'}
+              {isDetectingLocation ? '=ƒôí Detecting Location...' : '=ƒôí Use My Location'}
             </button>
           </div>
           {locationAccessMsg && <p>{locationAccessMsg}</p>}
@@ -4076,7 +3877,7 @@ function App() {
                 window.open(fullscreenMapUrl, '_blank', 'noopener,noreferrer')
               }}
             >
-              ğŸ—ºï¸ Fullscreen Pakistan Risk Map
+              =ƒù¦n+Å Fullscreen Pakistan Risk Map
             </button>
           </div>
           <RiskMap
@@ -4096,7 +3897,7 @@ function App() {
             onSelectDistrict={setSelectedDistrict}
           />
           <div className="risk-source-strip">
-            <p>Boundary Layer â€¢ Global Seismic Risk (ADM1 + ADM2) â€¢ Pakistan â€¢ {selectedProvince}{selectedDistrict ? ` â€¢ ${selectedDistrict}` : ''}</p>
+            <p>Boundary Layer GÇó Global Seismic Risk (ADM1 + ADM2) GÇó Pakistan GÇó {selectedProvince}{selectedDistrict ? ` GÇó ${selectedDistrict}` : ''}</p>
             <p>
               Selected Risk Level: <strong>{riskValue}</strong>
             </p>
@@ -4135,7 +3936,7 @@ function App() {
           <div className="risk-insights-grid">
             <div className="global-earthquake-panel global-earthquake-alerts-card risk-card risk-earthquake-card">
               <div className="global-earthquake-alerts-head">
-                <h3>ğŸŒ Live Earthquake Alerts</h3>
+                <h3>=ƒîì Live Earthquake Alerts</h3>
               </div>
               <button
                 type="button"
@@ -4153,7 +3954,7 @@ function App() {
               <h3>
                 <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('riskLocalAdvisoryChatbot')} aria-expanded={expandedPanels.riskLocalAdvisoryChatbot}>
                   <span>Local Advisory Chatbot</span>
-                  <span>{expandedPanels.riskLocalAdvisoryChatbot ? 'â–¾' : 'â–¸'}</span>
+                  <span>{expandedPanels.riskLocalAdvisoryChatbot ? 'Gû+' : 'Gû+'}</span>
                 </button>
               </h3>
               {expandedPanels.riskLocalAdvisoryChatbot && (
@@ -4167,7 +3968,7 @@ function App() {
                       placeholder="e.g., What should schools in this district do before monsoon?"
                     />
                     <button onClick={() => { void sendLocalAdvisoryQuestion() }} disabled={isAskingAdvisory}>
-                      {isAskingAdvisory ? 'ğŸ’¬ Thinking...' : 'ğŸ’¬ Ask'}
+                      {isAskingAdvisory ? '=ƒÆ¼ Thinking...' : '=ƒÆ¼ Ask'}
                     </button>
                   </div>
                   {advisoryError && <p>{advisoryError}</p>}
@@ -4179,8 +3980,8 @@ function App() {
                         </p>
                       ))}
                       <div className="inline-controls">
-                        <button onClick={downloadLatestAdvisoryAnswerPdf}>ğŸ“„ Download Latest Answer (PDF)</button>
-                        <button onClick={() => { void copyLatestAdvisoryAnswer() }}>ğŸ“‹ Copy Answer</button>
+                        <button onClick={downloadLatestAdvisoryAnswerPdf}>=ƒôä Download Latest Answer (PDF)</button>
+                        <button onClick={() => { void copyLatestAdvisoryAnswer() }}>=ƒôï Copy Answer</button>
                       </div>
                       {advisoryCopyMsg && <p>{advisoryCopyMsg}</p>}
                     </div>
@@ -4210,8 +4011,8 @@ function App() {
               aria-expanded={isStructureReviewExpanded}
               aria-controls="structure-review-panel"
             >
-              <span style={{ fontSize: '1.08rem', fontWeight: 700, textAlign: 'left' }}>ğŸ—ï¸ Submit My Structure for Risk Review (CAD/BIM)</span>
-              <span style={{ fontSize: '0.92rem', fontWeight: 700 }}>{isStructureReviewExpanded ? 'â–² Click to Collapse' : 'â–¼ Click to Expand'}</span>
+              <span style={{ fontSize: '1.08rem', fontWeight: 700, textAlign: 'left' }}>=ƒÅùn+Å Submit My Structure for Risk Review (CAD/BIM)</span>
+              <span style={{ fontSize: '0.92rem', fontWeight: 700 }}>{isStructureReviewExpanded ? 'Gû¦ Click to Collapse' : 'Gû+ Click to Expand'}</span>
             </button>
 
             {isStructureReviewExpanded && (
@@ -4221,7 +4022,7 @@ function App() {
                 </p>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#f8f9ff', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #007bff' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#005fd1', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 1 â€” File Upload</h4>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#005fd1', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 1 GÇö File Upload</h4>
                   <p style={{ marginTop: 0, marginBottom: '0.4rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' }}>
                     Accepted files: <strong>.dwg, .dxf, .ifc, .pdf, image scans</strong>
                   </p>
@@ -4230,11 +4031,11 @@ function App() {
                     accept=".dwg,.dxf,.ifc,.pdf,image/*"
                     onChange={(event) => setStructureReviewFile(event.target.files?.[0] ?? null)}
                   />
-                  {structureReviewFile && <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.82rem', color: '#2d7d46' }}>âœ“ {structureReviewFile.name}</p>}
+                  {structureReviewFile && <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.82rem', color: '#2d7d46' }}>G£ô {structureReviewFile.name}</p>}
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#fff8f0', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #fd7e14' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#c65d00', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 2 â€” Building Information</h4>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#c65d00', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 2 GÇö Building Information</h4>
                   <div className="inline-controls" style={{ alignItems: 'stretch', gap: '0.7rem' }}>
                     <label style={{ color: '#1b2430' }}>
                       Structure Type
@@ -4280,7 +4081,7 @@ function App() {
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#f0fff4', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #28a745' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#157347', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 3 â€” Layer Intelligence</h4>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#157347', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 3 GÇö Layer Intelligence</h4>
                   <p style={{ marginTop: 0, marginBottom: '0.35rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' }}>Detected structural entities from drawing layers (or image inference):</p>
                   <ul style={{ margin: 0, paddingLeft: '1rem', fontSize: '0.85rem', lineHeight: 1.38, color: '#1b2430' }}>
                     <li style={{ color: '#1b2430' }}>Columns (size, spacing, continuity)</li>
@@ -4291,7 +4092,7 @@ function App() {
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#fff3f0', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.85rem', borderLeft: '4px solid #dc3545' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#b42318', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 4 â€” Engineering Rule Engine</h4>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#b42318', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 4 GÇö Engineering Rule Engine</h4>
                   <ul style={{ margin: 0, paddingLeft: '1rem', fontSize: '0.85rem', lineHeight: 1.38, color: '#1b2430' }}>
                     <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Minimum Column Size (ACI 318):</strong> column adequacy check against building height and seismic demand.</li>
                     <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Soft Story (FEMA 154):</strong> detects risky stiffness discontinuity in ground storey.</li>
@@ -4303,7 +4104,7 @@ function App() {
                 </div>
 
                 <button onClick={submitStructureRiskReview} disabled={isSubmittingStructureReview || !structureReviewFile}>
-                  {isSubmittingStructureReview ? 'ğŸ¤– Running CAD/BIM Engineering Analysis...' : 'ğŸ¤– Run Engineering Risk Review'}
+                  {isSubmittingStructureReview ? '=ƒñû Running CAD/BIM Engineering Analysis...' : '=ƒñû Run Engineering Risk Review'}
                 </button>
                 {structureReviewError && <p style={{ color: '#ffd4d4' }}>{structureReviewError}</p>}
                 {structureReviewResult && (
@@ -4325,7 +4126,7 @@ function App() {
                         navigateToSection('designToolkit')
                       }}
                     >
-                      ğŸ”— Open Design Guide Links
+                      =ƒöù Open Design Guide Links
                     </button>
                   </div>
                 )}
@@ -4416,7 +4217,7 @@ function App() {
           <div className="design-toolkit-grid">
             <div className="design-toolkit-column">
               <div className="retrofit-model-output design-toolkit-card">
-                <h3>ğŸ§± Recommended Material</h3>
+                <h3>=ƒº¦ Recommended Material</h3>
                 <p>
                   <strong>{materialSuitability.recommendations[0] ?? materialSuitability.recommendations.join(' | ')}</strong>
                 </p>
@@ -4436,8 +4237,8 @@ function App() {
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('designSafeShelterCapacityPlanner')} aria-expanded={expandedPanels.designSafeShelterCapacityPlanner}>
-                    <span>ğŸ’¡ Safe Shelter Capacity Planner</span>
-                    <span>{expandedPanels.designSafeShelterCapacityPlanner ? 'â–¾' : 'â–¸'}</span>
+                    <span>=ƒÆí Safe Shelter Capacity Planner</span>
+                    <span>{expandedPanels.designSafeShelterCapacityPlanner ? 'Gû+' : 'Gû+'}</span>
                   </button>
                 </h3>
                 {expandedPanels.designSafeShelterCapacityPlanner && (
@@ -4482,8 +4283,8 @@ function App() {
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('designRecommendedFoundation')} aria-expanded={expandedPanels.designRecommendedFoundation}>
-                    <span>ğŸ”© Recommended Foundation</span>
-                    <span>{expandedPanels.designRecommendedFoundation ? 'â–¾' : 'â–¸'}</span>
+                    <span>=ƒö¬ Recommended Foundation</span>
+                    <span>{expandedPanels.designRecommendedFoundation ? 'Gû+' : 'Gû+'}</span>
                   </button>
                 </h3>
                 {expandedPanels.designRecommendedFoundation && (
@@ -4503,8 +4304,8 @@ function App() {
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('windStormGuide')} aria-expanded={expandedPanels.windStormGuide}>
-                    <span>ğŸ“ Wind and Storm Resistance Guide</span>
-                    <span>{expandedPanels.windStormGuide ? 'â–¾' : 'â–¸'}</span>
+                    <span>=ƒôÉ Wind and Storm Resistance Guide</span>
+                    <span>{expandedPanels.windStormGuide ? 'Gû+' : 'Gû+'}</span>
                   </button>
                 </h3>
                 {expandedPanels.windStormGuide && (
@@ -4528,8 +4329,8 @@ function App() {
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('fieldImplementationChecklist')} aria-expanded={expandedPanels.fieldImplementationChecklist}>
-                    <span>ğŸšª Field Implementation Checklist</span>
-                    <span>{expandedPanels.fieldImplementationChecklist ? 'â–¾' : 'â–¸'}</span>
+                    <span>=ƒÜ¬ Field Implementation Checklist</span>
+                    <span>{expandedPanels.fieldImplementationChecklist ? 'Gû+' : 'Gû+'}</span>
                   </button>
                 </h3>
                 {expandedPanels.fieldImplementationChecklist && (
@@ -4544,8 +4345,8 @@ function App() {
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('slopeStabilityEstimator')} aria-expanded={expandedPanels.slopeStabilityEstimator}>
-                    <span>ğŸ“ Slope Stability & Retaining Wall Estimator</span>
-                    <span>{expandedPanels.slopeStabilityEstimator ? 'â–¾' : 'â–¸'}</span>
+                    <span>=ƒôÅ Slope Stability & Retaining Wall Estimator</span>
+                    <span>{expandedPanels.slopeStabilityEstimator ? 'Gû+' : 'Gû+'}</span>
                   </button>
                 </h3>
                 {expandedPanels.slopeStabilityEstimator && (
@@ -4578,7 +4379,7 @@ function App() {
             <div className="design-toolkit-column design-toolkit-column-visual">
               <div className="retrofit-model-output design-toolkit-card design-toolkit-visual-hero">
                 <div className="design-toolkit-visual-media" role="img" aria-label="Regional resilience visual backdrop" />
-                <h3>ğŸ“ Regional Design Snapshot</h3>
+                <h3>=ƒôì Regional Design Snapshot</h3>
                 <p>
                   {designCity}, {designProvince} profile tuned for {designSoilType.toLowerCase()} soil and {designHumidity.toLowerCase()} humidity.
                 </p>
@@ -4589,7 +4390,7 @@ function App() {
               </div>
 
               <div className="retrofit-model-output design-toolkit-card">
-                <h3>âš–ï¸ Hazard Balance</h3>
+                <h3>GÜûn+Å Hazard Balance</h3>
                 <div className="design-toolkit-status-list">
                   <p>
                     <span>Seismic Intensity</span>
@@ -4611,7 +4412,7 @@ function App() {
               </div>
 
               <div className="retrofit-model-output design-toolkit-card">
-                <h3>ğŸ§­ Implementation Focus</h3>
+                <h3>=ƒº¡ Implementation Focus</h3>
                 <ul>
                   <li>Prioritize soil-specific foundation detailing before superstructure work.</li>
                   <li>Use flood and wind checks as mandatory gates before material issuance.</li>
@@ -4640,13 +4441,13 @@ function App() {
         <div className="panel section-panel section-design-toolkit">
           <h2>{t.sections.infraModels}</h2>
           <div className="infra-video-panel">
-            <h3>NDMA-IAPD First Resilient Infrastructure Models â€“ Official Overview</h3>
+            <h3>NDMA-IAPD First Resilient Infrastructure Models GÇô Official Overview</h3>
             <p>
               This video presents the first NDMA-IAPD resilient infrastructure model concepts, highlighting hazard-aware design,
               safer construction planning, and practical implementation pathways for Pakistan.
             </p>
             {!showInfraLayoutVideo ? (
-              <button onClick={() => setShowInfraLayoutVideo(true)}>â–¶ï¸ Play Official Overview Video</button>
+              <button onClick={() => setShowInfraLayoutVideo(true)}>Gû¦n+Å Play Official Overview Video</button>
             ) : (
               <>
                 <video
@@ -4665,12 +4466,12 @@ function App() {
                   Purpose: to help engineers, planners, and communities understand how resilience-focused model layouts can reduce
                   flood and earthquake risk before construction begins.
                 </p>
-                <button onClick={() => setShowInfraLayoutVideo(false)}>â¹ï¸ Hide Video</button>
+                <button onClick={() => setShowInfraLayoutVideo(false)}>GÅ¦n+Å Hide Video</button>
               </>
             )}
           </div>
           <button onClick={loadResilienceInfraModels} disabled={isLoadingInfraModels}>
-            {isLoadingInfraModels ? 'ğŸ¤– Generating Additional Infra Models...' : 'â• Load More Infra Models'}
+            {isLoadingInfraModels ? '=ƒñû Generating Additional Infra Models...' : 'GPò Load More Infra Models'}
           </button>
           {isLoadingSharedInfraModels && <p>Loading shared generated infra models from server...</p>}
           {infraModelsSyncMessage && <p>{infraModelsSyncMessage}</p>}
@@ -4678,7 +4479,7 @@ function App() {
           {infraModelsError && <p>{infraModelsError}</p>}
 
           <div className="retrofit-model-output">
-            <h3>ğŸ” Research a Specific Infra Model</h3>
+            <h3>=ƒöÄ Research a Specific Infra Model</h3>
             <p>Enter an infrastructure model name to get research-focused use cases, source links, AI views, material profile, and resilience analysis.</p>
             <div className="inline-controls">
               <label>
@@ -4690,7 +4491,7 @@ function App() {
                 />
               </label>
               <button onClick={runInfraModelResearch} disabled={isResearchingInfra}>
-                {isResearchingInfra ? 'ğŸ¤– Researching Model...' : 'ğŸ” Search + Analyze Model'}
+                {isResearchingInfra ? '=ƒñû Researching Model...' : '=ƒöì Search + Analyze Model'}
               </button>
             </div>
 
@@ -4705,10 +4506,10 @@ function App() {
 
                 <div className="inline-controls">
                   <a href={infraResearchResult.googleSearch.global} target="_blank" rel="noopener noreferrer">
-                    ğŸŒ Google Search (Global)
+                    =ƒîì Google Search (Global)
                   </a>
                   <a href={infraResearchResult.googleSearch.pakistan} target="_blank" rel="noopener noreferrer">
-                    ğŸ‡µğŸ‡° Google Search (Pakistan)
+                    =ƒç¦=ƒç¦ Google Search (Pakistan)
                   </a>
                 </div>
 
@@ -4731,7 +4532,7 @@ function App() {
                 <ul>
                   {infraResearchResult.globalUseCases.map((useCase, index) => (
                     <li key={`${useCase.country}-${useCase.project}-${index}`}>
-                      <strong>{useCase.country}</strong> â€” {useCase.project}: {useCase.application} ({useCase.evidenceNote})
+                      <strong>{useCase.country}</strong> GÇö {useCase.project}: {useCase.application} ({useCase.evidenceNote})
                     </li>
                   ))}
                 </ul>
@@ -4794,7 +4595,7 @@ function App() {
                 )}
 
                 <button onClick={() => setShowStructuralDesignForm((value) => !value)}>
-                  ğŸ“ Structural Design Report
+                  =ƒôÉ Structural Design Report
                 </button>
 
                 {showStructuralDesignForm && (
@@ -4839,7 +4640,7 @@ function App() {
                       </label>
                     </div>
                     <button onClick={runStructuralDesignReport} disabled={isGeneratingStructuralDesign}>
-                      {isGeneratingStructuralDesign ? 'ğŸ¤– Generating Structural Design Report...' : 'ğŸ§® Generate Structural Design Report'}
+                      {isGeneratingStructuralDesign ? '=ƒñû Generating Structural Design Report...' : '=ƒº« Generate Structural Design Report'}
                     </button>
                     {structuralDesignError && <p>{structuralDesignError}</p>}
                   </div>
@@ -4949,8 +4750,8 @@ function App() {
                         <span className="infra-model-card-title">{model.title}</span>
                       </span>
                       <span className="infra-model-card-points">
-                        <span>âœ” {model.features[0] ?? model.description}</span>
-                        <span>âœ” {model.features[1] ?? model.advantagesPakistan[0] ?? 'Pakistan-adaptable design'}</span>
+                        <span>G£ö {model.features[0] ?? model.description}</span>
+                        <span>G£ö {model.features[1] ?? model.advantagesPakistan[0] ?? 'Pakistan-adaptable design'}</span>
                       </span>
                     </button>
                   )
@@ -4994,11 +4795,11 @@ function App() {
         <div className="panel section-panel section-apply">
             <section className="apply-region-live-card" aria-label="Live location">
                 <div className="apply-region-card-head">
-                <h3>ğŸ“ Live Location for Auto-Fill</h3>
+                <h3>=ƒôì Live Location for Auto-Fill</h3>
                 <p>Use GPS to auto-populate area context and hazard focus.</p>
                 </div>
                 <button className="apply-region-refresh-btn" onClick={requestCurrentUserLocation} disabled={isDetectingLocation}>
-                  {isDetectingLocation ? 'ğŸ”„ Detecting Live Location...' : 'ğŸ” Refresh Live Location'}
+                  {isDetectingLocation ? '=ƒöä Detecting Live Location...' : '=ƒöü Refresh Live Location'}
                 </button>
                 {locationAccessMsg && <p className="apply-region-location-msg">{locationAccessMsg}</p>}
                 {detectedUserLocation && (
@@ -5020,7 +4821,7 @@ function App() {
 
             <div className="apply-region-guidance-actions">
                 <button className="apply-region-guidance-btn" onClick={() => { void generateApplyAreaGuidance('english') }} disabled={isGeneratingGuidance}>
-                  <span className="apply-region-guidance-btn-main">ğŸ“– Construction Guidance in English</span>
+                  <span className="apply-region-guidance-btn-main">=ƒôû Construction Guidance in English</span>
                   <span className="apply-region-guidance-btn-sub">
                     {isGeneratingGuidance && guidanceGenerationLanguage === 'english'
                       ? 'Preparing Please wait...'
@@ -5028,11 +4829,11 @@ function App() {
                   </span>
                 </button>
                 <button className="apply-region-guidance-btn" onClick={() => { void generateApplyAreaGuidance('urdu') }} disabled={isGeneratingGuidance}>
-                  <span className="apply-region-guidance-btn-main">ğŸ“– ØªØ¹Ù…ÛŒØ±Ø§ØªÛŒ ÛØ¯Ø§ÛŒØ§Øª</span>
+                  <span className="apply-region-guidance-btn-main">=ƒôû +¬+¦+à¦î+¦+º+¬¦î ¦ü+»+º¦î+º+¬</span>
                   <span className="apply-region-guidance-btn-sub">
                     {isGeneratingGuidance && guidanceGenerationLanguage === 'urdu'
                       ? 'Preparing Please wait...'
-                      : 'Ù…Ù‚Ø§Ù…ÛŒ ØªØ¹Ù…ÛŒØ±Ø§ØªÛŒ Ù…Ø±Ø§Ø­Ù„ØŒ Ù…ÙˆØ§Ø¯ Ø§ÙˆØ± Ø­ÙØ§Ø¸ØªÛŒ Ù†Ú©Ø§Øª'}
+                      : '+à+é+º+à¦î +¬+¦+à¦î+¦+º+¬¦î +à+¦+º+¡+ä+î +à+ê+º+» +º+ê+¦ +¡+ü+º+++¬¦î +å+¬+º+¬'}
                   </span>
                 </button>
             </div>
@@ -5043,7 +4844,7 @@ function App() {
                 <div className="retrofit-model-output apply-region-guidance-output">
                   {guidanceGenerationLanguage === 'english' ? (
                     <>
-                      <h3>Location-Tailored Construction Guidance in English â€” {applyBestPracticeTitle}</h3>
+                      <h3>Location-Tailored Construction Guidance in English GÇö {applyBestPracticeTitle}</h3>
                       <p>
                         <strong>Area:</strong> {applyCity}, {applyProvince} | <strong>Hazard:</strong> {applyHazard}
                       </p>
@@ -5088,34 +4889,34 @@ function App() {
                     </>
                   ) : (
                     <>
-                      <h3>ØªØ¹Ù…ÛŒØ±Ø§ØªÛŒ Ø±ÛÙ†Ù…Ø§Ø¦ÛŒ (Ø§Ø±Ø¯Ùˆ) â€” {applyBestPracticeTitle}</h3>
+                      <h3>+¬+¦+à¦î+¦+º+¬¦î +¦¦ü+å+à+º+ª¦î (+º+¦+»+ê) GÇö {applyBestPracticeTitle}</h3>
                       <p>
-                        <strong>Ø¹Ù„Ø§Ù‚Û:</strong> {applyCity}, {applyProvince} | <strong>Ø®Ø·Ø±Û:</strong> {applyHazard}
+                        <strong>+¦+ä+º+é¦ü:</strong> {applyCity}, {applyProvince} | <strong>+«+++¦¦ü:</strong> {applyHazard}
                       </p>
                       <p>{constructionGuidance.summaryUrdu}</p>
 
-                      <h3>ØªØ¬ÙˆÛŒØ² Ú©Ø±Ø¯Û Ù…ÙˆØ§Ø¯</h3>
+                      <h3>+¬+¼+ê¦î+¦ +¬+¦+»¦ü +à+ê+º+»</h3>
                       <ul>
                         {constructionGuidance.materialsUrdu.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
 
-                      <h3>Ø­ÙØ§Ø¸ØªÛŒ ÛØ¯Ø§ÛŒØ§Øª</h3>
+                      <h3>+¡+ü+º+++¬¦î ¦ü+»+º¦î+º+¬</h3>
                       <ul>
                         {constructionGuidance.safetyUrdu.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
 
-                      <h3>Ø¹Ù…Ù„ Ø¯Ø±Ø¢Ù…Ø¯ Ú©Û’ Ù…Ø±Ø§Ø­Ù„</h3>
+                      <h3>+¦+à+ä +»+¦+ó+à+» +¬¦Æ +à+¦+º+¡+ä</h3>
                       <div className="retrofit-defect-list">
                         {constructionGuidance.stepsUrdu.map((step, index) => {
                           const image = guidanceStepImages[index]
                           return (
                             <article key={`${step.title}-${index}-urdu`} className="retrofit-defect-card">
                               <h4>
-                                Ù…Ø±Ø­Ù„Û {index + 1}: {step.title}
+                                +à+¦+¡+ä¦ü {index + 1}: {step.title}
                               </h4>
                               <p>{step.description}</p>
                               {image?.imageDataUrl && (
@@ -5135,13 +4936,13 @@ function App() {
                   <div className="inline-controls">
                     <button onClick={() => { void downloadApplyGuidanceWordReport('english') }} disabled={isPreparingWordReport}>
                       {isPreparingWordReport && wordReportLanguage === 'english'
-                        ? 'ğŸ“„ Preparing AI Images for English Word Report...'
-                        : 'ğŸ“„ Download English Guidance Report (Word)'}
+                        ? '=ƒôä Preparing AI Images for English Word Report...'
+                        : '=ƒôä Download English Guidance Report (Word)'}
                     </button>
                     <button onClick={() => { void downloadApplyGuidanceWordReport('urdu') }} disabled={isPreparingWordReport}>
                       {isPreparingWordReport && wordReportLanguage === 'urdu'
-                        ? 'ğŸ“„ Ø§Ø±Ø¯Ùˆ ÙˆØ±Úˆ Ø±Ù¾ÙˆØ±Ù¹ Ú©Û’ Ù„ÛŒÛ’ AI ØªØµØ§ÙˆÛŒØ± ØªÛŒØ§Ø± Ú©ÛŒ Ø¬Ø§ Ø±ÛÛŒ ÛÛŒÚº...'
-                        : 'ğŸ“„ Ø§Ø±Ø¯Ùˆ Ø±ÛÙ†Ù…Ø§Ø¦ÛŒ Ø±Ù¾ÙˆØ±Ù¹ ÚˆØ§Ø¤Ù† Ù„ÙˆÚˆ Ú©Ø±ÛŒÚº (Word)'}
+                        ? '=ƒôä +º+¦+»+ê +ê+¦+ê +¦+++ê+¦+¦ +¬¦Æ +ä¦î¦Æ AI +¬+¦+º+ê¦î+¦ +¬¦î+º+¦ +¬¦î +¼+º +¦¦ü¦î ¦ü¦î+¦...'
+                        : '=ƒôä +º+¦+»+ê +¦¦ü+å+à+º+ª¦î +¦+++ê+¦+¦ +ê+º+ñ+å +ä+ê+ê +¬+¦¦î+¦ (Word)'}
                     </button>
                   </div>
                   {isGeneratingStepImages && <p>Generating AI stepwise construction images...</p>}
@@ -5162,7 +4963,7 @@ function App() {
                   <h3 style={{ margin: 0, flex: 1 }}>
                     <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('selfAssessment')} aria-expanded={expandedPanels.selfAssessment}>
                       <span>Is My Building Safe? Self-Assessment</span>
-                      <span>{expandedPanels.selfAssessment ? 'â–¾' : 'â–¸'}</span>
+                      <span>{expandedPanels.selfAssessment ? 'Gû+' : 'Gû+'}</span>
                     </button>
                   </h3>
                   <button
@@ -5181,7 +4982,7 @@ function App() {
                     }}
                     aria-label="Show readiness calculator logic"
                   >
-                    ğŸ“‹ Logic
+                    =ƒôï Logic
                   </button>
                 </div>
                 {expandedPanels.selfAssessment && (
@@ -5274,6 +5075,9 @@ function App() {
                       </p>
                       <p className="readiness-gauge-label">{readinessRiskLabel}</p>
                     </div>
+                    <p className="readiness-recommendation">
+                      <strong>Custom Recommendations:</strong> {readinessCustomRecommendation}
+                    </p>
                   </>
                 )}
               </section>
@@ -5287,8 +5091,8 @@ function App() {
                       onClick={() => togglePanel('fireSafetyCalculator')}
                       aria-expanded={expandedPanels.fireSafetyCalculator}
                     >
-                      <span>ğŸ”¥ Fire Safety Risk Calculator</span>
-                      <span>{expandedPanels.fireSafetyCalculator ? 'â–¾' : 'â–¸'}</span>
+                      <span>=ƒöÑ Fire Safety Risk Calculator</span>
+                      <span>{expandedPanels.fireSafetyCalculator ? 'Gû+' : 'Gû+'}</span>
                     </button>
                   </h3>
                   <button
@@ -5307,7 +5111,7 @@ function App() {
                     }}
                     aria-label="Toggle fire safety calculator"
                   >
-                    ğŸ“‹ Logic
+                    =ƒôï Logic
                   </button>
                 </div>
                 <p className="readiness-fire-caption">
@@ -5373,7 +5177,7 @@ function App() {
                   }}
                 >
                   <h2 style={{ margin: 0, color: 'white', fontSize: '1.8rem', fontWeight: 700 }}>
-                    ğŸ” Readiness Calculator Logic
+                    =ƒöì Readiness Calculator Logic
                   </h2>
                   <button
                     onClick={() => setShowReadinessLogicModal(false)}
@@ -5398,14 +5202,14 @@ function App() {
                       e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'
                     }}
                   >
-                    âœ•
+                    G£ò
                   </button>
                 </div>
 
                 {/* Content */}
                 <div className="readiness-logic-content" style={{ padding: '2.5rem', fontSize: '1rem', lineHeight: 1.9, color: '#2c3e50' }}>
                   <div style={{ backgroundColor: '#f8f9ff', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #007bff' }}>
-                    <h3 style={{ marginTop: 0, color: '#007bff', fontSize: '1.2rem' }}>ğŸ“Š Overview</h3>
+                    <h3 style={{ marginTop: 0, color: '#007bff', fontSize: '1.2rem' }}>=ƒôè Overview</h3>
                     <p style={{ margin: '0.5rem 0 0 0', color: '#34495e', lineHeight: 1.8 }}>
                       The readiness calculator evaluates your building's resilience to earthquakes and floods using a scientifically-based 0-100 score system.
                       Higher scores indicate better readiness and lower risk. The system is grounded in Pakistan's Building Codes and seismic hazard maps.
@@ -5413,7 +5217,7 @@ function App() {
                   </div>
 
                   <h3 style={{ marginTop: '2rem', marginBottom: '1rem', color: '#007bff', fontSize: '1.3rem', fontWeight: 700, borderBottom: '3px solid #007bff', paddingBottom: '0.5rem' }}>
-                    ğŸ—ï¸ The 7 Scoring Factors
+                    =ƒÅùn+Å The 7 Scoring Factors
                   </h3>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
@@ -5484,29 +5288,29 @@ function App() {
                   </div>
 
                   <div style={{ backgroundColor: '#f0f4ff', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #007bff' }}>
-                    <h3 style={{ marginTop: 0, marginBottom: '1rem', color: '#007bff', fontSize: '1.1rem', fontWeight: 700 }}>ğŸ“ˆ Risk Level Interpretation</h3>
+                    <h3 style={{ marginTop: 0, marginBottom: '1rem', color: '#007bff', fontSize: '1.1rem', fontWeight: 700 }}>=ƒôê Risk Level Interpretation</h3>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
                       <div style={{ backgroundColor: '#d4edda', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #28a745' }}>
-                        <strong style={{ color: '#155724' }}>80-100: ğŸŸ¢ LOW RISK</strong>
+                        <strong style={{ color: '#155724' }}>80-100: =ƒƒó LOW RISK</strong>
                         <p style={{ margin: '0.3rem 0 0 0', color: '#155724', fontSize: '0.95rem' }}>Excellent readiness, well-built structure</p>
                       </div>
                       <div style={{ backgroundColor: '#fff3cd', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #ffc107' }}>
-                        <strong style={{ color: '#856404' }}>60-79: ğŸŸ¡ MODERATE RISK</strong>
+                        <strong style={{ color: '#856404' }}>60-79: =ƒƒí MODERATE RISK</strong>
                         <p style={{ margin: '0.3rem 0 0 0', color: '#856404', fontSize: '0.95rem' }}>Improvements recommended</p>
                       </div>
                       <div style={{ backgroundColor: '#f8d7da', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #dc3545' }}>
-                        <strong style={{ color: '#721c24' }}>40-59: ğŸ”´ HIGH RISK</strong>
+                        <strong style={{ color: '#721c24' }}>40-59: =ƒö¦ HIGH RISK</strong>
                         <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>Retrofitting advised</p>
                       </div>
                       <div style={{ backgroundColor: '#f5c6cb', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #bd2130' }}>
-                        <strong style={{ color: '#721c24' }}>0-39: ğŸ”´ğŸ”´ VERY HIGH RISK</strong>
+                        <strong style={{ color: '#721c24' }}>0-39: =ƒö¦=ƒö¦ VERY HIGH RISK</strong>
                         <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>Urgent action needed</p>
                       </div>
                     </div>
                   </div>
 
                   <div style={{ backgroundColor: '#f1f3f5', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #6c757d' }}>
-                    <h3 style={{ marginTop: 0, color: '#495057', fontSize: '1.1rem', fontWeight: 700 }}>ğŸ¯ How It Works</h3>
+                    <h3 style={{ marginTop: 0, color: '#495057', fontSize: '1.1rem', fontWeight: 700 }}>=ƒÄ» How It Works</h3>
                     <ol style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50', lineHeight: 1.9 }}>
                       <li>Start with a <strong>base score of 100</strong> (perfect building)</li>
                       <li><strong>Apply penalties</strong> for risk factors (age, poor drainage, seismic zone, etc.)</li>
@@ -5518,7 +5322,7 @@ function App() {
 
                   <div style={{ backgroundColor: '#e7f5ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #007bff', borderRight: '5px solid #0056b3' }}>
                     <p style={{ margin: 0, color: '#004085', fontSize: '0.95rem', lineHeight: 1.8 }}>
-                      <strong>âš ï¸ Important Disclaimer:</strong> This calculator provides a preliminary assessment based on general civil engineering principles. For <strong>critical infrastructure</strong> or <strong>high-risk structures</strong>, always consult with qualified structural engineers and follow local building authorities' guidelines. This tool does not replace professional engineering evaluation.
+                      <strong>GÜán+Å Important Disclaimer:</strong> This calculator provides a preliminary assessment based on general civil engineering principles. For <strong>critical infrastructure</strong> or <strong>high-risk structures</strong>, always consult with qualified structural engineers and follow local building authorities' guidelines. This tool does not replace professional engineering evaluation.
                     </p>
                   </div>
                 </div>
@@ -5533,7 +5337,7 @@ function App() {
       return (
         <div className="panel section-panel section-retrofit">
           <div className="retrofit-title-row">
-            <h2>ğŸ  Retrofit Guide</h2>
+            <h2>=ƒÅá Retrofit Guide</h2>
           </div>
 
           <div className="retrofit-main-card">
@@ -5549,10 +5353,10 @@ function App() {
                   }}
                   disabled={isDetectingLocation}
                 >
-                  {isDetectingLocation ? 'ğŸ“¡ Detecting Location...' : 'ğŸ“ Use My Location'}
+                  {isDetectingLocation ? '=ƒôí Detecting Location...' : '=ƒôì Use My Location'}
                 </button>
                 <button type="button" className="retrofit-btn retrofit-btn-secondary" onClick={() => setRetrofitLocationMode('manual')}>
-                  ğŸ“ Enter Location Manually
+                  =ƒôì Enter Location Manually
                 </button>
               </div>
               {retrofitLocationMode === 'manual' ? (
@@ -5623,14 +5427,14 @@ function App() {
                 disabled={isGeneratingRetrofitGuidance}
               >
                 {isGeneratingRetrofitGuidance
-                  ? 'ğŸ”„ Analyzing Images + Generating Guidance...'
-                  : 'ğŸ› ï¸ Retrofit Guidance'}
+                  ? '=ƒöä Analyzing Images + Generating Guidance...'
+                  : '=ƒ¢án+Å Retrofit Guidance'}
               </button>
               <button
                 className="retrofit-btn retrofit-btn-secondary"
                 onClick={openRetrofitCalculatorPage}
               >
-                ğŸ§® Calculate Retrofit Estimated Cost
+                =ƒº« Calculate Retrofit Estimated Cost
               </button>
             </div>
           </div>
@@ -5705,66 +5509,10 @@ function App() {
                     <p>
                       <strong>Safety Note:</strong> {item.safetyNote}
                     </p>
-                    <p>
-                      <strong>Damage Classification:</strong> {item.damageClassification}
-                    </p>
-                    <p>
-                      <strong>Severity Level:</strong> {item.severityLevel}
-                    </p>
-
-                    <h4>Probable Causes</h4>
+                    <h4>Recommended Guidance</h4>
                     <ul>
-                      {item.probableCauses.map((cause, causeIndex) => (
-                        <li key={`${item.id}-cause-${causeIndex}`}>{cause}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Risk Assessment</h4>
-                    <ul>
-                      {item.riskAssessment.map((risk, riskIndex) => (
-                        <li key={`${item.id}-risk-${riskIndex}`}>{risk}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Step-by-Step Retrofit Measures</h4>
-                    <ul>
-                      {item.retrofitMeasures.map((measure, measureIndex) => (
-                        <li key={`${item.id}-measure-${measureIndex}`}>{measure}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Required Materials</h4>
-                    <ul>
-                      {item.requiredMaterials.map((material, materialIndex) => (
-                        <li key={`${item.id}-material-${materialIndex}`}>{material}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Required Tools</h4>
-                    <ul>
-                      {item.requiredTools.map((tool, toolIndex) => (
-                        <li key={`${item.id}-tool-${toolIndex}`}>{tool}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Estimated Quantities</h4>
-                    <ul>
-                      {item.estimatedQuantities.map((quantity, quantityIndex) => (
-                        <li key={`${item.id}-quantity-${quantityIndex}`}>{quantity}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Safety Precautions</h4>
-                    <ul>
-                      {item.safetyPrecautions.map((precaution, precautionIndex) => (
-                        <li key={`${item.id}-precaution-${precautionIndex}`}>{precaution}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Location-Based Cost Estimation</h4>
-                    <ul>
-                      {item.locationCostEstimation.map((costLine, costIndex) => (
-                        <li key={`${item.id}-cost-${costIndex}`}>{costLine}</li>
+                      {item.recommendations.map((recommendation) => (
+                        <li key={`${item.id}-${recommendation}`}>{recommendation}</li>
                       ))}
                     </ul>
                   </article>
@@ -5847,7 +5595,7 @@ function App() {
                   ))}
                 </div>
               )}
-              <button onClick={downloadRetrofitEstimate}>ğŸ“¥ Download Retrofit Estimate PDF</button>
+              <button onClick={downloadRetrofitEstimate}>=ƒôÑ Download Retrofit Estimate PDF</button>
             </div>
           )}
 
@@ -5862,15 +5610,15 @@ function App() {
         <div className="panel section-panel section-warning">
           <div className="warning-hero-card">
             <h2>{t.sections.warning}</h2>
-            <p className="warning-hero-subtitle">Provide Real-Time Multi-Hazard Early Warning Updates for Pakistan â€” FMC-CDRI NEL</p>
+            <p className="warning-hero-subtitle">Provide Real-Time Multi-Hazard Early Warning Updates for Pakistan GÇö FMC-CDRI NEL</p>
             <div className="warning-actions-row warning-tabs-row">
               <button onClick={loadLiveAlerts} disabled={isLoadingAlerts}>
-                {isLoadingAlerts ? 'ğŸ”„ Refreshing Risk Alert Map...' : 'ğŸŒ Risk Alert Map View'}
+                {isLoadingAlerts ? '=ƒöä Refreshing Risk Alert Map...' : '=ƒîÉ Risk Alert Map View'}
               </button>
               <button onClick={loadPmdLive} disabled={isLoadingPmdLive}>
-                {isLoadingPmdLive ? 'ğŸ”„ Syncing FMC Details...' : 'ğŸ§¾ Details FMC Help'}
+                {isLoadingPmdLive ? '=ƒöä Syncing FMC Details...' : '=ƒº+ Details FMC Help'}
               </button>
-              <button type="button" className="warning-search-btn" aria-label="Search warning updates">ğŸ”</button>
+              <button type="button" className="warning-search-btn" aria-label="Search warning updates">=ƒöì</button>
             </div>
           </div>
 
@@ -5910,7 +5658,7 @@ function App() {
             ) : (
               <ul className="warning-updates-list">
                 {alertLog.slice(0, 8).map((alert) => {
-                  const published = alert.publishedAt ? ` â€¢ ${new Date(alert.publishedAt).toLocaleString()}` : ''
+                  const published = alert.publishedAt ? ` GÇó ${new Date(alert.publishedAt).toLocaleString()}` : ''
                   return (
                     <li key={alert.id}>
                       <strong>[{alert.source}]</strong>{' '}
@@ -5930,13 +5678,13 @@ function App() {
             <h3>
               <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('warningWhatToDoNow')} aria-expanded={expandedPanels.warningWhatToDoNow}>
                 <span>What To Do Now</span>
-                <span>{expandedPanels.warningWhatToDoNow ? 'â–¾' : 'â–¸'}</span>
+                <span>{expandedPanels.warningWhatToDoNow ? 'Gû+' : 'Gû+'}</span>
               </button>
             </h3>
             {expandedPanels.warningWhatToDoNow && (
               <div className="warning-toolkit-grid">
                 <article className="warning-toolkit-column">
-                  <h4>ğŸ‘œ Emergency Kit Checklist</h4>
+                  <h4>=ƒæ£ Emergency Kit Checklist</h4>
                   <ul className="warning-toolkit-list warning-checklist-list">
                     {emergencyKitChecklistItems.map((item) => (
                       <li key={item}>
@@ -5961,8 +5709,8 @@ function App() {
                 <article className="warning-toolkit-column">
                   <h4>
                     <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('warningEmergencyToolkit')} aria-expanded={expandedPanels.warningEmergencyToolkit}>
-                      <span>ğŸ§° Emergency Response Toolkit</span>
-                      <span>{expandedPanels.warningEmergencyToolkit ? 'â–¾' : 'â–¸'}</span>
+                      <span>=ƒº¦ Emergency Response Toolkit</span>
+                      <span>{expandedPanels.warningEmergencyToolkit ? 'Gû+' : 'Gû+'}</span>
                     </button>
                   </h4>
                   {expandedPanels.warningEmergencyToolkit && (
@@ -5989,7 +5737,7 @@ function App() {
               <h3>
                 <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('pmdLiveWeather')} aria-expanded={expandedPanels.pmdLiveWeather}>
                   <span>PMD Live City Weather</span>
-                  <span>{expandedPanels.pmdLiveWeather ? 'â–¾' : 'â–¸'}</span>
+                  <span>{expandedPanels.pmdLiveWeather ? 'Gû+' : 'Gû+'}</span>
                 </button>
               </h3>
               {expandedPanels.pmdLiveWeather && (
@@ -5999,7 +5747,7 @@ function App() {
                       {pmdLiveSnapshot.cities.map((cityWeather) => (
                         <article key={cityWeather.city} className="pmd-city-card">
                           <strong>{cityWeather.city}</strong>
-                          <span>{cityWeather.temperatureC}Â°C</span>
+                          <span>{cityWeather.temperatureC}-¦C</span>
                         </article>
                       ))}
                     </div>
@@ -6019,7 +5767,7 @@ function App() {
                             <a href={item.link} target="_blank" rel="noreferrer">
                               {item.title}
                             </a>
-                            {item.publishedAt ? ` â€¢ ${new Date(item.publishedAt).toLocaleString()}` : ''}
+                            {item.publishedAt ? ` GÇó ${new Date(item.publishedAt).toLocaleString()}` : ''}
                           </li>
                         ))}
                       </ul>
@@ -6050,9 +5798,9 @@ function App() {
               )}
             </div>
           ) : (
-            <p className="pmd-live-meta">PMD live city weather is not available right now. Use â€œDetails FMC Helpâ€ to refresh.</p>
+            <p className="pmd-live-meta">PMD live city weather is not available right now. Use GÇ£Details FMC HelpGÇ¥ to refresh.</p>
           )}
-            <h3>ğŸŒ§ï¸ Smart Drainage & Rain Alert Notification</h3>
+            <h3>=ƒîºn+Å Smart Drainage & Rain Alert Notification</h3>
             <p>Reference source: Pakistan Meteorological Department (PMD) live weather + CAP alerts.</p>
             <div className="inline-controls">
               <button type="button" onClick={runSmartDrainageAlertCheck}>
@@ -6076,7 +5824,7 @@ function App() {
       return (
         <div className="panel section-panel section-learn">
           <div className="learn-title-wrap">
-            <h2>ğŸ“ Learn &amp; Train</h2>
+            <h2>=ƒÄô Learn &amp; Train</h2>
             <p>Watch IAPD training videos directly in-app. Videos are stream-only, support fullscreen, and are kept for offline use on installed builds.</p>
           </div>
 
@@ -6085,11 +5833,11 @@ function App() {
               {learnTrainingVideos.map((video) => (
                 <article key={video.id} className="learn-video-card">
                   <h3>
-                    <span className="learn-video-icon">{learnVideoIconById[video.id] ?? 'ğŸ¬'}</span>
+                    <span className="learn-video-icon">{learnVideoIconById[video.id] ?? '=ƒÄ¼'}</span>
                     <span>{video.title}</span>
                   </h3>
                   <p>{video.summary}</p>
-                  <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.fileName)}>â–¶ï¸ Watch Video</button>
+                  <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.fileName)}>Gû¦n+Å Watch Video</button>
                 </article>
               ))}
             </div>
@@ -6115,9 +5863,9 @@ function App() {
                 Your browser does not support the video tag.
               </video>
               <div className="learn-video-player-actions">
-                <button onClick={() => setIsLearnVideoVisible(false)}>â¬… Back to All Videos</button>
-                <button onClick={openLearnVideoFullscreen}>â›¶ Full Screen</button>
-                <button onClick={() => setIsLearnVideoVisible(false)}>â¹ï¸ Hide Video</button>
+                <button onClick={() => setIsLearnVideoVisible(false)}>G¼à Back to All Videos</button>
+                <button onClick={openLearnVideoFullscreen}>G¢¦ Full Screen</button>
+                <button onClick={() => setIsLearnVideoVisible(false)}>GÅ¦n+Å Hide Video</button>
               </div>
             </div>
           )}
@@ -6217,7 +5965,7 @@ function App() {
     if (activeSection === 'costEstimator') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>ğŸ—ï¸ Smart Construction</h2>
+          <h2>=ƒÅùn+Å Smart Construction</h2>
           <div className="inline-controls">
             <a
               href={activeSmartConstructionPortalSrc}
@@ -6287,7 +6035,7 @@ function App() {
           <div className="logo-badge">{t.logoText}</div>
           {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isWarningView ? (
             <div className="hero-title-wrap">
-              <h1 className="hero-title">Resilience360Â°</h1>
+              <h1 className="hero-title">Resilience360-¦</h1>
               <p className="hero-subtitle">Infrastructure Safety &amp; Disaster Engineering Toolkit</p>
             </div>
           ) : (
@@ -6298,8 +6046,8 @@ function App() {
           <label>
             {t.language}
             <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
-              <option value="ur">ğŸ‡µğŸ‡° Urdu</option>
-              <option value="en">ğŸ‡¬ğŸ‡§ English</option>
+              <option value="ur">=ƒç¦=ƒç¦ Urdu</option>
+              <option value="en">=ƒç¼=ƒçº English</option>
             </select>
           </label>
           <label>
@@ -6313,7 +6061,7 @@ function App() {
               ))}
             </select>
           </label>
-          <button onClick={() => navigateToSection(null)}>{isHomeView ? 'ğŸ  Pakistan Home' : `ğŸ  ${t.home}`}</button>
+          <button onClick={() => navigateToSection(null)}>{isHomeView ? '=ƒÅá Pakistan Home' : `=ƒÅá ${t.home}`}</button>
         </div>
       </header>
 
@@ -6351,7 +6099,7 @@ function App() {
 
             <section className="home-bottom-strip">
               <p>
-                Building a <strong>Resilient Pakistan</strong> â€“ Safer Infrastructure, Stronger Communities
+                Building a <strong>Resilient Pakistan</strong> GÇô Safer Infrastructure, Stronger Communities
               </p>
               <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>Build Version: {BUILD_VERSION_LABEL}</p>
               <button onClick={() => navigateToSection('settings')}>{t.sections.settings}</button>
@@ -6361,7 +6109,7 @@ function App() {
         {!isHomeView && (
           <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''} ${isWarningView ? 'warning-back-row' : ''}`}>
             <button className="section-back-btn" onClick={navigateBack}>
-              {hasPreviousSection ? 'â¬… Back' : 'â¬… Back to Home'}
+              {hasPreviousSection ? 'G¼à Back' : 'G¼à Back to Home'}
             </button>
           </div>
         )}
