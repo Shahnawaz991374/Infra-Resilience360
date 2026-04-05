@@ -50,6 +50,8 @@ export interface OpeningInput {
 export interface RoomTemplateInput {
   id: string;
   roomType: string;
+  spaceType?: 'room' | 'kitchen' | 'bathroom' | 'store';
+  spaceNumber?: number;
   category?: RoomCategory;
   lengthFt: number;
   widthFt: number;
@@ -165,6 +167,14 @@ export interface ProvinceRateCard {
     woodPerCft: number;
     plasterPerSqFt: number;
     beamPerRft: number;
+    concretePerCft: number;
+    paintPerSqFt: number;
+    doorWoodPerUnit: number;
+    windowAluminumPerUnit: number;
+    waterproofPerSqFt: number;
+    gaderPerPiece: number;
+    beamConcretePerCft: number;
+    columnConcretePerCft: number;
   };
   laborRates: {
     dailyWageMason: number;
@@ -193,6 +203,14 @@ const DEFAULT_PROVINCE_RATES: ProvinceRateCard = {
     woodPerCft: 4200,
     plasterPerSqFt: 65,
     beamPerRft: 450,
+    concretePerCft: 180,
+    paintPerSqFt: 28,
+    doorWoodPerUnit: 18000,
+    windowAluminumPerUnit: 14500,
+    waterproofPerSqFt: 42,
+    gaderPerPiece: 5200,
+    beamConcretePerCft: 220,
+    columnConcretePerCft: 240,
   },
   laborRates: {
     dailyWageMason: 2500,
@@ -250,6 +268,19 @@ export interface MaterialEstimate {
   beamRft: number;
   woodenBeamRft: number;
   plasterAreaSqFt: number;
+  paintSqFt: number;
+  tilesSqFt: number;
+  tileCount: number;
+  doorsCount: number;
+  windowsCount: number;
+  waterproofAreaSqFt: number;
+  concreteCft: number;
+  gaderCount: number;
+  beamConcreteCft: number;
+  columnConcreteCft: number;
+  gravelCft: number;
+  bitumenSqFt: number;
+  insulationSqFt: number;
   mortarM3: number;
   mortarCft: number;
   masonryVolumeM3: number;
@@ -524,6 +555,14 @@ const resolveRateCard = (rateCard: ProvinceRateCard | undefined, province: strin
       woodPerCft: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.woodPerCft, DEFAULT_PROVINCE_RATES.materialRates.woodPerCft),
       plasterPerSqFt: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.plasterPerSqFt, DEFAULT_PROVINCE_RATES.materialRates.plasterPerSqFt),
       beamPerRft: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.beamPerRft, DEFAULT_PROVINCE_RATES.materialRates.beamPerRft),
+      concretePerCft: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.concretePerCft, DEFAULT_PROVINCE_RATES.materialRates.concretePerCft),
+      paintPerSqFt: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.paintPerSqFt, DEFAULT_PROVINCE_RATES.materialRates.paintPerSqFt),
+      doorWoodPerUnit: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.doorWoodPerUnit, DEFAULT_PROVINCE_RATES.materialRates.doorWoodPerUnit),
+      windowAluminumPerUnit: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.windowAluminumPerUnit, DEFAULT_PROVINCE_RATES.materialRates.windowAluminumPerUnit),
+      waterproofPerSqFt: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.waterproofPerSqFt, DEFAULT_PROVINCE_RATES.materialRates.waterproofPerSqFt),
+      gaderPerPiece: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.gaderPerPiece, DEFAULT_PROVINCE_RATES.materialRates.gaderPerPiece),
+      beamConcretePerCft: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.beamConcretePerCft, DEFAULT_PROVINCE_RATES.materialRates.beamConcretePerCft),
+      columnConcretePerCft: asPositiveNumber((rateCard.materialRates as Record<string, unknown>)?.columnConcretePerCft, DEFAULT_PROVINCE_RATES.materialRates.columnConcretePerCft),
     },
     laborRates: {
       dailyWageMason: asPositiveNumber(rateCard.laborRates?.dailyWageMason, DEFAULT_PROVINCE_RATES.laborRates.dailyWageMason),
@@ -995,6 +1034,32 @@ const estimateMaterials = (
     return sum + (roomCeiling.ceilingType === 'wooden' ? room.lengthFt * room.widthFt * 0.06 : 0) + (roomCeiling.ceilingType === 'wooden' ? Math.max(room.lengthFt, room.widthFt) * 0.02 : 0);
   }, 0)) + Math.ceil(woodenBeamRft * 0.08);
 
+  const doorsCount = templates.reduce((sum, room) => sum + (room.doors ?? []).reduce((s, d) => s + (Number(d.count) || 0), 0), 0);
+  const windowsCount = templates.reduce((sum, room) => sum + (room.windows ?? []).reduce((s, w) => s + (Number(w.count) || 0), 0), 0);
+  const waterproofAreaSqFt = templates.reduce((sum, room) => {
+    const area = room.lengthFt * room.widthFt;
+    return sum + (room.finishing?.waterproofingEnabled ? area : 0);
+  }, 0);
+  const gaderCount = templates.reduce((sum, room) => {
+    const ceilingCfg = room.ceilingConfig ?? input.ceilingConfig!;
+    return sum + (ceilingCfg.ceilingType === 't_beam_girder' ? Math.max(0, Number(ceilingCfg.gaderCount) || 0) : 0);
+  }, 0);
+  const beamConcreteCft = templates.reduce((sum, room) => {
+    if (!room.rccBeam?.enabled) return sum;
+    const openingCount = (room.doors ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0) + (room.windows ?? []).reduce((s, item) => s + (Number(item.count) || 0), 0);
+    const spanFt = Math.max(3, Math.max(room.lengthFt, room.widthFt) * 0.45);
+    const beamWidthFt = Math.max(6, Number(room.rccBeam.widthIn) || 9) / 12;
+    const beamDepthFt = Math.max(9, Number(room.rccBeam.depthIn) || 12) / 12;
+    return sum + openingCount * spanFt * beamWidthFt * beamDepthFt;
+  }, 0);
+  const columnConcreteCft = templates.reduce((sum, room) => {
+    if (!room.rccColumns?.enabled) return sum;
+    const size = room.rccColumns.columnSize === '12x12' ? 1 : 0.75;
+    const height = Math.max(8, Number(room.wallHeightFt) || 10);
+    return sum + 4 * size * size * height;
+  }, 0);
+  const plasterAreaSqFt = Number(geometry.plasterAreaSqFt.toFixed(1));
+
   return {
     bricks,
     cementBags: Math.ceil((cementVolumeFromMortarM3 + cementVolumeFromConcreteM3) / CEMENT_BAG_VOLUME_M3),
@@ -1004,7 +1069,20 @@ const estimateMaterials = (
     woodCft,
     beamRft,
     woodenBeamRft,
-    plasterAreaSqFt: Number(geometry.plasterAreaSqFt.toFixed(1)),
+    plasterAreaSqFt,
+    paintSqFt: Math.ceil(plasterAreaSqFt),
+    tilesSqFt: Math.ceil(tiles.tiledAreaSqFt),
+    tileCount: Math.ceil(tiles.tilesRequired),
+    doorsCount,
+    windowsCount,
+    waterproofAreaSqFt: Math.ceil(waterproofAreaSqFt),
+    concreteCft: Math.ceil(geometry.concreteVolumeCft),
+    gaderCount: Math.ceil(gaderCount),
+    beamConcreteCft: Math.ceil(beamConcreteCft),
+    columnConcreteCft: Math.ceil(columnConcreteCft),
+    gravelCft: Math.ceil(Math.max(0, geometry.concreteVolumeCft * 0.2)),
+    bitumenSqFt: Math.ceil(Math.max(0, waterproofAreaSqFt * 0.75)),
+    insulationSqFt: Math.ceil(Math.max(0, tiles.tiledAreaSqFt * 0.1)),
     masonryVolumeM3: Number(masonryVolumeM3.toFixed(2)),
     mortarM3: Number(mortarM3.toFixed(2)),
     mortarCft: Math.ceil(mortarCft),

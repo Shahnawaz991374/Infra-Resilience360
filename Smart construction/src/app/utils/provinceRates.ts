@@ -26,6 +26,14 @@ const DEFAULT_RATE_CARD: ProvinceRateCard = {
     woodPerCft: 4200,
     plasterPerSqFt: 65,
     beamPerRft: 450,
+    concretePerCft: 180,
+    paintPerSqFt: 28,
+    doorWoodPerUnit: 18000,
+    windowAluminumPerUnit: 14500,
+    waterproofPerSqFt: 42,
+    gaderPerPiece: 5200,
+    beamConcretePerCft: 220,
+    columnConcretePerCft: 240,
   },
   laborRates: {
     dailyWageMason: 2500,
@@ -74,6 +82,14 @@ const normalizeRateCard = (raw: unknown, province: string): ProvinceRateCard => 
       woodPerCft: asPositiveNumber(materialRatesRaw.woodPerCft, DEFAULT_RATE_CARD.materialRates.woodPerCft),
       plasterPerSqFt: asPositiveNumber(materialRatesRaw.plasterPerSqFt, DEFAULT_RATE_CARD.materialRates.plasterPerSqFt),
       beamPerRft: asPositiveNumber(materialRatesRaw.beamPerRft, DEFAULT_RATE_CARD.materialRates.beamPerRft),
+      concretePerCft: asPositiveNumber(materialRatesRaw.concretePerCft, DEFAULT_RATE_CARD.materialRates.concretePerCft),
+      paintPerSqFt: asPositiveNumber(materialRatesRaw.paintPerSqFt, DEFAULT_RATE_CARD.materialRates.paintPerSqFt),
+      doorWoodPerUnit: asPositiveNumber(materialRatesRaw.doorWoodPerUnit, DEFAULT_RATE_CARD.materialRates.doorWoodPerUnit),
+      windowAluminumPerUnit: asPositiveNumber(materialRatesRaw.windowAluminumPerUnit, DEFAULT_RATE_CARD.materialRates.windowAluminumPerUnit),
+      waterproofPerSqFt: asPositiveNumber(materialRatesRaw.waterproofPerSqFt, DEFAULT_RATE_CARD.materialRates.waterproofPerSqFt),
+      gaderPerPiece: asPositiveNumber(materialRatesRaw.gaderPerPiece, DEFAULT_RATE_CARD.materialRates.gaderPerPiece),
+      beamConcretePerCft: asPositiveNumber(materialRatesRaw.beamConcretePerCft, DEFAULT_RATE_CARD.materialRates.beamConcretePerCft),
+      columnConcretePerCft: asPositiveNumber(materialRatesRaw.columnConcretePerCft, DEFAULT_RATE_CARD.materialRates.columnConcretePerCft),
     },
     laborRates: {
       dailyWageMason: asPositiveNumber(laborRatesRaw.dailyWageMason, DEFAULT_RATE_CARD.laborRates.dailyWageMason),
@@ -88,7 +104,7 @@ const normalizeRateCard = (raw: unknown, province: string): ProvinceRateCard => 
   };
 };
 
-export async function fetchProvinceRates(province: string): Promise<ProvinceRateCard> {
+export async function fetchProvinceRates(province: string, materials?: Record<string, number>): Promise<ProvinceRateCard> {
   const selectedProvince = String(province || 'Punjab').trim();
 
   try {
@@ -97,7 +113,7 @@ export async function fetchProvinceRates(province: string): Promise<ProvinceRate
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ province: selectedProvince }),
+      body: JSON.stringify({ province: selectedProvince, materials: materials ?? {} }),
     });
 
     if (!response.ok) {

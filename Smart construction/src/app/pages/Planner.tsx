@@ -108,11 +108,41 @@ export default function Planner() {
 
   const requestProvinceRates = async () => {
     const province = formData.location?.province || 'Punjab';
+    const previewInput: ConstructionInput = {
+      constructionType: formData.constructionType || '',
+      rooms: formData.rooms || 1,
+      roomSize: formData.roomSize || { length: 10, width: 12 },
+      totalPlotAreaSqFt: formData.totalPlotAreaSqFt,
+      totalRooms: formData.totalRooms,
+      roomTemplates: formData.roomTemplates,
+      kitchens: formData.kitchens,
+      bathrooms: formData.bathrooms,
+      lounges: formData.lounges,
+      stores: formData.stores,
+      otherRooms: formData.otherRooms,
+      wallHeightFt: formData.wallHeightFt ?? 10,
+      ceilingHeightFt: formData.ceilingHeightFt ?? 10,
+      wallThicknessIn: formData.wallThicknessIn ?? 9,
+      doors: formData.doors,
+      windows: formData.windows,
+      boundaryWall: formData.boundaryWall,
+      floorConfig: formData.floorConfig,
+      ceilingConfig: formData.ceilingConfig,
+      soil: formData.soil || 'mixed',
+      hazards: formData.hazards || [],
+      location: {
+        country: 'Pakistan',
+        province,
+        district: formData.location?.district || '',
+      },
+      rates: formData.rates,
+    };
+    const previewMaterials = calculateConstructionPlan(previewInput).materials;
     setRateFetchError('');
     setIsFetchingRates(true);
 
     try {
-      const rates = await fetchProvinceRates(province);
+      const rates = await fetchProvinceRates(province, previewMaterials as unknown as Record<string, number>);
       updateFormData({
         location: {
           country: formData.location?.country || 'Pakistan',
@@ -131,6 +161,8 @@ export default function Planner() {
   };
 
   const handleNext = async () => {
+    if (!isStepValid()) return;
+
     if (step < totalSteps) {
       setStep(step + 1);
       return;
@@ -173,32 +205,12 @@ export default function Planner() {
     }
     if (step === 2) {
       const spaces = formData.roomTemplates ?? [];
-      const hasValidTemplates = spaces.length > 0 && spaces.every(
-        (template) =>
-          template.roomType.trim().length > 0 &&
-          template.lengthFt > 0 &&
-          template.widthFt > 0 &&
-          (template.count ?? 1) > 0 &&
-          template.wallHeightFt !== undefined &&
-          template.wallThicknessIn !== undefined &&
-          Boolean(template.floorConfig?.floorType) &&
-          Boolean(template.ceilingConfig?.ceilingType) &&
-          Array.isArray(template.doors) &&
-          Array.isArray(template.windows),
-      );
-
-      const areaWithinPlot =
+      const isValid =
         Number(formData.totalPlotAreaSqFt ?? 0) > 0 &&
+        spaces.length > 0 &&
+        spaces.every((space) => Number(space.lengthFt) > 0 && Number(space.widthFt) > 0) &&
         usedAreaFromSpaces(spaces) <= Number(formData.totalPlotAreaSqFt ?? 0);
-
-      return Boolean(
-        formData.constructionType &&
-          formData.soil &&
-          formData.totalPlotAreaSqFt &&
-          formData.totalPlotAreaSqFt > 0 &&
-        hasValidTemplates &&
-        areaWithinPlot,
-      );
+      return Boolean(isValid && formData.constructionType && formData.soil);
     }
     if (step === 3) {
       return formData.hazards && formData.hazards.length > 0;

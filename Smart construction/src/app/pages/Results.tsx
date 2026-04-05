@@ -1,14 +1,18 @@
 import { useLocation, Link } from 'react-router';
 import { ArrowLeft, MapPin, Home, Truck, Users, Clock, DollarSign, CheckCircle2, Shield, Hammer, ChevronDown, ChevronUp } from 'lucide-react';
 import { calculateConstructionPlan, ConstructionInput } from '../utils/calculator';
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import ModuleBackground from '../components/ModuleBackground';
+import { fetchProvinceRates } from '../utils/provinceRates';
 
 export default function Results() {
   const location = useLocation();
   const formData = location.state as ConstructionInput;
   const [expandedTips, setExpandedTips] = useState<string[]>([]);
   const [expandedSteps, setExpandedSteps] = useState(true);
+  const [rates, setRates] = useState<Record<string, number>>({});
+  const [materials, setMaterials] = useState<Record<string, number>>({});
+  const [liveTotalCost, setLiveTotalCost] = useState(0);
 
   if (!formData) {
     return (
@@ -30,6 +34,102 @@ export default function Results() {
   }
 
   const results = calculateConstructionPlan(formData);
+  const materialObject = useMemo(
+    () => ({
+      bricks: results.materials.bricks,
+      cementBags: results.materials.cementBags,
+      sandCft: results.materials.sand,
+      aggregateCft: results.materials.aggregate,
+      steelKg: results.materials.steel,
+      concreteCft: results.materials.concreteCft,
+      plasterSqFt: results.materials.plasterAreaSqFt,
+      paintSqFt: results.materials.paintSqFt,
+      tilesSqFt: results.materials.tilesSqFt,
+      tileCount: results.materials.tileCount,
+      doorsCount: results.materials.doorsCount,
+      windowsCount: results.materials.windowsCount,
+      waterproofAreaSqFt: results.materials.waterproofAreaSqFt,
+      woodCft: results.materials.woodCft,
+      gaderCount: results.materials.gaderCount,
+      beamConcreteCft: results.materials.beamConcreteCft,
+      columnConcreteCft: results.materials.columnConcreteCft,
+      gravelCft: results.materials.gravelCft,
+      bitumenSqFt: results.materials.bitumenSqFt,
+      insulationSqFt: results.materials.insulationSqFt,
+    }),
+    [
+      results.materials.bricks,
+      results.materials.cementBags,
+      results.materials.sand,
+      results.materials.aggregate,
+      results.materials.steel,
+      results.materials.concreteCft,
+      results.materials.plasterAreaSqFt,
+      results.materials.paintSqFt,
+      results.materials.tilesSqFt,
+      results.materials.tileCount,
+      results.materials.doorsCount,
+      results.materials.windowsCount,
+      results.materials.waterproofAreaSqFt,
+      results.materials.woodCft,
+      results.materials.gaderCount,
+      results.materials.beamConcreteCft,
+      results.materials.columnConcreteCft,
+      results.materials.gravelCft,
+      results.materials.bitumenSqFt,
+      results.materials.insulationSqFt,
+    ],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    const initializeRates = async () => {
+      setMaterials(materialObject);
+      try {
+        const fetched = await fetchProvinceRates(formData.location?.province || 'Punjab', materialObject);
+        if (cancelled) return;
+        setRates({ ...fetched.materialRates });
+      } catch {
+        if (cancelled) return;
+        setRates({ ...(formData.rates?.materialRates ?? {}) });
+      }
+    };
+    initializeRates();
+    return () => {
+      cancelled = true;
+    };
+  }, [formData.location?.province, materialObject]);
+
+  useEffect(() => {
+    if (!Object.keys(rates).length || !Object.keys(materials).length) return;
+
+    const cost =
+      (materials.bricks * (rates.brickPerPiece ?? 0)) +
+      (materials.cementBags * (rates.cementPerBag ?? 0)) +
+      (materials.sandCft * (rates.sandPerCft ?? 0)) +
+      (materials.aggregateCft * (rates.aggregatePerCft ?? 0)) +
+      (materials.steelKg * (rates.steelPerKg ?? 0)) +
+      (materials.concreteCft * (rates.concretePerCft ?? 0)) +
+      (materials.plasterSqFt * (rates.plasterPerSqFt ?? 0)) +
+      (materials.paintSqFt * (rates.paintPerSqFt ?? 0)) +
+      (materials.tilesSqFt * (rates.tilePerSqFt ?? 0)) +
+      (materials.doorsCount * (rates.doorWoodPerUnit ?? 0)) +
+      (materials.windowsCount * (rates.windowAluminumPerUnit ?? 0)) +
+      (materials.waterproofAreaSqFt * (rates.waterproofPerSqFt ?? 0)) +
+      (materials.woodCft * (rates.woodPerCft ?? 0)) +
+      (materials.gaderCount * (rates.gaderPerPiece ?? 0)) +
+      (materials.beamConcreteCft * (rates.beamConcretePerCft ?? 0)) +
+      (materials.columnConcreteCft * (rates.columnConcretePerCft ?? 0));
+
+    setLiveTotalCost(Math.round(cost));
+  }, [rates, materials]);
+
+  const updateRate = (key: string, value: string) => {
+    setRates((prev) => ({
+      ...prev,
+      [key]: Math.max(0, Number(value) || 0),
+    }));
+  };
   const roomTemplates = formData.roomTemplates ?? [];
   const totalConfiguredRooms = Math.max(
     1,
@@ -262,6 +362,44 @@ export default function Results() {
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">Material Rates (Editable)</h2>
+          <div className="grid md:grid-cols-2 gap-6 text-sm">
+            <div className="space-y-3">
+              <h3 className="font-semibold text-gray-800">Masonry</h3>
+              <label className="block"><span>Brick / piece</span><input type="number" min={0} value={rates.brickPerPiece ?? 0} onChange={(e) => updateRate('brickPerPiece', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Cement / bag</span><input type="number" min={0} value={rates.cementPerBag ?? 0} onChange={(e) => updateRate('cementPerBag', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Sand / cft</span><input type="number" min={0} value={rates.sandPerCft ?? 0} onChange={(e) => updateRate('sandPerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Aggregate / cft</span><input type="number" min={0} value={rates.aggregatePerCft ?? 0} onChange={(e) => updateRate('aggregatePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+            </div>
+            <div className="space-y-3">
+              <h3 className="font-semibold text-gray-800">RCC</h3>
+              <label className="block"><span>Steel / kg</span><input type="number" min={0} value={rates.steelPerKg ?? 0} onChange={(e) => updateRate('steelPerKg', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Concrete / cft</span><input type="number" min={0} value={rates.concretePerCft ?? 0} onChange={(e) => updateRate('concretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Beam Concrete / cft</span><input type="number" min={0} value={rates.beamConcretePerCft ?? 0} onChange={(e) => updateRate('beamConcretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Column Concrete / cft</span><input type="number" min={0} value={rates.columnConcretePerCft ?? 0} onChange={(e) => updateRate('columnConcretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+            </div>
+            <div className="space-y-3">
+              <h3 className="font-semibold text-gray-800">Finishing</h3>
+              <label className="block"><span>Plaster / sq ft</span><input type="number" min={0} value={rates.plasterPerSqFt ?? 0} onChange={(e) => updateRate('plasterPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Paint / sq ft</span><input type="number" min={0} value={rates.paintPerSqFt ?? 0} onChange={(e) => updateRate('paintPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Tile / sq ft</span><input type="number" min={0} value={rates.tilePerSqFt ?? 0} onChange={(e) => updateRate('tilePerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Wood / cft</span><input type="number" min={0} value={rates.woodPerCft ?? 0} onChange={(e) => updateRate('woodPerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+            </div>
+            <div className="space-y-3">
+              <h3 className="font-semibold text-gray-800">Openings & Waterproofing</h3>
+              <label className="block"><span>Door (wood) / unit</span><input type="number" min={0} value={rates.doorWoodPerUnit ?? 0} onChange={(e) => updateRate('doorWoodPerUnit', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Window (aluminum) / unit</span><input type="number" min={0} value={rates.windowAluminumPerUnit ?? 0} onChange={(e) => updateRate('windowAluminumPerUnit', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Waterproof / sq ft</span><input type="number" min={0} value={rates.waterproofPerSqFt ?? 0} onChange={(e) => updateRate('waterproofPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>Gader / piece</span><input type="number" min={0} value={rates.gaderPerPiece ?? 0} onChange={(e) => updateRate('gaderPerPiece', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+            </div>
+          </div>
+          <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4 flex items-center justify-between">
+            <span className="font-semibold text-green-900">Live BOQ Total (Editable Rates)</span>
+            <span className="text-xl font-bold text-green-900">Rs {liveTotalCost.toLocaleString()}</span>
           </div>
         </div>
 

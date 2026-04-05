@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Home, Plus, Trash2 } from 'lucide-react';
 import type {
   BeamConfig,
@@ -148,10 +148,11 @@ const defaultBoundary = (plotAreaSqFt: number): BoundaryWallConfig => {
 };
 
 const getSpaceTitle = (space: RoomTemplateInput, index: number): string => {
-  if (space.category === 'kitchen') return `Kitchen ${index + 1}`;
-  if (space.category === 'bathroom') return `Bathroom ${index + 1}`;
-  if (space.category === 'store') return `Store ${index + 1}`;
-  return `Room ${index + 1}`;
+  const number = Math.max(1, Number(space.spaceNumber) || index + 1);
+  if (space.spaceType === 'kitchen' || space.category === 'kitchen') return `Kitchen ${number}`;
+  if (space.spaceType === 'bathroom' || space.category === 'bathroom') return `Bathroom ${number}`;
+  if (space.spaceType === 'store' || space.category === 'store') return `Store ${number}`;
+  return `Room ${number}`;
 };
 
 const ensureArray = <T,>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
@@ -186,8 +187,23 @@ const toCounts = (spaces: RoomTemplateInput[]) => {
 export default function ConstructionForm({ data, onChange }: ConstructionFormProps) {
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
   const [areaError, setAreaError] = useState('');
+  const countersRef = useRef<{ room: number; kitchen: number; bathroom: number; store: number }>({
+    room: 0,
+    kitchen: 0,
+    bathroom: 0,
+    store: 0,
+  });
 
   const spaces = useMemo(() => ensureArray(data.roomTemplates), [data.roomTemplates]);
+
+  useEffect(() => {
+    const next = { room: 0, kitchen: 0, bathroom: 0, store: 0 };
+    spaces.forEach((space) => {
+      const key = (space.spaceType ?? (space.category === 'kitchen' ? 'kitchen' : space.category === 'bathroom' ? 'bathroom' : space.category === 'store' ? 'store' : 'room')) as 'room' | 'kitchen' | 'bathroom' | 'store';
+      next[key] = Math.max(next[key], Number(space.spaceNumber) || 0);
+    });
+    countersRef.current = next;
+  }, [spaces]);
 
   useEffect(() => {
     const updates: Partial<FormData> = {};
@@ -256,10 +272,13 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   const addSpace = (kind: 'room' | 'kitchen' | 'bathroom' | 'store') => {
     const def = catalog[kind];
     const id = createId(`space-${kind}`);
+    countersRef.current[kind] += 1;
 
     const space: RoomTemplateInput = {
       id,
       roomType: def.roomType,
+      spaceType: kind,
+      spaceNumber: countersRef.current[kind],
       category: def.category,
       lengthFt: def.lengthFt,
       widthFt: def.widthFt,
