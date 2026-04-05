@@ -30,6 +30,17 @@ export default function Results() {
   }
 
   const results = calculateConstructionPlan(formData);
+  const roomTemplates = formData.roomTemplates ?? [];
+  const totalConfiguredRooms = Math.max(
+    1,
+    Number(formData.totalRooms ?? roomTemplates.reduce((sum, room) => sum + room.count, 0) ?? formData.rooms),
+  );
+  const totalTemplateArea = roomTemplates.reduce(
+    (sum, room) => sum + room.lengthFt * room.widthFt * room.count,
+    0,
+  );
+  const totalDoors = (formData.doors ?? []).reduce((sum, item) => sum + item.count, 0);
+  const totalWindows = (formData.windows ?? []).reduce((sum, item) => sum + item.count, 0);
 
   const toggleTip = (category: string) => {
     if (expandedTips.includes(category)) {
@@ -105,13 +116,13 @@ export default function Results() {
               <div>
                 <div className="text-sm text-indigo-100">Specifications</div>
                 <div className="font-semibold">
-                  {formData.rooms} rooms × {formData.roomSize.length}×{formData.roomSize.width} ft
+                  {totalConfiguredRooms} rooms across {roomTemplates.length || 1} templates
                 </div>
                 <div className="text-xs text-indigo-100 mt-1">
-                  Wall: {formData.wallHeightFt ?? 10} ft H × {formData.wallThicknessIn ?? 9}" thick
+                  Plot: {(formData.totalPlotAreaSqFt ?? results.totalArea).toLocaleString()} sq ft | Built-up templates: {Math.round(totalTemplateArea || results.totalArea)} sq ft
                 </div>
                 <div className="text-xs text-indigo-100">
-                  Openings: {(formData.doors ?? []).reduce((sum, item) => sum + item.count, 0)} doors, {(formData.windows ?? []).reduce((sum, item) => sum + item.count, 0)} windows
+                  Openings: {totalDoors} doors, {totalWindows} windows | Boundary wall: {formData.boundaryWall?.enabled ? 'Enabled' : 'Disabled'}
                 </div>
               </div>
             </div>
@@ -225,10 +236,16 @@ export default function Results() {
             <div className="mt-5 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
               <p className="font-semibold mb-1">Wall Volume Method</p>
               <p>
-                Gross wall volume: {results.geometry.grossWallVolumeCft.toFixed(1)} cu ft | Openings removed: {results.geometry.openingsVolumeCft.toFixed(1)} cu ft
+                House wall gross: {results.geometry.houseWallVolumeCft.toFixed(1)} cu ft | Openings removed: {results.geometry.openingsVolumeCft.toFixed(1)} cu ft
               </p>
               <p>
-                Net wall volume: {results.geometry.netWallVolumeCft.toFixed(1)} cu ft | Openings area: {results.geometry.openingsAreaSqFt.toFixed(1)} sq ft
+                House wall net: {results.geometry.netHouseWallVolumeCft.toFixed(1)} cu ft | Boundary wall net: {results.geometry.netBoundaryWallVolumeCft.toFixed(1)} cu ft
+              </p>
+              <p>
+                Boundary foundation concrete: {results.geometry.boundaryFoundationVolumeCft.toFixed(1)} cu ft | Net total masonry: {results.geometry.netTotalMasonryVolumeCft.toFixed(1)} cu ft
+              </p>
+              <p>
+                Openings area: {results.geometry.openingsAreaSqFt.toFixed(1)} sq ft
               </p>
             </div>
           </div>

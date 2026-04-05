@@ -117,7 +117,23 @@ export default function Planner() {
       return Boolean(formData.location?.province);
     }
     if (step === 2) {
-      return formData.constructionType && formData.soil && formData.rooms && formData.rooms > 0;
+      const totalRooms = Number(formData.totalRooms ?? formData.rooms ?? 0);
+      const hasValidTemplates = (formData.roomTemplates ?? []).some(
+        (template) =>
+          template.roomType.trim().length > 0 &&
+          template.lengthFt > 0 &&
+          template.widthFt > 0 &&
+          template.count > 0,
+      );
+
+      return Boolean(
+        formData.constructionType &&
+          formData.soil &&
+          formData.totalPlotAreaSqFt &&
+          formData.totalPlotAreaSqFt > 0 &&
+          totalRooms > 0 &&
+          hasValidTemplates,
+      );
     }
     if (step === 3) {
       return formData.hazards && formData.hazards.length > 0;
@@ -127,9 +143,9 @@ export default function Planner() {
 
   const canPreviewCalculation = Boolean(
     formData.constructionType &&
-      formData.rooms &&
-      formData.roomSize?.length &&
-      formData.roomSize?.width &&
+      formData.totalPlotAreaSqFt &&
+      formData.totalRooms &&
+      (formData.roomTemplates?.length ?? 0) > 0 &&
       formData.soil &&
       formData.hazards &&
       formData.location?.province &&
@@ -141,10 +157,14 @@ export default function Planner() {
         constructionType: formData.constructionType || '',
         rooms: formData.rooms || 1,
         roomSize: formData.roomSize || { length: 10, width: 12 },
+        totalPlotAreaSqFt: formData.totalPlotAreaSqFt,
+        totalRooms: formData.totalRooms,
+        roomTemplates: formData.roomTemplates,
         wallHeightFt: formData.wallHeightFt ?? 10,
         wallThicknessIn: formData.wallThicknessIn ?? 9,
         doors: formData.doors,
         windows: formData.windows,
+        boundaryWall: formData.boundaryWall,
         soil: formData.soil || 'mixed',
         hazards: formData.hazards || [],
         location: {
@@ -232,11 +252,15 @@ export default function Planner() {
                 constructionType: formData.constructionType || '',
                 rooms: formData.rooms || 1,
                 roomSize: formData.roomSize || { length: 10, width: 12 },
+                totalPlotAreaSqFt: formData.totalPlotAreaSqFt,
+                totalRooms: formData.totalRooms,
+                roomTemplates: formData.roomTemplates,
                 wallHeightFt: formData.wallHeightFt ?? 10,
                 wallThicknessIn: formData.wallThicknessIn ?? 9,
                 doors: formData.doors,
                 windows: formData.windows,
                 openingDefaultsLocked: formData.openingDefaultsLocked,
+                boundaryWall: formData.boundaryWall,
                 soil: formData.soil || '',
               }}
               onChange={updateFormData}

@@ -1,12 +1,44 @@
+export interface OpeningInput {
+  id: string;
+  label: string;
+  widthFt: number;
+  heightFt: number;
+  count: number;
+}
+
+export interface RoomTemplateInput {
+  id: string;
+  roomType: string;
+  lengthFt: number;
+  widthFt: number;
+  count: number;
+}
+
+export interface BoundaryWallConfig {
+  enabled: boolean;
+  plotLengthFt: number;
+  plotWidthFt: number;
+  heightFt: number;
+  thicknessIn: number;
+  foundationDepthFt: number;
+  materialType: 'masonry' | 'block' | 'rcc';
+  gateWidthFt: number;
+  gateHeightFt: number;
+}
+
 export interface ConstructionInput {
   constructionType: string;
   rooms: number;
   roomSize: { length: number; width: number };
+  totalPlotAreaSqFt?: number;
+  totalRooms?: number;
+  roomTemplates?: RoomTemplateInput[];
   wallHeightFt?: number;
   wallThicknessIn?: number;
   doors?: OpeningInput[];
   windows?: OpeningInput[];
   openingDefaultsLocked?: boolean;
+  boundaryWall?: BoundaryWallConfig;
   soil: string;
   hazards: string[];
   location: {
@@ -15,14 +47,6 @@ export interface ConstructionInput {
     district: string;
   };
   rates?: ProvinceRateCard;
-}
-
-export interface OpeningInput {
-  id: string;
-  label: string;
-  widthFt: number;
-  heightFt: number;
-  count: number;
 }
 
 export interface ProvinceRateCard {
@@ -72,9 +96,9 @@ const DEFAULT_PROVINCE_RATES: ProvinceRateCard = {
 export interface MaterialEstimate {
   bricks: number;
   cementBags: number;
-  sand: number; // cubic feet
-  aggregate: number; // cubic feet
-  steel: number; // kg
+  sand: number;
+  aggregate: number;
+  steel: number;
   mortarM3: number;
   mortarCft: number;
   masonryVolumeM3: number;
@@ -94,6 +118,17 @@ export interface LaborEstimate {
   totalLaborCost: number;
 }
 
+export interface GeometryEstimate {
+  houseWallVolumeCft: number;
+  boundaryWallVolumeCft: number;
+  boundaryFoundationVolumeCft: number;
+  openingsAreaSqFt: number;
+  openingsVolumeCft: number;
+  netHouseWallVolumeCft: number;
+  netBoundaryWallVolumeCft: number;
+  netTotalMasonryVolumeCft: number;
+}
+
 export interface CalculationResult {
   totalArea: number;
   materials: MaterialEstimate;
@@ -108,26 +143,16 @@ export interface CalculationResult {
   appliedRates: ProvinceRateCard;
 }
 
-export interface GeometryEstimate {
-  perimeterPerRoomFt: number;
-  totalWallPerimeterFt: number;
-  wallHeightFt: number;
-  wallThicknessIn: number;
-  grossWallVolumeCft: number;
-  openingsAreaSqFt: number;
-  openingsVolumeCft: number;
-  netWallVolumeCft: number;
-}
-
 const FT3_TO_M3 = 0.0283168;
 const M3_TO_FT3 = 35.3147;
-const CEMENT_BAG_VOLUME_M3 = 0.0347; // 50kg bag volume
+const CEMENT_BAG_VOLUME_M3 = 0.0347;
 const DEFAULT_WALL_HEIGHT_FT = 10;
 const DEFAULT_WALL_THICKNESS_IN = 9;
 const BRICK_DENSITY_PER_M3 = 500;
 const MORTAR_SHARE = 0.27;
 const MASONRY_MIX_CEMENT_PART = 1;
 const MASONRY_MIX_SAND_PART = 6;
+const CONCRETE_DRY_FACTOR = 1.54;
 
 const asPositiveNumber = (value: unknown, fallback: number): number => {
   const numeric = Number(value);
@@ -170,10 +195,30 @@ const resolveRateCard = (rateCard: ProvinceRateCard | undefined, province: strin
   };
 };
 
-// Calculate total area
-export function calculateArea(rooms: number, roomSize: { length: number; width: number }): number {
-  return rooms * roomSize.length * roomSize.width;
-}
+const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] => {
+  const templates = (input.roomTemplates ?? []).filter((item) => (Number(item.count) || 0) > 0);
+  if (templates.length > 0) {
+    return templates.map((item) => ({
+      ...item,
+      lengthFt: Math.max(4, Number(item.lengthFt) || 10),
+      widthFt: Math.max(4, Number(item.widthFt) || 10),
+      count: Math.max(1, Number(item.count) || 1),
+    }));
+  }
+
+  const rooms = Math.max(1, Number(input.totalRooms ?? input.rooms) || 1);
+  const length = Math.max(5, Number(input.roomSize?.length) || 10);
+  const width = Math.max(5, Number(input.roomSize?.width) || 12);
+  return [
+    {
+      id: 'main-template-fallback',
+      roomType: 'Main Room',
+      lengthFt: length,
+      widthFt: width,
+      count: rooms,
+    },
+  ];
+};
 
 const getOpeningTotals = (openings: OpeningInput[], wallThicknessFt: number): { areaSqFt: number; volumeCft: number } => {
   return openings.reduce(
@@ -181,7 +226,6 @@ const getOpeningTotals = (openings: OpeningInput[], wallThicknessFt: number): { 
       const width = Math.max(0, Number(opening.widthFt) || 0);
       const height = Math.max(0, Number(opening.heightFt) || 0);
       const count = Math.max(0, Number(opening.count) || 0);
-
       acc.areaSqFt += width * height * count;
       acc.volumeCft += width * height * wallThicknessFt * count;
       return acc;
@@ -191,145 +235,145 @@ const getOpeningTotals = (openings: OpeningInput[], wallThicknessFt: number): { 
 };
 
 const estimateGeometry = (input: ConstructionInput): GeometryEstimate => {
-  const rooms = Math.max(1, Number(input.rooms) || 1);
-  const roomLength = Math.max(5, Number(input.roomSize?.length) || 10);
-  const roomWidth = Math.max(5, Number(input.roomSize?.width) || 12);
+  const roomTemplates = normalizeRoomTemplates(input);
   const wallHeightFt = Math.max(8, Number(input.wallHeightFt) || DEFAULT_WALL_HEIGHT_FT);
   const wallThicknessIn = Math.max(4.5, Number(input.wallThicknessIn) || DEFAULT_WALL_THICKNESS_IN);
   const wallThicknessFt = wallThicknessIn / 12;
 
-  const perimeterPerRoomFt = 2 * (roomLength + roomWidth);
-  const totalWallPerimeterFt = perimeterPerRoomFt * rooms;
-  const grossWallVolumeCft = totalWallPerimeterFt * wallHeightFt * wallThicknessFt;
+  const houseWallVolumeCft = roomTemplates.reduce((sum, room) => {
+    const perimeter = 2 * (room.lengthFt + room.widthFt);
+    return sum + perimeter * wallHeightFt * wallThicknessFt * room.count;
+  }, 0);
 
-  const doorTotals = getOpeningTotals(input.doors ?? [], wallThicknessFt);
-  const windowTotals = getOpeningTotals(input.windows ?? [], wallThicknessFt);
-  const openingsAreaSqFt = doorTotals.areaSqFt + windowTotals.areaSqFt;
-  const openingsVolumeCft = doorTotals.volumeCft + windowTotals.volumeCft;
-  const netWallVolumeCft = Math.max(0, grossWallVolumeCft - openingsVolumeCft);
+  const openingTotals = getOpeningTotals([...(input.doors ?? []), ...(input.windows ?? [])], wallThicknessFt);
+  const netHouseWallVolumeCft = Math.max(0, houseWallVolumeCft - openingTotals.volumeCft);
+
+  const boundary = input.boundaryWall;
+  let boundaryWallVolumeCft = 0;
+  let boundaryFoundationVolumeCft = 0;
+  let netBoundaryWallVolumeCft = 0;
+
+  if (boundary?.enabled) {
+    const plotLengthFt = Math.max(10, Number(boundary.plotLengthFt) || 40);
+    const plotWidthFt = Math.max(10, Number(boundary.plotWidthFt) || 30);
+    const perimeter = 2 * (plotLengthFt + plotWidthFt);
+    const boundaryHeightFt = Math.max(5, Number(boundary.heightFt) || 7);
+    const boundaryThicknessFt = Math.max(4.5, Number(boundary.thicknessIn) || 9) / 12;
+    const gateWidthFt = Math.max(0, Number(boundary.gateWidthFt) || 10);
+    const gateHeightFt = Math.max(0, Number(boundary.gateHeightFt) || 7);
+
+    boundaryWallVolumeCft = perimeter * boundaryHeightFt * boundaryThicknessFt;
+    const gateVolume = gateWidthFt * gateHeightFt * boundaryThicknessFt;
+    netBoundaryWallVolumeCft = Math.max(0, boundaryWallVolumeCft - gateVolume);
+
+    const foundationDepthFt = Math.max(1.5, Number(boundary.foundationDepthFt) || 3);
+    const foundationThicknessFt = boundaryThicknessFt * 1.5;
+    boundaryFoundationVolumeCft = perimeter * foundationDepthFt * foundationThicknessFt;
+  }
+
+  const netTotalMasonryVolumeCft = netHouseWallVolumeCft + netBoundaryWallVolumeCft;
 
   return {
-    perimeterPerRoomFt,
-    totalWallPerimeterFt,
-    wallHeightFt,
-    wallThicknessIn,
-    grossWallVolumeCft,
-    openingsAreaSqFt,
-    openingsVolumeCft,
-    netWallVolumeCft,
+    houseWallVolumeCft,
+    boundaryWallVolumeCft,
+    boundaryFoundationVolumeCft,
+    openingsAreaSqFt: openingTotals.areaSqFt,
+    openingsVolumeCft: openingTotals.volumeCft,
+    netHouseWallVolumeCft,
+    netBoundaryWallVolumeCft,
+    netTotalMasonryVolumeCft,
   };
 };
 
-// Estimate materials using masonry wall volume and openings-adjusted geometry
-export function estimateMaterials(
+const estimateMaterials = (
   geometry: GeometryEstimate,
-  area: number,
+  totalArea: number,
   constructionType: string,
-): MaterialEstimate {
-  const masonryVolumeM3 = geometry.netWallVolumeCft * FT3_TO_M3;
+  boundaryWall: BoundaryWallConfig | undefined,
+): MaterialEstimate => {
+  const masonryVolumeM3 = geometry.netTotalMasonryVolumeCft * FT3_TO_M3;
   const mortarM3 = masonryVolumeM3 * MORTAR_SHARE;
   const mortarCft = mortarM3 * M3_TO_FT3;
 
   const mixTotal = MASONRY_MIX_CEMENT_PART + MASONRY_MIX_SAND_PART;
-  const cementVolumeM3 = mortarM3 * (MASONRY_MIX_CEMENT_PART / mixTotal);
-  const sandVolumeM3 = mortarM3 * (MASONRY_MIX_SAND_PART / mixTotal);
+  const cementVolumeFromMortarM3 = mortarM3 * (MASONRY_MIX_CEMENT_PART / mixTotal);
+  const sandVolumeFromMortarM3 = mortarM3 * (MASONRY_MIX_SAND_PART / mixTotal);
 
-  let materials: MaterialEstimate = {
-    bricks: Math.ceil(masonryVolumeM3 * BRICK_DENSITY_PER_M3),
-    cementBags: Math.ceil(cementVolumeM3 / CEMENT_BAG_VOLUME_M3),
-    sand: Math.ceil(sandVolumeM3 * M3_TO_FT3),
-    aggregate: Math.ceil(Math.max(0, area * 0.2)),
-    steel: 0,
+  const boundaryConcreteM3 = geometry.boundaryFoundationVolumeCft * FT3_TO_M3;
+  const concreteBaseM3 = boundaryConcreteM3 + (constructionType === 'rcc_frame' ? totalArea * 0.12 * FT3_TO_M3 : 0);
+  const concreteDryM3 = concreteBaseM3 * CONCRETE_DRY_FACTOR;
+  const cementVolumeFromConcreteM3 = concreteDryM3 * (1 / 7);
+  const sandVolumeFromConcreteM3 = concreteDryM3 * (2 / 7);
+  const aggregateVolumeFromConcreteM3 = concreteDryM3 * (4 / 7);
+
+  let bricks = Math.ceil(masonryVolumeM3 * BRICK_DENSITY_PER_M3);
+  if (boundaryWall?.enabled && boundaryWall.materialType === 'block') {
+    bricks = Math.ceil(bricks * 0.7);
+  }
+  if (constructionType === 'mud_house') {
+    bricks = Math.ceil(bricks * 0.3);
+  }
+
+  let steel = 0;
+  if (constructionType === 'rcc_frame') {
+    steel += Math.ceil(totalArea * 2.2);
+  } else if (constructionType === 'masonry_confined') {
+    steel += Math.ceil(totalArea * 0.95);
+  }
+  if (boundaryWall?.enabled && boundaryWall.materialType === 'rcc') {
+    steel += Math.ceil(boundaryConcreteM3 * 35);
+  }
+
+  return {
+    bricks,
+    cementBags: Math.ceil((cementVolumeFromMortarM3 + cementVolumeFromConcreteM3) / CEMENT_BAG_VOLUME_M3),
+    sand: Math.ceil((sandVolumeFromMortarM3 + sandVolumeFromConcreteM3) * M3_TO_FT3),
+    aggregate: Math.ceil(Math.max(aggregateVolumeFromConcreteM3 * M3_TO_FT3, totalArea * 0.2)),
+    steel,
     masonryVolumeM3: Number(masonryVolumeM3.toFixed(2)),
     mortarM3: Number(mortarM3.toFixed(2)),
     mortarCft: Math.ceil(mortarCft),
   };
+};
 
-  // Adjust based on construction type
-  if (constructionType === 'rcc_frame') {
-    materials.cementBags = Math.ceil(materials.cementBags * 1.4);
-    materials.steel = Math.ceil(area * 2.2);
-    materials.aggregate = Math.ceil(materials.aggregate * 1.45);
-  } else if (constructionType === 'masonry_confined') {
-    materials.cementBags = Math.ceil(materials.cementBags * 1.25);
-    materials.steel = Math.ceil(area * 0.95);
-    materials.aggregate = Math.ceil(materials.aggregate * 1.2);
-  } else if (constructionType === 'mud_house') {
-    materials.bricks = 0;
-    materials.cementBags = Math.ceil(materials.cementBags * 0.35);
-    materials.steel = 0;
-    materials.aggregate = Math.ceil(materials.aggregate * 0.4);
+const calculateTotalArea = (input: ConstructionInput): number => {
+  const fromTemplates = normalizeRoomTemplates(input).reduce((sum, room) => sum + room.lengthFt * room.widthFt * room.count, 0);
+  const plot = Math.max(0, Number(input.totalPlotAreaSqFt) || 0);
+  if (plot > 0) {
+    return Math.min(plot, fromTemplates > 0 ? fromTemplates : plot);
   }
+  return fromTemplates;
+};
 
-  return materials;
-}
-
-// Get foundation recommendation based on soil type
-export function getFoundationRecommendation(
-  soil: string,
-  hazards: string[]
-): FoundationRecommendation {
-  const hasEarthquake = hazards.includes('earthquake');
-  const hasFlood = hazards.includes('flood');
-
-  if (soil === 'sandy') {
-    return {
-      type: 'Deep wide footing',
-      depth: hasEarthquake ? '4-5 ft' : '3-4 ft',
-      description: 'Sandy soil requires wider and deeper foundation to distribute load effectively.',
-    };
-  } else if (soil === 'clay') {
-    return {
-      type: 'Reinforced footing',
-      depth: hasEarthquake ? '5-6 ft' : '4-5 ft',
-      description: 'Clay soil needs reinforced foundation with proper moisture barrier to prevent settling.',
-    };
-  } else if (soil === 'rocky') {
-    return {
-      type: 'Shallow footing',
-      depth: hasFlood ? '3-4 ft' : '2-3 ft',
-      description: 'Rocky soil provides excellent bearing capacity, allowing for shallower foundation.',
-    };
-  } else {
-    return {
-      type: 'Mixed foundation',
-      depth: hasEarthquake ? '4-5 ft' : '3-4 ft',
-      description: 'Mixed soil requires careful analysis and moderate depth foundation.',
-    };
-  }
-}
-
-// Estimate labor and time from masonry quantity and productivity rates
-export function estimateLabor(
-  area: number,
-  rooms: number,
+const estimateLabor = (
+  totalArea: number,
+  totalRooms: number,
   geometry: GeometryEstimate,
   constructionType: string,
   rates: ProvinceRateCard,
-): LaborEstimate {
-  const wallThicknessFt = geometry.wallThicknessIn / 12;
-  const equivalentWallAreaSqFt = wallThicknessFt > 0 ? geometry.netWallVolumeCft / wallThicknessFt : 0;
+): LaborEstimate => {
+  const wallWorkSqFt = geometry.netHouseWallVolumeCft / (DEFAULT_WALL_THICKNESS_IN / 12);
+  const boundaryWorkSqFt = geometry.netBoundaryWallVolumeCft / (DEFAULT_WALL_THICKNESS_IN / 12);
+  const foundationWorkSqFt = geometry.boundaryFoundationVolumeCft / ((DEFAULT_WALL_THICKNESS_IN / 12) * 1.5);
+  const equivalentWorkAreaSqFt = Math.max(totalArea, wallWorkSqFt + boundaryWorkSqFt + foundationWorkSqFt);
 
-  const baseWorkers = Math.max(
-    3,
-    Math.round((Math.max(area, equivalentWallAreaSqFt) / 100) * rates.laborRates.workersPer100SqFt),
-  );
+  const baseWorkers = Math.max(3, Math.round((equivalentWorkAreaSqFt / 100) * rates.laborRates.workersPer100SqFt));
   const productivity = Math.max(1, rates.laborRates.productivitySqFtPerWorkerDay);
 
-  const masonryDays = equivalentWallAreaSqFt / (baseWorkers * productivity);
-  const constructionFactor =
+  const baseDays = equivalentWorkAreaSqFt / (baseWorkers * productivity);
+  const complexityFactor =
     constructionType === 'rcc_frame'
       ? 1.45
       : constructionType === 'masonry_confined'
       ? 1.35
       : constructionType === 'mud_house'
-      ? 1.15
+      ? 1.1
       : 1.25;
-  const durationDays = Math.max(6, Math.ceil(masonryDays * constructionFactor));
 
-  const workerDisplayMin = Math.max(2, baseWorkers - (rooms > 3 ? 2 : 1));
-  const workerDisplayMax = baseWorkers + (rooms > 3 ? 2 : 1);
-  const dayDisplayMin = Math.max(5, durationDays - Math.ceil(durationDays * 0.15));
+  const durationDays = Math.max(7, Math.ceil(baseDays * complexityFactor));
+  const workerDisplayMin = Math.max(2, baseWorkers - (totalRooms > 4 ? 2 : 1));
+  const workerDisplayMax = baseWorkers + (totalRooms > 4 ? 2 : 1);
+  const dayDisplayMin = Math.max(6, durationDays - Math.ceil(durationDays * 0.15));
   const dayDisplayMax = durationDays + Math.ceil(durationDays * 0.15);
   const averageDailyWage = (rates.laborRates.dailyWageMason + rates.laborRates.dailyWageHelper) / 2;
   const totalLaborCost = Math.ceil(baseWorkers * durationDays * averageDailyWage);
@@ -341,44 +385,69 @@ export function estimateLabor(
     durationDays,
     totalLaborCost,
   };
-}
+};
 
-// Estimate cost (simplified)
-export function estimateCost(materials: MaterialEstimate, labor: LaborEstimate, rates: ProvinceRateCard): number {
+const estimateCost = (materials: MaterialEstimate, labor: LaborEstimate, rates: ProvinceRateCard): number => {
   const materialRates = rates.materialRates;
-
   const materialCost =
     materials.bricks * materialRates.brickPerPiece +
     materials.cementBags * materialRates.cementPerBag +
     materials.sand * materialRates.sandPerCft +
     materials.aggregate * materialRates.aggregatePerCft +
     materials.steel * materialRates.steelPerKg;
-
   return Math.ceil(materialCost + labor.totalLaborCost);
-}
+};
 
-// Get construction steps
-export function getConstructionSteps(): string[] {
-  return [
-    'Site Clearing - Remove vegetation, debris, and level the ground',
-    'Layout Marking - Mark foundation lines and room boundaries',
-    'Excavation - Dig foundation trenches to required depth',
-    'Foundation - Pour concrete foundation with reinforcement',
-    'Plinth Beam - Construct reinforced plinth level beam',
-    'Wall Construction - Build walls with proper bonding pattern',
-    'Lintel Level - Install lintels above doors and windows',
-    'Roof Installation - Construct roof structure (Gader/T-beam/RCC)',
-    'Plastering - Apply cement plaster to walls (internal & external)',
-    'Finishing - Install doors, windows, flooring, and paint',
-  ];
-}
+const getFoundationRecommendation = (soil: string, hazards: string[]): FoundationRecommendation => {
+  const hasEarthquake = hazards.includes('earthquake');
+  const hasFlood = hazards.includes('flood');
 
-// Get resilience tips based on hazards
-export function getResilienceTips(
+  if (soil === 'sandy') {
+    return {
+      type: 'Deep wide footing',
+      depth: hasEarthquake ? '4-5 ft' : '3-4 ft',
+      description: 'Sandy soil requires wider and deeper foundation to distribute load effectively.',
+    };
+  }
+  if (soil === 'clay') {
+    return {
+      type: 'Reinforced footing',
+      depth: hasEarthquake ? '5-6 ft' : '4-5 ft',
+      description: 'Clay soil needs reinforced foundation with proper moisture barrier to prevent settling.',
+    };
+  }
+  if (soil === 'rocky') {
+    return {
+      type: 'Shallow footing',
+      depth: hasFlood ? '3-4 ft' : '2-3 ft',
+      description: 'Rocky soil provides excellent bearing capacity, allowing for shallower foundation.',
+    };
+  }
+  return {
+    type: 'Mixed foundation',
+    depth: hasEarthquake ? '4-5 ft' : '3-4 ft',
+    description: 'Mixed soil requires careful analysis and moderate depth foundation.',
+  };
+};
+
+const getConstructionSteps = (): string[] => [
+  'Site Clearing - Remove vegetation, debris, and level the ground',
+  'Layout Marking - Mark foundation lines and room boundaries',
+  'Excavation - Dig foundation trenches to required depth',
+  'Foundation - Pour concrete foundation with reinforcement',
+  'Plinth Beam - Construct reinforced plinth level beam',
+  'Wall Construction - Build walls with proper bonding pattern',
+  'Lintel Level - Install lintels above doors and windows',
+  'Roof Installation - Construct roof structure (Gader/T-beam/RCC)',
+  'Plastering - Apply cement plaster to walls (internal & external)',
+  'Finishing - Install doors, windows, flooring, and paint',
+];
+
+const getResilienceTips = (
   hazards: string[],
   soil: string,
-  constructionType: string
-): { [key: string]: string[] } {
+  _constructionType: string,
+): { [key: string]: string[] } => {
   const tips: { [key: string]: string[] } = {};
 
   if (hazards.includes('earthquake')) {
@@ -390,11 +459,8 @@ export function getResilienceTips(
       'Use proper anchoring between walls and roof',
       'Keep building height moderate (preferably single story)',
     ];
-
     if (soil === 'clay') {
-      tips['Earthquake Resilience'].push(
-        'Extra attention: Clay soil amplifies seismic waves - use deeper reinforced foundation'
-      );
+      tips['Earthquake Resilience'].push('Extra attention: Clay soil amplifies seismic waves - use deeper reinforced foundation');
     }
   }
 
@@ -442,7 +508,6 @@ export function getResilienceTips(
     ];
   }
 
-  // General tips always included
   tips['General Best Practices'] = [
     'Use quality materials from certified suppliers',
     'Hire skilled masons with experience in local construction',
@@ -453,16 +518,16 @@ export function getResilienceTips(
   ];
 
   return tips;
-}
+};
 
-// Main calculation function
 export function calculateConstructionPlan(input: ConstructionInput): CalculationResult {
-  const totalArea = calculateArea(input.rooms, input.roomSize);
+  const totalArea = calculateTotalArea(input);
+  const totalRooms = Math.max(1, Number(input.totalRooms ?? input.rooms) || 1);
   const appliedRates = resolveRateCard(input.rates, input.location?.province || DEFAULT_PROVINCE_RATES.province);
   const geometry = estimateGeometry(input);
-  const materials = estimateMaterials(geometry, totalArea, input.constructionType);
+  const materials = estimateMaterials(geometry, totalArea, input.constructionType, input.boundaryWall);
   const foundation = getFoundationRecommendation(input.soil, input.hazards);
-  const labor = estimateLabor(totalArea, input.rooms, geometry, input.constructionType, appliedRates);
+  const labor = estimateLabor(totalArea, totalRooms, geometry, input.constructionType, appliedRates);
   const estimatedCost = estimateCost(materials, labor, appliedRates);
   const constructionSteps = getConstructionSteps();
   const resilienceTips = getResilienceTips(input.hazards, input.soil, input.constructionType);
