@@ -11,11 +11,6 @@ const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,
   import: 'default'
 }) as Record<string, string>;
 
-const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm}', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>;
-
 const audioModules = import.meta.glob('../../../view guidance/*/*.{mp3,m4a,wav,ogg}', {
   eager: true,
   import: 'default'
@@ -35,6 +30,12 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
 };
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
+const baseUrl = import.meta.env.BASE_URL || '/';
+
+const buildPublicVideoUrl = (disasterKey: string, extension: 'mp4' | 'webm'): string => {
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  return `${normalizedBase}videos/${disasterKey}/video.${extension}`;
+};
 
 const toWebSafeUrl = (value?: string): string | undefined => {
   if (!value) {
@@ -63,22 +64,10 @@ const toWebSafeUrl = (value?: string): string | undefined => {
 
 const videoTypeFor = (src: string) => (src.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4');
 
-const pickVideoCandidates = (modules: Record<string, string>, folderName: string): string[] => {
-  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
-  const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
-
-  const extPriority = (pathValue: string): number => {
-    const normalized = normalizePath(pathValue);
-    if (normalized.endsWith('.mp4')) return 0;
-    if (normalized.endsWith('.webm')) return 1;
-    return 2;
-  };
-
-  return entries
-    .sort(([pathA], [pathB]) => extPriority(pathA) - extPriority(pathB))
-    .map(([, assetUrl]) => toWebSafeUrl(assetUrl))
+const pickVideoCandidates = (disasterKey: string): string[] =>
+  [buildPublicVideoUrl(disasterKey, 'mp4'), buildPublicVideoUrl(disasterKey, 'webm')]
+    .map((assetUrl) => toWebSafeUrl(assetUrl))
     .filter((assetUrl): assetUrl is string => Boolean(assetUrl));
-};
 
 const pickAsset = (
   modules: Record<string, string>,
@@ -103,6 +92,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const folderName = FOLDER_BY_DISASTER[disasterId];
+  const videoPathKey = String(disasterId ?? '').trim().toLowerCase();
 
   const media = useMemo(() => {
     if (!folderName) {
@@ -111,10 +101,10 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
     return {
       image: pickAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: pickVideoCandidates(videoModules, folderName),
+      videoCandidates: pickVideoCandidates(videoPathKey),
       audio: pickAsset(audioModules, folderName, /\/(audio|auio)\./)
     };
-  }, [folderName]);
+  }, [folderName, videoPathKey]);
 
   const currentVideo = media.videoCandidates[0];
 

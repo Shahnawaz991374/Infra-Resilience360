@@ -18,10 +18,6 @@ const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,
   eager: true,
   import: 'default'
 }) as Record<string, string>;
-const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm}', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>;
 const audioModules = import.meta.glob('../../../view guidance/*/*.{mp3,m4a,wav,ogg}', {
   eager: true,
   import: 'default'
@@ -49,6 +45,12 @@ const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
 type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
+const baseUrl = import.meta.env.BASE_URL || '/';
+
+const buildPublicVideoUrl = (disasterKey: string, extension: 'mp4' | 'webm'): string => {
+  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
+  return `${normalizedBase}videos/${disasterKey}/video.${extension}`;
+};
 
 const toWebSafeUrl = (value?: string): string | undefined => {
   if (!value) {
@@ -102,26 +104,10 @@ const findAsset = (
   return toWebSafeUrl((preferred ?? entries[0])?.[1]);
 };
 
-const findVideoCandidates = (modules: Record<string, string>, folderName: string): string[] => {
-  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
-  const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
-
-  const extPriority = (pathValue: string): number => {
-    const value = normalizePath(pathValue);
-    if (value.endsWith('.mp4')) {
-      return 0;
-    }
-    if (value.endsWith('.webm')) {
-      return 1;
-    }
-    return 2;
-  };
-
-  return entries
-    .sort(([pathA], [pathB]) => extPriority(pathA) - extPriority(pathB))
-    .map(([, assetUrl]) => toWebSafeUrl(assetUrl))
-    .filter((assetUrl): assetUrl is string => Boolean(assetUrl));
-};
+const findVideoCandidates = (disasterKey: string): string[] =>
+  [buildPublicVideoUrl(disasterKey, 'mp4'), buildPublicVideoUrl(disasterKey, 'webm')]
+    .map((url) => toWebSafeUrl(url))
+    .filter((url): url is string => Boolean(url));
 
 export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterGuidanceProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -140,6 +126,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const folderName = useMemo(() => FOLDER_BY_DISASTER[disaster], [disaster]);
+  const videoPathKey = useMemo(() => String(disaster ?? '').trim().toLowerCase(), [disaster]);
 
   const media = useMemo(() => {
     if (!folderName) {
@@ -154,12 +141,12 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
     return {
       image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: findVideoCandidates(videoModules, folderName),
+      videoCandidates: findVideoCandidates(videoPathKey),
       audio: findAsset(audioModules, folderName, /\/(audio|auio)\./),
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
     };
-  }, [folderName]);
+  }, [folderName, videoPathKey]);
 
   const currentVideo = media.videoCandidates[0];
 
