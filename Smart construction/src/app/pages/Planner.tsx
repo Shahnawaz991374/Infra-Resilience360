@@ -33,6 +33,14 @@ const normalizeFormData = (state: Partial<ConstructionInput>): Partial<Construct
   };
 };
 
+const usedAreaFromSpaces = (spaces: ConstructionInput['roomTemplates']): number =>
+  (Array.isArray(spaces) ? spaces : []).reduce((sum, space) => {
+    if (space.category === 'bathroom' && space.bathroomPlacement === 'inside') {
+      return sum;
+    }
+    return sum + Math.max(0, space.lengthFt) * Math.max(0, space.widthFt);
+  }, 0);
+
 export default function Planner() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
@@ -164,29 +172,32 @@ export default function Planner() {
       return Boolean(formData.location?.province);
     }
     if (step === 2) {
-      const totalRooms = Number(formData.totalRooms ?? formData.rooms ?? 0);
-      const hasValidTemplates = (formData.roomTemplates ?? []).every(
+      const spaces = formData.roomTemplates ?? [];
+      const hasValidTemplates = spaces.length > 0 && spaces.every(
         (template) =>
           template.roomType.trim().length > 0 &&
           template.lengthFt > 0 &&
           template.widthFt > 0 &&
-          template.count > 0 &&
+          (template.count ?? 1) > 0 &&
           template.wallHeightFt !== undefined &&
+          template.wallThicknessIn !== undefined &&
           Boolean(template.floorConfig?.floorType) &&
           Boolean(template.ceilingConfig?.ceilingType) &&
           Array.isArray(template.doors) &&
           Array.isArray(template.windows),
       );
 
+      const areaWithinPlot =
+        Number(formData.totalPlotAreaSqFt ?? 0) > 0 &&
+        usedAreaFromSpaces(spaces) <= Number(formData.totalPlotAreaSqFt ?? 0);
+
       return Boolean(
         formData.constructionType &&
           formData.soil &&
           formData.totalPlotAreaSqFt &&
           formData.totalPlotAreaSqFt > 0 &&
-          formData.floorConfig &&
-          formData.ceilingConfig &&
-          totalRooms > 0 &&
-          hasValidTemplates,
+        hasValidTemplates &&
+        areaWithinPlot,
       );
     }
     if (step === 3) {

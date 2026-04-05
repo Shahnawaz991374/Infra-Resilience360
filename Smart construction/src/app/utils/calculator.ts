@@ -19,8 +19,12 @@ export interface RoomTemplateInput {
   lengthFt: number;
   widthFt: number;
   count: number;
+  adjacencyMode?: 'adjacent' | 'separate';
+  bathroomPlacement?: 'inside' | 'separate';
+  parentSpaceId?: string;
   adjacentToPrevious?: boolean;
   wallHeightFt?: number;
+  wallThicknessIn?: number;
   floorConfig?: FloorConfig;
   ceilingConfig?: CeilingConfig;
   doors?: OpeningInput[];
@@ -365,8 +369,12 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
         lengthFt: Math.max(4, Number(item.lengthFt) || 10),
         widthFt: Math.max(4, Number(item.widthFt) || 10),
         count: 1,
+        adjacencyMode: item.adjacencyMode ?? (item.adjacentToPrevious ? 'adjacent' : 'separate'),
+        bathroomPlacement: item.bathroomPlacement ?? 'separate',
+        parentSpaceId: item.parentSpaceId,
         adjacentToPrevious: Boolean(item.adjacentToPrevious),
         wallHeightFt: asPositiveNumber(item.wallHeightFt, asPositiveNumber(input.wallHeightFt, 10)),
+        wallThicknessIn: asPositiveNumber(item.wallThicknessIn, asPositiveNumber(input.wallThicknessIn, 9)),
         floorConfig: item.floorConfig ?? input.floorConfig,
         ceilingConfig: item.ceilingConfig ?? input.ceilingConfig,
         doors,
@@ -377,6 +385,7 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
         ...normalized,
         id: `${normalized.id}-${index + 1}`,
         adjacentToPrevious: index === 0 ? normalized.adjacentToPrevious : true,
+        adjacencyMode: index === 0 ? normalized.adjacencyMode : 'adjacent',
       }));
     });
   }
@@ -392,14 +401,24 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
       lengthFt: length,
       widthFt: width,
       count: 1,
+      adjacencyMode: 'separate',
+      bathroomPlacement: 'separate' as const,
       adjacentToPrevious: false,
       wallHeightFt: asPositiveNumber(input.wallHeightFt, 10),
+      wallThicknessIn: asPositiveNumber(input.wallThicknessIn, 9),
       floorConfig: input.floorConfig,
       ceilingConfig: input.ceilingConfig,
       doors: [{ id: 'living-door', label: 'Living Door', widthFt: 3, heightFt: 7, count: 1, roomCategory: 'living' as RoomCategory }],
       windows: [{ id: 'living-window', label: 'Living Window', widthFt: 4, heightFt: 4, count: 2, roomCategory: 'living' as RoomCategory }],
     },
-  ].flatMap((room) => Array.from({ length: rooms }).map((_, index) => ({ ...room, id: `${room.id}-${index + 1}`, adjacentToPrevious: index > 0 })));
+  ].flatMap((room) =>
+    Array.from({ length: rooms }).map((_, index) => ({
+      ...room,
+      id: `${room.id}-${index + 1}`,
+      adjacentToPrevious: index > 0,
+      adjacencyMode: index > 0 ? 'adjacent' : 'separate',
+    })),
+  );
 };
 
 const getBoundaryOpenings = (boundary?: BoundaryWallConfig): { boundaryDoors: OpeningInput[]; boundaryWindows: OpeningInput[] } => {
@@ -490,8 +509,28 @@ const openingTotals = (openings: OpeningInput[], wallThicknessFt: number): { are
     { areaSqFt: 0, volumeCft: 0, count: 0 },
   );
 
+const getSpaceAreaSqFt = (room: RoomTemplateInput): number => {
+  const area = Math.max(0, room.lengthFt) * Math.max(0, room.widthFt);
+  return Math.max(0, area * Math.max(1, Number(room.count) || 1));
+};
+
 const calculateAreas = (input: ConstructionInput, templates: RoomTemplateInput[]): { floorAreaSqFt: number; ceilingAreaSqFt: number; circulationAreaSqFt: number } => {
-  const floorAreaSqFt = templates.reduce((sum, room) => sum + room.lengthFt * room.widthFt * room.count, 0);
+  const insideBathroomByParent = templates.reduce<Record<string, number>>((acc, room) => {
+    if (room.category !== 'bathroom' || room.bathroomPlacement !== 'inside' || !room.parentSpaceId) {
+      return acc;
+    }
+    acc[room.parentSpaceId] = (acc[room.parentSpaceId] || 0) + getSpaceAreaSqFt(room);
+    return acc;
+  }, {});
+
+  const floorAreaSqFt = templates.reduce((sum, room) => {
+    if (room.category === 'bathroom' && room.bathroomPlacement === 'inside') {
+      return sum;
+    }
+
+    const deducted = insideBathroomByParent[room.id] || 0;
+    return sum + Math.max(0, getSpaceAreaSqFt(room) - deducted);
+  }, 0);
   const plotArea = Math.max(0, Number(input.totalPlotAreaSqFt) || 0);
   const circulationAreaSqFt = plotArea > 0 ? Math.max(0, plotArea - floorAreaSqFt) : 0;
   return { floorAreaSqFt, ceilingAreaSqFt: floorAreaSqFt, circulationAreaSqFt };
@@ -505,17 +544,28 @@ const estimateGeometry = (input: ConstructionInput, templates: RoomTemplateInput
   const { floorAreaSqFt, ceilingAreaSqFt, circulationAreaSqFt } = calculateAreas(input, templates);
 
   const rawHouseWallVolumeCft = templates.reduce((sum, room) => {
+    if (room.category === 'bathroom' && room.bathroomPlacement === 'inside') {
+      return sum;
+    }
     const roomWallHeight = Math.max(8, Number(room.wallHeightFt) || wallHeightFt);
+    const roomWallThicknessFt = Math.max(4.5, Number(room.wallThicknessIn) || input.wallThicknessIn || 9) / 12;
     const perimeter = 2 * (room.lengthFt + room.widthFt);
-    return sum + perimeter * roomWallHeight * wallThicknessFt;
+    return sum + perimeter * roomWallHeight * roomWallThicknessFt;
   }, 0);
 
   const sharedWallReductionCft = templates.reduce((sum, room, index) => {
-    if (index === 0 || !room.adjacentToPrevious) return sum;
+    const mode = room.adjacencyMode ?? (room.adjacentToPrevious ? 'adjacent' : 'separate');
+    if (index === 0 || mode !== 'adjacent') return sum;
+    if (room.category === 'bathroom' && room.bathroomPlacement === 'inside') return sum;
     const previous = templates[index - 1];
+    if (previous.category === 'bathroom' && previous.bathroomPlacement === 'inside') return sum;
     const sharedLengthFt = Math.max(0, Math.min(previous.widthFt, room.widthFt));
     const avgHeightFt = (Math.max(8, Number(previous.wallHeightFt) || wallHeightFt) + Math.max(8, Number(room.wallHeightFt) || wallHeightFt)) / 2;
-    return sum + sharedLengthFt * avgHeightFt * wallThicknessFt;
+    const avgThicknessFt = (
+      Math.max(4.5, Number(previous.wallThicknessIn) || input.wallThicknessIn || 9) +
+      Math.max(4.5, Number(room.wallThicknessIn) || input.wallThicknessIn || 9)
+    ) / 24;
+    return sum + sharedLengthFt * avgHeightFt * avgThicknessFt;
   }, 0);
 
   const houseWallVolumeCft = Math.max(0, rawHouseWallVolumeCft - sharedWallReductionCft);
