@@ -9,7 +9,52 @@ export interface ConstructionInput {
     province: string;
     district: string;
   };
+  rates?: ProvinceRateCard;
 }
+
+export interface ProvinceRateCard {
+  province: string;
+  country: string;
+  currency: string;
+  source: string;
+  fetchedAt: string;
+  materialRates: {
+    brickPerPiece: number;
+    cementPerBag: number;
+    sandPerCft: number;
+    aggregatePerCft: number;
+    steelPerKg: number;
+  };
+  laborRates: {
+    dailyWageMason: number;
+    dailyWageHelper: number;
+    workersPer100SqFt: number;
+    productivitySqFtPerWorkerDay: number;
+  };
+  notes: string[];
+}
+
+const DEFAULT_PROVINCE_RATES: ProvinceRateCard = {
+  province: 'Punjab',
+  country: 'Pakistan',
+  currency: 'PKR',
+  source: 'Default baseline',
+  fetchedAt: new Date().toISOString(),
+  materialRates: {
+    brickPerPiece: 15,
+    cementPerBag: 800,
+    sandPerCft: 50,
+    aggregatePerCft: 60,
+    steelPerKg: 150,
+  },
+  laborRates: {
+    dailyWageMason: 2500,
+    dailyWageHelper: 1800,
+    workersPer100SqFt: 2.4,
+    productivitySqFtPerWorkerDay: 11,
+  },
+  notes: [],
+};
 
 export interface MaterialEstimate {
   bricks: number;
@@ -28,6 +73,9 @@ export interface FoundationRecommendation {
 export interface LaborEstimate {
   workers: string;
   days: string;
+  workerCount: number;
+  durationDays: number;
+  totalLaborCost: number;
 }
 
 export interface CalculationResult {
@@ -40,7 +88,49 @@ export interface CalculationResult {
   resilienceTips: {
     [key: string]: string[];
   };
+  appliedRates: ProvinceRateCard;
 }
+
+const asPositiveNumber = (value: unknown, fallback: number): number => {
+  const numeric = Number(value);
+  if (!Number.isFinite(numeric) || numeric <= 0) return fallback;
+  return numeric;
+};
+
+const resolveRateCard = (rateCard: ProvinceRateCard | undefined, province: string): ProvinceRateCard => {
+  if (!rateCard) {
+    return {
+      ...DEFAULT_PROVINCE_RATES,
+      province: province || DEFAULT_PROVINCE_RATES.province,
+      fetchedAt: new Date().toISOString(),
+    };
+  }
+
+  return {
+    ...DEFAULT_PROVINCE_RATES,
+    ...rateCard,
+    province: String(rateCard.province || province || DEFAULT_PROVINCE_RATES.province),
+    country: 'Pakistan',
+    currency: 'PKR',
+    materialRates: {
+      brickPerPiece: asPositiveNumber(rateCard.materialRates?.brickPerPiece, DEFAULT_PROVINCE_RATES.materialRates.brickPerPiece),
+      cementPerBag: asPositiveNumber(rateCard.materialRates?.cementPerBag, DEFAULT_PROVINCE_RATES.materialRates.cementPerBag),
+      sandPerCft: asPositiveNumber(rateCard.materialRates?.sandPerCft, DEFAULT_PROVINCE_RATES.materialRates.sandPerCft),
+      aggregatePerCft: asPositiveNumber(rateCard.materialRates?.aggregatePerCft, DEFAULT_PROVINCE_RATES.materialRates.aggregatePerCft),
+      steelPerKg: asPositiveNumber(rateCard.materialRates?.steelPerKg, DEFAULT_PROVINCE_RATES.materialRates.steelPerKg),
+    },
+    laborRates: {
+      dailyWageMason: asPositiveNumber(rateCard.laborRates?.dailyWageMason, DEFAULT_PROVINCE_RATES.laborRates.dailyWageMason),
+      dailyWageHelper: asPositiveNumber(rateCard.laborRates?.dailyWageHelper, DEFAULT_PROVINCE_RATES.laborRates.dailyWageHelper),
+      workersPer100SqFt: asPositiveNumber(rateCard.laborRates?.workersPer100SqFt, DEFAULT_PROVINCE_RATES.laborRates.workersPer100SqFt),
+      productivitySqFtPerWorkerDay: asPositiveNumber(
+        rateCard.laborRates?.productivitySqFtPerWorkerDay,
+        DEFAULT_PROVINCE_RATES.laborRates.productivitySqFtPerWorkerDay,
+      ),
+    },
+    notes: Array.isArray(rateCard.notes) ? rateCard.notes.map((item) => String(item)) : [],
+  };
+};
 
 // Calculate total area
 export function calculateArea(rooms: number, roomSize: { length: number; width: number }): number {
@@ -122,45 +212,39 @@ export function getFoundationRecommendation(
 }
 
 // Estimate labor and time
-export function estimateLabor(rooms: number): LaborEstimate {
-  if (rooms <= 2) {
-    return {
-      workers: '3-5 workers',
-      days: '10-15 days',
-    };
-  } else if (rooms <= 5) {
-    return {
-      workers: '6-10 workers',
-      days: '20-30 days',
-    };
-  } else {
-    return {
-      workers: '10-15 workers',
-      days: '40-60 days',
-    };
-  }
+export function estimateLabor(area: number, rooms: number, rates: ProvinceRateCard): LaborEstimate {
+  const baseWorkers = Math.max(3, Math.round((area / 100) * rates.laborRates.workersPer100SqFt));
+  const productivity = Math.max(1, rates.laborRates.productivitySqFtPerWorkerDay);
+  const durationDays = Math.max(5, Math.ceil(area / (baseWorkers * productivity)));
+
+  const workerDisplayMin = Math.max(2, baseWorkers - (rooms > 3 ? 2 : 1));
+  const workerDisplayMax = baseWorkers + (rooms > 3 ? 2 : 1);
+  const dayDisplayMin = Math.max(5, durationDays - Math.ceil(durationDays * 0.15));
+  const dayDisplayMax = durationDays + Math.ceil(durationDays * 0.15);
+  const averageDailyWage = (rates.laborRates.dailyWageMason + rates.laborRates.dailyWageHelper) / 2;
+  const totalLaborCost = Math.ceil(baseWorkers * durationDays * averageDailyWage);
+
+  return {
+    workers: `${workerDisplayMin}-${workerDisplayMax} workers`,
+    days: `${dayDisplayMin}-${dayDisplayMax} days`,
+    workerCount: baseWorkers,
+    durationDays,
+    totalLaborCost,
+  };
 }
 
 // Estimate cost (simplified)
-export function estimateCost(materials: MaterialEstimate, area: number): number {
-  const rates = {
-    brick: 15, // per piece
-    cementBag: 800, // per bag
-    sand: 50, // per cubic ft
-    aggregate: 60, // per cubic ft
-    steel: 150, // per kg
-  };
+export function estimateCost(materials: MaterialEstimate, labor: LaborEstimate, rates: ProvinceRateCard): number {
+  const materialRates = rates.materialRates;
 
   const materialCost =
-    materials.bricks * rates.brick +
-    materials.cementBags * rates.cementBag +
-    materials.sand * rates.sand +
-    materials.aggregate * rates.aggregate +
-    materials.steel * rates.steel;
+    materials.bricks * materialRates.brickPerPiece +
+    materials.cementBags * materialRates.cementPerBag +
+    materials.sand * materialRates.sandPerCft +
+    materials.aggregate * materialRates.aggregatePerCft +
+    materials.steel * materialRates.steelPerKg;
 
-  const laborCost = area * 50; // approximate
-  
-  return Math.ceil(materialCost + laborCost);
+  return Math.ceil(materialCost + labor.totalLaborCost);
 }
 
 // Get construction steps
@@ -264,10 +348,11 @@ export function getResilienceTips(
 // Main calculation function
 export function calculateConstructionPlan(input: ConstructionInput): CalculationResult {
   const totalArea = calculateArea(input.rooms, input.roomSize);
+  const appliedRates = resolveRateCard(input.rates, input.location?.province || DEFAULT_PROVINCE_RATES.province);
   const materials = estimateMaterials(totalArea, input.constructionType);
   const foundation = getFoundationRecommendation(input.soil, input.hazards);
-  const labor = estimateLabor(input.rooms);
-  const estimatedCost = estimateCost(materials, totalArea);
+  const labor = estimateLabor(totalArea, input.rooms, appliedRates);
+  const estimatedCost = estimateCost(materials, labor, appliedRates);
   const constructionSteps = getConstructionSteps();
   const resilienceTips = getResilienceTips(input.hazards, input.soil, input.constructionType);
 
@@ -279,5 +364,6 @@ export function calculateConstructionPlan(input: ConstructionInput): Calculation
     estimatedCost,
     constructionSteps,
     resilienceTips,
+    appliedRates,
   };
 }

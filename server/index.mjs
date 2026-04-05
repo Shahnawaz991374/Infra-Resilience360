@@ -4307,6 +4307,151 @@ app.patch('/api/community/issues/:id/status', async (req, res) => {
   }
 })
 
+app.post('/api/smart-construction/province-rates', async (req, res) => {
+  const province = String(req.body?.province ?? 'Punjab').trim() || 'Punjab'
+
+  const fallbackByProvince = {
+    Punjab: {
+      brickPerPiece: 15,
+      cementPerBag: 800,
+      sandPerCft: 50,
+      aggregatePerCft: 60,
+      steelPerKg: 150,
+      dailyWageMason: 2500,
+      dailyWageHelper: 1800,
+      workersPer100SqFt: 2.4,
+      productivitySqFtPerWorkerDay: 11,
+    },
+    Sindh: {
+      brickPerPiece: 16,
+      cementPerBag: 830,
+      sandPerCft: 52,
+      aggregatePerCft: 62,
+      steelPerKg: 154,
+      dailyWageMason: 2600,
+      dailyWageHelper: 1850,
+      workersPer100SqFt: 2.5,
+      productivitySqFtPerWorkerDay: 10.8,
+    },
+    KPK: {
+      brickPerPiece: 15,
+      cementPerBag: 810,
+      sandPerCft: 49,
+      aggregatePerCft: 59,
+      steelPerKg: 151,
+      dailyWageMason: 2450,
+      dailyWageHelper: 1750,
+      workersPer100SqFt: 2.3,
+      productivitySqFtPerWorkerDay: 11.3,
+    },
+    Balochistan: {
+      brickPerPiece: 17,
+      cementPerBag: 860,
+      sandPerCft: 55,
+      aggregatePerCft: 66,
+      steelPerKg: 158,
+      dailyWageMason: 2700,
+      dailyWageHelper: 1900,
+      workersPer100SqFt: 2.6,
+      productivitySqFtPerWorkerDay: 10.2,
+    },
+    'Gilgit-Baltistan': {
+      brickPerPiece: 18,
+      cementPerBag: 890,
+      sandPerCft: 58,
+      aggregatePerCft: 69,
+      steelPerKg: 162,
+      dailyWageMason: 2800,
+      dailyWageHelper: 2000,
+      workersPer100SqFt: 2.7,
+      productivitySqFtPerWorkerDay: 9.8,
+    },
+    'Islamabad Capital Territory': {
+      brickPerPiece: 16,
+      cementPerBag: 840,
+      sandPerCft: 53,
+      aggregatePerCft: 63,
+      steelPerKg: 155,
+      dailyWageMason: 2650,
+      dailyWageHelper: 1900,
+      workersPer100SqFt: 2.5,
+      productivitySqFtPerWorkerDay: 10.9,
+    },
+  }
+
+  const fallback = fallbackByProvince[province] ?? fallbackByProvince.Punjab
+
+  const asPositive = (value, fallbackValue) => {
+    const numeric = Number(value)
+    if (!Number.isFinite(numeric) || numeric <= 0) return fallbackValue
+    return numeric
+  }
+
+  const buildResponse = (raw, sourceLabel = 'Fallback baseline rates') => {
+    const payload = raw && typeof raw === 'object' ? raw : {}
+    const materialRates = payload.materialRates && typeof payload.materialRates === 'object' ? payload.materialRates : {}
+    const laborRates = payload.laborRates && typeof payload.laborRates === 'object' ? payload.laborRates : {}
+    const notes = Array.isArray(payload.notes) ? payload.notes.map((entry) => String(entry)).filter(Boolean) : []
+
+    return {
+      province,
+      country: 'Pakistan',
+      currency: 'PKR',
+      source: String(payload.source ?? sourceLabel),
+      fetchedAt: new Date().toISOString(),
+      materialRates: {
+        brickPerPiece: asPositive(materialRates.brickPerPiece, fallback.brickPerPiece),
+        cementPerBag: asPositive(materialRates.cementPerBag, fallback.cementPerBag),
+        sandPerCft: asPositive(materialRates.sandPerCft, fallback.sandPerCft),
+        aggregatePerCft: asPositive(materialRates.aggregatePerCft, fallback.aggregatePerCft),
+        steelPerKg: asPositive(materialRates.steelPerKg, fallback.steelPerKg),
+      },
+      laborRates: {
+        dailyWageMason: asPositive(laborRates.dailyWageMason, fallback.dailyWageMason),
+        dailyWageHelper: asPositive(laborRates.dailyWageHelper, fallback.dailyWageHelper),
+        workersPer100SqFt: asPositive(laborRates.workersPer100SqFt, fallback.workersPer100SqFt),
+        productivitySqFtPerWorkerDay: asPositive(
+          laborRates.productivitySqFtPerWorkerDay,
+          fallback.productivitySqFtPerWorkerDay,
+        ),
+      },
+      notes,
+    }
+  }
+
+  if (!hasKey) {
+    res.json(buildResponse({}, 'Fallback baseline rates (AI unavailable)'))
+    return
+  }
+
+  try {
+    const completion = await createChatCompletion({
+      openaiModel: OPENAI_MODEL,
+      huggingFaceModel: HUGGINGFACE_CHAT_MODEL,
+      temperature: 0,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a Pakistan construction market analyst. Return strict JSON only, with realistic province-level market rates in PKR and no prose.',
+        },
+        {
+          role: 'user',
+          content:
+            `Provide latest estimated residential construction rates for province=${province}, Pakistan. Return JSON exactly in this schema:\n{\n  "province": string,\n  "source": string,\n  "materialRates": {\n    "brickPerPiece": number,\n    "cementPerBag": number,\n    "sandPerCft": number,\n    "aggregatePerCft": number,\n    "steelPerKg": number\n  },\n  "laborRates": {\n    "dailyWageMason": number,\n    "dailyWageHelper": number,\n    "workersPer100SqFt": number,\n    "productivitySqFtPerWorkerDay": number\n  },\n  "notes": string[]\n}\nConstraints: all numbers must be positive, realistic for Pakistan provincial markets, and usable directly in estimation tools.`,
+        },
+      ],
+    })
+
+    const text = completion.choices?.[0]?.message?.content ?? ''
+    const parsed = extractJson(text)
+    res.json(buildResponse(parsed, 'AI estimated provincial rates'))
+  } catch (error) {
+    console.error('Smart construction rates API fallback due to AI error:', error)
+    res.json(buildResponse({}, 'Fallback baseline rates (AI request failed)'))
+  }
+})
+
 app.post('/api/guidance/construction', async (req, res) => {
   if (!hasKey) {
     res.status(503).json({ error: getAiMissingConfigMessage('AI construction guidance') })

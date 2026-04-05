@@ -9,9 +9,18 @@ interface LocationInputProps {
   onChange: (data: { country: string; province: string; district: string }) => void;
 }
 
+const PAKISTAN_PROVINCES = [
+  'Punjab',
+  'Sindh',
+  'KPK',
+  'Balochistan',
+  'Gilgit-Baltistan',
+  'Islamabad Capital Territory',
+];
+
 export default function LocationInput({ data, onChange }: LocationInputProps) {
   const handleChange = (field: string, value: string) => {
-    onChange({ ...data, [field]: value });
+    onChange({ ...data, country: 'Pakistan', [field]: value });
   };
 
   return (
@@ -29,28 +38,21 @@ export default function LocationInput({ data, onChange }: LocationInputProps) {
       <div className="space-y-5">
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Country *
-          </label>
-          <input
-            type="text"
-            value={data.country}
-            onChange={(e) => handleChange('country', e.target.value)}
-            placeholder="e.g., Pakistan, India, Bangladesh"
-            className="w-full px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-indigo-500 focus:outline-none transition-colors"
-          />
-        </div>
-
-        <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-2">
             Province/State *
           </label>
-          <input
-            type="text"
+          <select
             value={data.province}
             onChange={(e) => handleChange('province', e.target.value)}
-            placeholder="e.g., Punjab, Sindh, KPK"
             className="w-full px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-indigo-500 focus:outline-none transition-colors"
-          />
+            required
+          >
+            <option value="">Select province/region</option>
+            {PAKISTAN_PROVINCES.map((province) => (
+              <option key={province} value={province}>
+                {province}
+              </option>
+            ))}
+          </select>
         </div>
 
         <div>

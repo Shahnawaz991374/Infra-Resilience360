@@ -1,17 +1,21 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
-import { ArrowLeft, ArrowRight, MapPin, Home, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, MapPin, Home, AlertTriangle, CheckCircle2, Coins } from 'lucide-react';
 import LocationInput from '../components/LocationInput';
 import ConstructionForm from '../components/ConstructionForm';
 import HazardSelector from '../components/HazardSelector';
-import { ConstructionInput } from '../utils/calculator';
+import { calculateConstructionPlan, ConstructionInput, ProvinceRateCard } from '../utils/calculator';
 import ModuleBackground from '../components/ModuleBackground';
+import { fetchProvinceRates } from '../utils/provinceRates';
 
 export default function Planner() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  const [isFetchingRates, setIsFetchingRates] = useState(false);
+  const [showRateReview, setShowRateReview] = useState(false);
+  const [rateFetchError, setRateFetchError] = useState('');
   const [formData, setFormData] = useState<Partial<ConstructionInput>>({
-    location: { country: '', province: '', district: '' },
+    location: { country: 'Pakistan', province: '', district: '' },
     constructionType: '',
     rooms: 1,
     roomSize: { length: 10, width: 12 },
@@ -25,16 +29,80 @@ export default function Planner() {
     setFormData({ ...formData, ...data });
   };
 
-  const handleNext = () => {
-    if (step < totalSteps) {
-      setStep(step + 1);
-    } else {
-      // Navigate to results page with data
-      navigate('/results', { state: formData });
+  const handleRateFieldChange = (
+    section: 'materialRates' | 'laborRates',
+    key: string,
+    value: string,
+  ) => {
+    if (!formData.rates) return;
+    const numeric = Number(value);
+    const safeValue = Number.isFinite(numeric) && numeric > 0 ? numeric : 0;
+
+    const updatedRates: ProvinceRateCard = {
+      ...formData.rates,
+      [section]: {
+        ...formData.rates[section],
+        [key]: safeValue,
+      },
+    };
+
+    updateFormData({ rates: updatedRates });
+  };
+
+  const requestProvinceRates = async () => {
+    const province = formData.location?.province || 'Punjab';
+    setRateFetchError('');
+    setIsFetchingRates(true);
+
+    try {
+      const rates = await fetchProvinceRates(province);
+      updateFormData({
+        location: {
+          country: 'Pakistan',
+          province,
+          district: formData.location?.district || '',
+        },
+        rates,
+      });
+      setShowRateReview(true);
+    } catch {
+      setRateFetchError('Could not fetch live rates right now. You can still review and edit fallback rates.');
+      setShowRateReview(true);
+    } finally {
+      setIsFetchingRates(false);
     }
   };
 
+  const handleNext = async () => {
+    if (step < totalSteps) {
+      setStep(step + 1);
+      return;
+    }
+
+    if (!showRateReview) {
+      await requestProvinceRates();
+      return;
+    }
+
+    navigate('/results', {
+      state: {
+        ...formData,
+        location: {
+          country: 'Pakistan',
+          province: formData.location?.province || '',
+          district: formData.location?.district || '',
+        },
+      },
+    });
+  };
+
   const handleBack = () => {
+    if (step === 3 && showRateReview) {
+      setShowRateReview(false);
+      setRateFetchError('');
+      return;
+    }
+
     if (step > 1) {
       setStep(step - 1);
     } else {
@@ -44,7 +112,7 @@ export default function Planner() {
 
   const isStepValid = () => {
     if (step === 1) {
-      return formData.location?.country && formData.location?.province;
+      return Boolean(formData.location?.province);
     }
     if (step === 2) {
       return formData.constructionType && formData.soil && formData.rooms && formData.rooms > 0;
@@ -54,6 +122,33 @@ export default function Planner() {
     }
     return false;
   };
+
+  const canPreviewCalculation = Boolean(
+    formData.constructionType &&
+      formData.rooms &&
+      formData.roomSize?.length &&
+      formData.roomSize?.width &&
+      formData.soil &&
+      formData.hazards &&
+      formData.location?.province &&
+      formData.rates,
+  );
+
+  const previewResult = canPreviewCalculation
+    ? calculateConstructionPlan({
+        constructionType: formData.constructionType || '',
+        rooms: formData.rooms || 1,
+        roomSize: formData.roomSize || { length: 10, width: 12 },
+        soil: formData.soil || 'mixed',
+        hazards: formData.hazards || [],
+        location: {
+          country: 'Pakistan',
+          province: formData.location?.province || '',
+          district: formData.location?.district || '',
+        },
+        rates: formData.rates,
+      })
+    : null;
 
   return (
     <ModuleBackground>
@@ -120,7 +215,7 @@ export default function Planner() {
         <div className="bg-white rounded-2xl shadow-lg p-6 md:p-8 mb-6">
           {step === 1 && (
             <LocationInput
-              data={formData.location || { country: '', province: '', district: '' }}
+              data={formData.location || { country: 'Pakistan', province: '', district: '' }}
               onChange={(location) => updateFormData({ location })}
             />
           )}
@@ -138,10 +233,153 @@ export default function Planner() {
           )}
 
           {step === 3 && (
-            <HazardSelector
-              selected={formData.hazards || []}
-              onChange={(hazards) => updateFormData({ hazards })}
-            />
+            <div className="space-y-6">
+              <HazardSelector
+                selected={formData.hazards || []}
+                onChange={(hazards) => updateFormData({ hazards })}
+              />
+
+              {showRateReview && formData.rates && (
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-5 md:p-6">
+                  <div className="flex items-start gap-3 mb-4">
+                    <div className="w-10 h-10 rounded-lg bg-indigo-100 flex items-center justify-center">
+                      <Coins className="w-5 h-5 text-indigo-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-900">Rate Review ({formData.rates.province}, Pakistan)</h3>
+                      <p className="text-sm text-gray-600">
+                        Fetched rates are editable. Your final calculation will use these values.
+                      </p>
+                    </div>
+                  </div>
+
+                  {rateFetchError && (
+                    <div className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+                      {rateFetchError}
+                    </div>
+                  )}
+
+                  <div className="grid md:grid-cols-2 gap-6">
+                    <div>
+                      <h4 className="font-semibold text-gray-900 mb-3">Material Rates (PKR)</h4>
+                      <div className="space-y-3">
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Brick (per piece)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.brickPerPiece}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'brickPerPiece', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Cement (per bag)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.cementPerBag}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'cementPerBag', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Sand (per cu ft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.sandPerCft}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'sandPerCft', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Aggregate (per cu ft)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.aggregatePerCft}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'aggregatePerCft', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Steel (per kg)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.materialRates.steelPerKg}
+                            onChange={(e) => handleRateFieldChange('materialRates', 'steelPerKg', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div>
+                      <h4 className="font-semibold text-gray-900 mb-3">Labor & Productivity</h4>
+                      <div className="space-y-3">
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Mason Daily Wage</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.laborRates.dailyWageMason}
+                            onChange={(e) => handleRateFieldChange('laborRates', 'dailyWageMason', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Helper Daily Wage</span>
+                          <input
+                            type="number"
+                            min={1}
+                            value={formData.rates.laborRates.dailyWageHelper}
+                            onChange={(e) => handleRateFieldChange('laborRates', 'dailyWageHelper', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Workers per 100 sq ft</span>
+                          <input
+                            type="number"
+                            min={0.5}
+                            step="0.1"
+                            value={formData.rates.laborRates.workersPer100SqFt}
+                            onChange={(e) => handleRateFieldChange('laborRates', 'workersPer100SqFt', e.target.value)}
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                        <label className="block">
+                          <span className="text-sm text-gray-700">Productivity (sq ft/worker/day)</span>
+                          <input
+                            type="number"
+                            min={1}
+                            step="0.1"
+                            value={formData.rates.laborRates.productivitySqFtPerWorkerDay}
+                            onChange={(e) =>
+                              handleRateFieldChange('laborRates', 'productivitySqFtPerWorkerDay', e.target.value)
+                            }
+                            className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300 focus:border-indigo-500 focus:outline-none"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  </div>
+
+                  {previewResult && (
+                    <div className="mt-5 rounded-lg border border-green-300 bg-green-50 p-4">
+                      <div className="text-sm text-green-800 font-semibold mb-2">Live Preview with Selected Rates</div>
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-sm">
+                        <div className="text-gray-700">Est. Cost: <span className="font-semibold">₨{previewResult.estimatedCost.toLocaleString()}</span></div>
+                        <div className="text-gray-700">Labor: <span className="font-semibold">{previewResult.labor.workers}</span></div>
+                        <div className="text-gray-700">Timeline: <span className="font-semibold">{previewResult.labor.days}</span></div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
           )}
         </div>
 
@@ -157,10 +395,16 @@ export default function Planner() {
 
           <button
             onClick={handleNext}
-            disabled={!isStepValid()}
+            disabled={!isStepValid() || (step === totalSteps && isFetchingRates)}
             className="flex items-center gap-2 px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors font-semibold"
           >
-            {step === totalSteps ? 'Calculate Plan' : 'Next Step'}
+            {step === totalSteps
+              ? isFetchingRates
+                ? 'Fetching Rates...'
+                : showRateReview
+                ? 'Proceed to Results'
+                : 'Calculate Plan'
+              : 'Next Step'}
             <ArrowRight className="w-5 h-5" />
           </button>
         </div>
