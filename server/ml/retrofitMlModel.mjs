@@ -292,6 +292,508 @@ const generateDetailedGuidance = ({ predictedScope, predictedDamage, defectProfi
   return actions.slice(0, 5)
 }
 
+const formatLabel = (value = '') =>
+  String(value)
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/[_-]+/g, ' ')
+    .trim()
+
+const hasDefect = (defectProfile, key) => Number(defectProfile?.[key] ?? 0) > 0
+
+const classifyDamage = ({ defectProfile, predictedDamage, severityScore, structureType }) => {
+  const classes = []
+
+  if (hasDefect(defectProfile, 'crack')) {
+    if (hasDefect(defectProfile, 'deformation') || severityScore >= 70) {
+      classes.push('Diagonal/shear cracking in load-bearing walls or frame infill')
+    } else {
+      classes.push('Flexural and shrinkage cracking in masonry/plaster zones')
+    }
+  }
+
+  if (hasDefect(defectProfile, 'deformation')) {
+    classes.push('Settlement-induced distortion and local out-of-plumb behavior')
+  }
+
+  if (hasDefect(defectProfile, 'corrosion') || hasDefect(defectProfile, 'spalling')) {
+    classes.push('Section loss due to reinforcement corrosion and cover spalling')
+  }
+
+  if (hasDefect(defectProfile, 'moisture')) {
+    classes.push('Moisture ingress and dampness-driven durability deterioration')
+  }
+
+  if (classes.length === 0) {
+    classes.push(
+      predictedDamage === 'high'
+        ? `${structureType}: generalized structural distress requiring immediate stabilization`
+        : `${structureType}: localized non-ductile damage requiring targeted rehabilitation`,
+    )
+  }
+
+  return classes
+}
+
+const severityBand = ({ predictedDamage, severityScore, defectProfile }) => {
+  const hasMajorDistortion = hasDefect(defectProfile, 'deformation') && hasDefect(defectProfile, 'crack')
+  if (predictedDamage === 'high' || severityScore >= 80 || hasMajorDistortion) {
+    return {
+      level: 'Critical',
+      rationale:
+        'Load path integrity may be compromised. Temporary shoring and staged structural retrofit should begin before re-occupancy.',
+    }
+  }
+  if (predictedDamage === 'medium' || severityScore >= 55) {
+    return {
+      level: 'High',
+      rationale:
+        'Damage is structurally relevant and likely to propagate under aftershocks, seasonal moisture, or live loads without intervention.',
+    }
+  }
+  if (severityScore >= 35) {
+    return {
+      level: 'Moderate',
+      rationale: 'Damage is currently localized but should be repaired to avoid future structural and durability escalation.',
+    }
+  }
+  return {
+    level: 'Low',
+    rationale: 'Damage appears minor with preventive strengthening and monitoring recommended.',
+  }
+}
+
+const buildProbableCauses = ({ defectProfile, structureType, province }) => {
+  const causes = [
+    `${structureType} likely has weak detailing continuity at wall-floor and wall-roof junctions.`,
+    'Construction joints and workmanship variability are likely concentrating stress at openings and corners.',
+  ]
+
+  if (hasDefect(defectProfile, 'crack')) {
+    causes.push('In-plane/out-of-plane seismic demand exceeded local masonry tensile capacity.')
+  }
+  if (hasDefect(defectProfile, 'deformation')) {
+    causes.push('Differential foundation settlement or subgrade softening may be inducing tilt and stepped cracking.')
+  }
+  if (hasDefect(defectProfile, 'corrosion') || hasDefect(defectProfile, 'spalling')) {
+    causes.push('Carbonation/chloride ingress likely initiated reinforcement corrosion and cover delamination.')
+  }
+  if (hasDefect(defectProfile, 'moisture') || province === 'Sindh') {
+    causes.push('Persistent moisture and poor drainage are accelerating mortar/concrete deterioration.')
+  }
+
+  return causes.slice(0, 6)
+}
+
+const buildRiskAssessment = ({ severity, predictedDamage, defectProfile }) => {
+  const lifeSafety =
+    severity.level === 'Critical'
+      ? 'High risk: possible local collapse mechanisms in cracked/distorted elements under additional loading.'
+      : severity.level === 'High'
+        ? 'Elevated risk: structural reliability is reduced, especially during seismic events and heavy rain periods.'
+        : 'Manageable risk with timely repair and quality-controlled execution.'
+
+  const serviceability =
+    hasDefect(defectProfile, 'moisture') || hasDefect(defectProfile, 'corrosion')
+      ? 'Serviceability impacted by leakage, falling cover/plaster, and rapid deterioration if untreated.'
+      : 'Serviceability primarily affected by cracks and deformation-related usability issues.'
+
+  const progressionRisk =
+    predictedDamage === 'high'
+      ? 'Rapid deterioration expected within months if retrofit is delayed.'
+      : predictedDamage === 'medium'
+        ? 'Progressive deterioration expected over seasonal cycles.'
+        : 'Slow deterioration expected; preventive retrofit still recommended.'
+
+  const occupancyRecommendation =
+    severity.level === 'Critical'
+      ? 'Restrict occupancy in affected bays/zones until temporary stabilization and engineer inspection are complete.'
+      : severity.level === 'High'
+        ? 'Conditional occupancy allowed with barricading of damaged zones and no overload/storage near distressed members.'
+        : 'Occupancy can continue with periodic monitoring and planned repair schedule.'
+
+  return {
+    lifeSafety,
+    serviceability,
+    progressionRisk,
+    occupancyRecommendation,
+  }
+}
+
+const roundQty = (value, decimals = 1) => Number(value.toFixed(decimals))
+
+const buildRetrofitMeasures = ({
+  structureType,
+  predictedScope,
+  predictedDamage,
+  defectProfile,
+  affectedAreaSqft,
+  crackLengthM,
+  settlementLengthM,
+  jacketAreaSqft,
+}) => {
+  const measures = []
+  let step = 1
+
+  if (hasDefect(defectProfile, 'crack') || predictedDamage !== 'low') {
+    measures.push({
+      step: step++,
+      title: 'Crack Mapping, Stitching, and Epoxy/Grout Injection',
+      objective: 'Restore continuity across structural cracks and arrest crack propagation.',
+      method: 'Crack stitching with anchor bars at regular spacing followed by low-viscosity epoxy or cementitious grout injection.',
+      applicability: 'For structural wall/beam cracks, stepped masonry cracks, and diagonal distress near openings.',
+      materials: [
+        {
+          name: 'Epoxy injection resin',
+          specification: '2-component low-viscosity structural grade',
+          unit: 'kg',
+          estimatedQty: roundQty(Math.max(6, crackLengthM * 0.22), 1),
+        },
+        {
+          name: 'Stitching bars',
+          specification: '8-10 mm deformed bars, 300-450 mm long',
+          unit: 'nos',
+          estimatedQty: Math.max(20, Math.round(crackLengthM / 0.35)),
+        },
+        {
+          name: 'Non-shrink grout',
+          specification: 'Flowable, repair grade',
+          unit: 'bags (25 kg)',
+          estimatedQty: Math.max(3, Math.round(crackLengthM / 6)),
+        },
+      ],
+      tools: ['Angle grinder/chaser', 'Injection pump', 'Air blower', 'Crack width gauge', 'Hand drill', 'PPE kit'],
+      execution: [
+        'Map and tag active cracks with width and length; prioritize >0.3 mm structural cracks.',
+        'Chase crack line, clean thoroughly, and install injection ports at 200-300 mm spacing.',
+        'Drill and install stitching bars across crack plane with epoxy anchoring adhesive.',
+        'Inject epoxy/grout from lowest port upward until refusal, then cap and finish surface.',
+      ],
+      qualityChecks: [
+        'Verify crack fill continuity by refusal and rebound checks.',
+        'Confirm stitch spacing and embedment depth against layout.',
+      ],
+    })
+  }
+
+  if (hasDefect(defectProfile, 'deformation') || predictedScope === 'comprehensive') {
+    measures.push({
+      step: step++,
+      title: 'RC/Steel Jacketing of Critical Members',
+      objective: 'Increase axial, shear, and confinement capacity of distressed structural members.',
+      method: 'Prepare substrate, install shear connectors and rebar cage/mesh, then apply micro-concrete or shotcrete jacket.',
+      applicability: 'For severely cracked piers/columns/walls, soft-storey behavior, or high seismic deficiency.',
+      materials: [
+        {
+          name: 'Micro-concrete / non-shrink repair concrete',
+          specification: '25-35 MPa with admixture for pumpability',
+          unit: 'm3',
+          estimatedQty: roundQty(Math.max(0.35, jacketAreaSqft * 0.022), 2),
+        },
+        {
+          name: 'Reinforcement steel',
+          specification: '10-16 mm bars + 8 mm ties',
+          unit: 'kg',
+          estimatedQty: Math.max(70, Math.round(jacketAreaSqft * 3.8)),
+        },
+        {
+          name: 'Bonding agent',
+          specification: 'Epoxy/polymer modified bonding slurry',
+          unit: 'kg',
+          estimatedQty: Math.max(8, Math.round(jacketAreaSqft * 0.12)),
+        },
+      ],
+      tools: ['Rotary hammer drill', 'Rebar cutter-bender', 'Needle vibrator', 'Formwork set', 'Total station/level'],
+      execution: [
+        'Chip weak cover and roughen substrate to sound base; clean and pre-wet as required.',
+        'Install dowels/connectors and retrofit cage with required clear cover and ties.',
+        'Apply jacket material in lifts, compact properly, and maintain curing protocol.',
+        'Reconnect diaphragms and edge restraints where required for global behavior.',
+      ],
+      qualityChecks: [
+        'Rebar spacing, anchorage, and cover checks before concreting.',
+        'Cube/slump checks and hammer/tap test for voids after curing.',
+      ],
+    })
+  }
+
+  if (hasDefect(defectProfile, 'deformation') && predictedDamage !== 'low') {
+    measures.push({
+      step: step++,
+      title: 'Localized Underpinning and Foundation Stabilization',
+      objective: 'Reduce differential settlement and restore foundation support continuity.',
+      method: 'Segmental underpinning in short bays with controlled excavation and sequential load transfer.',
+      applicability: 'For stepped cracks, wall tilt, and settlements near corners/plinth zone.',
+      materials: [
+        {
+          name: 'Lean concrete for blinding',
+          specification: '1:4:8 nominal mix',
+          unit: 'm3',
+          estimatedQty: roundQty(Math.max(0.4, settlementLengthM * 0.08), 2),
+        },
+        {
+          name: 'RC underpin block concrete',
+          specification: '20-25 MPa',
+          unit: 'm3',
+          estimatedQty: roundQty(Math.max(0.8, settlementLengthM * 0.16), 2),
+        },
+        {
+          name: 'Reinforcement steel for underpin blocks',
+          specification: '12 mm main bars with stirrups',
+          unit: 'kg',
+          estimatedQty: Math.max(95, Math.round(settlementLengthM * 22)),
+        },
+      ],
+      tools: ['Trench supports', 'Hydraulic jacks', 'Concrete mixer', 'Laser level', 'Compaction rammer'],
+      execution: [
+        'Set out short underpinning segments (typically 1.0-1.2 m) and avoid adjacent simultaneous excavation.',
+        'Excavate, blind, reinforce, cast underpin blocks, and cure before next segment.',
+        'Pack dry-pack/non-shrink grout at interface for full bearing transfer.',
+      ],
+      qualityChecks: [
+        'Monitor vertical movement with datum points during sequence.',
+        'Verify no distress increase in adjacent wall panels.',
+      ],
+    })
+  }
+
+  if (hasDefect(defectProfile, 'corrosion') || hasDefect(defectProfile, 'spalling') || hasDefect(defectProfile, 'moisture')) {
+    measures.push({
+      step: step++,
+      title: 'Durability Rehabilitation and Surface Reinforcement',
+      objective: 'Restore durability envelope and improve in-plane integrity of wall surfaces.',
+      method: 'Corrosion treatment, repair mortar patching, welded mesh/FRCM overlay, and waterproof coating.',
+      applicability: 'For damp walls, delaminated cover, and repeated weather-driven deterioration.',
+      materials: [
+        {
+          name: 'Corrosion inhibitor/passivator',
+          specification: 'Zinc-rich or equivalent steel passivation system',
+          unit: 'L',
+          estimatedQty: roundQty(Math.max(4, affectedAreaSqft * 0.03), 1),
+        },
+        {
+          name: 'Polymer-modified repair mortar',
+          specification: 'High-bond structural repair grade',
+          unit: 'bags (25 kg)',
+          estimatedQty: Math.max(6, Math.round(affectedAreaSqft / 45)),
+        },
+        {
+          name: 'Welded wire mesh / FRP fabric',
+          specification: 'Corrosion resistant reinforcement layer',
+          unit: 'sq ft',
+          estimatedQty: Math.max(120, Math.round(affectedAreaSqft * 0.55)),
+        },
+      ],
+      tools: ['Needle scaler', 'Wire brush', 'Trowel set', 'Rollers/sprayer', 'Moisture meter'],
+      execution: [
+        'Remove unsound material, clean exposed steel, and apply passivation coat.',
+        'Rebuild profile using repair mortar in controlled layer thickness.',
+        'Install mesh/fabric with anchorage at corners and around openings.',
+        'Apply breathable waterproof coating and rectify external drainage pathways.',
+      ],
+      qualityChecks: ['Pull-off/bond checks on repaired patches.', 'Verify moisture readings trend down after drainage corrections.'],
+    })
+  }
+
+  return measures.slice(0, predictedScope === 'basic' ? 3 : 4)
+}
+
+const buildSafetyPrecautions = ({ severity, predictedDamage }) => {
+  const precautions = [
+    'Install temporary shoring/props before chipping, cutting, or opening structural cracks in load-bearing zones.',
+    'Barricade affected bays and control access during injection, jacketing, and underpinning activities.',
+    'Use certified PPE: helmet, gloves, eye protection, respirator (during grinding/chipping), and fall protection where needed.',
+    'Conduct daily toolbox talk and permit-to-work checks for excavation, hot work, and elevated tasks.',
+    'Do not overload slabs/roofs with stacked materials during retrofit staging.',
+    'Keep firefighting and first-aid kits at workface; maintain incident log and emergency contact board.',
+  ]
+
+  if (severity.level === 'Critical' || predictedDamage === 'high') {
+    precautions.unshift('Implement restricted occupancy or temporary evacuation for zones with active structural distress.')
+  }
+
+  return precautions
+}
+
+const buildLocationCostEstimation = ({
+  province,
+  city,
+  structureType,
+  areaSqft,
+  affectedAreaPercent,
+  predictedScope,
+  predictedCostPerSqft,
+  locationMultiplier,
+  laborDaily,
+  materialIndex,
+  logisticsIndex,
+  equipmentIndex,
+  crackLengthM,
+  jacketAreaSqft,
+  settlementLengthM,
+  defectProfile,
+}) => {
+  const scopeFactor = predictedScope === 'comprehensive' ? 1.18 : predictedScope === 'standard' ? 1.06 : 0.94
+  const total = Math.round(predictedCostPerSqft * areaSqft * scopeFactor)
+
+  const ratio =
+    predictedScope === 'comprehensive'
+      ? { labor: 0.32, materials: 0.46, equipment: 0.12, contingency: 0.1 }
+      : predictedScope === 'standard'
+        ? { labor: 0.34, materials: 0.44, equipment: 0.1, contingency: 0.12 }
+        : { labor: 0.36, materials: 0.42, equipment: 0.07, contingency: 0.15 }
+
+  const labor = Math.round(total * ratio.labor)
+  const materials = Math.round(total * ratio.materials)
+  const equipment = Math.round(total * ratio.equipment)
+  const contingency = total - labor - materials - equipment
+
+  const lineItems = [
+    {
+      item: 'Crack stitching + epoxy injection',
+      quantity: `${Math.max(8, Math.round(crackLengthM))} m`,
+      unitRate: Math.round(1280 * locationMultiplier),
+      cost: Math.round(Math.max(8, crackLengthM) * 1280 * locationMultiplier),
+      note: 'Rate includes chasing, ports, anchor bars, and consumables.',
+    },
+    {
+      item: 'RC/mesh jacketing and confinement',
+      quantity: `${Math.max(100, Math.round(jacketAreaSqft))} sq ft`,
+      unitRate: Math.round(940 * locationMultiplier),
+      cost: Math.round(Math.max(100, jacketAreaSqft) * 940 * locationMultiplier),
+      note: 'Includes substrate prep, reinforcement, and jacket application.',
+    },
+    {
+      item: 'Foundation underpinning (localized)',
+      quantity: `${Math.max(3, Math.round(settlementLengthM))} m`,
+      unitRate: Math.round(4800 * locationMultiplier),
+      cost: Math.round(Math.max(3, settlementLengthM) * 4800 * locationMultiplier),
+      note: 'Applied when settlement/deformation indicators are present.',
+    },
+    {
+      item: 'Waterproofing and durability treatment',
+      quantity: `${Math.max(120, Math.round((areaSqft * affectedAreaPercent) / 100 * 0.55))} sq ft`,
+      unitRate: Math.round(310 * locationMultiplier),
+      cost: Math.round(Math.max(120, (areaSqft * affectedAreaPercent) / 100 * 0.55) * 310 * locationMultiplier),
+      note: 'Includes damp-proof coating, crack seal, and drainage corrections.',
+    },
+  ]
+
+  if (!hasDefect(defectProfile, 'deformation')) {
+    lineItems[2].note = 'Provision kept as allowance; execute after level survey confirms settlement.'
+    lineItems[2].cost = Math.round(lineItems[2].cost * 0.4)
+  }
+
+  return {
+    currency: 'PKR',
+    region: formatLabel(province),
+    city: formatLabel(city || 'Local district'),
+    structureType,
+    assumptions: [
+      `Labor baseline: PKR ${Math.round(laborDaily)} per mason/day (location factor ${locationMultiplier.toFixed(2)}x).`,
+      `Material index: ${materialIndex.toFixed(2)}, logistics index: ${logisticsIndex.toFixed(2)}, equipment index: ${equipmentIndex.toFixed(2)}.`,
+      'Rates assume standard market access and normal transport conditions for Pakistan urban/peri-urban works.',
+    ],
+    breakdown: {
+      labor,
+      materials,
+      equipment,
+      contingency,
+      total,
+      ratePerSqft: Math.round(total / Math.max(200, areaSqft)),
+    },
+    lineItems,
+  }
+}
+
+const buildEngineeringGuidance = ({
+  structureType,
+  province,
+  city,
+  areaSqft,
+  severityScore,
+  affectedAreaPercent,
+  predictedScope,
+  predictedDamage,
+  predictedCostPerSqft,
+  locationMultiplier,
+  laborDaily,
+  materialIndex,
+  logisticsIndex,
+  equipmentIndex,
+  defectProfile,
+}) => {
+  const damageClassification = classifyDamage({ defectProfile, predictedDamage, severityScore, structureType })
+  const severity = severityBand({ predictedDamage, severityScore, defectProfile })
+  const probableCauses = buildProbableCauses({ defectProfile, structureType, province })
+  const riskAssessment = buildRiskAssessment({ severity, predictedDamage, defectProfile })
+
+  const affectedAreaSqft = Math.max(120, (areaSqft * affectedAreaPercent) / 100)
+  const crackLengthM = Math.max(8, affectedAreaSqft * (predictedDamage === 'high' ? 0.18 : 0.12))
+  const settlementLengthM = Math.max(3, affectedAreaSqft * (hasDefect(defectProfile, 'deformation') ? 0.045 : 0.02))
+  const jacketAreaSqft = Math.max(100, affectedAreaSqft * (predictedScope === 'comprehensive' ? 0.7 : 0.45))
+
+  const retrofitMeasures = buildRetrofitMeasures({
+    structureType,
+    predictedScope,
+    predictedDamage,
+    defectProfile,
+    affectedAreaSqft,
+    crackLengthM,
+    settlementLengthM,
+    jacketAreaSqft,
+  })
+
+  const safetyPrecautions = buildSafetyPrecautions({ severity, predictedDamage })
+
+  const locationBasedCostEstimation = buildLocationCostEstimation({
+    province,
+    city,
+    structureType,
+    areaSqft,
+    affectedAreaPercent,
+    predictedScope,
+    predictedCostPerSqft,
+    locationMultiplier,
+    laborDaily,
+    materialIndex,
+    logisticsIndex,
+    equipmentIndex,
+    crackLengthM,
+    jacketAreaSqft,
+    settlementLengthM,
+    defectProfile,
+  })
+
+  return {
+    damageClassification: {
+      primary: damageClassification[0],
+      detected: damageClassification,
+      basis: [
+        `Defect profile: ${Object.entries(defectProfile)
+          .filter(([, count]) => Number(count) > 0)
+          .map(([key, count]) => `${formatLabel(key)}(${count})`)
+          .join(', ') || 'visual distress indicators'}`,
+        `Structure type: ${structureType}`,
+      ],
+    },
+    severityLevel: {
+      level: severity.level,
+      score: Math.round(severityScore),
+      rationale: severity.rationale,
+    },
+    probableCauses,
+    riskAssessment,
+    retrofitMeasures,
+    safetyPrecautions,
+    locationBasedCostEstimation,
+    fieldImplementationNotes: [
+      'Sequence works from stabilization to strengthening to durability protection; avoid cosmetic-first execution.',
+      'All interventions should be validated by a licensed structural engineer before execution on occupied buildings.',
+      'Recheck crack gauges and level marks after 2-4 weeks to confirm movement is arrested post-retrofit.',
+    ],
+  }
+}
+
 export const predictRetrofitMl = ({
   structureType,
   province,
@@ -370,15 +872,46 @@ export const predictRetrofitMl = ({
     province,
   })
 
+  const cityRate = cityProfiles[province]?.[city] ?? { laborDaily: 2600, materialIndex: 1, logisticsIndex: 1 }
+  const normalizedLaborDaily = laborDaily ? Math.max(1800, laborDaily) : cityRate.laborDaily
+  const normalizedMaterialIndex = materialIndex ? Math.max(0.9, materialIndex) : cityRate.materialIndex
+  const normalizedLogisticsIndex = logisticsIndex ? Math.max(0.9, logisticsIndex) : cityRate.logisticsIndex
+  const normalizedEquipmentIndex = equipmentIndex
+    ? Math.max(0.9, equipmentIndex)
+    : deriveEquipmentIndex({
+        materialIndex: normalizedMaterialIndex,
+        logisticsIndex: normalizedLogisticsIndex,
+      })
+  const adjustedCostPerSqft = Math.max(250, Math.min(1800, predictedCostPerSqft * locationMultiplier))
+
+  const engineeringGuidance = buildEngineeringGuidance({
+    structureType,
+    province,
+    city,
+    areaSqft: sample.area,
+    severityScore: sample.severity,
+    affectedAreaPercent: sample.affectedArea,
+    predictedScope,
+    predictedDamage,
+    predictedCostPerSqft: adjustedCostPerSqft,
+    locationMultiplier,
+    laborDaily: normalizedLaborDaily,
+    materialIndex: normalizedMaterialIndex,
+    logisticsIndex: normalizedLogisticsIndex,
+    equipmentIndex: normalizedEquipmentIndex,
+    defectProfile: defectProfile ?? {},
+  })
+
   return {
     model: 'R360-kNN-v2',
     predictedScope,
     predictedDamage,
-    predictedCostPerSqft: Math.max(250, Math.min(1800, predictedCostPerSqft * locationMultiplier)),
+    predictedCostPerSqft: adjustedCostPerSqft,
     predictedDurationWeeks: Math.max(2, Math.round(predictedDuration)),
     confidence,
     guidance,
     guidanceDetailed,
+    engineeringGuidance,
     assumptions: [
       'Model is calibrated with Pakistan location rate profiles (labor, material, equipment, logistics) and synthetic historical retrofit cases.',
       'Guidance confidence depends on image quality and defect visibility.',

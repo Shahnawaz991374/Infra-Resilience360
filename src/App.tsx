@@ -1345,6 +1345,41 @@ const getProvinceForDistrict = (district: string) => {
   return findNearestCenterName(districtPoint, provinceCenters)
 }
 
+const provinceCatalog = ['Punjab', 'Sindh', 'Balochistan', 'KP', 'GB'] as const
+
+const normalizeLocationToken = (value: string) =>
+  value
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+
+const resolveProvinceFromText = (value?: string | null) => {
+  if (!value) return ''
+  const normalized = normalizeLocationToken(value)
+  for (const province of provinceCatalog) {
+    if (normalizeLocationToken(province) === normalized) return province
+  }
+  if (normalized.includes('khyber') || normalized.includes('pakhtunkhwa') || normalized === 'kp') return 'KP'
+  if (normalized.includes('gilgit') || normalized.includes('baltistan') || normalized === 'gb') return 'GB'
+  if (normalized.includes('baloch')) return 'Balochistan'
+  if (normalized.includes('punjab')) return 'Punjab'
+  if (normalized.includes('sindh')) return 'Sindh'
+  return ''
+}
+
+const resolveCityFromProvince = (province: string, rawCity?: string | null) => {
+  const cities = pakistanCitiesByProvince[province] ?? []
+  if (!rawCity || cities.length === 0) return cities[0] ?? 'Lahore'
+  const normalizedRaw = normalizeLocationToken(rawCity)
+  const exactMatch = cities.find((city) => normalizeLocationToken(city) === normalizedRaw)
+  if (exactMatch) return exactMatch
+  const partialMatch = cities.find((city) =>
+    normalizeLocationToken(city).includes(normalizedRaw) || normalizedRaw.includes(normalizeLocationToken(city)),
+  )
+  return partialMatch ?? cities[0] ?? 'Lahore'
+}
+
+const toGpsLabel = (lat: number, lng: number) => `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+
 
 
 const nearestHospitalsByProvince: Record<string, string[]> = {
@@ -1411,6 +1446,13 @@ function App() {
   const [structureType] = useState('Masonry House')
   const [retrofitCity, setRetrofitCity] = useState('Lahore')
   const [retrofitLocationMode, setRetrofitLocationMode] = useState<'auto' | 'manual'>('auto')
+  const [retrofitAutoLocation, setRetrofitAutoLocation] = useState<{
+    province: string
+    city: string
+    lat: number
+    lng: number
+  } | null>(null)
+  const [retrofitAutoLocationPermissionGranted, setRetrofitAutoLocationPermissionGranted] = useState(false)
   const [retrofitManualProvince, setRetrofitManualProvince] = useState('Punjab')
   const [retrofitManualCity, setRetrofitManualCity] = useState('Lahore')
   const [retrofitImageSeriesFiles, setRetrofitImageSeriesFiles] = useState<File[]>([])
@@ -1877,6 +1919,33 @@ function App() {
     () => pakistanCitiesByProvince[retrofitManualProvince] ?? [],
     [retrofitManualProvince],
   )
+  const effectiveRetrofitLocation = useMemo(() => {
+    const manualProvince = retrofitManualProvince || 'Punjab'
+    const manualCity = retrofitManualCity || pakistanCitiesByProvince[manualProvince]?.[0] || 'Lahore'
+    const manual = {
+      source: 'manual' as const,
+      province: manualProvince,
+      city: manualCity,
+      label: `Manual Location: ${manualCity}, ${manualProvince}`,
+    }
+
+    if (retrofitLocationMode === 'auto' && retrofitAutoLocationPermissionGranted && retrofitAutoLocation) {
+      return {
+        source: 'auto' as const,
+        province: retrofitAutoLocation.province,
+        city: retrofitAutoLocation.city,
+        label: `Auto-detected Location: ${retrofitAutoLocation.city}, ${retrofitAutoLocation.province} (GPS: ${toGpsLabel(retrofitAutoLocation.lat, retrofitAutoLocation.lng)})`,
+      }
+    }
+
+    return manual
+  }, [
+    retrofitAutoLocation,
+    retrofitAutoLocationPermissionGranted,
+    retrofitLocationMode,
+    retrofitManualCity,
+    retrofitManualProvince,
+  ])
   const availableApplyCities = useMemo(() => pakistanCitiesByProvince[applyProvince] ?? [], [applyProvince])
   const availableApplyBestPractices = useMemo(() => globalPracticeLibrary[applyHazard], [applyHazard])
   const availableDesignCities = useMemo(() => pakistanCitiesByProvince[designProvince] ?? [], [designProvince])
@@ -2685,11 +2754,8 @@ function App() {
       return
     }
 
-    const locationProvince = retrofitLocationMode === 'manual' ? retrofitManualProvince : selectedProvince
-    const locationCity =
-      retrofitLocationMode === 'manual'
-        ? retrofitManualCity
-        : retrofitCity || pakistanCitiesByProvince[selectedProvince]?.[0] || 'Lahore'
+    const locationProvince = effectiveRetrofitLocation.province
+    const locationCity = effectiveRetrofitLocation.city
 
     if (!locationProvince || !locationCity) {
       setRetrofitError('Select a valid Pakistan province and city/district.')
@@ -3086,11 +3152,8 @@ function App() {
       return
     }
 
-    const locationProvince = retrofitLocationMode === 'manual' ? retrofitManualProvince : selectedProvince
-    const locationCity =
-      retrofitLocationMode === 'manual'
-        ? retrofitManualCity
-        : retrofitCity || pakistanCitiesByProvince[selectedProvince]?.[0] || 'Lahore'
+    const locationProvince = effectiveRetrofitLocation.province
+    const locationCity = effectiveRetrofitLocation.city
 
     if (!locationProvince || !locationCity) {
       setRetrofitError('Select a valid Pakistan province and city/district.')
@@ -3323,6 +3386,7 @@ function App() {
 
   const requestCurrentUserLocation = () => {
     if (!('geolocation' in navigator)) {
+      setRetrofitAutoLocationPermissionGranted(false)
       setLocationAccessMsg('Geolocation is not supported on this device/browser.')
       window.setTimeout(() => setLocationAccessMsg(null), 3000)
       return
@@ -3338,12 +3402,19 @@ function App() {
         const lat = rawLat.toFixed(6)
         const lng = rawLng.toFixed(6)
         const gpsText = `${lat}, ${lng}`
+        setRetrofitAutoLocationPermissionGranted(true)
         setDetectedUserLocation({ lat: rawLat, lng: rawLng })
         const nearestDistrict = findNearestCenterName({ lat: rawLat, lng: rawLng }, districtCenters)
         const nearestProvince = getProvinceForDistrict(nearestDistrict) || findNearestCenterName({ lat: rawLat, lng: rawLng }, provinceCenters)
         const nearestDistrictsInProvince = nearestProvince ? listDistrictsByProvince(nearestProvince) : []
         const hasDistrictInDropdown = nearestDistrictsInProvince.includes(nearestDistrict)
         const nearestProvinceCities = nearestProvince ? (pakistanCitiesByProvince[nearestProvince] ?? []) : []
+
+        let resolvedProvince = nearestProvince || 'Punjab'
+        let resolvedCity = hasDistrictInDropdown
+          ? nearestDistrict
+          : nearestProvinceCities[0] || pakistanCitiesByProvince[resolvedProvince]?.[0] || 'Lahore'
+        let reverseReadableLocation = ''
 
         setStructureReviewGps(gpsText)
 
@@ -3387,8 +3458,29 @@ function App() {
           })
 
           if (reverseResponse.ok) {
-            const reverseData = await reverseResponse.json() as { display_name?: string }
+            const reverseData = (await reverseResponse.json()) as {
+              display_name?: string
+              address?: {
+                city?: string
+                town?: string
+                village?: string
+                county?: string
+                state?: string
+                province?: string
+              }
+            }
+
+            const address = reverseData.address ?? {}
+            const reverseProvince = resolveProvinceFromText(address.state) || resolveProvinceFromText(address.province)
+            const reverseCityCandidate = address.city || address.town || address.village || address.county
+
+            if (reverseProvince) {
+              resolvedProvince = reverseProvince
+              resolvedCity = resolveCityFromProvince(reverseProvince, reverseCityCandidate || nearestDistrict)
+            }
+
             if (reverseData.display_name) {
+              reverseReadableLocation = reverseData.display_name
               setLocationText(`${reverseData.display_name} (${gpsText})`)
             } else {
               setLocationText(`Exact GPS: ${gpsText}`)
@@ -3398,6 +3490,23 @@ function App() {
           }
         } catch {
           setLocationText(`Exact GPS: ${gpsText}`)
+        }
+
+        setRetrofitAutoLocation({
+          province: resolvedProvince,
+          city: resolvedCity,
+          lat: rawLat,
+          lng: rawLng,
+        })
+
+        if (resolvedProvince) {
+          setRetrofitCity(resolveCityFromProvince(resolvedProvince, resolvedCity))
+        }
+
+        if (reverseReadableLocation) {
+          setLocationAccessMsg(
+            `Auto-detected Location: ${resolvedCity}, ${resolvedProvince} (GPS: ${toGpsLabel(rawLat, rawLng)}).`,
+          )
         }
 
         if (nearestProvince && nearestDistrict && hasDistrictInDropdown) {
@@ -3411,6 +3520,7 @@ function App() {
         window.setTimeout(() => setLocationAccessMsg(null), 3000)
       },
       (error) => {
+        setRetrofitAutoLocationPermissionGranted(false)
         let message = 'Unable to access your location.'
         if (error.code === error.PERMISSION_DENIED) message = 'Location permission denied. Please allow location access and try again.'
         if (error.code === error.POSITION_UNAVAILABLE) message = 'Location unavailable. Please check GPS/network and try again.'
@@ -5384,15 +5494,15 @@ function App() {
                       ))}
                     </select>
                   </label>
+                  <p className="retrofit-location-target">
+                    <strong>Manual Location:</strong> {retrofitManualCity}, {retrofitManualProvince}
+                  </p>
                 </div>
               ) : (
                 <p className="retrofit-location-target">
-                  Auto Location Target: <strong>{selectedProvince}</strong> / <strong>{retrofitCity || 'Nearest city'}</strong>
-                  {detectedUserLocation && (
-                    <>
-                      {' '}
-                      (GPS: {detectedUserLocation.lat.toFixed(4)}, {detectedUserLocation.lng.toFixed(4)})
-                    </>
+                  <strong>{effectiveRetrofitLocation.label}</strong>
+                  {effectiveRetrofitLocation.source === 'manual' && (
+                    <> (Auto-detection unavailable, fallback to manual input)</>
                   )}
                 </p>
               )}
@@ -5593,6 +5703,214 @@ function App() {
                       </p>
                     </article>
                   ))}
+                </div>
+              )}
+              {mlEstimate?.engineeringGuidance && (
+                <div className="retrofit-defect-list">
+                  <article className="retrofit-defect-card">
+                    <h4>1) Damage Classification</h4>
+                    <p>
+                      <strong>Primary:</strong> {mlEstimate.engineeringGuidance.damageClassification.primary}
+                    </p>
+                    <p>
+                      <strong>Detected Damage Types:</strong>
+                    </p>
+                    <ul>
+                      {mlEstimate.engineeringGuidance.damageClassification.detected.map((item) => (
+                        <li key={`damage-${item}`}>{item}</li>
+                      ))}
+                    </ul>
+                    <p>
+                      <strong>Basis:</strong>
+                    </p>
+                    <ul>
+                      {mlEstimate.engineeringGuidance.damageClassification.basis.map((item) => (
+                        <li key={`basis-${item}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </article>
+
+                  <article className="retrofit-defect-card">
+                    <h4>2) Severity Level</h4>
+                    <p>
+                      <strong>Level:</strong> {mlEstimate.engineeringGuidance.severityLevel.level}
+                    </p>
+                    <p>
+                      <strong>Score:</strong> {mlEstimate.engineeringGuidance.severityLevel.score}/100
+                    </p>
+                    <p>
+                      <strong>Rationale:</strong> {mlEstimate.engineeringGuidance.severityLevel.rationale}
+                    </p>
+                  </article>
+
+                  <article className="retrofit-defect-card">
+                    <h4>3) Probable Causes</h4>
+                    <ul>
+                      {mlEstimate.engineeringGuidance.probableCauses.map((item) => (
+                        <li key={`cause-${item}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </article>
+
+                  <article className="retrofit-defect-card">
+                    <h4>4) Risk Assessment</h4>
+                    <p>
+                      <strong>Life Safety:</strong> {mlEstimate.engineeringGuidance.riskAssessment.lifeSafety}
+                    </p>
+                    <p>
+                      <strong>Serviceability:</strong> {mlEstimate.engineeringGuidance.riskAssessment.serviceability}
+                    </p>
+                    <p>
+                      <strong>Progression Risk:</strong> {mlEstimate.engineeringGuidance.riskAssessment.progressionRisk}
+                    </p>
+                    <p>
+                      <strong>Occupancy Recommendation:</strong>{' '}
+                      {mlEstimate.engineeringGuidance.riskAssessment.occupancyRecommendation}
+                    </p>
+                  </article>
+
+                  <article className="retrofit-defect-card">
+                    <h4>5) Step-by-Step Retrofit Measures</h4>
+                    {mlEstimate.engineeringGuidance.retrofitMeasures.map((measure) => (
+                      <div key={`measure-${measure.step}-${measure.title}`} style={{ marginBottom: 12 }}>
+                        <p>
+                          <strong>
+                            Step {measure.step}: {measure.title}
+                          </strong>
+                        </p>
+                        <p>
+                          <strong>Objective:</strong> {measure.objective}
+                        </p>
+                        <p>
+                          <strong>Method:</strong> {measure.method}
+                        </p>
+                        <p>
+                          <strong>Applicability:</strong> {measure.applicability}
+                        </p>
+                        <p>
+                          <strong>Materials and Estimated Quantities:</strong>
+                        </p>
+                        <ul>
+                          {measure.materials.map((mat) => (
+                            <li key={`mat-${measure.step}-${mat.name}`}>
+                              {mat.name} ({mat.specification}) - {mat.estimatedQty} {mat.unit}
+                            </li>
+                          ))}
+                        </ul>
+                        <p>
+                          <strong>Tools:</strong>
+                        </p>
+                        <ul>
+                          {measure.tools.map((tool) => (
+                            <li key={`tool-${measure.step}-${tool}`}>{tool}</li>
+                          ))}
+                        </ul>
+                        <p>
+                          <strong>Execution Sequence:</strong>
+                        </p>
+                        <ul>
+                          {measure.execution.map((item) => (
+                            <li key={`exec-${measure.step}-${item}`}>{item}</li>
+                          ))}
+                        </ul>
+                        <p>
+                          <strong>Quality Checks:</strong>
+                        </p>
+                        <ul>
+                          {measure.qualityChecks.map((item) => (
+                            <li key={`qc-${measure.step}-${item}`}>{item}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </article>
+
+                  <article className="retrofit-defect-card">
+                    <h4>6) Safety Precautions</h4>
+                    <ul>
+                      {mlEstimate.engineeringGuidance.safetyPrecautions.map((item) => (
+                        <li key={`safety-${item}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </article>
+
+                  <article className="retrofit-defect-card">
+                    <h4>7) Location-Based Cost Estimation</h4>
+                    <p>
+                      <strong>Region:</strong> {mlEstimate.engineeringGuidance.locationBasedCostEstimation.city},{' '}
+                      {mlEstimate.engineeringGuidance.locationBasedCostEstimation.region}
+                    </p>
+                    <p>
+                      <strong>Structure Type:</strong>{' '}
+                      {mlEstimate.engineeringGuidance.locationBasedCostEstimation.structureType}
+                    </p>
+                    <p>
+                      <strong>Total Estimated Cost:</strong> PKR{' '}
+                      {Math.round(mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.total).toLocaleString()}
+                    </p>
+                    <p>
+                      <strong>Rate:</strong> PKR{' '}
+                      {Math.round(
+                        mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.ratePerSqft,
+                      ).toLocaleString()}
+                      /sq ft
+                    </p>
+                    <p>
+                      <strong>Breakdown:</strong>
+                    </p>
+                    <ul>
+                      <li>
+                        Labor: PKR{' '}
+                        {Math.round(mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.labor).toLocaleString()}
+                      </li>
+                      <li>
+                        Materials: PKR{' '}
+                        {Math.round(
+                          mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.materials,
+                        ).toLocaleString()}
+                      </li>
+                      <li>
+                        Equipment: PKR{' '}
+                        {Math.round(
+                          mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.equipment,
+                        ).toLocaleString()}
+                      </li>
+                      <li>
+                        Contingency: PKR{' '}
+                        {Math.round(
+                          mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.contingency,
+                        ).toLocaleString()}
+                      </li>
+                    </ul>
+                    <p>
+                      <strong>Line Items:</strong>
+                    </p>
+                    <ul>
+                      {mlEstimate.engineeringGuidance.locationBasedCostEstimation.lineItems.map((item) => (
+                        <li key={`cost-${item.item}`}>
+                          {item.item}: {item.quantity} x PKR {Math.round(item.unitRate).toLocaleString()} = PKR{' '}
+                          {Math.round(item.cost).toLocaleString()} ({item.note})
+                        </li>
+                      ))}
+                    </ul>
+                    <p>
+                      <strong>Assumptions:</strong>
+                    </p>
+                    <ul>
+                      {mlEstimate.engineeringGuidance.locationBasedCostEstimation.assumptions.map((item) => (
+                        <li key={`cost-assumption-${item}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </article>
+
+                  <article className="retrofit-defect-card">
+                    <h4>Field Implementation Notes</h4>
+                    <ul>
+                      {mlEstimate.engineeringGuidance.fieldImplementationNotes.map((item) => (
+                        <li key={`field-note-${item}`}>{item}</li>
+                      ))}
+                    </ul>
+                  </article>
                 </div>
               )}
               <button onClick={downloadRetrofitEstimate}>📥 Download Retrofit Estimate PDF</button>

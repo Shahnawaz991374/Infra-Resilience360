@@ -14,6 +14,65 @@ export type MlRetrofitEstimate = {
     rationale: string
     estimatedImpact: string
   }>
+  engineeringGuidance?: {
+    damageClassification: {
+      primary: string
+      detected: string[]
+      basis: string[]
+    }
+    severityLevel: {
+      level: 'Low' | 'Moderate' | 'High' | 'Critical'
+      score: number
+      rationale: string
+    }
+    probableCauses: string[]
+    riskAssessment: {
+      lifeSafety: string
+      serviceability: string
+      progressionRisk: string
+      occupancyRecommendation: string
+    }
+    retrofitMeasures: Array<{
+      step: number
+      title: string
+      objective: string
+      method: string
+      applicability: string
+      materials: Array<{
+        name: string
+        specification: string
+        unit: string
+        estimatedQty: number
+      }>
+      tools: string[]
+      execution: string[]
+      qualityChecks: string[]
+    }>
+    safetyPrecautions: string[]
+    locationBasedCostEstimation: {
+      currency: 'PKR'
+      region: string
+      city: string
+      structureType: string
+      assumptions: string[]
+      breakdown: {
+        labor: number
+        materials: number
+        equipment: number
+        contingency: number
+        total: number
+        ratePerSqft: number
+      }
+      lineItems: Array<{
+        item: string
+        quantity: string
+        unitRate: number
+        cost: number
+        note: string
+      }>
+    }
+    fieldImplementationNotes: string[]
+  }
   assumptions?: string[]
 }
 
