@@ -11,7 +11,7 @@ const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,
   import: 'default'
 }) as Record<string, string>;
 
-const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm,mov}', {
+const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm}', {
   eager: true,
   import: 'default'
 }) as Record<string, string>;
@@ -36,6 +36,50 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
 
+const toWebSafeUrl = (value?: string): string | undefined => {
+  if (!value) {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  if (/^[a-zA-Z]:\\/.test(trimmed) || /^file:\/\//i.test(trimmed)) {
+    return undefined;
+  }
+
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
+    return trimmed;
+  }
+
+  try {
+    return new URL(trimmed, window.location.origin).toString();
+  } catch {
+    return undefined;
+  }
+};
+
+const videoTypeFor = (src: string) => (src.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4');
+
+const pickVideoCandidates = (modules: Record<string, string>, folderName: string): string[] => {
+  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
+  const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
+
+  const extPriority = (pathValue: string): number => {
+    const normalized = normalizePath(pathValue);
+    if (normalized.endsWith('.mp4')) return 0;
+    if (normalized.endsWith('.webm')) return 1;
+    return 2;
+  };
+
+  return entries
+    .sort(([pathA], [pathB]) => extPriority(pathA) - extPriority(pathB))
+    .map(([, assetUrl]) => toWebSafeUrl(assetUrl))
+    .filter((assetUrl): assetUrl is string => Boolean(assetUrl));
+};
+
 const pickAsset = (
   modules: Record<string, string>,
   folderName: string,
@@ -49,11 +93,12 @@ const pickAsset = (
   }
 
   const preferred = entries.find(([path]) => preferredNamePattern.test(normalizePath(path)));
-  return (preferred ?? entries[0])?.[1];
+  return toWebSafeUrl((preferred ?? entries[0])?.[1]);
 };
 
 export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuidanceMediaProps) {
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
+  const [videoFailed, setVideoFailed] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -66,10 +111,17 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
     return {
       image: pickAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      video: pickAsset(videoModules, folderName, /\/video\./),
+      videoCandidates: pickVideoCandidates(videoModules, folderName),
       audio: pickAsset(audioModules, folderName, /\/(audio|auio)\./)
     };
   }, [folderName]);
+
+  const currentVideo = media.videoCandidates[0];
+
+  const handleVideoError = () => {
+    setVideoFailed(true);
+    setShowVideoPlayer(false);
+  };
 
   const toggleAudio = async () => {
     if (!audioRef.current) {
@@ -90,7 +142,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
     }
   };
 
-  if (!media.image && !media.video && !media.audio) {
+  if (!media.image && !currentVideo && !media.audio) {
     return null;
   }
 
@@ -108,21 +160,28 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
         </div>
       )}
 
-      {media.video && (
+      {currentVideo && !videoFailed && (
         <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-950/90">
           {showVideoPlayer ? (
             <video
-              src={media.video}
               className="w-full h-52 sm:h-64 md:h-72 object-cover"
               controls
               autoPlay
               playsInline
               preload="metadata"
-            />
+              onError={handleVideoError}
+            >
+              {media.videoCandidates.map((videoSource) => (
+                <source key={videoSource} src={videoSource} type={videoTypeFor(videoSource)} />
+              ))}
+            </video>
           ) : (
             <button
               type="button"
-              onClick={() => setShowVideoPlayer(true)}
+              onClick={() => {
+                setVideoFailed(false);
+                setShowVideoPlayer(true);
+              }}
               className="relative w-full h-52 sm:h-64 md:h-72"
               aria-label={`Play ${disasterName} guidance video`}
             >
@@ -141,6 +200,10 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
             </button>
           )}
         </div>
+      )}
+
+      {videoFailed && media.image && (
+        <p className="text-sm font-medium text-slate-600 mb-4">Video unsupported on this device. Showing image guidance instead.</p>
       )}
 
       {media.audio && (

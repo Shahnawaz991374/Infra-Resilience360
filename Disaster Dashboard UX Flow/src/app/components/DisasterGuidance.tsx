@@ -18,7 +18,7 @@ const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,
   eager: true,
   import: 'default'
 }) as Record<string, string>;
-const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm,mov}', {
+const videoModules = import.meta.glob('../../../view guidance/*/*.{mp4,webm}', {
   eager: true,
   import: 'default'
 }) as Record<string, string>;
@@ -50,6 +50,31 @@ type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
 
+const toWebSafeUrl = (value?: string): string | undefined => {
+  if (!value) {
+    return undefined;
+  }
+
+  const trimmed = value.trim();
+  if (!trimmed) {
+    return undefined;
+  }
+
+  if (/^[a-zA-Z]:\\/.test(trimmed) || /^file:\/\//i.test(trimmed)) {
+    return undefined;
+  }
+
+  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
+    return trimmed;
+  }
+
+  try {
+    return new URL(trimmed, window.location.origin).toString();
+  } catch {
+    return undefined;
+  }
+};
+
 const getVideoMimeType = (videoSrc: string): string => {
   const src = videoSrc.toLowerCase();
   if (src.endsWith('.webm')) {
@@ -74,7 +99,7 @@ const findAsset = (
   }
 
   const preferred = entries.find(([path]) => preferredPattern.test(normalizePath(path)));
-  return (preferred ?? entries[0])?.[1];
+  return toWebSafeUrl((preferred ?? entries[0])?.[1]);
 };
 
 const findVideoCandidates = (modules: Record<string, string>, folderName: string): string[] => {
@@ -94,7 +119,8 @@ const findVideoCandidates = (modules: Record<string, string>, folderName: string
 
   return entries
     .sort(([pathA], [pathB]) => extPriority(pathA) - extPriority(pathB))
-    .map(([, assetUrl]) => assetUrl);
+    .map(([, assetUrl]) => toWebSafeUrl(assetUrl))
+    .filter((assetUrl): assetUrl is string => Boolean(assetUrl));
 };
 
 export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterGuidanceProps) {
@@ -103,9 +129,9 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const [imageVisible, setImageVisible] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
+  const [useImageFallback, setUseImageFallback] = useState(false);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
-  const [videoSourceIndex, setVideoSourceIndex] = useState(0);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [subtitleLang, setSubtitleLang] = useState<SubtitleOption>('en');
@@ -135,12 +161,12 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
     };
   }, [folderName]);
 
-  const currentVideo = media.videoCandidates[videoSourceIndex];
+  const currentVideo = media.videoCandidates[0];
 
   useEffect(() => {
-    setVideoSourceIndex(0);
     setVideoReady(false);
     setVideoError(null);
+    setUseImageFallback(false);
     setShouldAutoPlay(false);
     setVideoPlaying(false);
     setImageVisible(false);
@@ -229,6 +255,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
   const openVideo = () => {
     setVideoError(null);
+    setUseImageFallback(false);
     setVideoReady(true);
     setShouldAutoPlay(true);
   };
@@ -255,15 +282,26 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   };
 
   const handleVideoError = () => {
-    if (videoSourceIndex < media.videoCandidates.length - 1) {
-      setVideoSourceIndex((prev) => prev + 1);
-      setVideoError('Trying an alternate video format...');
-      setShouldAutoPlay(true);
+    setVideoPlaying(false);
+    setVideoReady(false);
+    setShouldAutoPlay(false);
+    setUseImageFallback(true);
+    if (media.image) {
+      setImageVisible(true);
+      setVideoError('Video format is unsupported on this device. Showing image guidance instead.');
       return;
     }
-
-    setVideoError('Unable to load this video format on your device.');
+    setVideoError('Unable to load this guidance video on your device.');
   };
+
+  const videoSourceList = useMemo(
+    () =>
+      media.videoCandidates.map((src) => ({
+        src,
+        type: getVideoMimeType(src)
+      })),
+    [media.videoCandidates]
+  );
 
   const openVideoFullscreen = async () => {
     if (!videoRef.current) {
@@ -335,7 +373,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
               </div>
             )}
 
-            {currentVideo && (
+            {currentVideo && !useImageFallback && (
               <div className="dg-media-video-shell">
                 {!videoReady ? (
                   <button
@@ -362,7 +400,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                   <div className="dg-video-player-wrap">
                     <video
                       ref={videoRef}
-                      src={currentVideo}
                       className="dg-video-player"
                       controls
                       playsInline
@@ -374,7 +411,9 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       onEnded={handleVideoPause}
                       onError={handleVideoError}
                     >
-                      <source src={currentVideo} type={getVideoMimeType(currentVideo)} />
+                      {videoSourceList.map((videoSource) => (
+                        <source key={`${videoSource.src}-${videoSource.type}`} src={videoSource.src} type={videoSource.type} />
+                      ))}
                       {media.subtitleEn && (
                         <track
                           kind="subtitles"
@@ -451,6 +490,10 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
             {!media.video && (
               <p className="dg-media-note">Guidance video is not available for this disaster yet.</p>
+            )}
+
+            {useImageFallback && media.image && (
+              <p className="dg-media-note">Video playback is unavailable on this device. Image guidance is shown as fallback.</p>
             )}
 
             {media.audio && (
