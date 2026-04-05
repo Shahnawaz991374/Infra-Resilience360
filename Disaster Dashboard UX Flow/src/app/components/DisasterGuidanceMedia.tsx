@@ -29,13 +29,21 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
   smog: 'Smog'
 };
 
-const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-const baseUrl = import.meta.env.BASE_URL || '/';
-
-const buildPublicVideoUrl = (disasterKey: string, extension: 'mp4' | 'webm'): string => {
-  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  return `${normalizedBase}videos/${disasterKey}/video.${extension}`;
+const VIDEO_FILE_BY_DISASTER: Record<string, string> = {
+  flood: 'flood',
+  earthquake: 'earthquake',
+  'urban-fire': 'urban-fire',
+  'crop-fire': 'crop-fire',
+  heatwave: 'heatwave',
+  'load-shedding': 'load-shedding',
+  'storm-cyclone': 'storm-cyclone',
+  landslide: 'landslide',
+  'cold-wave': 'cold-wave',
+  smog: 'smog'
 };
+
+const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
+const buildPublicVideoUrl = (videoSlug: string, extension: 'mp4' | 'webm'): string => `/videos/${videoSlug}.${extension}`;
 
 const toWebSafeUrl = (value?: string): string | undefined => {
   if (!value) {
@@ -64,10 +72,12 @@ const toWebSafeUrl = (value?: string): string | undefined => {
 
 const videoTypeFor = (src: string) => (src.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4');
 
-const pickVideoCandidates = (disasterKey: string): string[] =>
-  [buildPublicVideoUrl(disasterKey, 'mp4'), buildPublicVideoUrl(disasterKey, 'webm')]
+const pickVideoCandidates = (disasterKey: string): string[] => {
+  const slug = VIDEO_FILE_BY_DISASTER[disasterKey] ?? 'earthquake';
+  return [buildPublicVideoUrl(slug, 'mp4'), buildPublicVideoUrl(slug, 'webm')]
     .map((assetUrl) => toWebSafeUrl(assetUrl))
     .filter((assetUrl): assetUrl is string => Boolean(assetUrl));
+};
 
 const pickAsset = (
   modules: Record<string, string>,
@@ -87,8 +97,9 @@ const pickAsset = (
 
 export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuidanceMediaProps) {
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
-  const [videoFailed, setVideoFailed] = useState(false);
+  const [videoError, setVideoError] = useState<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const folderName = FOLDER_BY_DISASTER[disasterId];
@@ -109,8 +120,15 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   const currentVideo = media.videoCandidates[0];
 
   const handleVideoError = () => {
-    setVideoFailed(true);
-    setShowVideoPlayer(false);
+    const activeSource = videoRef.current?.currentSrc || currentVideo || 'unknown';
+    console.error('[DisasterGuidanceMedia] Video playback error', {
+      disasterId,
+      activeSource,
+      readyState: videoRef.current?.readyState,
+      networkState: videoRef.current?.networkState,
+      error: videoRef.current?.error?.message || videoRef.current?.error?.code || 'unknown'
+    });
+    setVideoError('Unable to load guidance video. Check console diagnostics.');
   };
 
   const toggleAudio = async () => {
@@ -150,10 +168,11 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
         </div>
       )}
 
-      {currentVideo && !videoFailed && (
+      {currentVideo && (
         <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-950/90">
           {showVideoPlayer ? (
             <video
+              ref={videoRef}
               className="w-full h-52 sm:h-64 md:h-72 object-cover"
               controls
               autoPlay
@@ -169,7 +188,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
             <button
               type="button"
               onClick={() => {
-                setVideoFailed(false);
+                setVideoError(null);
                 setShowVideoPlayer(true);
               }}
               className="relative w-full h-52 sm:h-64 md:h-72"
@@ -191,10 +210,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
           )}
         </div>
       )}
-
-      {videoFailed && media.image && (
-        <p className="text-sm font-medium text-slate-600 mb-4">Video unsupported on this device. Showing image guidance instead.</p>
-      )}
+      {videoError && <p className="text-sm font-medium text-red-700 mb-4">{videoError}</p>}
 
       {media.audio && (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">

@@ -40,17 +40,25 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
   smog: 'Smog'
 };
 
+const VIDEO_FILE_BY_DISASTER: Record<string, string> = {
+  flood: 'flood',
+  earthquake: 'earthquake',
+  'urban-fire': 'urban-fire',
+  'crop-fire': 'crop-fire',
+  heatwave: 'heatwave',
+  'load-shedding': 'load-shedding',
+  'storm-cyclone': 'storm-cyclone',
+  landslide: 'landslide',
+  'cold-wave': 'cold-wave',
+  smog: 'smog'
+};
+
 const SPEED_OPTIONS = [0.5, 1, 1.25, 1.5, 2] as const;
 const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
 type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-const baseUrl = import.meta.env.BASE_URL || '/';
-
-const buildPublicVideoUrl = (disasterKey: string, extension: 'mp4' | 'webm'): string => {
-  const normalizedBase = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  return `${normalizedBase}videos/${disasterKey}/video.${extension}`;
-};
+const buildPublicVideoUrl = (videoSlug: string, extension: 'mp4' | 'webm'): string => `/videos/${videoSlug}.${extension}`;
 
 const toWebSafeUrl = (value?: string): string | undefined => {
   if (!value) {
@@ -104,10 +112,12 @@ const findAsset = (
   return toWebSafeUrl((preferred ?? entries[0])?.[1]);
 };
 
-const findVideoCandidates = (disasterKey: string): string[] =>
-  [buildPublicVideoUrl(disasterKey, 'mp4'), buildPublicVideoUrl(disasterKey, 'webm')]
+const findVideoCandidates = (disasterKey: string): string[] => {
+  const slug = VIDEO_FILE_BY_DISASTER[disasterKey] ?? 'earthquake';
+  return [buildPublicVideoUrl(slug, 'mp4'), buildPublicVideoUrl(slug, 'webm')]
     .map((url) => toWebSafeUrl(url))
     .filter((url): url is string => Boolean(url));
+};
 
 export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterGuidanceProps) {
   const [isOpen, setIsOpen] = useState(false);
@@ -115,7 +125,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   const [imageVisible, setImageVisible] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
-  const [useImageFallback, setUseImageFallback] = useState(false);
   const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -153,7 +162,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   useEffect(() => {
     setVideoReady(false);
     setVideoError(null);
-    setUseImageFallback(false);
     setShouldAutoPlay(false);
     setVideoPlaying(false);
     setImageVisible(false);
@@ -242,7 +250,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
   const openVideo = () => {
     setVideoError(null);
-    setUseImageFallback(false);
     setVideoReady(true);
     setShouldAutoPlay(true);
   };
@@ -269,16 +276,20 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   };
 
   const handleVideoError = () => {
+    const videoElement = videoRef.current;
+    const activeSource = videoElement?.currentSrc || currentVideo || 'unknown';
+    console.error('[DisasterGuidance] Video playback error', {
+      disaster,
+      activeSource,
+      readyState: videoElement?.readyState,
+      networkState: videoElement?.networkState,
+      error: videoElement?.error?.message || videoElement?.error?.code || 'unknown'
+    });
+
     setVideoPlaying(false);
     setVideoReady(false);
     setShouldAutoPlay(false);
-    setUseImageFallback(true);
-    if (media.image) {
-      setImageVisible(true);
-      setVideoError('Video format is unsupported on this device. Showing image guidance instead.');
-      return;
-    }
-    setVideoError('Unable to load this guidance video on your device.');
+    setVideoError('Unable to load this guidance video. Check console for source and codec diagnostics.');
   };
 
   const videoSourceList = useMemo(
@@ -360,7 +371,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
               </div>
             )}
 
-            {currentVideo && !useImageFallback && (
+            {currentVideo && (
               <div className="dg-media-video-shell">
                 {!videoReady ? (
                   <button
@@ -475,12 +486,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
               </div>
             )}
 
-            {!media.video && (
+            {!currentVideo && (
               <p className="dg-media-note">Guidance video is not available for this disaster yet.</p>
-            )}
-
-            {useImageFallback && media.image && (
-              <p className="dg-media-note">Video playback is unavailable on this device. Image guidance is shown as fallback.</p>
             )}
 
             {media.audio && (
