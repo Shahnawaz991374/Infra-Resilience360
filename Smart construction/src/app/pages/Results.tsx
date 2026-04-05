@@ -40,11 +40,6 @@ export default function Results() {
 
   const formData = normalizeFormData(rawData as ConstructionInput & Record<string, unknown>);
 
-  if (!formData || !formData.totalArea) {
-    console.error('Invalid formData');
-    return <NoData message="Unable to process planner data. Please re-open planner and submit again." />;
-  }
-
   const results = calculateConstructionPlan(formData as ConstructionInput);
   const materialObject = useMemo(
     () => ({

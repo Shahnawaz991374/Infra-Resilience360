@@ -123,14 +123,19 @@ export const normalizeFormData = (data: Partial<ConstructionInput> & Record<stri
   normalizedMaterialRates.windowAvgCost =
     normalizedMaterialRates.windowAvgCost ?? normalizedMaterialRates.windowAluminumPerUnit ?? DEFAULT_MATERIAL_RATES.windowAvgCost;
 
-  const totalArea = Math.max(0, toNumber((data.totalArea as number | undefined) ?? data.totalPlotAreaSqFt, 0));
+  const derivedAreaFromSpaces = Math.max(
+    0,
+    spaces.reduce((sum, space) => sum + Math.max(0, space.length) * Math.max(0, space.width) * Math.max(1, space.count), 0),
+  );
+  const explicitArea = Math.max(0, toNumber((data.totalArea as number | undefined) ?? data.totalPlotAreaSqFt, 0));
+  const totalArea = Math.max(explicitArea, derivedAreaFromSpaces);
 
   const boundaryRaw = (data.boundaryWall ?? {}) as Record<string, unknown>;
 
   const normalized = {
     ...data,
     totalArea,
-    totalPlotAreaSqFt: Math.max(0, toNumber(data.totalPlotAreaSqFt ?? totalArea, 0)),
+    totalPlotAreaSqFt: Math.max(0, toNumber(data.totalPlotAreaSqFt ?? totalArea, totalArea)),
     spaces,
     roomTemplates,
     doors: ensureArray(data.doors),

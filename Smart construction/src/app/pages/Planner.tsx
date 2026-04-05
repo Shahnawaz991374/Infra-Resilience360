@@ -581,10 +581,11 @@ export default function Planner() {
         </div>
 
         {/* Navigation Buttons */}
-        <div className="flex items-center justify-between">
+        <div className="sticky bottom-2 z-20 mt-2 rounded-2xl border border-[#DCE2F3] bg-white/95 p-3 shadow-[0_10px_28px_rgba(15,23,42,0.14)] backdrop-blur">
+        <div className="flex items-center justify-between gap-3">
           <button
             onClick={handleBack}
-            className="flex items-center gap-2 px-6 py-3 rounded-lg border-2 border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors font-semibold"
+            className="flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-[#D7DEEE] text-[#4B5874] hover:bg-[#F6F8FF] transition-colors font-semibold"
           >
             <ArrowLeft className="w-5 h-5" />
             Back
@@ -592,7 +593,7 @@ export default function Planner() {
 
           <button
             onClick={handleNext}
-            className="flex items-center gap-2 px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors font-semibold"
+            className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-[#6C63FF] to-[#8E7CFF] text-white hover:brightness-105 transition-all duration-200 font-semibold"
           >
             {step === totalSteps
               ? isFetchingRates
@@ -603,6 +604,7 @@ export default function Planner() {
               : 'Next Step'}
             <ArrowRight className="w-5 h-5" />
           </button>
+        </div>
         </div>
 
         {validationError && (
