@@ -65,6 +65,10 @@ const buildRoomTemplate = (category: RoomCategory, count: number): RoomTemplateI
     lengthFt: item.lengthFt,
     widthFt: item.widthFt,
     count,
+    adjacentToPrevious: false,
+    wallHeightFt: 10,
+    floorConfig: defaultFloorConfig(),
+    ceilingConfig: defaultCeilingConfig(''),
     doors: [{ id: createId(`door-${category}`), label: `${item.label} Door`, widthFt: 3, heightFt: 7, count: item.defaultDoors, roomCategory: category }],
     windows: [{ id: createId(`window-${category}`), label: `${item.label} Window`, widthFt: 4, heightFt: 4, count: item.defaultWindows, roomCategory: category }],
   };
@@ -218,6 +222,43 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
     applyRoomTemplates(templates);
   };
 
+  const updateRoomFlag = (templateId: string, field: 'adjacentToPrevious', checked: boolean) => {
+    const templates = (Array.isArray(data.roomTemplates) ? data.roomTemplates : []).map((template) =>
+      template.id === templateId ? { ...template, [field]: checked } : template,
+    );
+    applyRoomTemplates(templates);
+  };
+
+  const updateRoomFloorConfig = (templateId: string, field: keyof FloorConfig, value: string) => {
+    const templates = (Array.isArray(data.roomTemplates) ? data.roomTemplates : []).map((template) => {
+      if (template.id !== templateId) return template;
+      const base = template.floorConfig ?? defaultFloorConfig();
+      return {
+        ...template,
+        floorConfig: {
+          ...base,
+          [field]: field === 'floorType' ? value : Number(value) || 0,
+        } as FloorConfig,
+      };
+    });
+    applyRoomTemplates(templates);
+  };
+
+  const updateRoomCeilingConfig = (templateId: string, field: keyof CeilingConfig, value: string) => {
+    const templates = (Array.isArray(data.roomTemplates) ? data.roomTemplates : []).map((template) => {
+      if (template.id !== templateId) return template;
+      const base = template.ceilingConfig ?? defaultCeilingConfig(data.constructionType || '');
+      return {
+        ...template,
+        ceilingConfig: {
+          ...base,
+          [field]: field === 'ceilingType' || field === 'steelGrade' ? value : Number(value) || 0,
+        } as CeilingConfig,
+      };
+    });
+    applyRoomTemplates(templates);
+  };
+
   const updateRoomOpening = (
     templateId: string,
     openingType: 'doors' | 'windows',
@@ -341,6 +382,12 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   const boundary = data.boundaryWall ?? suggestBoundaryFromPlot(data.totalPlotAreaSqFt ?? 1200);
   const floor = data.floorConfig ?? defaultFloorConfig();
   const ceiling = data.ceilingConfig ?? defaultCeilingConfig(data.constructionType || '');
+  const usedAreaSqFt = (Array.isArray(data.roomTemplates) ? data.roomTemplates : []).reduce(
+    (sum, room) => sum + room.lengthFt * room.widthFt * Math.max(1, room.count || 1),
+    0,
+  );
+  const plotAreaSqFt = data.totalPlotAreaSqFt ?? 0;
+  const remainingAreaSqFt = Math.max(0, plotAreaSqFt - usedAreaSqFt);
 
   return (
     <div>
@@ -367,6 +414,11 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
             }}
             className="w-full px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-indigo-500 focus:outline-none transition-colors"
           />
+        </div>
+
+        <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900">
+          <div>Used built-up area: <span className="font-semibold">{usedAreaSqFt.toFixed(1)} sq ft</span></div>
+          <div>Remaining plot area (auto treated as circulation/lounge space): <span className="font-semibold">{remainingAreaSqFt.toFixed(1)} sq ft</span></div>
         </div>
 
         <div>
@@ -425,6 +477,76 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
                 <div className="col-span-1"><label className="block text-xs text-gray-600 mb-1">W</label><input type="number" min="4" step="0.5" value={template.widthFt} onChange={(e) => updateRoomTemplate(template.id, 'widthFt', e.target.value)} className="w-full px-2 py-2 rounded-md border border-gray-300 focus:border-indigo-500 focus:outline-none text-sm" /></div>
                 <div className="col-span-2"><label className="block text-xs text-gray-600 mb-1">Count</label><input type="number" min="1" value={template.count} onChange={(e) => updateRoomTemplate(template.id, 'count', e.target.value)} className="w-full px-2 py-2 rounded-md border border-gray-300 focus:border-indigo-500 focus:outline-none text-sm" /></div>
                 <div className="col-span-2"><button type="button" onClick={() => removeRoomTemplate(template.id)} className="w-full inline-flex items-center justify-center gap-1 px-2 py-2 rounded-md border border-red-200 text-red-700 hover:bg-red-50 text-xs"><Trash2 className="w-3 h-3" /> Remove</button></div>
+              </div>
+
+              <div className="grid grid-cols-12 gap-2 items-end">
+                <label className="col-span-3 inline-flex items-center gap-2 text-xs text-gray-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(template.adjacentToPrevious)}
+                    onChange={(e) => updateRoomFlag(template.id, 'adjacentToPrevious', e.target.checked)}
+                  />
+                  Adjacent to previous space
+                </label>
+                <div className="col-span-3">
+                  <label className="block text-xs text-gray-600 mb-1">Wall Height (ft)</label>
+                  <input
+                    type="number"
+                    min="8"
+                    max="15"
+                    step="0.5"
+                    value={template.wallHeightFt ?? 10}
+                    onChange={(e) => updateRoomTemplate(template.id, 'wallHeightFt', e.target.value)}
+                    className="w-full px-2 py-2 rounded-md border border-gray-300 text-sm"
+                  />
+                </div>
+                <div className="col-span-3">
+                  <label className="block text-xs text-gray-600 mb-1">Floor Type</label>
+                  <select
+                    value={(template.floorConfig ?? floor).floorType}
+                    onChange={(e) => updateRoomFloorConfig(template.id, 'floorType', e.target.value)}
+                    className="w-full px-2 py-2 rounded-md border border-gray-300 bg-white text-sm"
+                  >
+                    <option value="tiles">Tiles</option>
+                    <option value="concrete">Concrete</option>
+                    <option value="masonry">Masonry</option>
+                  </select>
+                </div>
+                <div className="col-span-3">
+                  <label className="block text-xs text-gray-600 mb-1">Ceiling Type</label>
+                  <select
+                    value={(template.ceilingConfig ?? ceiling).ceilingType}
+                    onChange={(e) => updateRoomCeilingConfig(template.id, 'ceilingType', e.target.value)}
+                    className="w-full px-2 py-2 rounded-md border border-gray-300 bg-white text-sm"
+                  >
+                    <option value="rcc_slab">RCC Slab</option>
+                    <option value="t_beam_girder">T-beam/Girder</option>
+                    <option value="wooden">Wooden</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-2">
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">Tile L (mm)</label>
+                  <input type="number" min="100" value={(template.floorConfig ?? floor).tileLengthMm} onChange={(e) => updateRoomFloorConfig(template.id, 'tileLengthMm', e.target.value)} className="w-full px-2 py-2 rounded-md border border-gray-300 text-xs" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">Tile W (mm)</label>
+                  <input type="number" min="100" value={(template.floorConfig ?? floor).tileWidthMm} onChange={(e) => updateRoomFloorConfig(template.id, 'tileWidthMm', e.target.value)} className="w-full px-2 py-2 rounded-md border border-gray-300 text-xs" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">Tile Waste %</label>
+                  <input type="number" min="0" max="25" step="0.5" value={(template.floorConfig ?? floor).tileWastagePercent} onChange={(e) => updateRoomFloorConfig(template.id, 'tileWastagePercent', e.target.value)} className="w-full px-2 py-2 rounded-md border border-gray-300 text-xs" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">Steel Dia (mm)</label>
+                  <input type="number" min="8" value={(template.ceilingConfig ?? ceiling).barDiameterMm} onChange={(e) => updateRoomCeilingConfig(template.id, 'barDiameterMm', e.target.value)} className="w-full px-2 py-2 rounded-md border border-gray-300 text-xs" />
+                </div>
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">Bar Spacing (in)</label>
+                  <input type="number" min="3" step="0.5" value={(template.ceilingConfig ?? ceiling).barSpacingIn} onChange={(e) => updateRoomCeilingConfig(template.id, 'barSpacingIn', e.target.value)} className="w-full px-2 py-2 rounded-md border border-gray-300 text-xs" />
+                </div>
               </div>
 
               <div className="grid md:grid-cols-2 gap-3">

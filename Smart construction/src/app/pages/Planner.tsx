@@ -165,12 +165,17 @@ export default function Planner() {
     }
     if (step === 2) {
       const totalRooms = Number(formData.totalRooms ?? formData.rooms ?? 0);
-      const hasValidTemplates = (formData.roomTemplates ?? []).some(
+      const hasValidTemplates = (formData.roomTemplates ?? []).every(
         (template) =>
           template.roomType.trim().length > 0 &&
           template.lengthFt > 0 &&
           template.widthFt > 0 &&
-          template.count > 0,
+          template.count > 0 &&
+          template.wallHeightFt !== undefined &&
+          Boolean(template.floorConfig?.floorType) &&
+          Boolean(template.ceilingConfig?.ceilingType) &&
+          Array.isArray(template.doors) &&
+          Array.isArray(template.windows),
       );
 
       return Boolean(

@@ -19,6 +19,10 @@ export interface RoomTemplateInput {
   lengthFt: number;
   widthFt: number;
   count: number;
+  adjacentToPrevious?: boolean;
+  wallHeightFt?: number;
+  floorConfig?: FloorConfig;
+  ceilingConfig?: CeilingConfig;
   doors?: OpeningInput[];
   windows?: OpeningInput[];
 }
@@ -148,6 +152,8 @@ export interface GeometryEstimate {
   builtUpAreaSqFt: number;
   floorAreaSqFt: number;
   ceilingAreaSqFt: number;
+  circulationAreaSqFt: number;
+  sharedWallReductionCft: number;
   houseWallVolumeCft: number;
   boundaryWallVolumeCft: number;
   boundaryFoundationVolumeCft: number;
@@ -346,21 +352,32 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
   const templates = templateList.filter((item) => (Number(item.count) || 0) > 0);
 
   if (templates.length > 0) {
-    return templates.map((item) => {
+    return templates.flatMap((item) => {
       const category = normalizeRoomCategory(item.roomType, item.category);
       const doorList = Array.isArray(item.doors) ? item.doors : [];
       const windowList = Array.isArray(item.windows) ? item.windows : [];
       const doors = doorList.map((opening) => ({ ...opening, roomCategory: category }));
       const windows = windowList.map((opening) => ({ ...opening, roomCategory: category }));
-      return {
+      const repeatCount = Math.max(1, Number(item.count) || 1);
+      const normalized = {
         ...item,
         category,
         lengthFt: Math.max(4, Number(item.lengthFt) || 10),
         widthFt: Math.max(4, Number(item.widthFt) || 10),
-        count: Math.max(1, Number(item.count) || 1),
+        count: 1,
+        adjacentToPrevious: Boolean(item.adjacentToPrevious),
+        wallHeightFt: asPositiveNumber(item.wallHeightFt, asPositiveNumber(input.wallHeightFt, 10)),
+        floorConfig: item.floorConfig ?? input.floorConfig,
+        ceilingConfig: item.ceilingConfig ?? input.ceilingConfig,
         doors,
         windows,
       };
+
+      return Array.from({ length: repeatCount }).map((_, index) => ({
+        ...normalized,
+        id: `${normalized.id}-${index + 1}`,
+        adjacentToPrevious: index === 0 ? normalized.adjacentToPrevious : true,
+      }));
     });
   }
 
@@ -371,14 +388,18 @@ const normalizeRoomTemplates = (input: ConstructionInput): RoomTemplateInput[] =
     {
       id: 'main-template-fallback',
       roomType: 'Living Room',
-      category: 'living',
+      category: 'living' as RoomCategory,
       lengthFt: length,
       widthFt: width,
-      count: rooms,
-      doors: [{ id: 'living-door', label: 'Living Door', widthFt: 3, heightFt: 7, count: 1, roomCategory: 'living' }],
-      windows: [{ id: 'living-window', label: 'Living Window', widthFt: 4, heightFt: 4, count: 2, roomCategory: 'living' }],
+      count: 1,
+      adjacentToPrevious: false,
+      wallHeightFt: asPositiveNumber(input.wallHeightFt, 10),
+      floorConfig: input.floorConfig,
+      ceilingConfig: input.ceilingConfig,
+      doors: [{ id: 'living-door', label: 'Living Door', widthFt: 3, heightFt: 7, count: 1, roomCategory: 'living' as RoomCategory }],
+      windows: [{ id: 'living-window', label: 'Living Window', widthFt: 4, heightFt: 4, count: 2, roomCategory: 'living' as RoomCategory }],
     },
-  ];
+  ].flatMap((room) => Array.from({ length: rooms }).map((_, index) => ({ ...room, id: `${room.id}-${index + 1}`, adjacentToPrevious: index > 0 })));
 };
 
 const getBoundaryOpenings = (boundary?: BoundaryWallConfig): { boundaryDoors: OpeningInput[]; boundaryWindows: OpeningInput[] } => {
@@ -469,9 +490,11 @@ const openingTotals = (openings: OpeningInput[], wallThicknessFt: number): { are
     { areaSqFt: 0, volumeCft: 0, count: 0 },
   );
 
-const calculateAreas = (templates: RoomTemplateInput[]): { floorAreaSqFt: number; ceilingAreaSqFt: number } => {
+const calculateAreas = (input: ConstructionInput, templates: RoomTemplateInput[]): { floorAreaSqFt: number; ceilingAreaSqFt: number; circulationAreaSqFt: number } => {
   const floorAreaSqFt = templates.reduce((sum, room) => sum + room.lengthFt * room.widthFt * room.count, 0);
-  return { floorAreaSqFt, ceilingAreaSqFt: floorAreaSqFt };
+  const plotArea = Math.max(0, Number(input.totalPlotAreaSqFt) || 0);
+  const circulationAreaSqFt = plotArea > 0 ? Math.max(0, plotArea - floorAreaSqFt) : 0;
+  return { floorAreaSqFt, ceilingAreaSqFt: floorAreaSqFt, circulationAreaSqFt };
 };
 
 const estimateGeometry = (input: ConstructionInput, templates: RoomTemplateInput[], allOpenings: { roomDoors: OpeningInput[]; roomWindows: OpeningInput[]; boundaryDoors: OpeningInput[]; boundaryWindows: OpeningInput[] }): GeometryEstimate => {
@@ -479,12 +502,23 @@ const estimateGeometry = (input: ConstructionInput, templates: RoomTemplateInput
   const wallThicknessFt = Math.max(4.5, Number(input.wallThicknessIn) || 9) / 12;
   const floorConfig = input.floorConfig!;
   const ceilingConfig = input.ceilingConfig!;
-  const { floorAreaSqFt, ceilingAreaSqFt } = calculateAreas(templates);
+  const { floorAreaSqFt, ceilingAreaSqFt, circulationAreaSqFt } = calculateAreas(input, templates);
 
-  const houseWallVolumeCft = templates.reduce((sum, room) => {
+  const rawHouseWallVolumeCft = templates.reduce((sum, room) => {
+    const roomWallHeight = Math.max(8, Number(room.wallHeightFt) || wallHeightFt);
     const perimeter = 2 * (room.lengthFt + room.widthFt);
-    return sum + perimeter * wallHeightFt * wallThicknessFt * room.count;
+    return sum + perimeter * roomWallHeight * wallThicknessFt;
   }, 0);
+
+  const sharedWallReductionCft = templates.reduce((sum, room, index) => {
+    if (index === 0 || !room.adjacentToPrevious) return sum;
+    const previous = templates[index - 1];
+    const sharedLengthFt = Math.max(0, Math.min(previous.widthFt, room.widthFt));
+    const avgHeightFt = (Math.max(8, Number(previous.wallHeightFt) || wallHeightFt) + Math.max(8, Number(room.wallHeightFt) || wallHeightFt)) / 2;
+    return sum + sharedLengthFt * avgHeightFt * wallThicknessFt;
+  }, 0);
+
+  const houseWallVolumeCft = Math.max(0, rawHouseWallVolumeCft - sharedWallReductionCft);
 
   const roomOpeningsCombined = [...allOpenings.roomDoors, ...allOpenings.roomWindows];
   const roomOpeningTotals = openingTotals(roomOpeningsCombined, wallThicknessFt);
@@ -510,16 +544,30 @@ const estimateGeometry = (input: ConstructionInput, templates: RoomTemplateInput
     boundaryFoundationVolumeCft = perimeter * foundationDepthFt * foundationWidthFt;
   }
 
-  const floorThicknessFt = Math.max(0.5, floorConfig.finishThicknessIn) / 12;
-  const slabThicknessFt = Math.max(3, ceilingConfig.slabThicknessIn) / 12;
-  const floorConcreteVolumeCft = floorConfig.floorType === 'tiles' ? floorAreaSqFt * floorThicknessFt * 0.45 : floorAreaSqFt * floorThicknessFt;
-  const ceilingConcreteVolumeCft = ceilingConfig.ceilingType === 'wooden' ? 0 : ceilingAreaSqFt * slabThicknessFt;
+  const floorConcreteVolumeCft = templates.reduce((sum, room) => {
+    const roomFloor = room.floorConfig ?? floorConfig;
+    const thicknessFt = Math.max(0.5, roomFloor.finishThicknessIn) / 12;
+    const area = room.lengthFt * room.widthFt;
+    return sum + (roomFloor.floorType === 'tiles' ? area * thicknessFt * 0.45 : area * thicknessFt);
+  }, 0);
+  const circulationFloorThicknessFt = Math.max(0.5, floorConfig.finishThicknessIn) / 12;
+  const circulationConcreteVolumeCft = floorConfig.floorType === 'tiles'
+    ? circulationAreaSqFt * circulationFloorThicknessFt * 0.45
+    : circulationAreaSqFt * circulationFloorThicknessFt;
+  const ceilingConcreteVolumeCft = templates.reduce((sum, room) => {
+    const roomCeiling = room.ceilingConfig ?? ceilingConfig;
+    if (roomCeiling.ceilingType === 'wooden') return sum;
+    const slabThicknessFt = Math.max(3, roomCeiling.slabThicknessIn) / 12;
+    return sum + room.lengthFt * room.widthFt * slabThicknessFt;
+  }, 0);
   const concreteVolumeCft = floorConcreteVolumeCft + ceilingConcreteVolumeCft + boundaryFoundationVolumeCft;
 
   return {
     builtUpAreaSqFt: floorAreaSqFt,
     floorAreaSqFt,
     ceilingAreaSqFt,
+    circulationAreaSqFt,
+    sharedWallReductionCft,
     houseWallVolumeCft,
     boundaryWallVolumeCft,
     boundaryFoundationVolumeCft,
@@ -528,17 +576,34 @@ const estimateGeometry = (input: ConstructionInput, templates: RoomTemplateInput
     netHouseWallVolumeCft,
     netBoundaryWallVolumeCft,
     netTotalMasonryVolumeCft: netHouseWallVolumeCft + netBoundaryWallVolumeCft,
-    concreteVolumeCft,
+    concreteVolumeCft: concreteVolumeCft + circulationConcreteVolumeCft,
   };
 };
 
-const estimateTiles = (input: ConstructionInput, geometry: GeometryEstimate): TileEstimate => {
+const estimateTiles = (input: ConstructionInput, templates: RoomTemplateInput[], geometry: GeometryEstimate): TileEstimate => {
   const floorConfig = input.floorConfig!;
+  let tiledAreaSqFt = 0;
+  let tilesRequired = 0;
+  for (const room of templates) {
+    const roomFloor = room.floorConfig ?? floorConfig;
+    if (roomFloor.floorType !== 'tiles') continue;
+    const area = room.lengthFt * room.widthFt;
+    const areaPerTile = (roomFloor.tileLengthMm / 304.8) * (roomFloor.tileWidthMm / 304.8);
+    tiledAreaSqFt += area;
+    if (areaPerTile > 0) {
+      tilesRequired += Math.ceil((area / areaPerTile) * (1 + roomFloor.tileWastagePercent / 100));
+    }
+  }
+
+  if (floorConfig.floorType === 'tiles' && geometry.circulationAreaSqFt > 0) {
+    const areaPerTile = (floorConfig.tileLengthMm / 304.8) * (floorConfig.tileWidthMm / 304.8);
+    tiledAreaSqFt += geometry.circulationAreaSqFt;
+    if (areaPerTile > 0) {
+      tilesRequired += Math.ceil((geometry.circulationAreaSqFt / areaPerTile) * (1 + floorConfig.tileWastagePercent / 100));
+    }
+  }
+
   const tileAreaSqFt = (floorConfig.tileLengthMm / 304.8) * (floorConfig.tileWidthMm / 304.8);
-  const tiledAreaSqFt = floorConfig.floorType === 'tiles' ? geometry.floorAreaSqFt : 0;
-  const tilesRequired = tileAreaSqFt > 0
-    ? Math.ceil((tiledAreaSqFt / tileAreaSqFt) * (1 + floorConfig.tileWastagePercent / 100))
-    : 0;
 
   return {
     tileLengthMm: floorConfig.tileLengthMm,
@@ -552,6 +617,7 @@ const estimateTiles = (input: ConstructionInput, geometry: GeometryEstimate): Ti
 
 const estimateMaterials = (
   input: ConstructionInput,
+  templates: RoomTemplateInput[],
   geometry: GeometryEstimate,
   tiles: TileEstimate,
 ): MaterialEstimate => {
@@ -591,9 +657,22 @@ const estimateMaterials = (
     ? (ceiling.barDiameterMm / 10) * (12 / Math.max(3, ceiling.barSpacingIn)) * 0.18
     : 0;
 
-  const steel = Math.ceil(steelBaseFromConstruction + geometry.ceilingAreaSqFt * steelBeamFactor + (input.boundaryWall?.materialType === 'rcc' ? geometry.boundaryFoundationVolumeCft * FT3_TO_M3 * 35 : 0));
+  const roomSteel = templates.reduce((sum, room) => {
+    const roomCeiling = room.ceilingConfig ?? ceiling;
+    const roomFactor = roomCeiling.ceilingType === 't_beam_girder'
+      ? (roomCeiling.barDiameterMm / 10) * (12 / Math.max(3, roomCeiling.barSpacingIn)) * 0.35
+      : roomCeiling.ceilingType === 'rcc_slab'
+      ? (roomCeiling.barDiameterMm / 10) * (12 / Math.max(3, roomCeiling.barSpacingIn)) * 0.18
+      : 0;
+    return sum + room.lengthFt * room.widthFt * roomFactor;
+  }, 0);
 
-  const woodCft = input.ceilingConfig?.ceilingType === 'wooden' ? Math.ceil(geometry.ceilingAreaSqFt * 0.06) : 0;
+  const steel = Math.ceil(steelBaseFromConstruction + roomSteel + (input.boundaryWall?.materialType === 'rcc' ? geometry.boundaryFoundationVolumeCft * FT3_TO_M3 * 35 : 0));
+
+  const woodCft = Math.ceil(templates.reduce((sum, room) => {
+    const roomCeiling = room.ceilingConfig ?? ceiling;
+    return sum + (roomCeiling.ceilingType === 'wooden' ? room.lengthFt * room.widthFt * 0.06 : 0);
+  }, 0));
 
   return {
     bricks,
@@ -831,8 +910,8 @@ export function calculateConstructionPlan(rawInput: ConstructionInput): Calculat
 
   const openings = aggregateOpenings(templates, input.doors, input.windows, input.boundaryWall);
   const geometry = estimateGeometry(input, templates, openings);
-  const tile = estimateTiles(input, geometry);
-  const materials = estimateMaterials(input, geometry, tile);
+  const tile = estimateTiles(input, templates, geometry);
+  const materials = estimateMaterials(input, templates, geometry, tile);
   const roomCountSummary = countRoomTypes(templates);
   const openingsSummaryData = openingsSummary(openings.roomDoors, openings.roomWindows, openings.boundaryDoors, openings.boundaryWindows);
   const foundation = getFoundationRecommendation(input.soil, input.hazards);
