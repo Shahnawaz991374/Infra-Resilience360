@@ -133,16 +133,7 @@ type RetrofitGuidanceResult = {
   summary: string
   safetyNote: string
   visibility: 'excellent' | 'good' | 'fair' | 'poor'
-  damageClassification: string
-  severityLevel: 'Low' | 'Medium' | 'High'
-  probableCauses: string[]
-  riskAssessment: string[]
-  retrofitMeasures: string[]
-  requiredMaterials: string[]
-  requiredTools: string[]
-  estimatedQuantities: string[]
-  safetyPrecautions: string[]
-  locationCostEstimation: string[]
+  recommendations: string[]
 }
 
 type RetrofitFinalEstimate = {
@@ -175,46 +166,19 @@ type AlertFilterWindow = '24h' | '7d' | 'ongoing'
 
 type HazardAlertOverlay = {
   id: string
-type RetrofitAutoLocation = {
-  city: string
-  province: string
-  lat: number
-  lng: number
-}
   title: string
   type: 'Flood Warning' | 'Heavy Rain' | 'Earthquake' | 'Relief Point'
   severity: 'Low' | 'Medium' | 'High'
   advisory: string
-  const [retrofitAutoLocation, setRetrofitAutoLocation] = useState<RetrofitAutoLocation | null>(null)
   icon: string
   publishedAt: string
   isOngoing: boolean
   lat: number
-  const retrofitEffectiveLocation = useMemo(() => {
-    if (retrofitAutoLocation) {
-      return {
-        city: retrofitAutoLocation.city,
-        province: retrofitAutoLocation.province,
-        source: 'auto' as const,
-        gps: { lat: retrofitAutoLocation.lat, lng: retrofitAutoLocation.lng },
-      }
-    }
-
-    return {
-      city: retrofitManualCity,
-      province: retrofitManualProvince,
-      source: 'manual' as const,
-      gps: null,
-    }
-  }, [retrofitAutoLocation, retrofitManualCity, retrofitManualProvince])
   lng: number
 }
 
 type GlobalEarthquake = {
   id: string
-        const nearestCity = hasDistrictInDropdown
-          ? nearestDistrict
-          : nearestProvinceCities[0] ?? nearestDistrict ?? retrofitManualCity
   magnitude: number
   place: string
   time: string
@@ -224,16 +188,6 @@ type GlobalEarthquake = {
   url: string
 }
 
-
-        if (nearestProvince) {
-          setRetrofitCity(nearestCity)
-          setRetrofitAutoLocation({
-            city: nearestCity,
-            province: nearestProvince,
-            lat: rawLat,
-            lng: rawLng,
-          })
-        }
 type HistoricalDisasterEvent = {
   id: string
   hazard: 'Flood' | 'Earthquake'
@@ -241,32 +195,7 @@ type HistoricalDisasterEvent = {
   year: number
   lat: number
   lng: number
-            const reverseData = await reverseResponse.json() as {
-              display_name?: string
-              address?: {
-                city?: string
-                town?: string
-                village?: string
-                county?: string
-                state?: string
-              }
-            }
-            const resolvedCity =
-              reverseData.address?.city ??
-              reverseData.address?.town ??
-              reverseData.address?.village ??
-              reverseData.address?.county ??
-              nearestCity
-            const resolvedProvince = reverseData.address?.state ?? nearestProvince ?? retrofitManualProvince
-
-            setRetrofitCity(resolvedCity)
-            setRetrofitAutoLocation({
-              city: resolvedCity,
-              province: resolvedProvince,
-              lat: rawLat,
-              lng: rawLng,
-            })
-
+  extentKm: number
   livesLost: number
   economicCostUsdBn?: number
   affectedPeopleMillions?: number
@@ -277,62 +206,52 @@ const emergencyKitChecklistItems = [
   'Drinking water (3-day supply)',
   'First aid kit and basic medicines',
   'Battery torch + power bank',
-        setRetrofitLocationMode('manual')
   'Important documents in waterproof pouch',
   'Emergency contacts list',
 ]
-    const locationProvince = retrofitEffectiveLocation.province
-    const locationCity = retrofitEffectiveLocation.city || pakistanCitiesByProvince[locationProvince]?.[0] || 'Lahore'
-    const locationProvince = retrofitEffectiveLocation.province
-    const locationCity = retrofitEffectiveLocation.city || pakistanCitiesByProvince[locationProvince]?.[0] || 'Lahore'
+
+const pakistanHistoricalDisasterEvents: HistoricalDisasterEvent[] = [
+  {
+    id: 'pk-eq-2005-kashmir',
+    hazard: 'Earthquake',
+    title: 'Kashmir Earthquake',
+    year: 2005,
+    lat: 34.49,
+    lng: 73.63,
+    extentKm: 130,
     livesLost: 87350,
-                <>
-                  <div className="inline-controls retrofit-manual-controls">
-                    <label>
-                      Province (Pakistan)
-                      <select
-                        value={retrofitManualProvince}
-                        onChange={(event) => {
-                          const province = event.target.value
-                          setRetrofitManualProvince(province)
-                          setRetrofitManualCity((pakistanCitiesByProvince[province] ?? [])[0] ?? '')
-                        }}
-                      >
-                        {Object.keys(provinceRisk).map((province) => (
-                          <option key={province}>{province}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      City / District (Pakistan)
-                      <select value={retrofitManualCity} onChange={(event) => setRetrofitManualCity(event.target.value)}>
-                        {availableRetrofitManualCities.map((city) => (
-                          <option key={city}>{city}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <p className="retrofit-location-target">
-                    Manual Location: <strong>{retrofitManualCity}</strong>, <strong>{retrofitManualProvince}</strong>
-                  </p>
-                  {retrofitAutoLocation && (
-                    <p className="retrofit-location-msg">
-                      Auto-detected location is available and will be prioritized for calculations: <strong>{retrofitAutoLocation.city}</strong>,{' '}
-                      <strong>{retrofitAutoLocation.province}</strong> (GPS: {retrofitAutoLocation.lat.toFixed(4)}, {retrofitAutoLocation.lng.toFixed(4)})
-                    </p>
-                  )}
-                </>
+    economicCostUsdBn: 5.2,
+    affectedPeopleMillions: 3.5,
+    source: 'Government of Pakistan / UN reports',
+  },
+  {
+    id: 'pk-eq-2013-awaran',
+    hazard: 'Earthquake',
+    title: 'Awaran Earthquake',
+    year: 2013,
+    lat: 26.97,
+    lng: 65.5,
+    extentKm: 95,
+    livesLost: 825,
+    economicCostUsdBn: 0.25,
+    source: 'USGS + provincial situation reports',
+  },
+  {
+    id: 'pk-eq-2019-mirpur',
+    hazard: 'Earthquake',
+    title: 'Mirpur Earthquake',
+    year: 2019,
+    lat: 33.13,
+    lng: 73.79,
+    extentKm: 70,
+    livesLost: 40,
     economicCostUsdBn: 0.09,
     source: 'NDMA / media-verified summaries',
-                  Auto-detected Location:{' '}
-                  <strong>{retrofitAutoLocation?.city || retrofitCity || 'Nearest city'}</strong>,{' '}
-                  <strong>{retrofitAutoLocation?.province || selectedProvince}</strong>
-                  {(retrofitAutoLocation || detectedUserLocation) && (
+  },
+  {
     id: 'pk-flood-2010-super',
     hazard: 'Flood',
-                      (GPS:{' '}
-                      {(retrofitAutoLocation?.lat ?? detectedUserLocation?.lat ?? 0).toFixed(4)},{' '}
-                      {(retrofitAutoLocation?.lng ?? detectedUserLocation?.lng ?? 0).toFixed(4)})
+    title: 'Pakistan Super Floods',
     year: 2010,
     lat: 30.5,
     lng: 71.0,
@@ -2660,6 +2579,72 @@ function App() {
 
   const readinessGaugeAngle = useMemo(() => Math.round((readinessScore / 100) * 180), [readinessScore])
 
+  const readinessCustomRecommendation = useMemo(() => {
+    const recommendations: string[] = []
+    
+    // Critical issues first (immediate action required)
+    if (selfAssessmentConstruction === 'Unreinforced Masonry') {
+      recommendations.push('URGENT: Schedule professional structural assessment for unreinforced masonry')
+      recommendations.push('Consider seismic retrofitting with confining bands or steel bracing')
+    }
+    
+    if (selfAssessmentFoundation === 'Unknown') {
+      recommendations.push('Conduct subsurface investigation to identify foundation type')
+    }
+    
+    if (selfAssessmentFoundation === 'Stone Masonry') {
+      recommendations.push('Evaluate foundation for differential settlement and consider underpinning')
+    }
+    
+    // Age-related recommendations
+    if (selfAssessmentYearBuilt < 1990) {
+      recommendations.push('Building predates modern seismic codes - retrofit assessment recommended')
+    }
+    
+    // Drainage and flood protection
+    if (selfAssessmentDrainage === 'Poor') {
+      recommendations.push('PRIORITY: Improve drainage system to prevent foundation undermining')
+      recommendations.push('Install perimeter drains and slope grading away from structure')
+    } else if (selfAssessmentDrainage === 'Average') {
+      recommendations.push('Enhance drainage with french drains or channel improvements')
+    }
+    
+    // Seismic zone specific
+    if (selfAssessmentSeismicZone === 'High') {
+      recommendations.push('High seismic zone: Verify lateral force-resisting system adequacy')
+      recommendations.push('Secure heavy furniture, water heaters, and non-structural elements')
+      if (buildingType === 'Critical Infrastructure') {
+        recommendations.push('Critical facility in high seismic zone requires immediate structural evaluation')
+      }
+    }
+    
+    // Lifeline improvements
+    if (lifeline === 'No') {
+      recommendations.push('Install backup power (generator or solar) and water storage')
+      recommendations.push('Establish emergency communication systems')
+    }
+    
+    // Building type specific
+    if (buildingType === 'Critical Infrastructure') {
+      recommendations.push('Critical infrastructure requires higher performance standards - conduct detailed evaluation')
+    }
+    
+    // General maintenance
+    recommendations.push('Conduct annual structural inspection and maintain documentation')
+    recommendations.push('Develop and practice emergency evacuation plan')
+    
+    // Return top 3-4 most relevant recommendations
+    return recommendations.slice(0, 4).join('. ') + '.'
+  }, [
+    selfAssessmentYearBuilt,
+    selfAssessmentConstruction,
+    selfAssessmentDrainage,
+    selfAssessmentSeismicZone,
+    selfAssessmentFoundation,
+    buildingType,
+    lifeline,
+  ])
+
   const isQuotaError = useCallback(
     (message: string): boolean =>
       /\b429\b|\b422\b|quota|insufficient_quota|billing|rate\s*limit|requested model|not supported by any provider|provider you have enabled|unsupported model|unprocessable|status code \(no body\)/i.test(
@@ -3120,85 +3105,6 @@ function App() {
       const provinceProfile = provinceRisk[locationProvince] ?? provinceRisk.Punjab
       const riskProfile = `EQ:${provinceProfile.earthquake}, Flood:${provinceProfile.flood}, Landslide:${provinceProfile.landslide}`
       const guidanceResults: RetrofitGuidanceResult[] = []
-      const cityRates = cityRateByProvince[locationProvince]?.[locationCity] ?? {
-        laborDaily: 2600,
-        materialIndex: 1,
-        logisticsIndex: 1,
-        equipmentIndex: 1,
-      }
-
-      const inferSeverityLevel = (analysis: VisionAnalysisResult): 'Low' | 'Medium' | 'High' => {
-        const signal = analysis.costSignals?.assessedDamageLevel
-        if (signal === 'high') return 'High'
-        if (signal === 'low') return 'Low'
-
-        const avg = analysis.defects.length
-          ? analysis.defects.reduce((sum, defect) => {
-              const base = defect.severity === 'high' ? 85 : defect.severity === 'medium' ? 60 : 35
-              return sum + base * defect.confidence
-            }, 0) / analysis.defects.length
-          : 45
-
-        if (avg >= 72) return 'High'
-        if (avg <= 42) return 'Low'
-        return 'Medium'
-      }
-
-      const damageLabelByType: Record<string, string> = {
-        crack: 'structural cracking pattern',
-        spalling: 'concrete spalling and section loss',
-        corrosion: 'reinforcement corrosion distress',
-        moisture: 'moisture ingress and dampness damage',
-        deformation: 'deformation/shear-settlement indicators',
-        other: 'localized structural defects',
-      }
-
-      const causeMap: Record<string, string[]> = {
-        crack: [
-          'Repeated load reversals and poor confinement detailing in wall/beam junctions',
-          'Thermal-shrinkage movement without crack control joints',
-          'Foundation movement due to differential soil bearing response',
-        ],
-        spalling: [
-          'Low cover depth and carbonation/chloride ingress',
-          'Moisture ingress causing matrix disintegration and delamination',
-          'Inadequate compaction and poor concrete quality control',
-        ],
-        corrosion: [
-          'Water penetration and prolonged humidity at reinforcement level',
-          'Insufficient anti-corrosion treatment and cover defects',
-          'Poor drainage and water ponding near structural elements',
-        ],
-        moisture: [
-          'Roof/plumbing leakage and capillary rise in masonry',
-          'Inadequate site drainage and plinth protection',
-          'Missing damp-proof treatment and sealing details',
-        ],
-        deformation: [
-          'Shear distress under lateral loading with insufficient reinforcement',
-          'Differential settlement and unsupported foundation edges',
-          'Progressive stiffness degradation of load-bearing members',
-        ],
-        other: [
-          'Localized workmanship defects and aging deterioration',
-          'Unplanned modifications affecting load path continuity',
-        ],
-      }
-
-      const baseAreaByStructure: Record<string, number> = {
-        'Masonry House': 520,
-        'RC Frame': 760,
-        'School Block': 980,
-        'Bridge Approach': 1200,
-      }
-
-      const methodRates = {
-        crackStitchingPerM: 2200,
-        epoxyInjectionPerM: 2800,
-        jacketingPerM3: 92000,
-        underpinningPerM2: 14500,
-        steelReinforcementPerKg: 380,
-      }
 
       for (let index = 0; index < retrofitImageSeriesFiles.length; index += 1) {
         const file = retrofitImageSeriesFiles[index]
@@ -3210,108 +3116,12 @@ function App() {
           riskProfile,
         })
 
-        const defects = analysis.defects ?? []
-        const severityLevel = inferSeverityLevel(analysis)
-        const affectedPercent = Math.max(
-          8,
-          Math.min(100, Number(analysis.costSignals?.estimatedAffectedAreaPercent) || 28 + defects.length * 6),
-        )
-        const inferredAreaSqft = Math.max(
-          220,
-          Math.round((baseAreaByStructure[structureType] ?? 520) * (0.75 + affectedPercent / 120)),
-        )
-
-        const defectCounts = defects.reduce<Record<string, number>>((acc, defect) => {
-          acc[defect.type] = (acc[defect.type] ?? 0) + 1
-          return acc
-        }, {})
-
-        const dominantDamageTypes = Object.entries(defectCounts)
-          .sort((a, b) => b[1] - a[1])
-          .slice(0, 2)
-          .map(([type]) => damageLabelByType[type] ?? damageLabelByType.other)
-
-        const damageClassification =
-          dominantDamageTypes.length > 0
-            ? `${severityLevel} priority with ${dominantDamageTypes.join(' + ')}`
-            : `${severityLevel} priority with visual distress requiring confirmation testing`
-
-        const probableCauses = Array.from(
-          new Set(
-            defects.flatMap((defect) => causeMap[defect.type] ?? causeMap.other),
-          ),
-        ).slice(0, 4)
-
-        const riskAssessment = [
-          `Structural impact: ${severityLevel} severity over approximately ${affectedPercent}% of the observed element area.`,
-          `Hazard context: Earthquake ${provinceProfile.earthquake}, Flood ${provinceProfile.flood}, Landslide ${provinceProfile.landslide} for ${locationCity}.`,
-          `Failure risk if untreated: ${severityLevel === 'High' ? 'progressive member weakening and local instability' : severityLevel === 'Medium' ? 'accelerated deterioration with serviceability loss' : 'localized deterioration requiring preventive intervention'}.`,
-          `Urgency: ${analysis.costSignals?.urgencyLevel ?? (severityLevel === 'High' ? 'critical' : severityLevel === 'Medium' ? 'priority' : 'routine')} intervention with supervised quality checks.`,
+        const recommendations = [
+          ...analysis.priorityActions,
+          ...analysis.retrofitPlan.immediate,
+          ...analysis.retrofitPlan.shortTerm,
         ]
-
-        const crackLengthM = Math.max(6, Math.round((inferredAreaSqft * affectedPercent) / 3600))
-        const jacketVolumeM3 = Math.max(0.35, Number(((inferredAreaSqft / 800) * (affectedPercent / 100)).toFixed(2)))
-        const underpinningAreaM2 = Math.max(1.2, Number(((inferredAreaSqft / 900) * (affectedPercent / 100)).toFixed(2)))
-        const reinforcementKg = Math.max(90, Math.round(jacketVolumeM3 * 120))
-
-        const retrofitMeasures = [
-          '1) Site stabilization and marking: isolate damaged bays, map crack trajectories, and establish temporary propping where required.',
-          `2) Crack treatment: perform crack stitching at ${crackLengthM} m (U-bars/staples at staggered spacing), then epoxy injection for through-cracks after surface preparation.`,
-          `3) Section restoration and confinement: execute RC/steel jacketing for critical members (estimated jacket concrete ${jacketVolumeM3} m³) with proper anchorage and shear connectors.`,
-          '4) Settlement/shear distress correction: where deformation signs persist, perform localized underpinning and subgrade densification before superstructure strengthening.',
-          '5) Reinforcement and durability upgrades: install corrosion protection, cover restoration mortar, and moisture barriers to prevent recurrence.',
-          '6) Quality assurance and commissioning: carry out pull-off/injection checks, alignment checks, and post-retrofit monitoring schedule for at least one seasonal cycle.',
-        ]
-
-        const requiredMaterials = [
-          'Epoxy injection resin and low-viscosity crack sealant',
-          'Non-shrink repair mortar and polymer-modified bonding slurry',
-          'Reinforcement steel bars/ties and shear connectors',
-          'M20-M25 jacketing concrete or approved micro-concrete',
-          'Corrosion inhibitor/anti-rust primer and protective coating',
-          'Waterproofing membrane and damp-proof sealant',
-        ]
-
-        const requiredTools = [
-          'Crack width gauge, rebound hammer, and moisture meter',
-          'Injection pump, grout mixer, and pressure hoses',
-          'Rotary hammer drill, cutter, and rebar bending tools',
-          'Needle vibrator, shuttering/formwork tools, and leveling instruments',
-          'Safety gear: helmets, gloves, goggles, respirators, and harnesses',
-        ]
-
-        const estimatedQuantities = [
-          `Crack stitching/injection length: approximately ${crackLengthM} m`,
-          `Epoxy resin: approximately ${Math.max(12, Math.round(crackLengthM * 0.6))} liters`,
-          `Jacketing concrete/micro-concrete: approximately ${jacketVolumeM3} m³`,
-          `Steel reinforcement: approximately ${reinforcementKg} kg`,
-          `Underpinning treatment area (if settlement confirmed): approximately ${underpinningAreaM2} m²`,
-        ]
-
-        const safetyPrecautions = [
-          analysis.safetyNote,
-          'Do not execute heavy chipping/injection without temporary support at distressed zones.',
-          'Maintain exclusion zone below overhead work and enforce permit-to-work for structural interventions.',
-          'Verify utility isolation and fire readiness before epoxy/grout operations.',
-          'Assign qualified civil/structural engineer for method statement approval and stage inspections.',
-        ]
-
-        const locationMultiplier = cityRates.materialIndex * 0.55 + cityRates.logisticsIndex * 0.25 + (cityRates.laborDaily / 2600) * 0.2
-        const crackCost = crackLengthM * (methodRates.crackStitchingPerM + methodRates.epoxyInjectionPerM) * locationMultiplier
-        const jacketingCost = jacketVolumeM3 * methodRates.jacketingPerM3 * locationMultiplier
-        const underpinningCost = underpinningAreaM2 * methodRates.underpinningPerM2 * locationMultiplier
-        const steelCost = reinforcementKg * methodRates.steelReinforcementPerKg * cityRates.materialIndex
-        const subtotal = crackCost + jacketingCost + underpinningCost + steelCost
-        const laborAllowance = (cityRates.laborDaily * (severityLevel === 'High' ? 12 : severityLevel === 'Medium' ? 8 : 5))
-        const totalEstimate = Math.round((subtotal + laborAllowance) * 1.12)
-
-        const locationCostEstimation = [
-          `Location basis: ${locationCity}, ${locationProvince} | labor PKR ${cityRates.laborDaily.toLocaleString()}/day | material index ${cityRates.materialIndex.toFixed(2)} | logistics index ${cityRates.logisticsIndex.toFixed(2)}.`,
-          `Crack stitching + epoxy injection: PKR ${Math.round(crackCost).toLocaleString()}.`,
-          `Jacketing works: PKR ${Math.round(jacketingCost).toLocaleString()} and steel reinforcement: PKR ${Math.round(steelCost).toLocaleString()}.`,
-          `Settlement/underpinning allowance: PKR ${Math.round(underpinningCost).toLocaleString()} (apply if field verification confirms settlement).`,
-          `Indicative total retrofit cost for this image scope: PKR ${totalEstimate.toLocaleString()} (includes 12% contingency).`,
-        ]
+        const uniqueRecommendations = Array.from(new Set(recommendations.map((item) => item.trim()).filter(Boolean))).slice(0, 8)
 
         guidanceResults.push({
           id: `guidance-${Date.now()}-${index}`,
@@ -3319,16 +3129,7 @@ function App() {
           summary: analysis.summary,
           safetyNote: analysis.safetyNote,
           visibility: analysis.imageQuality.visibility,
-          damageClassification,
-          severityLevel,
-          probableCauses,
-          riskAssessment,
-          retrofitMeasures,
-          requiredMaterials,
-          requiredTools,
-          estimatedQuantities,
-          safetyPrecautions,
-          locationCostEstimation,
+          recommendations: uniqueRecommendations,
         })
       }
 
@@ -5274,6 +5075,9 @@ function App() {
                       </p>
                       <p className="readiness-gauge-label">{readinessRiskLabel}</p>
                     </div>
+                    <p className="readiness-recommendation">
+                      <strong>Custom Recommendations:</strong> {readinessCustomRecommendation}
+                    </p>
                   </>
                 )}
               </section>
@@ -5705,66 +5509,10 @@ function App() {
                     <p>
                       <strong>Safety Note:</strong> {item.safetyNote}
                     </p>
-                    <p>
-                      <strong>Damage Classification:</strong> {item.damageClassification}
-                    </p>
-                    <p>
-                      <strong>Severity Level:</strong> {item.severityLevel}
-                    </p>
-
-                    <h4>Probable Causes</h4>
+                    <h4>Recommended Guidance</h4>
                     <ul>
-                      {item.probableCauses.map((cause, causeIndex) => (
-                        <li key={`${item.id}-cause-${causeIndex}`}>{cause}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Risk Assessment</h4>
-                    <ul>
-                      {item.riskAssessment.map((risk, riskIndex) => (
-                        <li key={`${item.id}-risk-${riskIndex}`}>{risk}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Step-by-Step Retrofit Measures</h4>
-                    <ul>
-                      {item.retrofitMeasures.map((measure, measureIndex) => (
-                        <li key={`${item.id}-measure-${measureIndex}`}>{measure}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Required Materials</h4>
-                    <ul>
-                      {item.requiredMaterials.map((material, materialIndex) => (
-                        <li key={`${item.id}-material-${materialIndex}`}>{material}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Required Tools</h4>
-                    <ul>
-                      {item.requiredTools.map((tool, toolIndex) => (
-                        <li key={`${item.id}-tool-${toolIndex}`}>{tool}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Estimated Quantities</h4>
-                    <ul>
-                      {item.estimatedQuantities.map((quantity, quantityIndex) => (
-                        <li key={`${item.id}-quantity-${quantityIndex}`}>{quantity}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Safety Precautions</h4>
-                    <ul>
-                      {item.safetyPrecautions.map((precaution, precautionIndex) => (
-                        <li key={`${item.id}-precaution-${precautionIndex}`}>{precaution}</li>
-                      ))}
-                    </ul>
-
-                    <h4>Location-Based Cost Estimation</h4>
-                    <ul>
-                      {item.locationCostEstimation.map((costLine, costIndex) => (
-                        <li key={`${item.id}-cost-${costIndex}`}>{costLine}</li>
+                      {item.recommendations.map((recommendation) => (
+                        <li key={`${item.id}-${recommendation}`}>{recommendation}</li>
                       ))}
                     </ul>
                   </article>
