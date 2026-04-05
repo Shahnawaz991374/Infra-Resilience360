@@ -62,13 +62,70 @@ const resolveDashboardBasePath = (): string => {
   return markerIndex === -1 ? '' : window.location.pathname.slice(0, markerIndex + marker.length);
 };
 
+const uniqueValues = (values: string[]): string[] => {
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const value of values) {
+    if (!value || seen.has(value)) {
+      continue;
+    }
+    seen.add(value);
+    result.push(value);
+  }
+
+  return result;
+};
+
 const buildPublicVideoCandidates = (folderName: string): string[] => {
   const basePath = resolveDashboardBasePath();
   const slug = toSlug(folderName);
-  return [
+  const prefixed = [
     `${basePath}/assets/videos/${slug}/video_h264.mp4`,
-    `${basePath}/assets/videos/${slug}/video.mp4`
+    `${basePath}/assets/videos/${slug}/video_baseline.mp4`,
+    `${basePath}/assets/videos/${slug}/video.mp4`,
+    `${basePath}/assets/videos/${slug}/video.webm`
   ];
+  const root = [
+    `/assets/videos/${slug}/video_h264.mp4`,
+    `/assets/videos/${slug}/video_baseline.mp4`,
+    `/assets/videos/${slug}/video.mp4`,
+    `/assets/videos/${slug}/video.webm`
+  ];
+
+  return uniqueValues([...prefixed, ...root]);
+};
+
+const buildBundledVideoCandidates = (folderName: string): string[] => {
+  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
+  const entries = Object.entries(videoModules)
+    .filter(([assetPath]) => normalizePath(assetPath).includes(folderSegment))
+    .sort(([a], [b]) => {
+      const normalizedA = normalizePath(a);
+      const normalizedB = normalizePath(b);
+      const score = (value: string) => {
+        if (value.includes('/video_h264.mp4')) return 0;
+        if (value.includes('/video_baseline.mp4')) return 1;
+        if (value.includes('/video.mp4')) return 2;
+        if (value.endsWith('.webm')) return 3;
+        if (value.endsWith('.mov')) return 4;
+        return 5;
+      };
+      return score(normalizedA) - score(normalizedB);
+    });
+
+  return entries.map(([, src]) => src);
+};
+
+const getVideoMimeType = (src: string): string => {
+  const normalized = src.toLowerCase();
+  if (normalized.endsWith('.webm')) {
+    return 'video/webm';
+  }
+  if (normalized.endsWith('.mov')) {
+    return 'video/quicktime';
+  }
+  return 'video/mp4';
 };
 
 const findAsset = (
@@ -136,7 +193,10 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
     return {
       image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: buildPublicVideoCandidates(folderName),
+      videoCandidates: uniqueValues([
+        ...buildPublicVideoCandidates(folderName),
+        ...buildBundledVideoCandidates(folderName)
+      ]),
       audio: findAsset(audioModules, folderName, /\/(audio|auio)\./),
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
@@ -144,6 +204,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   }, [folderName]);
 
   const currentVideo = media.videoCandidates[videoSourceIndex];
+  const currentVideoMime = currentVideo ? getVideoMimeType(currentVideo) : 'video/mp4';
 
   useEffect(() => {
     setVideoSourceIndex(0);
@@ -399,7 +460,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                     <video
                       key={currentVideo}
                       ref={videoRef}
-                      src={currentVideo}
                       className="dg-video-player"
                       controls
                       playsInline
@@ -412,7 +472,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       onEnded={handleVideoPause}
                       onError={handleVideoError}
                     >
-                      <source src={currentVideo} type="video/mp4" />
+                      <source src={currentVideo} type={currentVideoMime} />
                       {media.subtitleEn && (
                         <track
                           kind="subtitles"

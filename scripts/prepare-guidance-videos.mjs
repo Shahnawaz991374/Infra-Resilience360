@@ -36,7 +36,12 @@ const ensureDir = (dirPath) => {
   }
 }
 
-const transcodeToH264 = (inputPath, outputPath) => {
+const transcodeToH264 = (inputPath, outputPath, profile = 'main') => {
+  const profileArgs =
+    profile === 'baseline'
+      ? ['-profile:v', 'baseline', '-level', '3.1', '-b:a', '96k']
+      : ['-profile:v', 'main', '-level', '3.1', '-b:a', '128k']
+
   const result = spawnSync(
     'ffmpeg',
     [
@@ -49,10 +54,7 @@ const transcodeToH264 = (inputPath, outputPath) => {
       'scale=trunc(iw/2)*2:trunc(ih/2)*2',
       '-c:v',
       'libx264',
-      '-profile:v',
-      'main',
-      '-level',
-      '3.1',
+      ...profileArgs,
       '-pix_fmt',
       'yuv420p',
       '-preset',
@@ -63,8 +65,6 @@ const transcodeToH264 = (inputPath, outputPath) => {
       '2',
       '-ar',
       '44100',
-      '-b:a',
-      '128k',
       outputPath
     ],
     { stdio: 'inherit' }
@@ -101,21 +101,30 @@ const run = () => {
     ensureDir(targetDir)
 
     const outputH264 = path.join(targetDir, 'video_h264.mp4')
+    const outputBaseline = path.join(targetDir, 'video_baseline.mp4')
     const outputPrimary = path.join(targetDir, 'video.mp4')
 
-    if (!force && existsSync(outputH264) && existsSync(outputPrimary)) {
+    if (!force && existsSync(outputH264) && existsSync(outputBaseline) && existsSync(outputPrimary)) {
       console.log(`Skipping ${folderName}: prepared files already exist.`)
       continue
     }
 
     if (ffmpegAvailable) {
-      const ok = transcodeToH264(sourceVideo, outputH264)
-      if (!ok) {
+      const mainOk = transcodeToH264(sourceVideo, outputH264, 'main')
+      const baselineOk = transcodeToH264(sourceVideo, outputBaseline, 'baseline')
+
+      if (!mainOk && !baselineOk) {
         console.warn(`H.264 transcode failed for ${folderName}; copying source as fallback.`)
         copyFileSync(sourceVideo, outputPrimary)
         continue
       }
-      copyFileSync(outputH264, outputPrimary)
+
+      if (mainOk) {
+        copyFileSync(outputH264, outputPrimary)
+      } else if (baselineOk) {
+        copyFileSync(outputBaseline, outputPrimary)
+      }
+
       console.log(`Prepared H.264 video for ${folderName}`)
     } else {
       copyFileSync(sourceVideo, outputPrimary)
