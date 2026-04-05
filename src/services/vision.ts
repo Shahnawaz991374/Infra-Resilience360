@@ -25,12 +25,23 @@ export type DefectDetection = {
 
 export type VisionAnalysisResult = {
   model: string
+  requestId?: string
   analyzedAt: string
   summary: string
   imageQuality: {
     visibility: 'excellent' | 'good' | 'fair' | 'poor'
     notes: string
   }
+  defectFeatures?: Array<{
+    damageType: string
+    component: string
+    pattern: string
+    crackWidthMinMm: number
+    crackWidthMaxMm: number
+    estimatedExtentM: number
+    locationDetail: string
+    confidence: number
+  }>
   defects: DefectDetection[]
   costSignals?: {
     assessedDamageLevel: 'low' | 'medium' | 'high'
@@ -44,6 +55,50 @@ export type VisionAnalysisResult = {
     immediate: string[]
     shortTerm: string[]
     longTerm: string[]
+  }
+  structuredGuidance?: {
+    damageClassification: {
+      primary: string
+      detected: string[]
+      featureEvidence: string[]
+    }
+    severity: {
+      level: 'Low' | 'Moderate' | 'High' | 'Critical'
+      rationale: string
+    }
+    probableCauses: string[]
+    risk: {
+      lifeSafety: string
+      serviceability: string
+      progressionRisk: string
+    }
+    retrofitMethods: Array<{
+      step: number
+      technique: string
+      targetCondition: string
+      procedure: string
+      materials: Array<{
+        name: string
+        spec: string
+        unit: string
+        estimatedQty: number
+      }>
+      tools: string[]
+      qaChecks: string[]
+    }>
+    safetyPrecautions: string[]
+    localizedCostEstimation: {
+      province: string
+      currency: 'PKR'
+      lineItems: Array<{
+        item: string
+        quantity: string
+        unitRatePkr: number
+        costPkr: number
+      }>
+      totalEstimatedCostPkr: number
+      assumptions: string[]
+    }
   }
   safetyNote: string
 }

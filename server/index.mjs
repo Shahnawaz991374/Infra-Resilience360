@@ -3266,6 +3266,8 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
   }
 
   try {
+    const requestId = randomBytes(8).toString('hex')
+    const analysisNonce = randomBytes(10).toString('hex')
     const structureType = String(req.body.structureType ?? 'Unknown')
     const province = String(req.body.province ?? 'Unknown')
     const location = String(req.body.location ?? `${province}, Pakistan`)
@@ -3273,16 +3275,19 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
 
     const imageBase64 = req.file.buffer.toString('base64')
     const imageDataUrl = `data:${req.file.mimetype};base64,${imageBase64}`
+    const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || min))
+    const asArray = (value) => (Array.isArray(value) ? value : [])
 
-    const completion = await createChatCompletion({
+    // Stage 1: extract measurable defect features from the image.
+    const extractionCompletion = await createChatCompletion({
       openaiModel: OPENAI_MODEL,
       huggingFaceModel: HUGGINGFACE_VISION_MODEL,
-      temperature: 0.2,
+      temperature: 0.15,
       messages: [
         {
           role: 'system',
           content:
-            'You are a structural engineer and disaster retrofit specialist. Analyze the building image for visible defects and produce strict JSON only.',
+            'You are a forensic structural engineer. Extract only image-observable defect features as strict JSON.',
         },
         {
           role: 'user',
@@ -3290,7 +3295,7 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
             {
               type: 'text',
               text:
-                `Analyze this building image deeply for: cracks, spalling zones, corrosion signs, moisture damage, deformation, and vulnerable details. Context: structureType=${structureType}, province=${province}, location=${location}, hazardProfile=${riskProfile}. Return JSON with this exact schema:\n{\n  "summary": string,\n  "imageQuality": { "visibility": "excellent|good|fair|poor", "notes": string },\n  "defects": [\n    {\n      "type": "crack|spalling|corrosion|moisture|deformation|other",\n      "severity": "low|medium|high",\n      "confidence": number,\n      "location": string,\n      "evidence": string,\n      "retrofitAction": string\n    }\n  ],\n  "costSignals": {\n    "assessedDamageLevel": "low|medium|high",\n    "recommendedScope": "basic|standard|comprehensive",\n    "estimatedAffectedAreaPercent": number,\n    "severityScore": number,\n    "urgencyLevel": "routine|priority|critical"\n  },\n  "priorityActions": string[],\n  "retrofitPlan": {\n    "immediate": string[],\n    "shortTerm": string[],\n    "longTerm": string[]\n  },\n  "safetyNote": string\n}. Constraints: estimatedAffectedAreaPercent must be between 5 and 100, severityScore between 0 and 100, and confidence values between 0 and 1. Use evidence from visible defects only and factor local Pakistan construction/labor context in recommendedScope and urgencyLevel.`,
+                `RequestId=${requestId}; Nonce=${analysisNonce}. Context: structureType=${structureType}; province=${province}; location=${location}; hazardProfile=${riskProfile}. Analyze only visible evidence in this image. Return strict JSON with exact schema:\n{\n  "summary": string,\n  "imageQuality": { "visibility": "excellent|good|fair|poor", "notes": string },\n  "defects": [\n    {\n      "type": "crack|spalling|corrosion|moisture|deformation|other",\n      "severity": "low|medium|high",\n      "confidence": number,\n      "location": string,\n      "evidence": string,\n      "retrofitAction": string\n    }\n  ],\n  "defectFeatures": [\n    {\n      "damageType": "crack|shear_failure|settlement|spalling|corrosion|moisture|deformation|other",\n      "component": string,\n      "pattern": string,\n      "crackWidthMinMm": number,\n      "crackWidthMaxMm": number,\n      "estimatedExtentM": number,\n      "locationDetail": string,\n      "confidence": number\n    }\n  ]\n}. Constraints: confidence between 0 and 1; crack widths in mm; extent in meters. No markdown.`,
             },
             {
               type: 'image_url',
@@ -3303,34 +3308,201 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
       ],
     })
 
-    const text = completion.choices[0]?.message?.content ?? ''
-    let parsed = {
-      summary: '',
-      confidence: 0.45,
-      risks: ['Model output was not strict JSON. Parsed using fallback mode.'],
-      hubOperations: [],
-      entryOperations: [],
-    }
+    const extractionText = extractionCompletion.choices[0]?.message?.content ?? ''
+    const extractionParsed = extractJson(extractionText)
 
-    try {
-      const extracted = extractJson(text)
-      if (extracted && typeof extracted === 'object') {
-        parsed = {
-          ...parsed,
-          ...extracted,
+    const extractedDefects = asArray(extractionParsed?.defects)
+      .map((defect) => ({
+        type: ['crack', 'spalling', 'corrosion', 'moisture', 'deformation', 'other'].includes(String(defect?.type))
+          ? String(defect.type)
+          : 'other',
+        severity: ['low', 'medium', 'high'].includes(String(defect?.severity)) ? String(defect.severity) : 'medium',
+        confidence: clamp(defect?.confidence ?? 0.65, 0, 1),
+        location: String(defect?.location ?? 'unspecified location').slice(0, 220),
+        evidence: String(defect?.evidence ?? 'Visible distress observed in image').slice(0, 400),
+        retrofitAction: String(defect?.retrofitAction ?? 'Perform targeted structural repair based on detailed inspection').slice(0, 300),
+      }))
+      .slice(0, 10)
+
+    const extractedFeatures = asArray(extractionParsed?.defectFeatures)
+      .map((feature) => ({
+        damageType: String(feature?.damageType ?? 'other'),
+        component: String(feature?.component ?? 'structural component'),
+        pattern: String(feature?.pattern ?? 'localized distress pattern'),
+        crackWidthMinMm: clamp(feature?.crackWidthMinMm ?? 0.3, 0.1, 50),
+        crackWidthMaxMm: clamp(feature?.crackWidthMaxMm ?? 1.5, 0.1, 60),
+        estimatedExtentM: clamp(feature?.estimatedExtentM ?? 0.5, 0.1, 200),
+        locationDetail: String(feature?.locationDetail ?? 'noted on visible face'),
+        confidence: clamp(feature?.confidence ?? 0.65, 0, 1),
+      }))
+      .slice(0, 16)
+
+    const baseSummary = String(extractionParsed?.summary ?? '').trim().slice(0, 600) || 'Visible structural distress detected from uploaded image.'
+    const imageQuality = extractionParsed?.imageQuality && typeof extractionParsed.imageQuality === 'object'
+      ? {
+          visibility: ['excellent', 'good', 'fair', 'poor'].includes(String(extractionParsed.imageQuality.visibility))
+            ? String(extractionParsed.imageQuality.visibility)
+            : 'good',
+          notes: String(extractionParsed.imageQuality.notes ?? 'Image quality acceptable for visual assessment.'),
         }
-      }
-    } catch {
-      parsed.summary = String(text).replace(/\s+/g, ' ').trim().slice(0, 600)
-      if (!parsed.summary) {
-        parsed.summary = 'AI returned unstructured output. No structured operation payload was detected.'
-      }
+      : { visibility: 'good', notes: 'Image quality acceptable for visual assessment.' }
+
+    const guidanceInput = {
+      requestId,
+      nonce: analysisNonce,
+      structureType,
+      province,
+      location,
+      riskProfile,
+      summary: baseSummary,
+      defects: extractedDefects,
+      defectFeatures: extractedFeatures,
     }
 
+    const technicalKeywordPattern =
+      /epoxy|injection|stitch|jacketing|underpin|grout|anchor|rebar|confinement|shear|load.?bearing|dowel|shotcrete|mortar|reinforcement|crack\s*width|mm|kg|pkr/i
+
+    const validateGuidance = (payload) => {
+      const reasons = []
+
+      const structured = payload?.structuredGuidance
+      if (!structured || typeof structured !== 'object') {
+        reasons.push('missing structuredGuidance section')
+      }
+
+      if (!structured?.damageClassification || !Array.isArray(structured.damageClassification.detected) || structured.damageClassification.detected.length === 0) {
+        reasons.push('missing damage classification details')
+      }
+
+      if (!structured?.severity || !structured?.severity?.level) {
+        reasons.push('missing severity block')
+      }
+
+      if (!Array.isArray(structured?.probableCauses) || structured.probableCauses.length < 2) {
+        reasons.push('probable causes too shallow')
+      }
+
+      if (!structured?.risk || !structured?.risk?.lifeSafety || !structured?.risk?.serviceability) {
+        reasons.push('missing risk assessment block')
+      }
+
+      if (!Array.isArray(structured?.retrofitMethods) || structured.retrofitMethods.length < 2) {
+        reasons.push('insufficient retrofit methods')
+      }
+
+      if (!Array.isArray(structured?.safetyPrecautions) || structured.safetyPrecautions.length < 3) {
+        reasons.push('insufficient safety precautions')
+      }
+
+      if (!structured?.localizedCostEstimation || !Array.isArray(structured.localizedCostEstimation.lineItems) || structured.localizedCostEstimation.lineItems.length === 0) {
+        reasons.push('missing localized cost estimate')
+      }
+
+      const mergedText = [
+        payload?.summary,
+        ...(payload?.priorityActions ?? []),
+        ...(payload?.retrofitPlan?.immediate ?? []),
+        ...(payload?.retrofitPlan?.shortTerm ?? []),
+        ...(payload?.retrofitPlan?.longTerm ?? []),
+        ...(structured?.retrofitMethods ?? []).flatMap((item) => [item?.technique, item?.procedure]),
+      ]
+        .filter(Boolean)
+        .join(' ')
+
+      if (!technicalKeywordPattern.test(mergedText)) {
+        reasons.push('response is generic and lacks technical retrofit terminology')
+      }
+
+      const hasMeasuredMaterials = (structured?.retrofitMethods ?? []).some((method) =>
+        asArray(method?.materials).some((mat) => Number(mat?.estimatedQty) > 0),
+      )
+      const hasMeasuredFeatures = extractedFeatures.some(
+        (feature) => Number(feature.crackWidthMaxMm) > 0 || Number(feature.estimatedExtentM) > 0,
+      )
+      const hasCostNumbers = asArray(structured?.localizedCostEstimation?.lineItems).some(
+        (item) => Number(item?.costPkr) > 0 || Number(item?.unitRatePkr) > 0,
+      )
+
+      if (!(hasMeasuredMaterials && hasMeasuredFeatures && hasCostNumbers)) {
+        reasons.push('response lacks measurable parameters for materials/features/costs')
+      }
+
+      return { valid: reasons.length === 0, reasons }
+    }
+
+    let finalGuidance = null
+    let lastValidationReasons = ['no guidance generated']
+    const maxGuidanceAttempts = 3
+
+    for (let attempt = 1; attempt <= maxGuidanceAttempts; attempt += 1) {
+      const guidanceCompletion = await createChatCompletion({
+        openaiModel: OPENAI_MODEL,
+        huggingFaceModel: HUGGINGFACE_CHAT_MODEL,
+        temperature: 0.35,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are a senior civil/structural retrofit engineer for Pakistan. Generate strict JSON only. Never output generic recommendations.',
+          },
+          {
+            role: 'user',
+            content:
+              `Generate a fresh, non-repetitive engineering retrofit response for this exact input object:\n${JSON.stringify(guidanceInput)}\n\nOutput strict JSON with exact schema:\n{\n  "summary": string,\n  "defects": [\n    {\n      "type": "crack|spalling|corrosion|moisture|deformation|other",\n      "severity": "low|medium|high",\n      "confidence": number,\n      "location": string,\n      "evidence": string,\n      "retrofitAction": string\n    }\n  ],\n  "costSignals": {\n    "assessedDamageLevel": "low|medium|high",\n    "recommendedScope": "basic|standard|comprehensive",\n    "estimatedAffectedAreaPercent": number,\n    "severityScore": number,\n    "urgencyLevel": "routine|priority|critical"\n  },\n  "priorityActions": string[],\n  "retrofitPlan": {\n    "immediate": string[],\n    "shortTerm": string[],\n    "longTerm": string[]\n  },\n  "safetyNote": string,\n  "structuredGuidance": {\n    "damageClassification": {\n      "primary": string,\n      "detected": string[],\n      "featureEvidence": string[]\n    },\n    "severity": {\n      "level": "Low|Moderate|High|Critical",\n      "rationale": string\n    },\n    "probableCauses": string[],\n    "risk": {\n      "lifeSafety": string,\n      "serviceability": string,\n      "progressionRisk": string\n    },\n    "retrofitMethods": [\n      {\n        "step": number,\n        "technique": string,\n        "targetCondition": string,\n        "procedure": string,\n        "materials": [\n          { "name": string, "spec": string, "unit": string, "estimatedQty": number }\n        ],\n        "tools": string[],\n        "qaChecks": string[]\n      }\n    ],\n    "safetyPrecautions": string[],\n    "localizedCostEstimation": {\n      "province": string,\n      "currency": "PKR",\n      "lineItems": [\n        { "item": string, "quantity": string, "unitRatePkr": number, "costPkr": number }\n      ],\n      "totalEstimatedCostPkr": number,\n      "assumptions": string[]\n    }\n  }\n}\nConstraints: use exact measurable parameters (mm, m, kg, bags, PKR). Include techniques like epoxy injection, crack stitching, jacketing, underpinning, reinforcement whenever relevant to defects. Use province-specific materials/labor context. If prior attempt failed, avoid these issues: ${lastValidationReasons.join('; ')}.`,
+          },
+        ],
+      })
+
+      const guidanceText = guidanceCompletion.choices[0]?.message?.content ?? ''
+      const guidanceParsed = extractJson(guidanceText)
+
+      const normalized = {
+        summary: String(guidanceParsed?.summary ?? baseSummary).trim().slice(0, 900),
+        defects: asArray(guidanceParsed?.defects).length > 0 ? asArray(guidanceParsed.defects) : extractedDefects,
+        costSignals: {
+          assessedDamageLevel: ['low', 'medium', 'high'].includes(String(guidanceParsed?.costSignals?.assessedDamageLevel))
+            ? String(guidanceParsed.costSignals.assessedDamageLevel)
+            : 'medium',
+          recommendedScope: ['basic', 'standard', 'comprehensive'].includes(String(guidanceParsed?.costSignals?.recommendedScope))
+            ? String(guidanceParsed.costSignals.recommendedScope)
+            : 'standard',
+          estimatedAffectedAreaPercent: clamp(guidanceParsed?.costSignals?.estimatedAffectedAreaPercent ?? 30, 5, 100),
+          severityScore: clamp(guidanceParsed?.costSignals?.severityScore ?? 58, 0, 100),
+          urgencyLevel: ['routine', 'priority', 'critical'].includes(String(guidanceParsed?.costSignals?.urgencyLevel))
+            ? String(guidanceParsed.costSignals.urgencyLevel)
+            : 'priority',
+        },
+        priorityActions: asArray(guidanceParsed?.priorityActions).map((item) => String(item)).filter(Boolean).slice(0, 8),
+        retrofitPlan: {
+          immediate: asArray(guidanceParsed?.retrofitPlan?.immediate).map((item) => String(item)).filter(Boolean).slice(0, 8),
+          shortTerm: asArray(guidanceParsed?.retrofitPlan?.shortTerm).map((item) => String(item)).filter(Boolean).slice(0, 8),
+          longTerm: asArray(guidanceParsed?.retrofitPlan?.longTerm).map((item) => String(item)).filter(Boolean).slice(0, 8),
+        },
+        safetyNote: String(guidanceParsed?.safetyNote ?? 'Implement immediate safety controls before any retrofit intervention.').slice(0, 420),
+        structuredGuidance: guidanceParsed?.structuredGuidance ?? null,
+      }
+
+      const validation = validateGuidance(normalized)
+      if (validation.valid) {
+        finalGuidance = normalized
+        break
+      }
+
+      lastValidationReasons = validation.reasons
+    }
+
+    if (!finalGuidance) {
+      throw new Error(`Vision guidance validation failed after retries: ${lastValidationReasons.join(', ')}`)
+    }
+
+    res.setHeader('Cache-Control', 'no-store, max-age=0')
     res.json({
       model,
+      requestId,
       analyzedAt: new Date().toISOString(),
-      ...parsed,
+      imageQuality,
+      defectFeatures: extractedFeatures,
+      ...finalGuidance,
     })
   } catch (error) {
     const message = normalizeAiErrorMessage(error, 'Vision analysis failed.')

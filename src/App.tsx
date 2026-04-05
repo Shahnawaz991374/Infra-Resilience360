@@ -134,6 +134,8 @@ type RetrofitGuidanceResult = {
   safetyNote: string
   visibility: 'excellent' | 'good' | 'fair' | 'poor'
   recommendations: string[]
+  defectFeatures?: VisionAnalysisResult['defectFeatures']
+  structuredGuidance?: VisionAnalysisResult['structuredGuidance']
 }
 
 type RetrofitFinalEstimate = {
@@ -3183,6 +3185,7 @@ function App() {
           ...analysis.priorityActions,
           ...analysis.retrofitPlan.immediate,
           ...analysis.retrofitPlan.shortTerm,
+          ...(analysis.structuredGuidance?.retrofitMethods ?? []).map((step) => `${step.technique}: ${step.targetCondition}`),
         ]
         const uniqueRecommendations = Array.from(new Set(recommendations.map((item) => item.trim()).filter(Boolean))).slice(0, 8)
 
@@ -3193,6 +3196,8 @@ function App() {
           safetyNote: analysis.safetyNote,
           visibility: analysis.imageQuality.visibility,
           recommendations: uniqueRecommendations,
+          defectFeatures: analysis.defectFeatures,
+          structuredGuidance: analysis.structuredGuidance,
         })
       }
 
@@ -5625,6 +5630,126 @@ function App() {
                         <li key={`${item.id}-${recommendation}`}>{recommendation}</li>
                       ))}
                     </ul>
+                    {item.defectFeatures && item.defectFeatures.length > 0 && (
+                      <>
+                        <h4>Detected Damage Features</h4>
+                        <ul>
+                          {item.defectFeatures.map((feature, featureIndex) => (
+                            <li key={`${item.id}-feature-${featureIndex}`}>
+                              {feature.damageType} at {feature.component} ({feature.locationDetail}) - pattern: {feature.pattern};
+                              crack width: {feature.crackWidthMinMm.toFixed(1)}-{feature.crackWidthMaxMm.toFixed(1)} mm;
+                              extent: {feature.estimatedExtentM.toFixed(2)} m
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
+                    {item.structuredGuidance && (
+                      <>
+                        <h4>1) Damage Classification</h4>
+                        <p>
+                          <strong>Primary:</strong> {item.structuredGuidance.damageClassification.primary}
+                        </p>
+                        <ul>
+                          {item.structuredGuidance.damageClassification.detected.map((detected) => (
+                            <li key={`${item.id}-detected-${detected}`}>{detected}</li>
+                          ))}
+                        </ul>
+
+                        <h4>2) Severity</h4>
+                        <p>
+                          <strong>Level:</strong> {item.structuredGuidance.severity.level}
+                        </p>
+                        <p>
+                          <strong>Rationale:</strong> {item.structuredGuidance.severity.rationale}
+                        </p>
+
+                        <h4>3) Probable Causes</h4>
+                        <ul>
+                          {item.structuredGuidance.probableCauses.map((cause) => (
+                            <li key={`${item.id}-cause-${cause}`}>{cause}</li>
+                          ))}
+                        </ul>
+
+                        <h4>4) Risk Assessment</h4>
+                        <p>
+                          <strong>Life Safety:</strong> {item.structuredGuidance.risk.lifeSafety}
+                        </p>
+                        <p>
+                          <strong>Serviceability:</strong> {item.structuredGuidance.risk.serviceability}
+                        </p>
+                        <p>
+                          <strong>Progression Risk:</strong> {item.structuredGuidance.risk.progressionRisk}
+                        </p>
+
+                        <h4>5) Step-by-Step Retrofit Methods</h4>
+                        {item.structuredGuidance.retrofitMethods.map((method) => (
+                          <div key={`${item.id}-method-${method.step}`} style={{ marginBottom: 10 }}>
+                            <p>
+                              <strong>
+                                Step {method.step}: {method.technique}
+                              </strong>
+                            </p>
+                            <p>
+                              <strong>Target Condition:</strong> {method.targetCondition}
+                            </p>
+                            <p>
+                              <strong>Procedure:</strong> {method.procedure}
+                            </p>
+                            <p>
+                              <strong>Materials:</strong>
+                            </p>
+                            <ul>
+                              {method.materials.map((material, materialIndex) => (
+                                <li key={`${item.id}-mat-${method.step}-${materialIndex}`}>
+                                  {material.name} ({material.spec}) - {material.estimatedQty} {material.unit}
+                                </li>
+                              ))}
+                            </ul>
+                            <p>
+                              <strong>Tools:</strong>
+                            </p>
+                            <ul>
+                              {method.tools.map((tool) => (
+                                <li key={`${item.id}-tool-${method.step}-${tool}`}>{tool}</li>
+                              ))}
+                            </ul>
+                            <p>
+                              <strong>QA Checks:</strong>
+                            </p>
+                            <ul>
+                              {method.qaChecks.map((qa) => (
+                                <li key={`${item.id}-qa-${method.step}-${qa}`}>{qa}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))}
+
+                        <h4>6) Safety Precautions</h4>
+                        <ul>
+                          {item.structuredGuidance.safetyPrecautions.map((safety) => (
+                            <li key={`${item.id}-safety-${safety}`}>{safety}</li>
+                          ))}
+                        </ul>
+
+                        <h4>7) Localized Cost Estimation</h4>
+                        <p>
+                          <strong>Province:</strong> {item.structuredGuidance.localizedCostEstimation.province}
+                        </p>
+                        <p>
+                          <strong>Total Estimated Cost:</strong> {item.structuredGuidance.localizedCostEstimation.currency}{' '}
+                          {Math.round(item.structuredGuidance.localizedCostEstimation.totalEstimatedCostPkr).toLocaleString()}
+                        </p>
+                        <ul>
+                          {item.structuredGuidance.localizedCostEstimation.lineItems.map((lineItem, lineItemIndex) => (
+                            <li key={`${item.id}-cost-${lineItemIndex}`}>
+                              {lineItem.item}: {lineItem.quantity} x PKR {Math.round(lineItem.unitRatePkr).toLocaleString()} = PKR{' '}
+                              {Math.round(lineItem.costPkr).toLocaleString()}
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    )}
                   </article>
                 ))}
               </div>
