@@ -592,8 +592,20 @@ const roleOptions = [
 ] as const
 type RoleOption = (typeof roleOptions)[number]
 
-/** Intersection of home sections across Engineer, Contractor, and Homeowner — Admin sees only these. */
-const adminSharedSectionKeys: SectionKey[] = ['retrofit', 'costEstimator', 'materialHubs', 'bestPractices']
+/** Admin: show every home-screen section; no intersection or role-based hiding. */
+const adminFullAccessSectionKeys: SectionKey[] = [
+  'retrofit',
+  'costEstimator',
+  'infraModels',
+  'designToolkit',
+  'materialHubs',
+  'pgbc',
+  'bestPractices',
+  'readiness',
+  'learn',
+  'riskMaps',
+  'disasterDashboard',
+]
 
 const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   'Engineer / Planner': [
@@ -607,7 +619,7 @@ const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   ],
   'Contractor / Builder': ['retrofit', 'costEstimator', 'materialHubs', 'bestPractices', 'learn'],
   'Homeowner / Resident': ['retrofit', 'readiness', 'bestPractices', 'learn', 'riskMaps', 'disasterDashboard'],
-  'Admin (Full Access)': adminSharedSectionKeys,
+  'Admin (Full Access)': adminFullAccessSectionKeys,
 }
 
 /** Visual-only metadata; titles/subtitles come from `appLocale` via `t.homeCards`. */
