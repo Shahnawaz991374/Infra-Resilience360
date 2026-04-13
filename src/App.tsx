@@ -49,6 +49,7 @@ import {
   buildSmartConstructionPortalCandidates,
   openInSystemBrowser,
 } from './utils/portalNavigation'
+import { appendPortalLangParam } from './utils/appendPortalLangParam'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 
@@ -1440,9 +1441,7 @@ function App() {
   const [isGeneratingGuidance, setIsGeneratingGuidance] = useState(false)
   const [isGeneratingStepImages, setIsGeneratingStepImages] = useState(false)
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
-  const [guidanceGenerationLanguage, setGuidanceGenerationLanguage] = useState<'english' | 'urdu'>('english')
   const [isPreparingWordReport, setIsPreparingWordReport] = useState(false)
-  const [wordReportLanguage, setWordReportLanguage] = useState<'english' | 'urdu'>('english')
   const retrofitUploadInputRef = useRef<HTMLInputElement | null>(null)
   const [infraModels, setInfraModels] = useState<InfraModel[]>(() => buildInitialInfraModels())
   const [isLoadingInfraModels, setIsLoadingInfraModels] = useState(false)
@@ -1623,6 +1622,32 @@ function App() {
     smartConstructionPortalCandidates[0] ??
     ''
 
+  const normalizedAppBase = useMemo(() => {
+    const base = import.meta.env.BASE_URL
+    return base.endsWith('/') ? base : `${base}/`
+  }, [])
+
+  const pgbcPortalSrc = useMemo(
+    () => appendPortalLangParam(`${normalizedAppBase}pgbc/index.html`, language),
+    [normalizedAppBase, language],
+  )
+  const materialHubsPortalSrc = useMemo(
+    () => appendPortalLangParam(`${normalizedAppBase}material-hubs/index.html`, language),
+    [normalizedAppBase, language],
+  )
+  const retrofitCalculatorPortalSrc = useMemo(
+    () => appendPortalLangParam(`${normalizedAppBase}retrofit-calculator/index.html`, language),
+    [normalizedAppBase, language],
+  )
+  const disasterDashboardIframeSrc = useMemo(
+    () => appendPortalLangParam(activeDisasterDashboardPortalSrc, language),
+    [activeDisasterDashboardPortalSrc, language],
+  )
+  const smartConstructionIframeSrc = useMemo(
+    () => appendPortalLangParam(activeSmartConstructionPortalSrc, language),
+    [activeSmartConstructionPortalSrc, language],
+  )
+
   const handleLearnVideoLoadError = useCallback(() => {
     setLearnVideoSourceIndex((previous) => {
       if (previous >= activeLearnVideoSourceCandidates.length - 1) {
@@ -1647,10 +1672,12 @@ function App() {
         return previous + 1
       }
 
-      void openInSystemBrowser(disasterDashboardPortalCandidates[0] ?? '')
+      void openInSystemBrowser(
+        appendPortalLangParam(disasterDashboardPortalCandidates[0] ?? '', language),
+      )
       return previous
     })
-  }, [disasterDashboardPortalCandidates])
+  }, [disasterDashboardPortalCandidates, language])
 
   const handleSmartConstructionPortalLoadError = useCallback(() => {
     setSmartConstructionPortalSourceIndex((previous) => {
@@ -1658,10 +1685,12 @@ function App() {
         return previous + 1
       }
 
-      void openInSystemBrowser(smartConstructionPortalCandidates[0] ?? '')
+      void openInSystemBrowser(
+        appendPortalLangParam(smartConstructionPortalCandidates[0] ?? '', language),
+      )
       return previous
     })
-  }, [smartConstructionPortalCandidates])
+  }, [smartConstructionPortalCandidates, language])
 
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
@@ -2029,8 +2058,7 @@ function App() {
     setBestPracticeVisibleCount(2)
   }, [bestPracticeHazard])
 
-  const generateApplyAreaGuidance = async (guidanceLanguage: 'english' | 'urdu', bestPracticeNameOverride?: string) => {
-    setGuidanceGenerationLanguage(guidanceLanguage)
+  const generateApplyAreaGuidance = async (bestPracticeNameOverride?: string) => {
     setGuidanceError(null)
     setConstructionGuidance(null)
     setGuidanceStepImages([])
@@ -2052,13 +2080,14 @@ function App() {
       setIsGeneratingStepImages(true)
 
       try {
+        const stepsForImages = isUrdu ? guidance.stepsUrdu : guidance.steps
         const imageResult = await generateGuidanceStepImages({
           province: applyProvince,
           city: applyCity,
           hazard: applyHazard,
           structureType,
           bestPracticeName: selectedBestPracticeName,
-          steps: guidance.steps,
+          steps: stepsForImages,
         })
 
         if (imageResult.images.length < guidance.steps.length) {
@@ -2077,14 +2106,13 @@ function App() {
     }
   }
 
-  const downloadApplyGuidanceWordReport = async (reportLanguage: 'english' | 'urdu') => {
+  const downloadApplyGuidanceWordReport = async () => {
     if (!constructionGuidance) return
 
-    setWordReportLanguage(reportLanguage)
     setIsPreparingWordReport(true)
 
     try {
-
+      const reportLanguage = isUrdu ? 'urdu' : 'english'
       let reportImages = guidanceStepImages
       const isEnglishReport = reportLanguage === 'english'
       const reportSteps = isEnglishReport ? constructionGuidance.steps : constructionGuidance.stepsUrdu
@@ -4955,20 +4983,17 @@ function App() {
             </div>
 
             <div className="apply-region-guidance-actions">
-                <button className="apply-region-guidance-btn" onClick={() => { void generateApplyAreaGuidance('english') }} disabled={isGeneratingGuidance}>
-                  <span className="apply-region-guidance-btn-main">{t.applyRegion.guidanceEnglishMain}</span>
+                <button
+                  className="apply-region-guidance-btn"
+                  type="button"
+                  onClick={() => {
+                    void generateApplyAreaGuidance()
+                  }}
+                  disabled={isGeneratingGuidance}
+                >
+                  <span className="apply-region-guidance-btn-main">{t.applyRegion.guidanceGenerateMain}</span>
                   <span className="apply-region-guidance-btn-sub">
-                    {isGeneratingGuidance && guidanceGenerationLanguage === 'english'
-                      ? t.applyRegion.preparingWait
-                      : t.applyRegion.guidanceEnglishSub}
-                  </span>
-                </button>
-                <button className="apply-region-guidance-btn" onClick={() => { void generateApplyAreaGuidance('urdu') }} disabled={isGeneratingGuidance}>
-                  <span className="apply-region-guidance-btn-main">{t.applyRegion.guidanceUrduMain}</span>
-                  <span className="apply-region-guidance-btn-sub">
-                    {isGeneratingGuidance && guidanceGenerationLanguage === 'urdu'
-                      ? t.applyRegion.preparingWait
-                      : t.applyRegion.guidanceUrduSub}
+                    {isGeneratingGuidance ? t.applyRegion.preparingWait : t.applyRegion.guidanceGenerateSub}
                   </span>
                 </button>
             </div>
@@ -4977,7 +5002,7 @@ function App() {
 
             {constructionGuidance && (
                 <div className="retrofit-model-output apply-region-guidance-output">
-                  {guidanceGenerationLanguage === 'english' ? (
+                  {!isUrdu ? (
                     <>
                       <h3>
                         {t.applyRegion.locationGuidanceEnglishHeading} {applyBestPracticeTitle}
@@ -5081,15 +5106,8 @@ function App() {
                     </>
                   )}
                   <div className="inline-controls">
-                    <button onClick={() => { void downloadApplyGuidanceWordReport('english') }} disabled={isPreparingWordReport}>
-                      {isPreparingWordReport && wordReportLanguage === 'english'
-                        ? t.applyRegion.preparingEnglishWord
-                        : t.applyRegion.downloadEnglishWord}
-                    </button>
-                    <button onClick={() => { void downloadApplyGuidanceWordReport('urdu') }} disabled={isPreparingWordReport}>
-                      {isPreparingWordReport && wordReportLanguage === 'urdu'
-                        ? t.applyRegion.downloadUrduWordBusy
-                        : t.applyRegion.downloadUrduWord}
+                    <button type="button" onClick={() => { void downloadApplyGuidanceWordReport() }} disabled={isPreparingWordReport}>
+                      {isPreparingWordReport ? t.applyRegion.preparingWordReport : t.applyRegion.downloadWordReport}
                     </button>
                   </div>
                   {isGeneratingStepImages && <p>{t.applyRegion.generatingStepImages}</p>}
@@ -6365,14 +6383,16 @@ function App() {
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.pgbc}</h2>
           <div className="inline-controls">
-            <a href={`${import.meta.env.BASE_URL}pgbc/index.html`} target="_blank" rel="noreferrer">
+            <a href={pgbcPortalSrc} target="_blank" rel="noreferrer">
               {t.portals.openPgbc}
             </a>
           </div>
           <iframe
+            key={`pgbc-portal-${language}`}
+            lang={isUrdu ? 'ur' : 'en'}
             title={t.portals.pgbcFrameTitle}
             className="pgbc-portal-frame"
-            src={`${import.meta.env.BASE_URL}pgbc/index.html`}
+            src={pgbcPortalSrc}
             loading="lazy"
             referrerPolicy="no-referrer"
           />
@@ -6385,14 +6405,16 @@ function App() {
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.materialHubs}</h2>
           <div className="inline-controls">
-            <a href={`${import.meta.env.BASE_URL}material-hubs/`} target="_blank" rel="noreferrer">
+            <a href={materialHubsPortalSrc} target="_blank" rel="noreferrer">
               {t.portals.openMaterialHubs}
             </a>
           </div>
           <iframe
+            key={`material-hubs-portal-${language}`}
+            lang={isUrdu ? 'ur' : 'en'}
             title={t.portals.materialHubsFrameTitle}
             className="pgbc-portal-frame"
-            src={`${import.meta.env.BASE_URL}material-hubs/`}
+            src={materialHubsPortalSrc}
             loading="lazy"
             referrerPolicy="no-referrer"
           />
@@ -6405,14 +6427,16 @@ function App() {
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.retrofitCalculator}</h2>
           <div className="inline-controls">
-            <a href={`${import.meta.env.BASE_URL}retrofit-calculator/`} target="_blank" rel="noreferrer">
+            <a href={retrofitCalculatorPortalSrc} target="_blank" rel="noreferrer">
               {t.portals.openRetrofitCalculator}
             </a>
           </div>
           <iframe
+            key={`retrofit-calculator-portal-${language}`}
+            lang={isUrdu ? 'ur' : 'en'}
             title={t.portals.retrofitCalculatorFrameTitle}
             className="pgbc-portal-frame"
-            src={`${import.meta.env.BASE_URL}retrofit-calculator/`}
+            src={retrofitCalculatorPortalSrc}
             loading="lazy"
             referrerPolicy="no-referrer"
           />
@@ -6426,21 +6450,23 @@ function App() {
           <h2>{t.sections.disasterDashboard}</h2>
           <div className="inline-controls">
             <a
-              href={activeDisasterDashboardPortalSrc}
+              href={disasterDashboardIframeSrc}
               target="_blank"
               rel="noreferrer"
               onClick={(event) => {
                 event.preventDefault()
-                void openInSystemBrowser(activeDisasterDashboardPortalSrc)
+                void openInSystemBrowser(disasterDashboardIframeSrc)
               }}
             >
               {t.portals.openDisasterDashboard}
             </a>
           </div>
           <iframe
+            key={`disaster-dashboard-portal-${language}`}
+            lang={isUrdu ? 'ur' : 'en'}
             title={t.portals.disasterDashboardFrameTitle}
             className="pgbc-portal-frame"
-            src={activeDisasterDashboardPortalSrc}
+            src={disasterDashboardIframeSrc}
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={handleDisasterDashboardPortalLoadError}
@@ -6455,21 +6481,23 @@ function App() {
           <h2>{t.portals.smartConstructionHeading}</h2>
           <div className="inline-controls">
             <a
-              href={activeSmartConstructionPortalSrc}
+              href={smartConstructionIframeSrc}
               target="_blank"
               rel="noreferrer"
               onClick={(event) => {
                 event.preventDefault()
-                void openInSystemBrowser(activeSmartConstructionPortalSrc)
+                void openInSystemBrowser(smartConstructionIframeSrc)
               }}
             >
               {t.portals.openSmartConstruction}
             </a>
           </div>
           <iframe
+            key={`smart-construction-portal-${language}`}
+            lang={isUrdu ? 'ur' : 'en'}
             title={t.portals.smartConstructionFrameTitle}
             className="pgbc-portal-frame"
-            src={activeSmartConstructionPortalSrc}
+            src={smartConstructionIframeSrc}
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={handleSmartConstructionPortalLoadError}

@@ -70,6 +70,13 @@ async function findProfileByRecoveryEmail(supabaseClient, email, role) {
     return data || null;
 }
 
+function portalNavigate(path) {
+    if (typeof window.appendLangToPath === 'function') {
+        return window.appendLangToPath(path);
+    }
+    return path;
+}
+
 (function enforceHomeFirstEntry() {
     const path = (window.location.pathname || '').toLowerCase();
     const pageName = path.split('/').pop() || 'index.html';
@@ -81,7 +88,7 @@ async function findProfileByRecoveryEmail(supabaseClient, email, role) {
     }
 
     if (!hasVisitedHome) {
-        window.location.href = 'index.html';
+        window.location.href = portalNavigate('index.html');
     }
 })();
 
@@ -218,7 +225,7 @@ async function searchLibrary() {
         notice: isExactMatch ? '' : `No exact match for "${normalizedTerm}". Showing the closest result.`
     }));
 
-    window.location.href = 'code-viewer.html';
+    window.location.href = portalNavigate('code-viewer.html');
 }
 
 function clearViewerSearchTarget() {
@@ -977,7 +984,7 @@ async function handleLogin() {
             sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
             document.getElementById("userInfo").innerText = `Logged in as: ${currentUser.role}`;
             updateNavButtons();
-            window.location.href = 'library.html';
+            window.location.href = portalNavigate('library.html');
             return;
         } catch (error) {
             alert(`Cloud login error: ${String(error?.message || error)}`);
@@ -993,7 +1000,7 @@ async function handleLogin() {
         sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
         document.getElementById("userInfo").innerText = `Logged in as: ${currentUser.role}`;
         updateNavButtons();
-        window.location.href = 'library.html';
+        window.location.href = portalNavigate('library.html');
         return;
     }
 
@@ -1187,7 +1194,7 @@ function handleAdminLogin() {
         sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
         document.getElementById("userInfo").innerText = `Logged in as: Authority`;
         updateNavButtons();
-        window.location.href = 'library.html';
+        window.location.href = portalNavigate('library.html');
     } else {
         alert("Access Denied! Invalid admin credentials or unauthorized email.");
     }
@@ -1198,7 +1205,7 @@ function checkLogin() {
 }
 
 function goToLibrary() {
-    window.location.href = 'library.html';
+    window.location.href = portalNavigate('library.html');
 }
 
 function logout() {
@@ -1211,7 +1218,7 @@ function logout() {
 
 function logoutFromLibrary() {
     currentUser = null;
-    window.location.href = 'index.html';
+    window.location.href = portalNavigate('index.html');
 }
 
 function uploadCode() {
@@ -1616,7 +1623,7 @@ function openCodeViewer(source, index) {
 
     clearViewerSearchTarget();
 
-    window.location.href = 'code-viewer.html';
+    window.location.href = portalNavigate('code-viewer.html');
 }
 
 async function getViewerChapters(codeName) {
@@ -2399,7 +2406,7 @@ async function onViewerNodeClick(nodeKey) {
 async function initializeCodeViewerPage() {
     const selectedCode = JSON.parse(sessionStorage.getItem('selectedCodeViewer') || 'null');
     if (!selectedCode) {
-        window.location.href = 'library.html';
+        window.location.href = portalNavigate('library.html');
         return;
     }
 
