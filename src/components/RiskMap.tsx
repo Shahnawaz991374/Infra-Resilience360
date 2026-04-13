@@ -46,6 +46,52 @@ type HistoricalDisasterEventMarker = {
   source: string
 }
 
+export type RiskMapUiLabels = {
+  provinceView: string
+  backToProvinces: string
+  districtViewPrefix: string
+  popupProvince: string
+  popupType: string
+  popupSeverity: string
+  layerEarthquake: string
+  layerFlood: string
+  layerInfraRisk: string
+  hazard: string
+  year: string
+  estimatedExtent: string
+  livesLost: string
+  peopleAffected: string
+  economicCost: string
+  source: string
+  depthKm: string
+  openDetails: string
+  yourLocation: string
+  kmRadius: string
+}
+
+const defaultRiskMapUiLabels: RiskMapUiLabels = {
+  provinceView: 'Province View',
+  backToProvinces: '↩️ Back to Provinces',
+  districtViewPrefix: 'District View:',
+  popupProvince: 'Province',
+  popupType: 'Type',
+  popupSeverity: 'Severity',
+  layerEarthquake: 'Earthquake',
+  layerFlood: 'Flood',
+  layerInfraRisk: 'Infrastructure Risk',
+  hazard: 'Hazard',
+  year: 'Year',
+  estimatedExtent: 'Estimated extent',
+  livesLost: 'Lives lost',
+  peopleAffected: 'People affected',
+  economicCost: 'Economic cost',
+  source: 'Source',
+  depthKm: 'Depth:',
+  openDetails: 'Open details',
+  yourLocation: 'Your detected location',
+  kmRadius: 'km radius',
+}
+
 type RiskMapProps = {
   layer: MapLayer
   selectedProvince: string
@@ -61,6 +107,8 @@ type RiskMapProps = {
   colorblindFriendly?: boolean
   onSelectProvince: (province: string) => void
   onSelectDistrict: (district: string | null) => void
+  /** When set, overrides default English map chrome and popups */
+  uiLabels?: Partial<RiskMapUiLabels>
 }
 
 type Adm1Props = {
@@ -158,7 +206,15 @@ function RiskMap({
   colorblindFriendly,
   onSelectProvince,
   onSelectDistrict,
+  uiLabels,
 }: RiskMapProps) {
+  const L = useMemo(() => ({ ...defaultRiskMapUiLabels, ...uiLabels }), [uiLabels])
+  const layerLabel = useMemo(() => {
+    if (layer === 'earthquake') return L.layerEarthquake
+    if (layer === 'flood') return L.layerFlood
+    return L.layerInfraRisk
+  }, [layer, L.layerEarthquake, L.layerFlood, L.layerInfraRisk])
+
   const [adm1GeoData, setAdm1GeoData] = useState<FeatureCollection<Geometry, Adm1Props> | null>(null)
   const [adm2GeoData, setAdm2GeoData] = useState<FeatureCollection<Geometry, Adm2Props> | null>(null)
   const [drillProvince, setDrillProvince] = useState<ProvinceKey | null>(null)
@@ -258,7 +314,7 @@ function RiskMap({
   return (
     <>
       <div className="map-toolbar">
-        {!inDistrictView && <span className="map-pill">Province View</span>}
+        {!inDistrictView && <span className="map-pill">{L.provinceView}</span>}
         {inDistrictView && (
           <>
             <button
@@ -268,9 +324,11 @@ function RiskMap({
                 onSelectDistrict(null)
               }}
             >
-              ↩️ Back to Provinces
+              {L.backToProvinces}
             </button>
-            <span className="map-pill">District View: {drillProvince}</span>
+            <span className="map-pill">
+              {L.districtViewPrefix} {drillProvince}
+            </span>
           </>
         )}
       </div>
@@ -309,7 +367,7 @@ function RiskMap({
                   }
                 },
               })
-              layerRef.bindPopup(`<strong>${shapeName}</strong><br/>${layer}: ${risk}`)
+              layerRef.bindPopup(`<strong>${shapeName}</strong><br/>${layerLabel}: ${risk}`)
             }}
           />
         )}
@@ -336,7 +394,7 @@ function RiskMap({
                 },
               })
               layerRef.bindPopup(
-                `<strong>${districtName}</strong><br/>Province: ${drillProvince}<br/>${layer}: ${districtRisk}`,
+                `<strong>${districtName}</strong><br/>${L.popupProvince}: ${drillProvince}<br/>${layerLabel}: ${districtRisk}`,
               )
             }}
           />
@@ -355,9 +413,9 @@ function RiskMap({
             <Popup>
               <strong>{alert.title}</strong>
               <br />
-              Type: {alert.type}
+              {L.popupType}: {alert.type}
               <br />
-              Severity: {alert.severity}
+              {L.popupSeverity}: {alert.severity}
               <br />
               {alert.advisory}
             </Popup>
@@ -388,27 +446,27 @@ function RiskMap({
               <Popup>
                 <strong>{event.title}</strong>
                 <br />
-                Hazard: {event.hazard}
+                {L.hazard}: {event.hazard}
                 <br />
-                Year: {event.year}
+                {L.year}: {event.year}
                 <br />
-                Estimated extent: {event.extentKm} km radius
+                {L.estimatedExtent}: {event.extentKm} {L.kmRadius}
                 <br />
-                Lives lost: {event.livesLost.toLocaleString()}
+                {L.livesLost}: {event.livesLost.toLocaleString()}
                 <br />
                 {event.affectedPeopleMillions !== undefined && (
                   <>
-                    People affected: {event.affectedPeopleMillions.toFixed(1)} million
+                    {L.peopleAffected}: {event.affectedPeopleMillions.toFixed(1)} million
                     <br />
                   </>
                 )}
                 {event.economicCostUsdBn !== undefined && (
                   <>
-                    Economic cost: ${event.economicCostUsdBn.toFixed(1)} bn
+                    {L.economicCost}: ${event.economicCostUsdBn.toFixed(1)} bn
                     <br />
                   </>
                 )}
-                Source: {event.source}
+                {L.source}: {event.source}
               </Popup>
             </Circle>
           )
@@ -435,12 +493,12 @@ function RiskMap({
                   <br />
                   {quake.place}
                   <br />
-                  Depth: {quake.depthKm.toFixed(1)} km
+                  {L.depthKm} {quake.depthKm.toFixed(1)} km
                   <br />
                   {new Date(quake.time).toLocaleString()}
                   <br />
                   <a href={quake.url} target="_blank" rel="noreferrer">
-                    Open details
+                    {L.openDetails}
                   </a>
                 </Popup>
               </CircleMarker>
@@ -464,7 +522,7 @@ function RiskMap({
               📍
             </Tooltip>
             <Popup>
-              <strong>Your detected location</strong>
+              <strong>{L.yourLocation}</strong>
               <br />
               {userLocationMarker.lat.toFixed(6)}, {userLocationMarker.lng.toFixed(6)}
             </Popup>
