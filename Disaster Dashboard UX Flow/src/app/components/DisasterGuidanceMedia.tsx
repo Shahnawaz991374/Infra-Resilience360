@@ -43,7 +43,28 @@ const VIDEO_FILE_BY_DISASTER: Record<string, string> = {
 };
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-const buildPublicVideoUrl = (videoSlug: string, extension: 'mp4' | 'webm'): string => `/videos/${videoSlug}.${extension}`;
+
+/** Vite copies `public/videos/<slug>/video.webm` into `dist`; served under BASE_URL (e.g. /disaster-dashboard/). */
+const buildBundledVideoUrls = (videoSlug: string): string[] => {
+  if (typeof window === 'undefined') {
+    return [];
+  }
+  try {
+    const baseHref = new URL(import.meta.env.BASE_URL || '/', window.location.href).href;
+    return [
+      new URL(`videos/${videoSlug}/video.webm`, baseHref).href,
+      new URL(`videos/${videoSlug}/video.mp4`, baseHref).href,
+    ];
+  } catch {
+    return [];
+  }
+};
+
+/** Monorepo static host: `public/videos/<slug>.webm` at site root (optional fallback). */
+const buildRootPublicVideoUrls = (videoSlug: string): string[] => [
+  `/videos/${videoSlug}.webm`,
+  `/videos/${videoSlug}.mp4`,
+];
 
 const toWebSafeUrl = (value?: string): string | undefined => {
   if (!value) {
@@ -74,9 +95,16 @@ const videoTypeFor = (src: string) => (src.toLowerCase().endsWith('.webm') ? 'vi
 
 const pickVideoCandidates = (disasterKey: string): string[] => {
   const slug = VIDEO_FILE_BY_DISASTER[disasterKey] ?? 'earthquake';
-  return [buildPublicVideoUrl(slug, 'mp4'), buildPublicVideoUrl(slug, 'webm')]
-    .map((assetUrl) => toWebSafeUrl(assetUrl))
-    .filter((assetUrl): assetUrl is string => Boolean(assetUrl));
+  const ordered = [...buildBundledVideoUrls(slug), ...buildRootPublicVideoUrls(slug)];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of ordered) {
+    const safe = toWebSafeUrl(raw);
+    if (!safe || seen.has(safe)) continue;
+    seen.add(safe);
+    out.push(safe);
+  }
+  return out;
 };
 
 const pickAsset = (
