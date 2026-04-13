@@ -56,7 +56,11 @@ const en = {
     'Engineer / Planner': 'Engineer / Planner',
     'Contractor / Builder': 'Contractor / Builder',
     'Homeowner / Resident': 'Homeowner / Resident',
-  } as Record<'Engineer / Planner' | 'Contractor / Builder' | 'Homeowner / Resident', string>,
+    'Admin (Full Access)': 'Admin (Full Access)',
+  } as Record<
+    'Engineer / Planner' | 'Contractor / Builder' | 'Homeowner / Resident' | 'Admin (Full Access)',
+    string
+  >,
   homeCards: {
     bestPractices: { title: 'Best Practices', subtitle: 'Global Infrastructure Solutions' },
     riskMaps: { title: 'Live Earthquake Alerts', subtitle: 'View Live Earthquake Alerts' },
@@ -906,6 +910,7 @@ const ur: AppLocaleStrings = {
     'Engineer / Planner': 'انجینئر / منصوبہ ساز',
     'Contractor / Builder': 'ٹھیکیدار / تعمیر کنندہ',
     'Homeowner / Resident': 'گھر مالک / رہائشی',
+    'Admin (Full Access)': 'ایڈمن (مکمل رسائی)',
   },
   homeCards: {
     bestPractices: { title: 'بہترین طریقے', subtitle: 'عالمی بنیادی ڈھانچے کے حل' },

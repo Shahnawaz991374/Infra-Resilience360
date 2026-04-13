@@ -584,8 +584,33 @@ const getHazardOverlay = (province: string, city: string) => {
   return cityHazardOverrides[city] ?? fallbackByProvince[province] ?? fallbackByProvince.Punjab
 }
 
-const roleOptions = ['Engineer / Planner', 'Contractor / Builder', 'Homeowner / Resident'] as const
+const roleOptions = [
+  'Engineer / Planner',
+  'Contractor / Builder',
+  'Homeowner / Resident',
+  'Admin (Full Access)',
+] as const
 type RoleOption = (typeof roleOptions)[number]
+
+/** Every home-grid section key; used only for Admin (Full Access). */
+const allHomeSectionKeys: SectionKey[] = [
+  'retrofit',
+  'costEstimator',
+  'infraModels',
+  'designToolkit',
+  'materialHubs',
+  'pgbc',
+  'coePortal',
+  'retrofitCalculator',
+  'bestPractices',
+  'learn',
+  'readiness',
+  'riskMaps',
+  'disasterDashboard',
+  'applyRegion',
+  'warning',
+  'settings',
+]
 
 const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   'Engineer / Planner': [
@@ -599,6 +624,7 @@ const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   ],
   'Contractor / Builder': ['retrofit', 'costEstimator', 'materialHubs', 'bestPractices', 'learn'],
   'Homeowner / Resident': ['retrofit', 'readiness', 'bestPractices', 'learn', 'riskMaps', 'disasterDashboard'],
+  'Admin (Full Access)': allHomeSectionKeys,
 }
 
 const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
