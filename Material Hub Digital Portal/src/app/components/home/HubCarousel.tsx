@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useMaterialHubStrings } from "../../../i18n/materialHubStrings";
 
 type HubSlide = {
   id: string;
@@ -14,6 +15,7 @@ type HubCarouselProps = {
 };
 
 export function HubCarousel({ slides, intervalMs = 4000 }: HubCarouselProps) {
+  const t = useMaterialHubStrings();
   const [activeIndex, setActiveIndex] = useState(0);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function HubCarousel({ slides, intervalMs = 4000 }: HubCarouselProps) {
   if (slides.length === 0) {
     return (
       <div className="h-full min-h-[280px] rounded-2xl border border-violet-200/70 bg-gradient-to-br from-violet-50 to-fuchsia-100/70 flex items-center justify-center text-slate-600 shadow-md">
-        Hub images unavailable.
+        {t.hubImagesUnavailable}
       </div>
     );
   }
@@ -65,7 +67,7 @@ export function HubCarousel({ slides, intervalMs = 4000 }: HubCarouselProps) {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950/70 via-transparent to-transparent" />
             <div className="absolute bottom-4 left-4 right-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-100">Material Hub</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-100">{t.carouselBadge}</p>
               <h3 className="text-xl font-bold text-white">{slide.name}</h3>
               <p className="text-sm text-emerald-50">{slide.location}</p>
             </div>

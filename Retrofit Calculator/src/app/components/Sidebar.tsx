@@ -10,15 +10,16 @@ import {
 import { motion } from "motion/react";
 import { CostParametersPanel } from "./CostParametersPanel"
 import { useAppContext } from "../context/AppContext"
-
-const navItems = [
-  { icon: LayoutDashboard, label: "Dashboard", path: "/" },
-  { icon: FileText, label: "Detection Result", path: "/detection" },
-  { icon: Calculator, label: "Cost Breakdown", path: "/cost-breakdown" },
-  { icon: CheckCircle2, label: "Final Report", path: "/final-report" },
-];
+import { useRetrofitStrings } from "../../i18n/retrofitStrings"
 
 export function Sidebar() {
+  const t = useRetrofitStrings()
+  const navItems = [
+    { icon: LayoutDashboard, label: t.navDashboard, path: "/" },
+    { icon: FileText, label: t.navDetection, path: "/detection" },
+    { icon: Calculator, label: t.navCost, path: "/cost-breakdown" },
+    { icon: CheckCircle2, label: t.navReport, path: "/final-report" },
+  ]
   const location = useLocation();
   const { cityRates } = useAppContext()
   const [showCostPanel, setShowCostPanel] = useState(false)
@@ -36,7 +37,7 @@ export function Sidebar() {
             <Activity className="w-6 h-6 text-white" strokeWidth={2.5} />
           </div>
           <div>
-            <h1 className="text-white text-[19px] font-semibold tracking-tight">Retrofit Pro</h1>
+            <h1 className="text-white text-[19px] font-semibold tracking-tight">{t.brand}</h1>
           </div>
         </motion.div>
       </div>
@@ -48,7 +49,7 @@ export function Sidebar() {
             const isActive = location.pathname === item.path;
             return (
               <motion.div
-                key={item.label}
+                key={item.path}
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: index * 0.05 }}
@@ -81,23 +82,23 @@ export function Sidebar() {
         >
           <div className="flex items-center gap-2 mb-3">
             <div className={`w-2 h-2 ${cityRates ? "bg-green-500 animate-pulse" : "bg-slate-500"} rounded-full`}></div>
-            <p className="text-slate-300 text-sm font-medium">System Status</p>
+            <p className="text-slate-300 text-sm font-medium">{t.systemStatus}</p>
           </div>
           <div className="space-y-2 text-xs">
             <div className="flex justify-between">
-              <span className="text-slate-400">AI Model</span>
-              <span className="text-green-400 font-medium">Online</span>
+              <span className="text-slate-400">{t.aiModel}</span>
+              <span className="text-green-400 font-medium">{t.online}</span>
             </div>
             <div className="flex justify-between group-hover:text-blue-300 transition-colors">
-              <span className="text-slate-400">Database</span>
+              <span className="text-slate-400">{t.database}</span>
               <span className={`font-medium ${cityRates ? "text-green-400 cursor-pointer" : "text-slate-500"}`}>
-                {cityRates ? "Connected" : "Disconnected"}
+                {cityRates ? t.connected : t.disconnected}
               </span>
             </div>
           </div>
           {cityRates && (
             <p className="text-xs text-slate-500 mt-3 pt-3 border-t border-slate-600">
-              Click to view cost parameters →
+              {t.costHint}
             </p>
           )}
         </button>

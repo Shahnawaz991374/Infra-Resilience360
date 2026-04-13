@@ -1,3 +1,5 @@
+import { useMaterialHubStrings } from "../../../i18n/materialHubStrings";
+
 type InventoryRow = {
   id: string;
   material: string;
@@ -12,21 +14,22 @@ type InventoryTableProps = {
 };
 
 export function InventoryTable({ rows }: InventoryTableProps) {
+  const t = useMaterialHubStrings();
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
       <div className="mb-5">
-        <h2 className="text-2xl font-bold text-slate-900">Inventory Table</h2>
-        <p className="text-sm text-slate-600">Material quantities distributed across all hubs.</p>
+        <h2 className="text-2xl font-bold text-slate-900">{t.tableTitle}</h2>
+        <p className="text-sm text-slate-600">{t.tableSubtitle}</p>
       </div>
 
       <div className="overflow-x-auto rounded-xl border border-slate-200">
         <table className="min-w-full bg-white text-sm">
           <thead className="bg-slate-100 text-slate-700">
             <tr>
-              <th className="px-4 py-3 text-left font-semibold">Material</th>
-              <th className="px-4 py-3 text-right font-semibold">Gilgit</th>
-              <th className="px-4 py-3 text-right font-semibold">Muzaffargarh</th>
-              <th className="px-4 py-3 text-right font-semibold">Sukkur</th>
+              <th className="px-4 py-3 text-left font-semibold">{t.colMaterial}</th>
+              <th className="px-4 py-3 text-right font-semibold">{t.colGilgit}</th>
+              <th className="px-4 py-3 text-right font-semibold">{t.colMuzaffargarh}</th>
+              <th className="px-4 py-3 text-right font-semibold">{t.colSukkur}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">

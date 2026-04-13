@@ -1,4 +1,5 @@
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useMaterialHubStrings } from "../../../i18n/materialHubStrings";
 
 type ChartRow = {
   id: string;
@@ -13,11 +14,12 @@ type InventoryChartProps = {
 };
 
 export function InventoryChart({ rows }: InventoryChartProps) {
+  const t = useMaterialHubStrings();
   return (
     <section className="rounded-2xl border border-cyan-200/70 bg-gradient-to-br from-sky-50/95 to-cyan-100/70 p-5 shadow-md shadow-cyan-500/10 sm:p-6">
       <div className="mb-5">
-        <h2 className="text-2xl font-bold text-slate-900">Inventory Status</h2>
-        <p className="text-sm text-slate-600">Bar chart comparison of hub quantities per material.</p>
+        <h2 className="text-2xl font-bold text-slate-900">{t.inventoryChartTitle}</h2>
+        <p className="text-sm text-slate-600">{t.inventoryChartSubtitle}</p>
       </div>
 
       <div className="h-[340px] w-full rounded-xl border border-cyan-200/70 bg-white/85 p-2 shadow-inner shadow-cyan-100/60 sm:p-3">
@@ -35,9 +37,9 @@ export function InventoryChart({ rows }: InventoryChartProps) {
             <YAxis tick={{ fontSize: 11, fill: "#334155" }} />
             <Tooltip />
             <Legend />
-            <Bar dataKey="gilgitQty" name="Gilgit" fill="#10b981" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="muzaffargarhQty" name="Muzaffargarh" fill="#3b82f6" radius={[4, 4, 0, 0]} />
-            <Bar dataKey="sukkurQty" name="Sukkur" fill="#6366f1" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="gilgitQty" name={t.colGilgit} fill="#10b981" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="muzaffargarhQty" name={t.colMuzaffargarh} fill="#3b82f6" radius={[4, 4, 0, 0]} />
+            <Bar dataKey="sukkurQty" name={t.colSukkur} fill="#6366f1" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

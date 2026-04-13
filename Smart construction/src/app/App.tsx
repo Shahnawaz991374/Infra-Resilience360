@@ -1,6 +1,11 @@
 import { RouterProvider } from 'react-router';
+import { PortalLanguageProvider } from '../i18n/portalLanguage';
 import { router } from './routes';
 
 export default function App() {
-  return <RouterProvider router={router} />;
+  return (
+    <PortalLanguageProvider>
+      <RouterProvider router={router} />
+    </PortalLanguageProvider>
+  );
 }

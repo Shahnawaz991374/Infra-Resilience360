@@ -1,3 +1,5 @@
+import { useMaterialHubStrings } from "../../../i18n/materialHubStrings";
+
 type MaterialCard = {
   id: string;
   name: string;
@@ -10,12 +12,13 @@ type MaterialsGridProps = {
 };
 
 export function MaterialsGrid({ materials }: MaterialsGridProps) {
+  const t = useMaterialHubStrings();
   return (
     <section className="rounded-2xl border border-emerald-200/70 bg-gradient-to-br from-emerald-50/95 to-green-100/75 p-5 shadow-md shadow-emerald-500/10 sm:p-6">
       <div className="mb-5 flex items-center justify-between">
         <div>
-          <h2 className="text-2xl font-bold text-slate-900">Materials Available</h2>
-          <p className="text-sm text-slate-600">Visual catalog sourced from local NDMA material assets.</p>
+          <h2 className="text-2xl font-bold text-slate-900">{t.materialsTitle}</h2>
+          <p className="text-sm text-slate-600">{t.materialsSubtitle}</p>
         </div>
       </div>
 
@@ -35,7 +38,9 @@ export function MaterialsGrid({ materials }: MaterialsGridProps) {
             <div className="space-y-1 p-3">
               <p className="text-sm font-semibold text-slate-900">{material.name}</p>
               {typeof material.quantity === "number" && (
-                <p className="text-xs text-emerald-800/90">Quantity: {material.quantity.toLocaleString()}</p>
+                <p className="text-xs text-emerald-800/90">
+                  {t.quantity}: {material.quantity.toLocaleString()}
+                </p>
               )}
             </div>
           </article>

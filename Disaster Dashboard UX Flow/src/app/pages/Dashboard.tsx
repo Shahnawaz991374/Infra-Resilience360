@@ -2,8 +2,10 @@ import { disasters } from '../data/disasters';
 import { DisasterCard } from '../components/DisasterCard';
 import { ShieldAlert } from 'lucide-react';
 import PortalBackground from '../components/PortalBackground';
+import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
 
 export default function Dashboard() {
+  const t = useDisasterDashboardStrings();
   return (
     <PortalBackground>
     <div className="min-h-screen">
@@ -15,10 +17,9 @@ export default function Dashboard() {
               <ShieldAlert className="w-10 h-10 text-white" />
             </div>
           </div>
-          <h1 className="mb-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">Disaster Dashboard</h1>
+          <h1 className="mb-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{t.title}</h1>
           <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
-            Comprehensive disaster information and safety guidance for Pakistan. 
-            Select a disaster type to learn about preparedness, response, and recovery measures.
+            {t.subtitle}
           </p>
         </div>
 
@@ -38,7 +39,7 @@ export default function Dashboard() {
         {/* Footer Note */}
         <div className="mt-12 text-center lg:mt-14">
           <p className="text-sm font-medium tracking-wide text-slate-500">
-            Stay informed. Stay prepared. Stay safe.
+            {t.footer}
           </p>
         </div>
       </div>
