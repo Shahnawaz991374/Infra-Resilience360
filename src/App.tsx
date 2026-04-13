@@ -206,13 +206,30 @@ type HistoricalDisasterEvent = {
   source: string
 }
 
-const emergencyKitChecklistItems = [
+const EMERGENCY_KIT_ITEM_COUNT = 5
+const EMERGENCY_KIT_LEGACY_LABELS = [
   'Drinking water (3-day supply)',
   'First aid kit and basic medicines',
   'Battery torch + power bank',
   'Important documents in waterproof pouch',
   'Emergency contacts list',
-]
+] as const
+
+const parseEmergencyKitChecks = (raw: Record<string, boolean>): Record<string, boolean> => {
+  const next: Record<string, boolean> = {}
+  for (let i = 0; i < EMERGENCY_KIT_ITEM_COUNT; i += 1) {
+    const key = String(i)
+    if (raw[key] !== undefined) {
+      next[key] = raw[key]
+      continue
+    }
+    const legacy = EMERGENCY_KIT_LEGACY_LABELS[i]
+    if (legacy && raw[legacy] !== undefined) {
+      next[key] = raw[legacy]
+    }
+  }
+  return next
+}
 
 const pakistanHistoricalDisasterEvents: HistoricalDisasterEvent[] = [
   {
@@ -1326,8 +1343,6 @@ function App() {
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
-  const [districtReportLanguage, setDistrictReportLanguage] = useState<'English' | 'Urdu'>('English')
-  const [districtUiLanguage, _setDistrictUiLanguage] = useState<'English' | 'Urdu'>('English')
   const [alertFilterWindow, setAlertFilterWindow] = useState<AlertFilterWindow>('24h')
   const [selfAssessmentYearBuilt, setSelfAssessmentYearBuilt] = useState(2000)
   const [selfAssessmentConstruction, setSelfAssessmentConstruction] = useState('Reinforced Concrete')
@@ -1336,7 +1351,12 @@ function App() {
   const [selfAssessmentFoundation, setSelfAssessmentFoundation] = useState<'Isolated Footing' | 'Raft' | 'Stone Masonry' | 'Unknown'>('Isolated Footing')
   const [emergencyKitChecks, setEmergencyKitChecks] = useState<Record<string, boolean>>(() => {
     const cached = localStorage.getItem('r360-emergency-kit-checks')
-    return cached ? (JSON.parse(cached) as Record<string, boolean>) : {}
+    if (!cached) return {}
+    try {
+      return parseEmergencyKitChecks(JSON.parse(cached) as Record<string, boolean>)
+    } catch {
+      return {}
+    }
   })
   const [smartDrainageStatus, setSmartDrainageStatus] = useState<string | null>(null)
   const [colorblindFriendlyMap, _setColorblindFriendlyMap] = useState(false)
@@ -1745,7 +1765,7 @@ function App() {
 
         setIsOfflineMode(sharedState.offlineMode)
         setIsLightweight(sharedState.lightweightMode)
-        setEmergencyKitChecks(sharedState.emergencyKitChecks)
+        setEmergencyKitChecks(parseEmergencyKitChecks(sharedState.emergencyKitChecks))
       } finally {
         appStateSyncHydratedRef.current = true
       }
@@ -2081,14 +2101,14 @@ function App() {
           })
 
           if (imageResult.images.length < reportSteps.length) {
-            setGuidanceError('Report download blocked: all AI step images must be generated first. Please try again.')
+            setGuidanceError(t.applyRegion.guidanceReportBlocked)
             return
           }
 
           reportImages = imageResult.images
           setGuidanceStepImages(imageResult.images)
         } catch (error) {
-          setGuidanceError(error instanceof Error ? error.message : 'Failed to generate AI images for report download.')
+          setGuidanceError(error instanceof Error ? error.message : t.applyRegion.guidanceReportImageFailed)
           return
         }
       }
@@ -2120,9 +2140,7 @@ function App() {
       })
 
       const renderedAt = new Date().toLocaleString()
-      const reportTitle = isEnglishReport
-      ? 'Resilience360 Construction Guidance in English Report'
-      : 'Resilience360 تعمیراتی رہنمائی رپورٹ (اردو)'
+      const reportTitle = isEnglishReport ? t.applyRegion.wordReportTitleEnglish : t.applyRegion.wordReportTitleUrdu
       const areaLabel = isEnglishReport ? 'Area' : 'علاقہ'
       const hazardLabel = isEnglishReport ? 'Hazard' : 'خطرہ'
       const bestPracticeLabel = isEnglishReport ? 'Best Practice' : 'بہترین طریقہ کار'
@@ -2380,7 +2398,7 @@ function App() {
       }
 
       if (uniqueNewModels.length === 0) {
-        setInfraModelsError('No new unique infra models were generated. Click again to try another batch.')
+        setInfraModelsError(t.errors.infraModelsNoneNew)
         return
       }
 
@@ -2391,14 +2409,14 @@ function App() {
         setInfraModels((existing) => mergeInfraModelsBySignature(existing, sharedSaveResult.models))
         setInfraModelsSyncMessage(
           sharedSaveResult.added > 0
-            ? `Saved ${sharedSaveResult.added} newly generated model(s) to shared server storage.`
-            : 'Generated models were already available in shared server storage.',
+            ? t.errors.infraModelsSavedCount.replace('{count}', String(sharedSaveResult.added))
+            : t.errors.infraModelsAlreadyShared,
         )
       } catch {
-        setInfraModelsSyncMessage('Generated models are available on this device, but shared server save failed.')
+        setInfraModelsSyncMessage(t.errors.infraModelsSharedSaveFailed)
       }
     } catch (error) {
-      setInfraModelsError(error instanceof Error ? error.message : 'Infra model loading failed.')
+      setInfraModelsError(error instanceof Error ? error.message : t.errors.infraModelsLoadFailed)
     } finally {
       setIsLoadingInfraModels(false)
     }
@@ -2407,7 +2425,7 @@ function App() {
   const runInfraModelResearch = async () => {
     const modelName = infraResearchName.trim()
     if (!modelName) {
-      setInfraResearchError('Please enter an infrastructure model name to research.')
+      setInfraResearchError(t.errors.infraResearchNameRequired)
       return
     }
 
@@ -2438,7 +2456,7 @@ function App() {
         setIsGeneratingInfraViews(false)
       }
     } catch (error) {
-      setInfraResearchError(error instanceof Error ? error.message : 'Infra model research failed.')
+      setInfraResearchError(error instanceof Error ? error.message : t.errors.infraResearchFailed)
     } finally {
       setIsResearchingInfra(false)
     }
@@ -2446,13 +2464,13 @@ function App() {
 
   const runStructuralDesignReport = async () => {
     if (!infraResearchResult) {
-      setStructuralDesignError('Please research an infra model first.')
+      setStructuralDesignError(t.errors.structuralDesignResearchFirst)
       return
     }
 
     const normalizedLocation = designReportLocation.trim()
     if (!normalizedLocation) {
-      setStructuralDesignError('Please enter location for rates and design context.')
+      setStructuralDesignError(t.errors.structuralDesignLocationRequired)
       return
     }
 
@@ -2470,7 +2488,7 @@ function App() {
       })
       setStructuralDesignReport(report)
     } catch (error) {
-      setStructuralDesignError(error instanceof Error ? error.message : 'Structural design report generation failed.')
+      setStructuralDesignError(error instanceof Error ? error.message : t.errors.structuralDesignFailed)
     } finally {
       setIsGeneratingStructuralDesign(false)
     }
@@ -3079,7 +3097,7 @@ function App() {
               : imageResults.flatMap((item) => [`${item.fileName}: ${item.summary}`]),
       })
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Retrofit estimate calculation failed.'
+      const message = error instanceof Error ? error.message : t.errors.retrofitEstimateFailed
       setRetrofitError(message)
       setRetrofitImageSeriesResults([])
       setRetrofitFinalEstimate(null)
@@ -3092,7 +3110,7 @@ function App() {
 
   const generateRetrofitGuidanceFromSeries = async () => {
     if (retrofitImageSeriesFiles.length === 0) {
-      setRetrofitError('Upload one or more building defect photos before generating guidance.')
+      setRetrofitError(t.errors.retrofitPhotosBeforeGuidance)
       return
     }
 
@@ -3165,41 +3183,51 @@ function App() {
     const defectCount = retrofitImageSeriesResults.reduce((sum, item) => sum + item.defectCount, 0)
 
     doc.setFontSize(16)
-    doc.text('Resilience360 Retrofit Estimate', 14, 18)
+    doc.text(t.retrofit.pdfMainTitle, 14, 18)
     doc.setFontSize(11)
-    doc.text(`Date: ${new Date().toLocaleString()}`, 14, 28)
-    doc.text(`Province: ${retrofitFinalEstimate.province}`, 14, 36)
-    doc.text(`City/District: ${retrofitFinalEstimate.city}`, 14, 44)
-    doc.text(`Structure Type: ${structureType}`, 14, 52)
-    doc.text(`Estimate Source: ${retrofitFinalEstimate.estimateSource}`, 14, 60)
-    doc.text(`Retrofit Scope: ${retrofitFinalEstimate.scope}`, 14, 68)
-    doc.text(`Defect Severity: ${retrofitFinalEstimate.damageLevel}`, 14, 76)
-    doc.text(`Analyzed Photos: ${retrofitFinalEstimate.imageCount}`, 14, 84)
-    doc.text(`Inferred Area: ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} sq ft`, 14, 92)
-    doc.text(`Estimated Duration: ${retrofitFinalEstimate.durationWeeks} weeks`, 14, 100)
-    doc.text(`Location Cost Factor: ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`, 14, 108)
-    doc.text(`Estimated Total: PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`, 14, 116)
+    doc.text(`${t.retrofit.pdfDate} ${new Date().toLocaleString()}`, 14, 28)
+    doc.text(`${t.retrofit.pdfProvince} ${retrofitFinalEstimate.province}`, 14, 36)
+    doc.text(`${t.retrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`, 14, 44)
+    doc.text(`${t.retrofit.pdfStructureType} ${structureType}`, 14, 52)
+    doc.text(`${t.retrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`, 14, 60)
+    doc.text(`${t.retrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`, 14, 68)
+    doc.text(`${t.retrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`, 14, 76)
+    doc.text(`${t.retrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`, 14, 84)
     doc.text(
-      `Estimated Range: PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
+      `${t.retrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${t.retrofit.sqFt}`,
+      14,
+      92,
+    )
+    doc.text(
+      `${t.retrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${t.retrofit.pdfWeeks}`,
+      14,
+      100,
+    )
+    doc.text(`${t.retrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`, 14, 108)
+    doc.text(`${t.retrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`, 14, 116)
+    doc.text(
+      `${t.retrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
       14,
       124,
     )
-    doc.text(`Effective Rate: PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/sq ft`, 14, 132)
-    doc.text(`Affected Area (average): ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`, 14, 140)
-    doc.text(`Urgency: ${retrofitFinalEstimate.urgencyLevel}`, 14, 148)
+    doc.text(
+      `${t.retrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${t.retrofit.sqFt}`,
+      14,
+      132,
+    )
+    doc.text(`${t.retrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`, 14, 140)
+    doc.text(`${t.retrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`, 14, 148)
 
-    doc.text('Hazard Profile:', 14, 160)
-    doc.text(`- Earthquake: ${provinceProfile.earthquake}`, 18, 168)
-    doc.text(`- Flood: ${provinceProfile.flood}`, 18, 176)
-    doc.text(`- Landslide: ${provinceProfile.landslide}`, 18, 184)
+    doc.text(t.retrofit.pdfHazardProfile, 14, 160)
+    doc.text(`- ${t.retrofit.pdfEarthquake}: ${provinceProfile.earthquake}`, 18, 168)
+    doc.text(`- ${t.retrofit.pdfFlood}: ${provinceProfile.flood}`, 18, 176)
+    doc.text(`- ${t.retrofit.pdfLandslide}: ${provinceProfile.landslide}`, 18, 184)
 
     const summary =
-      retrofitImageSeriesResults[0]?.summary ??
-      visionAnalysis?.summary ??
-      'No model summary available. Estimate based on uploaded image series and calculator inputs.'
+      retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? t.retrofit.pdfNoModelSummary
     const clippedSummary = summary.length > 110 ? `${summary.slice(0, 107)}...` : summary
-    doc.text(`Model Summary: ${clippedSummary}`, 14, 196)
-    doc.text(`Detected Defects: ${defectCount}`, 14, 204)
+    doc.text(`${t.retrofit.pdfModelSummary} ${clippedSummary}`, 14, 196)
+    doc.text(`${t.retrofit.pdfDetectedDefects} ${defectCount}`, 14, 204)
 
     const filename = `resilience360-retrofit-estimate-${Date.now()}.pdf`
     doc.save(filename)
@@ -3209,36 +3237,37 @@ function App() {
     const lower = question.toLowerCase()
     const profile = selectedDistrictProfile
     if (!profile) {
-      return districtUiLanguage === 'Urdu'
+      return isUrdu
         ? 'براہِ کرم پہلے صوبہ اور ضلع منتخب کریں تاکہ میں مقامی رسک ایکشن دے سکوں۔'
         : 'Please select your province and district first so I can provide local NDMA-style risk actions.'
     }
 
-    const nextStep =
-      districtUiLanguage === 'Urdu' ? 'اگلا قدم: ضلعی رپورٹ ڈاؤن لوڈ کریں اور کمیونٹی پلان شیئر کریں۔' : "Here's what you can do next: download the district report and share the checklist with your community."
+    const nextStep = isUrdu
+      ? 'اگلا قدم: ضلعی رپورٹ ڈاؤن لوڈ کریں اور کمیونٹی پلان شیئر کریں۔'
+      : "Here's what you can do next: download the district report and share the checklist with your community."
 
     if (lower.includes('flood')) {
-      return districtUiLanguage === 'Urdu'
+      return isUrdu
         ? `${profile.district}: سیلاب رسک ${profile.flood} ہے۔ پلنتھ اونچی کریں، نکاسی صاف رکھیں، اور برقی پوائنٹس محفوظ کریں۔ ${nextStep}`
         : `${profile.district}: flood risk is ${profile.flood}. Prioritize plinth elevation, drain clearance, and safe power routing. ${nextStep}`
     }
     if (lower.includes('earthquake') || lower.includes('seismic')) {
-      return districtUiLanguage === 'Urdu'
+      return isUrdu
         ? `${profile.district}: زلزلہ رسک ${profile.earthquake} ہے۔ کنفائنمنٹ بینڈ، روف وال اینکرنگ، اور سیڑھی کور کی مضبوطی پر توجہ دیں۔ ${nextStep}`
         : `${profile.district}: earthquake risk is ${profile.earthquake}. Focus on confinement bands, roof-wall anchorage, and stair core safety. ${nextStep}`
     }
     if (lower.includes('school') || lower.includes('hospital') || lower.includes('critical')) {
-      return districtUiLanguage === 'Urdu'
+      return isUrdu
         ? `${profile.district} میں اہم عمارتوں کے لیے پہلے نان اسٹرکچرل خطرات دور کریں، پھر اسٹرکچرل کمزوریوں پر کام کریں۔ آغاز: ${profile.resilienceActions[0]}`
         : `For critical facilities in ${profile.district}, first retrofit non-structural hazards, then structural weak points. Start with: ${profile.resilienceActions[0]}`
     }
     if (lower.includes('cost') || lower.includes('budget')) {
-      return districtUiLanguage === 'Urdu'
+      return isUrdu
         ? `ضلع کے مطابق لاگت کے لیے Retrofit Guide کھولیں۔ ${profile.district} میں آغاز ان اقدامات سے کریں: ${profile.resilienceActions.slice(0, 2).join(' | ')}۔`
         : `Open Retrofit Guide for district-adjusted costing. For ${profile.district}, begin with high-impact actions: ${profile.resilienceActions.slice(0, 2).join(' | ')}.`
     }
 
-    return districtUiLanguage === 'Urdu'
+    return isUrdu
       ? `${profile.district} میں انفرا رسک ${profile.infraRisk} ہے۔ بنیادی کمزوری: ${profile.dominantStructure}۔ تجویز کردہ اقدامات: ${profile.resilienceActions.join(' | ')}`
       : `${profile.district} infrastructure risk is ${profile.infraRisk}. Dominant vulnerability: ${profile.dominantStructure}. Recommended actions: ${profile.resilienceActions.join(' | ')}`
   }
@@ -3259,7 +3288,7 @@ function App() {
         district: selectedDistrict,
         riskLayer: mapLayer,
         riskValue,
-        language: districtUiLanguage,
+        language: isUrdu ? 'Urdu' : 'English',
         districtProfile: selectedDistrictProfile,
       })
 
@@ -3267,7 +3296,7 @@ function App() {
     } catch (error) {
       const fallback = answerLocalAdvisory(question)
       setAdvisoryMessages((messages) => [...messages, { role: 'assistant', text: fallback }])
-      setAdvisoryError(error instanceof Error ? error.message : 'AI advisory temporarily unavailable. Showing local fallback answer.')
+      setAdvisoryError(error instanceof Error ? error.message : t.errors.advisoryAiUnavailable)
     } finally {
       setIsAskingAdvisory(false)
     }
@@ -3284,24 +3313,33 @@ function App() {
     let cursorY = 18
 
     doc.setFontSize(14)
-    doc.text('Resilience360 - Advisory Answer Snapshot', margin, cursorY)
+    doc.text(t.riskMap.advisoryPdfTitle, margin, cursorY)
     cursorY += 8
 
     doc.setFontSize(10)
-    doc.text(`Province: ${selectedProvince} | District: ${selectedDistrict ?? 'Not selected'} | Layer: ${mapLayer} (${riskValue})`, margin, cursorY)
+    const districtLabel = selectedDistrict ?? t.riskMap.advisoryPdfNotSelected
+    doc.text(
+      t.riskMap.advisoryPdfProvinceLine
+        .replace('{province}', selectedProvince)
+        .replace('{district}', districtLabel)
+        .replace('{layer}', mapLayer)
+        .replace('{risk}', riskValue),
+      margin,
+      cursorY,
+    )
     cursorY += 7
-    doc.text(`Generated: ${new Date().toLocaleString()}`, margin, cursorY)
+    doc.text(`${t.riskMap.advisoryPdfGenerated} ${new Date().toLocaleString()}`, margin, cursorY)
     cursorY += 8
 
     if (latestQuestion) {
-      const questionLines = doc.splitTextToSize(`Question: ${latestQuestion.text}`, width)
+      const questionLines = doc.splitTextToSize(`${t.riskMap.advisoryPdfQuestionPrefix} ${latestQuestion.text}`, width)
       doc.setFont('helvetica', 'bold')
       doc.text(questionLines, margin, cursorY)
       cursorY += questionLines.length * 5 + 3
       doc.setFont('helvetica', 'normal')
     }
 
-    const answerLines = doc.splitTextToSize(`Answer: ${latestAssistant.text}`, width)
+    const answerLines = doc.splitTextToSize(`${t.riskMap.advisoryPdfAnswerPrefix} ${latestAssistant.text}`, width)
     doc.text(answerLines, margin, cursorY)
 
     doc.save(`resilience360-advisory-answer-${selectedProvince}-${selectedDistrict ?? 'district'}-${Date.now()}.pdf`)
@@ -3323,10 +3361,10 @@ function App() {
         document.body.removeChild(textArea)
       }
 
-      setAdvisoryCopyMsg('Answer copied.')
+      setAdvisoryCopyMsg(t.errors.advisoryCopied)
       window.setTimeout(() => setAdvisoryCopyMsg(null), 1800)
     } catch {
-      setAdvisoryCopyMsg('Copy failed.')
+      setAdvisoryCopyMsg(t.errors.advisoryCopyFailed)
       window.setTimeout(() => setAdvisoryCopyMsg(null), 1800)
     }
   }
@@ -3334,13 +3372,13 @@ function App() {
   const requestCurrentUserLocation = () => {
     if (!('geolocation' in navigator)) {
       setRetrofitAutoLocationPermissionGranted(false)
-      setLocationAccessMsg('Geolocation is not supported on this device/browser.')
+      setLocationAccessMsg(t.errors.geolocationUnsupported)
       window.setTimeout(() => setLocationAccessMsg(null), 3000)
       return
     }
 
     setIsDetectingLocation(true)
-    setLocationAccessMsg('Requesting location permission...')
+    setLocationAccessMsg(t.errors.geolocationRequesting)
 
     navigator.geolocation.getCurrentPosition(
       async (position) => {
@@ -3430,13 +3468,13 @@ function App() {
               reverseReadableLocation = reverseData.display_name
               setLocationText(`${reverseData.display_name} (${gpsText})`)
             } else {
-              setLocationText(`Exact GPS: ${gpsText}`)
+              setLocationText(`${t.errors.exactGpsLabel} ${gpsText}`)
             }
           } else {
-            setLocationText(`Exact GPS: ${gpsText}`)
+            setLocationText(`${t.errors.exactGpsLabel} ${gpsText}`)
           }
         } catch {
-          setLocationText(`Exact GPS: ${gpsText}`)
+          setLocationText(`${t.errors.exactGpsLabel} ${gpsText}`)
         }
 
         setRetrofitAutoLocation({
@@ -3452,26 +3490,31 @@ function App() {
 
         if (reverseReadableLocation) {
           setLocationAccessMsg(
-            `Auto-detected Location: ${resolvedCity}, ${resolvedProvince} (GPS: ${toGpsLabel(rawLat, rawLng)}).`,
+            t.errors.geolocationAutoDetected
+              .replace('{city}', resolvedCity)
+              .replace('{province}', resolvedProvince)
+              .replace('{gps}', toGpsLabel(rawLat, rawLng)),
           )
         }
 
         if (nearestProvince && nearestDistrict && hasDistrictInDropdown) {
-          setLocationAccessMsg(`Exact location captured and mapped to ${nearestDistrict}, ${nearestProvince}.`)
+          setLocationAccessMsg(
+            t.errors.geolocationMappedDistrict.replace('{district}', nearestDistrict).replace('{province}', nearestProvince),
+          )
         } else if (nearestProvince) {
-          setLocationAccessMsg(`Exact location captured and mapped to nearest province: ${nearestProvince}.`)
+          setLocationAccessMsg(t.errors.geolocationMappedProvince.replace('{province}', nearestProvince))
         } else {
-          setLocationAccessMsg('Exact location captured successfully.')
+          setLocationAccessMsg(t.errors.geolocationExactSuccess)
         }
         setIsDetectingLocation(false)
         window.setTimeout(() => setLocationAccessMsg(null), 3000)
       },
       (error) => {
         setRetrofitAutoLocationPermissionGranted(false)
-        let message = 'Unable to access your location.'
-        if (error.code === error.PERMISSION_DENIED) message = 'Location permission denied. Please allow location access and try again.'
-        if (error.code === error.POSITION_UNAVAILABLE) message = 'Location unavailable. Please check GPS/network and try again.'
-        if (error.code === error.TIMEOUT) message = 'Location request timed out. Please try again.'
+        let message = t.errors.geolocationUnable
+        if (error.code === error.PERMISSION_DENIED) message = t.errors.geolocationDenied
+        if (error.code === error.POSITION_UNAVAILABLE) message = t.errors.geolocationUnavailable
+        if (error.code === error.TIMEOUT) message = t.errors.geolocationTimeout
 
         setLocationAccessMsg(message)
         setIsDetectingLocation(false)
@@ -3504,17 +3547,15 @@ function App() {
       filteredHazardAlerts.some((item) => item.type === 'Flood Warning' || item.type === 'Heavy Rain') ||
       Boolean(pmdLiveSnapshot?.warning)
     if (hasRainSignals && (riskValue === 'High' || riskValue === 'Very High')) {
-      setSmartDrainageStatus(
-        'Heavy rain risk detected for your zone. Avoid low-lying routes, use raised roads, and monitor PMD radar every 30 minutes.',
-      )
+      setSmartDrainageStatus(t.warning.smartDrainageHeavyRain)
       return
     }
-    setSmartDrainageStatus('No high-severity rain blockage signal right now. Keep monitoring PMD updates.')
+    setSmartDrainageStatus(t.warning.smartDrainageClear)
   }
 
   const submitStructureRiskReview = async () => {
     if (!structureReviewFile) {
-      setStructureReviewError('Please upload a CAD/BIM or structural drawing file for review.')
+      setStructureReviewError(t.errors.structureReviewFileRequired)
       return
     }
 
@@ -3537,7 +3578,7 @@ function App() {
       setStructureReviewResult(result)
     } catch (error) {
       setStructureReviewResult(null)
-      setStructureReviewError(error instanceof Error ? error.message : 'Structure risk review failed.')
+      setStructureReviewError(error instanceof Error ? error.message : t.errors.structureReviewFailed)
     } finally {
       setIsSubmittingStructureReview(false)
     }
@@ -3551,11 +3592,11 @@ function App() {
       setAlertLog(latest)
       localStorage.setItem('r360-live-alerts', JSON.stringify(latest))
     } catch {
-      setAlertError('Live feed could not be loaded. Showing last cached alerts if available.')
+      setAlertError(t.errors.alertFeedFailed)
     } finally {
       setIsLoadingAlerts(false)
     }
-  }, [])
+  }, [language])
 
   const loadPmdLive = useCallback(async () => {
     setIsLoadingPmdLive(true)
@@ -3565,11 +3606,11 @@ function App() {
       setPmdLiveSnapshot(latest)
       localStorage.setItem('r360-pmd-live', JSON.stringify(latest))
     } catch {
-      setPmdLiveError('PMD live weather/radar snapshot is temporarily unavailable. Showing last cached snapshot if available.')
+      setPmdLiveError(t.errors.pmdLiveFailed)
     } finally {
       setIsLoadingPmdLive(false)
     }
-  }, [])
+  }, [language])
 
   const loadGlobalEarthquakes = useCallback(async () => {
     setIsLoadingGlobalEarthquakes(true)
@@ -3713,12 +3754,12 @@ function App() {
         setGlobalEarthquakeMapFocusToken((value) => value + 1)
       }
     } catch {
-      setGlobalEarthquakeError('Global live earthquake feed is temporarily unavailable. Showing last cached updates if available.')
+      setGlobalEarthquakeError(t.errors.globalEarthquakeFeedFailed)
     } finally {
       window.clearTimeout(timer)
       setIsLoadingGlobalEarthquakes(false)
     }
-  }, [])
+  }, [language])
 
   useEffect(() => {
     if (activeSection !== 'warning' && activeSection !== 'riskMaps') return
@@ -3893,16 +3934,6 @@ function App() {
                         {district}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <label>
-                  {t.riskMap.reportLanguage}
-                  <select
-                    value={districtReportLanguage}
-                    onChange={(event) => setDistrictReportLanguage(event.target.value as typeof districtReportLanguage)}
-                  >
-                    <option value="English">{t.riskMap.english}</option>
-                    <option value="Urdu">{t.riskMap.urdu}</option>
                   </select>
                 </label>
                 <label>
@@ -4223,6 +4254,15 @@ function App() {
       const floodRiskBandDisplay =
         floodRiskBand === 'High' ? t.designToolkit.high : floodRiskBand === 'Medium' ? t.designToolkit.medium : t.designToolkit.low
       const windExposureLabelDisplay = coastalCities.has(designCity) ? t.designToolkit.coastalHigh : t.designToolkit.inlandModerate
+      const designSoilDisplay: Record<(typeof designSoilType), string> = {
+        Rocky: t.designToolkit.rocky,
+        Sandy: t.designToolkit.sandy,
+        Clayey: t.designToolkit.clayey,
+        Silty: t.designToolkit.silty,
+        Saline: t.designToolkit.saline,
+      }
+      const designHumidityDisplay =
+        designHumidity === 'Low' ? t.designToolkit.low : designHumidity === 'Medium' ? t.designToolkit.medium : t.designToolkit.high
 
       return (
         <div className="panel section-panel section-design-toolkit section-infra-models">
@@ -4302,7 +4342,7 @@ function App() {
                   <strong>{materialSuitability.recommendations[0] ?? materialSuitability.recommendations.join(' | ')}</strong>
                 </p>
                 <p>
-                  {t.designToolkit.soilCondition}: {designSoilType}
+                  {t.designToolkit.soilCondition}: {designSoilDisplay[designSoilType]}
                 </p>
                 <p>
                   {t.designToolkit.riskSuitability} <strong>{materialSafetyLabelDisplay}</strong>
@@ -4354,7 +4394,9 @@ function App() {
                     </p>
                     <p>
                       {t.designToolkit.spacePerPerson}{' '}
-                      <strong>{shelterCapacityPlan.areaPerPerson.toFixed(1)} sqm</strong>
+                      <strong>
+                        {shelterCapacityPlan.areaPerPerson.toFixed(1)} {t.designToolkit.unitSqm}
+                      </strong>
                     </p>
                     <ul>
                       {shelterCapacityPlan.layout.map((item) => (
@@ -4463,11 +4505,11 @@ function App() {
 
             <div className="design-toolkit-column design-toolkit-column-visual">
               <div className="retrofit-model-output design-toolkit-card design-toolkit-visual-hero">
-                <div className="design-toolkit-visual-media" role="img" aria-label="Regional resilience visual backdrop" />
+                <div className="design-toolkit-visual-media" role="img" aria-label={t.designToolkit.visualBackdropAria} />
                 <h3>{t.designToolkit.regionalSnapshot}</h3>
                 <p>
-                  {designCity}, {designProvince} — {t.designToolkit.profileTuned} {designSoilType.toLowerCase()} {t.designToolkit.soilWord}{' '}
-                  {designHumidity.toLowerCase()} {t.designToolkit.humidityWord}
+                  {designCity}, {designProvince} — {t.designToolkit.profileTuned} {designSoilDisplay[designSoilType]}{' '}
+                  {t.designToolkit.soilWord} {designHumidityDisplay} {t.designToolkit.humidityWord}
                 </p>
                 <div className="design-toolkit-badge-row">
                   <span>
@@ -4484,7 +4526,9 @@ function App() {
                 <div className="design-toolkit-status-list">
                   <p>
                     <span>{t.designToolkit.seismicIntensity}</span>
-                    <strong>Zone {designHazardOverlay.seismicZone}</strong>
+                    <strong>
+                      {t.designToolkit.zonePrefix} {designHazardOverlay.seismicZone}
+                    </strong>
                   </p>
                   <p>
                     <span>{t.designToolkit.floodExposure}</span>
@@ -4898,7 +4942,7 @@ function App() {
                       {t.applyRegion.autoFilledFrom} <strong>{applyCity}, {applyProvince}</strong> | {t.applyRegion.hazardFocus}{' '}
                       <strong>{applyHazard}</strong>
                     </p>
-                    <UserLocationMiniMap location={detectedUserLocation} />
+                    <UserLocationMiniMap location={detectedUserLocation} popupTitle={t.riskMap.liveLocationMapPopup} />
                   </>
                 )}
                 <p className="apply-region-inspection-note">
@@ -5613,7 +5657,8 @@ function App() {
                         <ul>
                           {item.defectFeatures.map((feature, featureIndex) => (
                             <li key={`${item.id}-feature-${featureIndex}`}>
-                              {feature.damageType} {t.retrofit.atWord} {feature.component} ({feature.locationDetail}) - pattern: {feature.pattern};
+                              {feature.damageType} {t.retrofit.atWord} {feature.component} ({feature.locationDetail}) - {t.retrofit.patternLabel}:{' '}
+                              {feature.pattern};
                               {t.retrofit.crackWidth} {feature.crackWidthMinMm.toFixed(1)}-{feature.crackWidthMaxMm.toFixed(1)} mm;
                               {t.retrofit.extentWord} {feature.estimatedExtentM.toFixed(2)} m
                             </li>
@@ -6055,7 +6100,7 @@ function App() {
 
           <div className="warning-map-panel">
             <div className="warning-map-head">
-              <span className="warning-map-badge">FMC</span>
+              <span className="warning-map-badge">{t.warning.fmcBadge}</span>
               <span>{warningMapUpdatedAt}</span>
             </div>
             <div className="warning-map-canvas">
@@ -6090,7 +6135,7 @@ function App() {
                   return (
                     <li key={alert.id}>
                       <strong>[{alert.source}]</strong>{' '}
-                      {alert.source === 'PMD' && <span className="live-pmd-badge">LIVE PMD</span>}{' '}
+                      {alert.source === 'PMD' && <span className="live-pmd-badge">{t.warning.livePmdBadge}</span>}{' '}
                       <a href={alert.link} target="_blank" rel="noreferrer">
                         {alert.title}
                       </a>
@@ -6114,40 +6159,42 @@ function App() {
                 <article className="warning-toolkit-column">
                   <h4>{t.retrofit.emergencyKit}</h4>
                   <ul className="warning-toolkit-list warning-checklist-list">
-                    {emergencyKitChecklistItems.map((item) => (
-                      <li key={item}>
-                        <label>
-                          <input
-                            type="checkbox"
-                            checked={Boolean(emergencyKitChecks[item])}
-                            onChange={(event) =>
-                              setEmergencyKitChecks((previous) => ({
-                                ...previous,
-                                [item]: event.target.checked,
-                              }))
-                            }
-                          />{' '}
-                          {item}
-                        </label>
-                      </li>
-                    ))}
+                    {Array.from({ length: EMERGENCY_KIT_ITEM_COUNT }, (_, index) => index).map((index) => {
+                      const key = String(index)
+                      const label = t.warning.emergencyKitChecklistItems[index]
+                      return (
+                        <li key={key}>
+                          <label>
+                            <input
+                              type="checkbox"
+                              checked={Boolean(emergencyKitChecks[key])}
+                              onChange={(event) =>
+                                setEmergencyKitChecks((previous) => ({
+                                  ...previous,
+                                  [key]: event.target.checked,
+                                }))
+                              }
+                            />{' '}
+                            {label}
+                          </label>
+                        </li>
+                      )
+                    })}
                   </ul>
                 </article>
 
                 <article className="warning-toolkit-column">
                   <h4>
                     <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('warningEmergencyToolkit')} aria-expanded={expandedPanels.warningEmergencyToolkit}>
-                      <span>🧰 Emergency Response Toolkit</span>
+                      <span>{t.warning.emergencyResponseToolkit}</span>
                       <span>{expandedPanels.warningEmergencyToolkit ? '▾' : '▸'}</span>
                     </button>
                   </h4>
                   {expandedPanels.warningEmergencyToolkit && (
                     <ul className="warning-toolkit-list">
-                      <li>Move vulnerable people and critical records to safe elevation.</li>
-                      <li>Follow district evacuation routes and keep emergency kits ready.</li>
-                      <li>Use SMS-style alert channel for last-mile communication.</li>
-                      <li>Switch off electricity and move to higher floor or designated shelter.</li>
-                      <li>Drop, cover, and hold under sturdy furniture during tremors.</li>
+                      {t.warning.emergencyToolkitBullets.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
                       {(nearestHospitalsByProvince[selectedProvince] ?? nearestHospitalsByProvince.Punjab)
                         .slice(0, 4)
                         .map((hospital) => (
@@ -6319,11 +6366,11 @@ function App() {
           <h2>{t.sections.pgbc}</h2>
           <div className="inline-controls">
             <a href={`${import.meta.env.BASE_URL}pgbc/index.html`} target="_blank" rel="noreferrer">
-              Open PGBC in new tab
+              {t.portals.openPgbc}
             </a>
           </div>
           <iframe
-            title="PGBC Portal"
+            title={t.portals.pgbcFrameTitle}
             className="pgbc-portal-frame"
             src={`${import.meta.env.BASE_URL}pgbc/index.html`}
             loading="lazy"
@@ -6339,11 +6386,11 @@ function App() {
           <h2>{t.sections.materialHubs}</h2>
           <div className="inline-controls">
             <a href={`${import.meta.env.BASE_URL}material-hubs/`} target="_blank" rel="noreferrer">
-              Open Material Hubs in new tab
+              {t.portals.openMaterialHubs}
             </a>
           </div>
           <iframe
-            title="Material Hubs Portal"
+            title={t.portals.materialHubsFrameTitle}
             className="pgbc-portal-frame"
             src={`${import.meta.env.BASE_URL}material-hubs/`}
             loading="lazy"
@@ -6359,11 +6406,11 @@ function App() {
           <h2>{t.sections.retrofitCalculator}</h2>
           <div className="inline-controls">
             <a href={`${import.meta.env.BASE_URL}retrofit-calculator/`} target="_blank" rel="noreferrer">
-              Open Retrofit Calculator in new tab
+              {t.portals.openRetrofitCalculator}
             </a>
           </div>
           <iframe
-            title="Retrofit Calculator"
+            title={t.portals.retrofitCalculatorFrameTitle}
             className="pgbc-portal-frame"
             src={`${import.meta.env.BASE_URL}retrofit-calculator/`}
             loading="lazy"
