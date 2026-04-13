@@ -592,25 +592,8 @@ const roleOptions = [
 ] as const
 type RoleOption = (typeof roleOptions)[number]
 
-/** Every home-grid section key; used only for Admin (Full Access). */
-const allHomeSectionKeys: SectionKey[] = [
-  'retrofit',
-  'costEstimator',
-  'infraModels',
-  'designToolkit',
-  'materialHubs',
-  'pgbc',
-  'coePortal',
-  'retrofitCalculator',
-  'bestPractices',
-  'learn',
-  'readiness',
-  'riskMaps',
-  'disasterDashboard',
-  'applyRegion',
-  'warning',
-  'settings',
-]
+/** Intersection of home sections across Engineer, Contractor, and Homeowner — Admin sees only these. */
+const adminSharedSectionKeys: SectionKey[] = ['retrofit', 'costEstimator', 'materialHubs', 'bestPractices']
 
 const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   'Engineer / Planner': [
@@ -624,7 +607,7 @@ const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   ],
   'Contractor / Builder': ['retrofit', 'costEstimator', 'materialHubs', 'bestPractices', 'learn'],
   'Homeowner / Resident': ['retrofit', 'readiness', 'bestPractices', 'learn', 'riskMaps', 'disasterDashboard'],
-  'Admin (Full Access)': allHomeSectionKeys,
+  'Admin (Full Access)': adminSharedSectionKeys,
 }
 
 /** Visual-only metadata; titles/subtitles come from `appLocale` via `t.homeCards`. */
