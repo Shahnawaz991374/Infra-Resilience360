@@ -6478,7 +6478,7 @@ function App() {
           <div className="logo-badge">{t.logoText}</div>
           {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isWarningView ? (
             <div className="hero-title-wrap">
-              <h1 className="hero-title">Resilience360°</h1>
+              <h1 className="hero-title">Infra Resilience Resilience360°</h1>
               <p className="hero-subtitle">Infrastructure Safety &amp; Disaster Engineering Toolkit</p>
             </div>
           ) : (
