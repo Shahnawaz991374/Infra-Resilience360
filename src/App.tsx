@@ -621,22 +621,24 @@ const getHazardOverlay = (province: string, city: string) => {
   return cityHazardOverrides[city] ?? fallbackByProvince[province] ?? fallbackByProvince.Punjab
 }
 
-const roleOptions = ['Engineer / Planner', 'Government Officer'] as const
-const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
+const roleOptions = ['Engineer / Planner', 'Contractor / Builder', 'Homeowner / Resident'] as const
+type RoleOption = (typeof roleOptions)[number]
 
-const homeSectionKeys: SectionKey[] = [
-  'retrofit',
-  'costEstimator',
-  'infraModels',
-  'disasterDashboard',
-  'designToolkit',
-  'materialHubs',
-  'readiness',
-  'pgbc',
-  'bestPractices',
-  'riskMaps',
-  'learn',
-]
+const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
+  'Engineer / Planner': [
+    'retrofit',
+    'costEstimator',
+    'infraModels',
+    'designToolkit',
+    'materialHubs',
+    'pgbc',
+    'bestPractices',
+  ],
+  'Contractor / Builder': ['retrofit', 'costEstimator', 'materialHubs', 'bestPractices', 'learn'],
+  'Homeowner / Resident': ['retrofit', 'readiness', 'bestPractices', 'learn', 'riskMaps', 'disasterDashboard'],
+}
+
+const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
 
 const homeCardMeta: Record<
   SectionKey,
@@ -6512,7 +6514,7 @@ function App() {
         {!activeSection && (
           <>
             <section className="home-card-grid">
-              {homeSectionKeys.map((key) => (
+              {homeSectionKeysByRole[selectedRole].map((key) => (
                 <button
                   key={key}
                   className={`home-card ${homeCardMeta[key].tone}`}
