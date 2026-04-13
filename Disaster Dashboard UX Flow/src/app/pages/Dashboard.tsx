@@ -1,11 +1,14 @@
-import { disasters } from '../data/disasters';
+import { getDisasters } from '../data/disasters';
 import { DisasterCard } from '../components/DisasterCard';
 import { ShieldAlert } from 'lucide-react';
 import PortalBackground from '../components/PortalBackground';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
+import { usePortalLanguage } from '../../i18n/portalLanguage';
 
 export default function Dashboard() {
   const t = useDisasterDashboardStrings();
+  const lang = usePortalLanguage();
+  const disasters = getDisasters(lang);
   return (
     <PortalBackground>
     <div className="min-h-screen">

@@ -1,9 +1,11 @@
 import { useParams, useNavigate } from 'react-router';
-import { disasters } from '../data/disasters';
+import { getDisasters } from '../data/disasters';
 import * as LucideIcons from 'lucide-react';
 import { ArrowLeft, Calendar, Clock } from 'lucide-react';
 import PortalBackground from '../components/PortalBackground';
 import { DisasterGuidance } from '../components/DisasterGuidance';
+import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
+import { usePortalLanguage } from '../../i18n/portalLanguage';
 
 type DisasterDetailTheme = {
   iconGradient: string;
@@ -191,6 +193,9 @@ const DASHBOARD_BACK_BUTTON_CLASS =
 export default function DisasterDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const t = useDisasterDashboardStrings();
+  const lang = usePortalLanguage();
+  const disasters = getDisasters(lang);
 
   const disaster = disasters.find(d => d.id === id);
 
@@ -199,12 +204,12 @@ export default function DisasterDetail() {
       <PortalBackground>
       <div className="min-h-screen flex items-center justify-center">
         <div className="text-center">
-          <h2 className="text-gray-900 mb-2">Disaster Not Found</h2>
+          <h2 className="text-gray-900 mb-2">{t.detail.disasterNotFound}</h2>
           <button 
             onClick={() => navigate('/')}
             className={DASHBOARD_BACK_BUTTON_CLASS}
           >
-            Return to Dashboard
+            {t.detail.returnToDashboard}
           </button>
         </div>
       </div>
@@ -220,7 +225,7 @@ export default function DisasterDetail() {
     ).join('')
   ] || LucideIcons.AlertTriangle;
 
-  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const monthNames = t.monthsShort;
   const theme = DETAIL_THEMES[disaster.id] ?? DETAIL_THEMES.flood;
 
   return (
@@ -233,7 +238,7 @@ export default function DisasterDetail() {
           className={`${DASHBOARD_BACK_BUTTON_CLASS} mb-6`}
         >
           <ArrowLeft className="w-5 h-5" />
-          <span>Back to Dashboard</span>
+          <span>{t.detail.backToDashboard}</span>
         </button>
 
         {/* Header */}
@@ -255,7 +260,7 @@ export default function DisasterDetail() {
         <div className={`rounded-2xl border ${theme.cardBorder} bg-gradient-to-br ${theme.cardTint} shadow-lg ${theme.cardShadow} backdrop-blur-md p-8 mb-6 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}>
           <div className="flex items-center gap-3 mb-6">
             <Clock className={`w-6 h-6 ${theme.timelineYear}`} />
-            <h2 className="text-slate-900">Pakistan History</h2>
+            <h2 className="text-slate-900">{t.detail.pakistanHistory}</h2>
           </div>
           <div className="space-y-4">
             {disaster.timeline.map((event, index) => (
@@ -277,7 +282,7 @@ export default function DisasterDetail() {
         <div className={`rounded-2xl border ${theme.cardBorder} bg-gradient-to-br ${theme.cardTint} shadow-lg ${theme.cardShadow} backdrop-blur-md p-8 mb-6 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}>
           <div className="flex items-center gap-3 mb-6">
             <Calendar className={`w-6 h-6 ${theme.seasonalIcon}`} />
-            <h2 className="text-slate-900">Seasonal Period</h2>
+            <h2 className="text-slate-900">{t.detail.seasonalPeriod}</h2>
           </div>
           <p className="text-slate-700 mb-6">{disaster.seasonalPeriod}</p>
           
@@ -306,6 +311,7 @@ export default function DisasterDetail() {
           disaster={disaster.id}
           disasterName={disaster.name}
           guidance={disaster.guidance}
+          strings={t.guidanceUi}
         />
 
         {/* Emergency Note */}
@@ -313,12 +319,8 @@ export default function DisasterDetail() {
           <div className="flex items-start gap-3">
             <LucideIcons.Phone className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
             <div>
-              <h4 className="text-red-900 mb-1">Emergency Contacts</h4>
-              <p className="text-red-700 text-sm">
-                National Emergency: <strong>15</strong> | 
-                Rescue Services: <strong>1122</strong> | 
-                Police: <strong>15</strong>
-              </p>
+              <h4 className="text-red-900 mb-1">{t.detail.emergencyTitle}</h4>
+              <p className="text-red-700 text-sm">{t.detail.emergencyLine}</p>
             </div>
           </div>
         </div>

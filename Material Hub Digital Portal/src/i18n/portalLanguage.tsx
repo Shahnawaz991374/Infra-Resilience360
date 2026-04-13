@@ -1,4 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 
 export type PortalLang = "en" | "ur";
 
@@ -25,10 +31,37 @@ export function readPortalLangFromLocation(): PortalLang {
   return "en";
 }
 
+function subscribeLang(callback: () => void): () => void {
+  window.addEventListener("popstate", callback);
+  const origPush = history.pushState.bind(history);
+  const origReplace = history.replaceState.bind(history);
+  history.pushState = (...args: Parameters<typeof history.pushState>) => {
+    origPush(...args);
+    callback();
+  };
+  history.replaceState = (...args: Parameters<typeof history.replaceState>) => {
+    origReplace(...args);
+    callback();
+  };
+  return () => {
+    window.removeEventListener("popstate", callback);
+    history.pushState = origPush;
+    history.replaceState = origReplace;
+  };
+}
+
+export function usePortalLanguage(): PortalLang {
+  return useSyncExternalStore(
+    subscribeLang,
+    readPortalLangFromLocation,
+    () => "en" as PortalLang
+  );
+}
+
 const PortalLangContext = createContext<PortalLang>("en");
 
 export function PortalLanguageProvider({ children }: { children: ReactNode }) {
-  const [lang] = useState<PortalLang>(() => readPortalLangFromLocation());
+  const lang = usePortalLanguage();
 
   useEffect(() => {
     document.documentElement.lang = lang === "ur" ? "ur-PK" : "en-GB";
@@ -40,9 +73,11 @@ export function PortalLanguageProvider({ children }: { children: ReactNode }) {
     }
   }, [lang]);
 
-  return <PortalLangContext.Provider value={lang}>{children}</PortalLangContext.Provider>;
+  return (
+    <PortalLangContext.Provider value={lang}>{children}</PortalLangContext.Provider>
+  );
 }
 
-export function usePortalLanguage(): PortalLang {
+export function usePortalLanguageContext(): PortalLang {
   return useContext(PortalLangContext);
 }

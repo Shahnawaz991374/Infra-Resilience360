@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
 import './DisasterGuidance.css';
+import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
 
 type GuidanceContent = {
   before: string[];
@@ -12,6 +13,7 @@ type DisasterGuidanceProps = {
   disaster: string;
   disasterName: string;
   guidance: GuidanceContent;
+  strings: DisasterDashboardStrings['guidanceUi'];
 };
 
 const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}', {
@@ -119,7 +121,7 @@ const findVideoCandidates = (disasterKey: string): string[] => {
     .filter((url): url is string => Boolean(url));
 };
 
-export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterGuidanceProps) {
+export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui }: DisasterGuidanceProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [imageVisible, setImageVisible] = useState(false);
@@ -264,7 +266,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
     videoRef.current.playbackRate = playbackRate;
     void videoRef.current.play().catch(() => {
-      setVideoError('Tap play to start the video on your device.');
+      setVideoError(ui.tapToPlay);
     });
     setShouldAutoPlay(false);
   };
@@ -294,7 +296,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
     setPlayVideoRequested(false);
     setShouldAutoPlay(false);
     setImageVisible(true);
-    setVideoError('Unable to load this guidance video. Check console for source and codec diagnostics.');
+    setVideoError(ui.unableToLoadVideo);
   };
 
   const videoSourceList = useMemo(
@@ -319,7 +321,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
   };
 
   return (
-    <section className="dg-card" aria-label="Disaster guidance">
+    <section className="dg-card" aria-label={ui.viewGuidance}>
       <button
         type="button"
         className="dg-toggle"
@@ -331,7 +333,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
           <span className="dg-toggle-icon" aria-hidden="true">
             <BookOpen className="h-5 w-5" />
           </span>
-          <span className="dg-toggle-text">View Guidance</span>
+          <span className="dg-toggle-text">{ui.viewGuidance}</span>
         </span>
         {isOpen ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
       </button>
@@ -348,7 +350,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                   aria-expanded={imageVisible}
                   aria-controls="dg-image-container"
                 >
-                  {imageVisible ? 'Hide Image' : 'View Image'}
+                  {imageVisible ? ui.hideImage : ui.viewImage}
                 </button>
 
                 <div
@@ -372,7 +374,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                   </button>
                 </div>
 
-                {videoPlaying && <p className="dg-media-note">Image is hidden while video is playing.</p>}
+                {videoPlaying && <p className="dg-media-note">{ui.imageHiddenWhileVideo}</p>}
               </div>
             )}
 
@@ -383,7 +385,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                     type="button"
                     className="dg-video-poster"
                     onClick={openVideo}
-                    aria-label={`Play ${disasterName} guidance video`}
+                    aria-label={`${ui.ariaPlayVideo}: ${disasterName}`}
                   >
                     {media.image ? (
                       <img
@@ -397,7 +399,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       <div className="dg-video-fallback" />
                     )}
                     <span className="dg-video-overlay" />
-                    <span className="dg-video-play">▶ Play Video</span>
+                    <span className="dg-video-play">{ui.playVideo}</span>
                   </button>
                 ) : (
                   <div className="dg-video-player-wrap">
@@ -421,7 +423,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                         <track
                           kind="subtitles"
                           srcLang="en"
-                          label="English"
+                          label={ui.subtitleEnglish}
                           src={media.subtitleEn}
                           default
                         />
@@ -430,24 +432,24 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                         <track
                           kind="subtitles"
                           srcLang="ur"
-                          label="Urdu"
+                          label={ui.subtitleUrdu}
                           src={media.subtitleUr}
                           default={false}
                         />
                       )}
-                      Your browser does not support HTML5 video.
+                      {ui.videoUnsupported}
                     </video>
 
                     <div className="dg-controls-row">
                       <label className="dg-speed-label" htmlFor="dg-video-speed">
-                        Speed
+                        {ui.speed}
                       </label>
                       <select
                         id="dg-video-speed"
                         className="dg-speed-select"
                         value={playbackRate}
                         onChange={(event) => setPlaybackRate(Number(event.target.value))}
-                        aria-label="Set media playback speed"
+                        aria-label={ui.speed}
                       >
                         {SPEED_OPTIONS.map((speed) => (
                           <option key={speed} value={speed}>
@@ -457,33 +459,33 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                       </select>
 
                       <label className="dg-speed-label" htmlFor="dg-subtitle-language">
-                        Subtitles
+                        {ui.subtitles}
                       </label>
                       <select
                         id="dg-subtitle-language"
                         className="dg-speed-select"
                         value={subtitleLang}
                         onChange={(event) => setSubtitleLang(event.target.value as SubtitleOption)}
-                        aria-label="Select subtitle language"
+                        aria-label={ui.subtitles}
                       >
-                        <option value="off">Off</option>
-                        <option value="en" disabled={!media.subtitleEn}>English</option>
-                        <option value="ur" disabled={!media.subtitleUr}>Urdu</option>
+                        <option value="off">{ui.subtitleOff}</option>
+                        <option value="en" disabled={!media.subtitleEn}>{ui.subtitleEnglish}</option>
+                        <option value="ur" disabled={!media.subtitleUr}>{ui.subtitleUrdu}</option>
                       </select>
 
                       <button
                         type="button"
                         className="dg-fullscreen-btn"
                         onClick={openVideoFullscreen}
-                        aria-label="Open video in fullscreen"
+                        aria-label={ui.ariaFullscreen}
                       >
                         <Expand className="h-4 w-4" />
-                        Fullscreen
+                        {ui.fullscreen}
                       </button>
                     </div>
 
                     {!media.subtitleEn && !media.subtitleUr && (
-                      <p className="dg-media-note">Subtitles are currently unavailable for this video.</p>
+                      <p className="dg-media-note">{ui.subtitlesUnavailable}</p>
                     )}
                   </div>
                 )}
@@ -496,14 +498,14 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
 
                 {!videoReady && playVideoRequested && !videoError && (
                   <p className="dg-media-note" role="status" aria-live="polite">
-                    Loading video...
+                    {ui.loadingVideo}
                   </p>
                 )}
               </div>
             )}
 
             {!currentVideo && (
-              <p className="dg-media-note">Guidance video is not available for this disaster yet.</p>
+              <p className="dg-media-note">{ui.videoUnavailable}</p>
             )}
 
             {media.audio && (
@@ -519,21 +521,21 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
                     type="button"
                     className="dg-audio-btn"
                     onClick={toggleAudio}
-                    aria-label="Listen guidance audio"
+                    aria-label={ui.ariaListenAudio}
                   >
                     {audioPlaying ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                    🎧 Listen Guidance
+                    {ui.listenGuidance}
                   </button>
 
                   <label className="dg-speed-label" htmlFor="dg-audio-speed">
-                    Speed
+                    {ui.speed}
                   </label>
                   <select
                     id="dg-audio-speed"
                     className="dg-speed-select"
                     value={playbackRate}
                     onChange={(event) => setPlaybackRate(Number(event.target.value))}
-                    aria-label="Set audio playback speed"
+                    aria-label={ui.speed}
                   >
                     {SPEED_OPTIONS.map((speed) => (
                       <option key={`audio-${speed}`} value={speed}>
@@ -549,12 +551,12 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
             )}
 
             {!media.audio && (
-              <p className="dg-media-note">Guidance audio is not available for this disaster yet.</p>
+              <p className="dg-media-note">{ui.audioUnavailable}</p>
             )}
           </div>
 
           <div className="dg-guidance-section">
-            <h3>Before Disaster (Preparedness)</h3>
+            <h3>{ui.beforeTitle}</h3>
             <ul>
               {guidance.before.map((item, index) => (
                 <li key={`before-${index}`}>{item}</li>
@@ -563,7 +565,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
           </div>
 
           <div className="dg-guidance-section">
-            <h3>During Disaster</h3>
+            <h3>{ui.duringTitle}</h3>
             <ul>
               {guidance.during.map((item, index) => (
                 <li key={`during-${index}`}>{item}</li>
@@ -572,7 +574,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
           </div>
 
           <div className="dg-guidance-section">
-            <h3>After Disaster</h3>
+            <h3>{ui.afterTitle}</h3>
             <ul>
               {guidance.after.map((item, index) => (
                 <li key={`after-${index}`}>{item}</li>
@@ -593,7 +595,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance }: DisasterG
           type="button"
           className="dg-modal-close"
           onClick={() => setImageModalOpen(false)}
-          aria-label="Close fullscreen image"
+          aria-label={ui.closeFullscreen}
         >
           <X className="h-5 w-5" />
         </button>

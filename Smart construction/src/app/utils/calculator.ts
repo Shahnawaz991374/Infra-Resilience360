@@ -1434,9 +1434,47 @@ const countRoomTypes = (templates: RoomTemplateInput[]): CalculationResult['room
   return summary;
 };
 
-const getFoundationRecommendation = (soil: string, hazards: string[]): FoundationRecommendation => {
+export type CalculationLang = 'en' | 'ur';
+
+const getFoundationRecommendation = (
+  soil: string,
+  hazards: string[],
+  lang: CalculationLang = 'en',
+): FoundationRecommendation => {
   const hasEarthquake = hazards.includes('earthquake');
   const hasFlood = hazards.includes('flood');
+
+  if (lang === 'ur') {
+    if (soil === 'sandy') {
+      return {
+        type: 'گہرا وسیع فٹنگ',
+        depth: hasEarthquake ? '4-5 فٹ' : '3-4 فٹ',
+        description:
+          'ریتلی مٹی میں بوجھ اچھی طرح پھیلانے کے لیے وسیع اور گہرا فاؤنڈیشن درکار ہے۔',
+      };
+    }
+    if (soil === 'clay') {
+      return {
+        type: 'تقویت یافتہ فٹنگ',
+        depth: hasEarthquake ? '5-6 فٹ' : '4-5 فٹ',
+        description:
+          'چکنی مٹی میں آر سی فاؤنڈیشن اور نمی کی رکاوٹ ضروری ہے تاکہ بیٹھنا نہ ہو۔',
+      };
+    }
+    if (soil === 'rocky') {
+      return {
+        type: 'چھوٹی فٹنگ',
+        depth: hasFlood ? '3-4 فٹ' : '2-3 فٹ',
+        description:
+          'چٹانی مٹی میں برداشت اچھی ہوتی ہے؛ نسبتاً کم گہرائی کافی ہو سکتی ہے۔',
+      };
+    }
+    return {
+      type: 'مخلوط فاؤنڈیشن',
+      depth: hasEarthquake ? '4-5 فٹ' : '3-4 فٹ',
+      description: 'مخلوط مٹی کے لیے احتیاط سے تجزیہ اور درمیانی گہرائی والا فاؤنڈیشن۔',
+    };
+  }
 
   if (soil === 'sandy') {
     return {
@@ -1466,7 +1504,31 @@ const getFoundationRecommendation = (soil: string, hazards: string[]): Foundatio
   };
 };
 
-const getConstructionSteps = (input: ConstructionInput): string[] => {
+const getConstructionSteps = (input: ConstructionInput, lang: CalculationLang = 'en'): string[] => {
+  if (lang === 'ur') {
+    const steps: string[] = [
+      'سائٹ صاف کرنا — پودے، ملبہ ہٹانا اور زمین ہموار کرنا',
+      'لی آؤٹ — پلاٹ، کمرے اور سروس لائنیں نشان زد کرنا',
+      'کھدائی — ڈھانچے اور باونڈری کی خندقیں کھودنا',
+      'فاؤنڈیشن — کنکریٹ فٹنگ ڈالنا اور ٹھیک گیل کرنا',
+      'پلنتھ اور ڈیمپ پروف — پلنتھ اٹھانا اور نمی کی رکاوٹ',
+      'دیواریں — کمرے اور باونڈری دیواریں متعین موٹائی سے',
+      'لنٹل اور کھڑکیاں — دروازوں/کھڑکیوں کے فریم اور لنٹل',
+    ];
+
+    if (input.ceilingConfig?.ceilingType === 't_beam_girder') {
+      steps.push('ٹی بیم/گیڈر چھت — گیڈر، اسٹیل کا فاصلہ، پھر سلیب ڈالنا');
+    } else if (input.ceilingConfig?.ceilingType === 'wooden') {
+      steps.push('لکڑی کی چھت — علاج شدہ جوائسٹ اور شیٹنگ');
+    } else {
+      steps.push('آر سی سی سلیب — اسٹیل بچھا کر مونولیتھک سلیب ڈالنا');
+    }
+
+    steps.push('فرش اور ٹائلز — سکریڈ اور توسیعی جوائنٹس کے ساتھ فرش');
+    steps.push('فائنشنگ — پلمبنگ، بجلی، پلاسٹر، رنگ اور کوالٹی چیک');
+    return steps;
+  }
+
   const steps: string[] = [
     'Site Clearing - Remove vegetation, debris, and level the ground',
     'Layout Marking - Mark plot boundaries, room grid, and service lines',
@@ -1495,7 +1557,54 @@ const getResilienceTips = (
   hazards: string[],
   soil: string,
   _constructionType: string,
+  lang: CalculationLang = 'en',
 ): { [key: string]: string[] } => {
+  if (lang === 'ur') {
+    const tips: { [key: string]: string[] } = {};
+
+    if (hazards.includes('earthquake')) {
+      tips['زلزلے کی لچک'] = [
+        'پلنتھ، لنٹل اور چھت کی سطحوں پر افقی بینڈ',
+        'تمام کونوں پر اضافی تقویت',
+        'بھاری چھتوں سے گریز اور پاراپٹ محفوظ کریں',
+        'متوازن نقشہ تاکہ زلزلی قوتیں بانٹیں',
+        'دیواروں اور چھت کے درمیان مناسب اینکر',
+      ];
+      if (soil === 'clay') {
+        tips['زلزلے کی لچک'].push(
+          'چکنی مٹی لہریں بڑھا سکتی ہے؛ گہرا تقویت یافتہ فاؤنڈیشن ترجیح دیں',
+        );
+      }
+    }
+
+    if (hazards.includes('flood')) {
+      tips['سیلاب سے تحفظ'] = [
+        'پلنتھ سڑک سے کم از کم 2 فٹ اونچا',
+        'فاؤنڈیشن اور پلنتھ میں واٹر پروف ایڈمکس',
+        'عمارت سے باہر نکاسی کا ڈھلوان',
+        'بجلی کے پوائنٹ سیلاب سے اوپر',
+      ];
+    }
+
+    if (hazards.includes('fire')) {
+      tips['آگ سے حفاظت'] = [
+        'باورچی خانے کے قریب آگ مزاحم دروازے',
+        'مناسب وینٹیلیشن اور محفوظ گیس لائن',
+        'معیاری تاریں اور محفوظ بریکر',
+        'ایمرجنسی نکلنے کے دو راستے',
+      ];
+    }
+
+    tips['عمومی انجینئرنگ طریقے'] = [
+      'تمام کنکریٹ کے لیے گیل کم از کم 7 دن',
+      'ہر مرحلے پر سیدھ اور لیول چیک کریں',
+      'معیاری کھڑکی/دروازے کے سائز سے ضیاع کم کریں',
+      'خرید سے پہلے پیمائش کی حتمی جانچ',
+    ];
+
+    return tips;
+  }
+
   const tips: { [key: string]: string[] } = {};
 
   if (hazards.includes('earthquake')) {
@@ -1539,7 +1648,11 @@ const getResilienceTips = (
   return tips;
 };
 
-export function calculateConstructionPlan(rawInput: ConstructionInput): CalculationResult {
+export function calculateConstructionPlan(
+  rawInput: ConstructionInput,
+  options?: { lang?: CalculationLang },
+): CalculationResult {
+  const lang = options?.lang ?? 'en';
   const input = withDefaults(rawInput);
   const templates = normalizeRoomTemplates(input);
   const rates = resolveRateCard(input.rates, input.location?.province || DEFAULT_PROVINCE_RATES.province);
@@ -1551,12 +1664,12 @@ export function calculateConstructionPlan(rawInput: ConstructionInput): Calculat
   const materials = estimateMaterials(input, templates, geometry, tile);
   const roomCountSummary = countRoomTypes(templates);
   const openingsSummaryData = openingsSummary(openings.roomDoors, openings.roomWindows, openings.boundaryDoors, openings.boundaryWindows);
-  const foundation = getFoundationRecommendation(input.soil, input.hazards);
+  const foundation = getFoundationRecommendation(input.soil, input.hazards, lang);
   const labor = estimateLabor(input, geometry, roomCountSummary.totalRooms, rates);
   const costBreakdown = estimateCost(materials, openingsSummaryData, tile, labor, rates);
   const spaceCosts = buildSpaceCosts(spaces, rates, templates);
   const boundaryBreakdown = buildBoundaryBreakdown(input, rates);
-  const resilienceTips = getResilienceTips(input.hazards, input.soil, input.constructionType);
+  const resilienceTips = getResilienceTips(input.hazards, input.soil, input.constructionType, lang);
 
   const plotArea = Math.max(0, Number(input.totalPlotAreaSqFt) || 0);
   const totalArea = plotArea > 0 ? Math.min(plotArea, geometry.floorAreaSqFt) : geometry.floorAreaSqFt;
@@ -1576,7 +1689,7 @@ export function calculateConstructionPlan(rawInput: ConstructionInput): Calculat
     labor,
     costBreakdown,
     estimatedCost: costBreakdown.total,
-    constructionSteps: getConstructionSteps(input),
+    constructionSteps: getConstructionSteps(input, lang),
     resilienceTips,
     appliedRates: rates,
     boundaryWallCost,

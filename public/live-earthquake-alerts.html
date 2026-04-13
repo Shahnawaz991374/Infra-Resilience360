@@ -3110,5 +3110,39 @@
       load();
       window.setInterval(load, 60000);
     </script>
+    <script>
+      (function () {
+        try {
+          if (new URLSearchParams(window.location.search).get('lang') !== 'ur') return;
+          document.documentElement.setAttribute('lang', 'ur-PK');
+          document.documentElement.setAttribute('dir', 'rtl');
+          var h = document.querySelector('.page .header .title');
+          if (h) {
+            h.innerHTML = '<span class="title-icon">📡</span> زلزلہ براہ راست نگرانی';
+          }
+          var st = document.querySelector('.page .header .status');
+          if (st) {
+            st.innerHTML =
+              '<span class="dot"></span> براہ راست ڈیٹا <small id="updatedAt">آخری اپ ڈیٹ: ابھی</small>';
+          }
+          var b = document.getElementById('backBtn');
+          if (b) b.textContent = 'واپس';
+          var r = document.getElementById('refreshBtn');
+          if (r) r.textContent = 'تازہ کریں';
+          var fs = document.getElementById('fullscreenBtn');
+          if (fs) fs.textContent = 'پوری سکرین';
+          var ar = document.getElementById('autoRotateBtn');
+          if (ar) ar.textContent = 'حرکت روکیں';
+          var em = document.getElementById('emailAlertsBtn');
+          if (em) em.textContent = 'ای میل اپ لوڈ';
+          var aside = document.querySelector('.left.card h2');
+          if (aside) aside.textContent = 'حالیہ سرگرمی';
+          var tabR = document.getElementById('tabRecentBtn');
+          if (tabR) tabR.textContent = 'حالیہ سرگرمی';
+        } catch (e) {
+          /* ignore */
+        }
+      })();
+    </script>
   </body>
 </html>

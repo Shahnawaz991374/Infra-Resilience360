@@ -1,27 +1,10 @@
-export interface TimelineEvent {
-  year: number;
-  duration: string;
-}
+import type { PortalLang } from '../../i18n/portalLanguage';
+import type { Disaster } from './disasterTypes';
+import { mergeDisasterUr } from './disasterUrdu';
 
-export interface Guidance {
-  before: string[];
-  during: string[];
-  after: string[];
-}
+export type { Disaster, Guidance, TimelineEvent } from './disasterTypes';
 
-export interface Disaster {
-  id: string;
-  name: string;
-  icon: string;
-  description: string;
-  timeline: TimelineEvent[];
-  seasonalPeriod: string;
-  seasonalMonths: number[]; // 0-11 (Jan-Dec)
-  guidance: Guidance;
-  color: string;
-}
-
-export const disasters: Disaster[] = [
+export const disastersEn: Disaster[] = [
   {
     id: 'flood',
     name: 'Flood',
@@ -393,3 +376,11 @@ export const disasters: Disaster[] = [
     color: 'bg-gray-500'
   }
 ];
+
+/** English dataset (default). Alias kept for any legacy imports. */
+export const disasters = disastersEn;
+
+export function getDisasters(lang: PortalLang): Disaster[] {
+  if (lang === 'en') return disastersEn;
+  return disastersEn.map((d) => mergeDisasterUr(d));
+}

@@ -4,10 +4,12 @@ import { ArrowLeft, ArrowRight, MapPin, Home, AlertTriangle, CheckCircle2, Coins
 import LocationInput from '../components/LocationInput';
 import ConstructionForm from '../components/ConstructionForm';
 import HazardSelector from '../components/HazardSelector';
-import { calculateConstructionPlan, ConstructionInput, ProvinceRateCard } from '../utils/calculator';
+import { calculateConstructionPlan, ConstructionInput, ProvinceRateCard, type CalculationLang } from '../utils/calculator';
 import ModuleBackground from '../components/ModuleBackground';
 import { fetchProvinceRates } from '../utils/provinceRates';
 import { ensureArray, normalizeFormData } from '../utils/formDataNormalizer';
+import { useSmartConstructionStrings } from '../../i18n/smartConstructionStrings';
+import { usePortalLanguage } from '../../i18n/portalLanguage';
 
 const usedAreaFromSpaces = (spaces: ConstructionInput['roomTemplates']): number =>
   (Array.isArray(spaces) ? spaces : []).reduce((sum, space) => {
@@ -19,6 +21,9 @@ const usedAreaFromSpaces = (spaces: ConstructionInput['roomTemplates']): number 
 
 export default function Planner() {
   const navigate = useNavigate();
+  const t = useSmartConstructionStrings();
+  const p = t.planner;
+  const lang = usePortalLanguage() as CalculationLang;
   const [step, setStep] = useState(1);
   const [isFetchingRates, setIsFetchingRates] = useState(false);
   const [showRateReview, setShowRateReview] = useState(false);
@@ -114,7 +119,7 @@ export default function Planner() {
       },
       rates: formData.rates,
     };
-    const previewMaterials = calculateConstructionPlan(previewInput).materials;
+    const previewMaterials = calculateConstructionPlan(previewInput, { lang }).materials;
     setRateFetchError('');
     setIsFetchingRates(true);
 
@@ -130,7 +135,7 @@ export default function Planner() {
       });
       setShowRateReview(true);
     } catch {
-      setRateFetchError('Could not fetch live rates right now. You can still review and edit fallback rates.');
+      setRateFetchError(p.rateFetchError);
       setShowRateReview(true);
     } finally {
       setIsFetchingRates(false);
@@ -193,7 +198,7 @@ export default function Planner() {
   const getStepValidationError = (): string | null => {
     if (step === 1) {
       if (!formData.location?.province) {
-        return 'Select a province to continue.';
+        return p.errProvince;
       }
       return null;
     }
@@ -201,16 +206,16 @@ export default function Planner() {
     if (step === 2) {
       const spaces = formData.roomTemplates ?? [];
       if (Number(formData.totalPlotAreaSqFt ?? 0) <= 0) {
-        return 'Enter a valid total plot area.';
+        return p.errPlot;
       }
 
       if (spaces.length === 0) {
-        return 'Add at least one space.';
+        return p.errSpace;
       }
 
       for (const space of spaces) {
         if (Number(space.lengthFt) <= 0 || Number(space.widthFt) <= 0) {
-          return 'Each space must have valid length and width.';
+          return p.errSpaceSize;
         }
       }
 
@@ -219,7 +224,7 @@ export default function Planner() {
 
     if (step === 3) {
       if (!formData.hazards || formData.hazards.length === 0) {
-        return 'Select at least one hazard to continue.';
+        return p.errHazard;
       }
       return null;
     }
@@ -239,7 +244,8 @@ export default function Planner() {
   );
 
   const previewResult = canPreviewCalculation
-    ? calculateConstructionPlan({
+    ? calculateConstructionPlan(
+        {
         constructionType: formData.constructionType || '',
         rooms: formData.rooms || 1,
         roomSize: formData.roomSize || { length: 10, width: 12 },
@@ -267,7 +273,9 @@ export default function Planner() {
           district: formData.location?.district || '',
         },
         rates: formData.rates,
-      })
+      },
+      { lang },
+    )
     : null;
 
   return (
@@ -281,11 +289,11 @@ export default function Planner() {
             className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
-            {step === 1 ? 'Back to Home' : 'Previous Step'}
+            {step === 1 ? p.backHome : p.previousStep}
           </button>
 
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Construction Planner</h1>
-          <p className="text-gray-600">Complete the steps below to get your construction plan</p>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">{p.title}</h1>
+          <p className="text-gray-600">{p.subtitle}</p>
         </div>
 
         {/* Progress Steps */}
@@ -315,7 +323,7 @@ export default function Planner() {
                   </div>
                   <div className="hidden md:block">
                     <div className="text-sm font-semibold text-gray-900">
-                      {stepNum === 1 ? 'Location' : stepNum === 2 ? 'Construction' : 'Hazards'}
+                      {stepNum === 1 ? p.stepLocation : stepNum === 2 ? p.stepConstruction : p.stepHazards}
                     </div>
                   </div>
                 </div>

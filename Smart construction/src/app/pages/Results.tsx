@@ -1,23 +1,33 @@
 import { useLocation, Link } from 'react-router';
-import { ArrowLeft, MapPin, Home, Truck, Users, Clock, DollarSign, CheckCircle2, Shield, Hammer, ChevronDown, ChevronUp } from 'lucide-react';
-import { calculateConstructionPlan, ConstructionInput } from '../utils/calculator';
+import { ArrowLeft, MapPin, Home, Truck, CheckCircle2, Shield, Hammer, ChevronDown, ChevronUp } from 'lucide-react';
+import { calculateConstructionPlan, ConstructionInput, type CalculationLang } from '../utils/calculator';
 import { useEffect, useMemo, useState } from 'react';
 import ModuleBackground from '../components/ModuleBackground';
 import { fetchProvinceRates } from '../utils/provinceRates';
 import { normalizeFormData } from '../utils/formDataNormalizer';
+import { useSmartConstructionStrings } from '../../i18n/smartConstructionStrings';
+import { usePortalLanguage } from '../../i18n/portalLanguage';
 
-function NoData({ message = 'Please complete the planner form first.' }: { message?: string }) {
+function NoData({
+  message,
+  title,
+  goPlanner,
+}: {
+  message?: string;
+  title: string;
+  goPlanner: string;
+}) {
   return (
     <ModuleBackground>
       <div className="min-h-screen flex items-center justify-center p-4">
         <div className="text-center">
-          <h2 className="text-2xl font-bold text-gray-900 mb-4">No Data Available</h2>
+          <h2 className="text-2xl font-bold text-gray-900 mb-4">{title}</h2>
           <p className="text-gray-600 mb-6">{message}</p>
           <Link
             to="/planner"
             className="inline-flex items-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-lg hover:bg-indigo-700 transition-colors"
           >
-            Go to Planner
+            {goPlanner}
           </Link>
         </div>
       </div>
@@ -26,6 +36,9 @@ function NoData({ message = 'Please complete the planner form first.' }: { messa
 }
 
 export default function Results() {
+  const t = useSmartConstructionStrings();
+  const lang = usePortalLanguage() as CalculationLang;
+  const r = t.results;
   const location = useLocation();
   const rawData = location.state;
   const safe = (value: unknown): number => Number(value) || 0;
@@ -36,12 +49,12 @@ export default function Results() {
   const [liveTotalCost, setLiveTotalCost] = useState(0);
 
   if (!rawData) {
-    return <NoData />;
+    return <NoData title={t.noData.title} message={t.noData.message} goPlanner={t.noData.goPlanner} />;
   }
 
   const formData = normalizeFormData(rawData as ConstructionInput & Record<string, unknown>);
 
-  const results = calculateConstructionPlan(formData as ConstructionInput);
+  const results = calculateConstructionPlan(formData as ConstructionInput, { lang });
   const materialObject = useMemo(
     () => ({
       bricks: results?.materials?.bricks ?? 0,
@@ -163,25 +176,11 @@ export default function Results() {
     }
   };
 
-  const getConstructionTypeName = (type: string) => {
-    const types: { [key: string]: string } = {
-      masonry_gader: 'Masonry with Gader/T-beam roof',
-      masonry_confined: 'Masonry + Reinforced Columns',
-      mud_house: 'Mud house (Kacha)',
-      rcc_frame: 'RCC frame structure',
-    };
-    return types[type] || type;
-  };
+  const rec = r as Record<string, string>;
 
-  const getSoilName = (soil: string) => {
-    const soils: { [key: string]: string } = {
-      sandy: 'Sandy',
-      clay: 'Clay',
-      rocky: 'Rocky',
-      mixed: 'Mixed',
-    };
-    return soils[soil] || soil;
-  };
+  const getConstructionTypeName = (type: string) => rec[`construction_${type}`] || type;
+
+  const getSoilName = (soil: string) => rec[`soil_${soil}`] || soil;
 
   return (
     <ModuleBackground>
@@ -194,23 +193,23 @@ export default function Results() {
             className="flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-4 transition-colors"
           >
             <ArrowLeft className="w-5 h-5" />
-            Back to Planner
+            {r.backToPlanner}
           </Link>
 
           <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-2">
-            Your Construction Plan
+            {r.planTitle}
           </h1>
-          <p className="text-gray-600">Detailed estimates and recommendations for your project</p>
+          <p className="text-gray-600">{r.planSubtitle}</p>
         </div>
 
         {/* Project Summary */}
         <div className="bg-gradient-to-r from-indigo-600 to-purple-600 rounded-2xl p-6 md:p-8 mb-6 text-white">
-          <h2 className="text-2xl font-bold mb-4">Project Summary</h2>
+          <h2 className="text-2xl font-bold mb-4">{r.projectSummary}</h2>
           <div className="grid md:grid-cols-3 gap-4">
             <div className="flex items-start gap-3">
               <MapPin className="w-5 h-5 mt-1 flex-shrink-0" />
               <div>
-                <div className="text-sm text-indigo-100">Location</div>
+                <div className="text-sm text-indigo-100">{r.location}</div>
                 <div className="font-semibold">
                   {formData.location.district && `${formData.location.district}, `}
                   {formData.location.province}
@@ -220,25 +219,25 @@ export default function Results() {
             <div className="flex items-start gap-3">
               <Home className="w-5 h-5 mt-1 flex-shrink-0" />
               <div>
-                <div className="text-sm text-indigo-100">Construction Type</div>
+                <div className="text-sm text-indigo-100">{r.constructionType}</div>
                 <div className="font-semibold">{getConstructionTypeName(formData.constructionType)}</div>
               </div>
             </div>
             <div className="flex items-start gap-3">
               <Hammer className="w-5 h-5 mt-1 flex-shrink-0" />
               <div>
-                <div className="text-sm text-indigo-100">Specifications</div>
+                <div className="text-sm text-indigo-100">{r.specifications}</div>
                 <div className="font-semibold">
-                  {totalConfiguredRooms} rooms across {roomTemplates.length || 1} templates
+                  {totalConfiguredRooms} {r.roomsAcross} {roomTemplates.length || 1} {r.templates}
                 </div>
                 <div className="text-xs text-indigo-100 mt-1">
-                  Plot: {(formData.totalPlotAreaSqFt ?? results.totalArea).toLocaleString()} sq ft | Built-up templates: {Math.round(totalTemplateArea || results.totalArea)} sq ft
+                  {r.plot}: {(formData.totalPlotAreaSqFt ?? results.totalArea).toLocaleString()} {r.sqFt} | {r.builtUp}: {Math.round(totalTemplateArea || results.totalArea)} {r.sqFt}
                 </div>
                 <div className="text-xs text-indigo-100">
-                  Openings: {totalDoors} doors, {totalWindows} windows | Boundary wall: {formData.boundaryWall?.enabled ? 'Enabled' : 'Disabled'}
+                  {r.openings}: {totalDoors} {r.doors}, {totalWindows} {r.windows} | {r.boundaryWall}: {formData.boundaryWall?.enabled ? r.enabled : r.disabled}
                 </div>
                 <div className="text-xs text-indigo-100">
-                  Floor: {formData.floorConfig?.floorType ?? 'tiles'} | Ceiling: {formData.ceilingConfig?.ceilingType ?? 'rcc_slab'}
+                  {r.floor}: {formData.floorConfig?.floorType ?? 'tiles'} | {r.ceiling}: {formData.ceilingConfig?.ceilingType ?? 'rcc_slab'}
                 </div>
               </div>
             </div>
@@ -248,44 +247,44 @@ export default function Results() {
         <div className="space-y-4 mb-6">
           {(results.spaceCosts || []).map((space) => (
             <div key={space.id} className="bg-white rounded-2xl p-6 shadow-lg border border-gray-100">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">{space.roomType} {space.number} Breakdown</h2>
+              <h2 className="text-xl font-bold text-gray-900 mb-4">{space.roomType} {space.number} {r.breakdown}</h2>
               <div className="grid md:grid-cols-2 gap-4 text-sm text-gray-800">
                 <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="font-semibold mb-2">Footing</p>
-                  <div className="flex justify-between"><span>Volume</span><span>{space.footingVolumeCft.toFixed(2)} cu ft</span></div>
-                  <div className="flex justify-between"><span>Cost</span><span>Rs {space.footingCost.toLocaleString()}</span></div>
+                  <p className="font-semibold mb-2">{r.footing}</p>
+                  <div className="flex justify-between"><span>{r.volume}</span><span>{space.footingVolumeCft.toFixed(2)} {r.cuFt}</span></div>
+                  <div className="flex justify-between"><span>{r.cost}</span><span>Rs {space.footingCost.toLocaleString()}</span></div>
                 </div>
                 <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="font-semibold mb-2">Walls</p>
-                  <div className="flex justify-between"><span>Bricks</span><span>{space.bricksQty.toFixed(1)}</span></div>
-                  <div className="flex justify-between"><span>Cement</span><span>{space.cementQty.toFixed(1)}</span></div>
-                  <div className="flex justify-between"><span>Sand</span><span>{space.sandQty.toFixed(1)}</span></div>
+                  <p className="font-semibold mb-2">{r.walls}</p>
+                  <div className="flex justify-between"><span>{r.bricks}</span><span>{space.bricksQty.toFixed(1)}</span></div>
+                  <div className="flex justify-between"><span>{r.cement}</span><span>{space.cementQty.toFixed(1)}</span></div>
+                  <div className="flex justify-between"><span>{r.sand}</span><span>{space.sandQty.toFixed(1)}</span></div>
                 </div>
                 <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="font-semibold mb-2">Openings</p>
-                  <div className="flex justify-between"><span>Doors Cost</span><span>Rs {space.doorsCost.toLocaleString()}</span></div>
-                  <div className="flex justify-between"><span>Windows Cost</span><span>Rs {space.windowsCost.toLocaleString()}</span></div>
+                  <p className="font-semibold mb-2">{r.openingsSection}</p>
+                  <div className="flex justify-between"><span>{r.doorsCost}</span><span>Rs {space.doorsCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>{r.windowsCost}</span><span>Rs {space.windowsCost.toLocaleString()}</span></div>
                 </div>
                 <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="font-semibold mb-2">Ceiling</p>
-                  <div className="flex justify-between"><span>RCC Volume</span><span>{space.rccVolumeCft.toFixed(2)} cu ft</span></div>
-                  <div className="flex justify-between"><span>Steel</span><span>{space.steelQty.toFixed(1)} kg</span></div>
-                  <div className="flex justify-between"><span>Concrete + Structural Cost</span><span>Rs {space.structuralCost.toLocaleString()}</span></div>
+                  <p className="font-semibold mb-2">{r.ceilingSection}</p>
+                  <div className="flex justify-between"><span>{r.rccVolume}</span><span>{space.rccVolumeCft.toFixed(2)} {r.cuFt}</span></div>
+                  <div className="flex justify-between"><span>{r.steel}</span><span>{space.steelQty.toFixed(1)} kg</span></div>
+                  <div className="flex justify-between"><span>{r.concreteStructuralCost}</span><span>Rs {space.structuralCost.toLocaleString()}</span></div>
                 </div>
                 <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="font-semibold mb-2">Floor</p>
-                  <div className="flex justify-between"><span>Floor Area</span><span>{space.floorAreaSqFt.toFixed(2)} sq ft</span></div>
-                  <div className="flex justify-between"><span>Tiles / Floor Cost</span><span>Rs {space.tileCost.toLocaleString()}</span></div>
+                  <p className="font-semibold mb-2">{r.floorSection}</p>
+                  <div className="flex justify-between"><span>{r.floorArea}</span><span>{space.floorAreaSqFt.toFixed(2)} {r.sqFt}</span></div>
+                  <div className="flex justify-between"><span>{r.tilesFloorCost}</span><span>Rs {space.tileCost.toLocaleString()}</span></div>
                 </div>
                 <div className="rounded-lg border border-gray-200 p-3">
-                  <p className="font-semibold mb-2">Finishing</p>
-                  <div className="flex justify-between"><span>Plaster Area</span><span>{space.plasterAreaSqFt.toFixed(2)} sq ft</span></div>
-                  <div className="flex justify-between"><span>Plaster Cost</span><span>Rs {space.plasterCost.toLocaleString()}</span></div>
-                  <div className="flex justify-between"><span>Waterproof Area</span><span>{space.waterproofAreaSqFt.toFixed(2)} sq ft</span></div>
+                  <p className="font-semibold mb-2">{r.finishing}</p>
+                  <div className="flex justify-between"><span>{r.plasterArea}</span><span>{space.plasterAreaSqFt.toFixed(2)} {r.sqFt}</span></div>
+                  <div className="flex justify-between"><span>{r.plasterCost}</span><span>Rs {space.plasterCost.toLocaleString()}</span></div>
+                  <div className="flex justify-between"><span>{r.waterproofArea}</span><span>{space.waterproofAreaSqFt.toFixed(2)} {r.sqFt}</span></div>
                 </div>
               </div>
               <div className="mt-4 rounded-lg border border-indigo-200 bg-indigo-50 p-3 flex items-center justify-between">
-                <span className="font-semibold text-indigo-900">Space Total</span>
+                <span className="font-semibold text-indigo-900">{r.spaceTotal}</span>
                 <span className="font-bold text-indigo-900">Rs {space.total.toLocaleString()}</span>
               </div>
             </div>
@@ -293,65 +292,65 @@ export default function Results() {
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-lg mb-6 border border-gray-100">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Boundary Wall Breakdown</h2>
+          <h2 className="text-xl font-bold text-gray-900 mb-4">{r.boundaryWallBreakdown}</h2>
           {results.boundaryBreakdown?.enabled ? (
             <div className="grid md:grid-cols-2 gap-3 text-sm text-gray-800">
-              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>Bricks</span><span>{results.boundaryBreakdown.bricksQty.toFixed(1)}</span></div>
-              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>Cement</span><span>{results.boundaryBreakdown.cementQty.toFixed(1)}</span></div>
-              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>Sand</span><span>{results.boundaryBreakdown.sandQty.toFixed(1)}</span></div>
-              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>Gate Cost</span><span>Rs {results.boundaryBreakdown.gateCost.toLocaleString()}</span></div>
-              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>Wall Volume</span><span>{results.boundaryBreakdown.wallVolumeCft.toFixed(2)} cu ft</span></div>
-              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>Boundary Total</span><span className="font-semibold">Rs {results.boundaryBreakdown.total.toLocaleString()}</span></div>
+              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>{r.bricks}</span><span>{results.boundaryBreakdown.bricksQty.toFixed(1)}</span></div>
+              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>{r.cement}</span><span>{results.boundaryBreakdown.cementQty.toFixed(1)}</span></div>
+              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>{r.sand}</span><span>{results.boundaryBreakdown.sandQty.toFixed(1)}</span></div>
+              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>{r.gateCost}</span><span>Rs {results.boundaryBreakdown.gateCost.toLocaleString()}</span></div>
+              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>{r.wallVolume}</span><span>{results.boundaryBreakdown.wallVolumeCft.toFixed(2)} {r.cuFt}</span></div>
+              <div className="rounded-lg border border-gray-200 p-3 flex justify-between"><span>{r.boundaryTotal}</span><span className="font-semibold">Rs {results.boundaryBreakdown.total.toLocaleString()}</span></div>
             </div>
           ) : (
-            <p className="text-sm text-gray-600">Boundary wall not enabled in planner.</p>
+            <p className="text-sm text-gray-600">{r.boundaryNotEnabled}</p>
           )}
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-lg mb-6 border border-indigo-200">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Final Total</h2>
+          <h2 className="text-xl font-bold text-gray-900 mb-4">{r.finalTotal}</h2>
           <div className="space-y-2 text-sm">
-            <div className="flex justify-between"><span>Spaces Total</span><span>Rs {spaceWiseTotal.toLocaleString()}</span></div>
-            <div className="flex justify-between"><span>Boundary Wall Total</span><span>Rs {safe(results.boundaryBreakdown?.total).toLocaleString()}</span></div>
-            <div className="flex justify-between"><span>Lounge/Circulation</span><span>Rs {safe(results.loungeCost).toLocaleString()}</span></div>
-            <div className="flex justify-between border-t border-gray-200 pt-2 font-bold text-lg"><span>Grand Total</span><span>Rs {grandTotal.toLocaleString()}</span></div>
+            <div className="flex justify-between"><span>{r.spacesTotal}</span><span>Rs {spaceWiseTotal.toLocaleString()}</span></div>
+            <div className="flex justify-between"><span>{r.boundaryWallTotal}</span><span>Rs {safe(results.boundaryBreakdown?.total).toLocaleString()}</span></div>
+            <div className="flex justify-between"><span>{r.loungeCirculation}</span><span>Rs {safe(results.loungeCost).toLocaleString()}</span></div>
+            <div className="flex justify-between border-t border-gray-200 pt-2 font-bold text-lg"><span>{r.grandTotal}</span><span>Rs {grandTotal.toLocaleString()}</span></div>
           </div>
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Material Rates (Editable)</h2>
+          <h2 className="text-xl font-bold text-gray-900 mb-4">{r.materialRatesEditable}</h2>
           <div className="grid md:grid-cols-2 gap-6 text-sm">
             <div className="space-y-3">
-              <h3 className="font-semibold text-gray-800">Masonry</h3>
-              <label className="block"><span>Brick / piece</span><input type="number" min={0} value={rates.brickPerPiece ?? 0} onChange={(e) => updateRate('brickPerPiece', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Cement / bag</span><input type="number" min={0} value={rates.cementPerBag ?? 0} onChange={(e) => updateRate('cementPerBag', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Sand / cft</span><input type="number" min={0} value={rates.sandPerCft ?? 0} onChange={(e) => updateRate('sandPerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Aggregate / cft</span><input type="number" min={0} value={rates.aggregatePerCft ?? 0} onChange={(e) => updateRate('aggregatePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <h3 className="font-semibold text-gray-800">{r.masonry}</h3>
+              <label className="block"><span>{r.brickPerPiece}</span><input type="number" min={0} value={rates.brickPerPiece ?? 0} onChange={(e) => updateRate('brickPerPiece', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.cementPerBag}</span><input type="number" min={0} value={rates.cementPerBag ?? 0} onChange={(e) => updateRate('cementPerBag', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.sandPerCft}</span><input type="number" min={0} value={rates.sandPerCft ?? 0} onChange={(e) => updateRate('sandPerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.aggregatePerCft}</span><input type="number" min={0} value={rates.aggregatePerCft ?? 0} onChange={(e) => updateRate('aggregatePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
             </div>
             <div className="space-y-3">
-              <h3 className="font-semibold text-gray-800">RCC</h3>
-              <label className="block"><span>Steel / kg</span><input type="number" min={0} value={rates.steelPerKg ?? 0} onChange={(e) => updateRate('steelPerKg', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Concrete / cft</span><input type="number" min={0} value={rates.concretePerCft ?? 0} onChange={(e) => updateRate('concretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Beam Concrete / cft</span><input type="number" min={0} value={rates.beamConcretePerCft ?? 0} onChange={(e) => updateRate('beamConcretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Column Concrete / cft</span><input type="number" min={0} value={rates.columnConcretePerCft ?? 0} onChange={(e) => updateRate('columnConcretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <h3 className="font-semibold text-gray-800">{r.rcc}</h3>
+              <label className="block"><span>{r.steelPerKg}</span><input type="number" min={0} value={rates.steelPerKg ?? 0} onChange={(e) => updateRate('steelPerKg', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.concretePerCft}</span><input type="number" min={0} value={rates.concretePerCft ?? 0} onChange={(e) => updateRate('concretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.beamConcretePerCft}</span><input type="number" min={0} value={rates.beamConcretePerCft ?? 0} onChange={(e) => updateRate('beamConcretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.columnConcretePerCft}</span><input type="number" min={0} value={rates.columnConcretePerCft ?? 0} onChange={(e) => updateRate('columnConcretePerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
             </div>
             <div className="space-y-3">
-              <h3 className="font-semibold text-gray-800">Finishing</h3>
-              <label className="block"><span>Plaster / sq ft</span><input type="number" min={0} value={rates.plasterPerSqFt ?? 0} onChange={(e) => updateRate('plasterPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Paint / sq ft</span><input type="number" min={0} value={rates.paintPerSqFt ?? 0} onChange={(e) => updateRate('paintPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Tile / sq ft</span><input type="number" min={0} value={rates.tilePerSqFt ?? 0} onChange={(e) => updateRate('tilePerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Wood / cft</span><input type="number" min={0} value={rates.woodPerCft ?? 0} onChange={(e) => updateRate('woodPerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <h3 className="font-semibold text-gray-800">{r.finishingSection}</h3>
+              <label className="block"><span>{r.plasterPerSqFt}</span><input type="number" min={0} value={rates.plasterPerSqFt ?? 0} onChange={(e) => updateRate('plasterPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.paintPerSqFt}</span><input type="number" min={0} value={rates.paintPerSqFt ?? 0} onChange={(e) => updateRate('paintPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.tilePerSqFt}</span><input type="number" min={0} value={rates.tilePerSqFt ?? 0} onChange={(e) => updateRate('tilePerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.woodPerCft}</span><input type="number" min={0} value={rates.woodPerCft ?? 0} onChange={(e) => updateRate('woodPerCft', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
             </div>
             <div className="space-y-3">
-              <h3 className="font-semibold text-gray-800">Openings & Waterproofing</h3>
-              <label className="block"><span>Door (wood) / unit</span><input type="number" min={0} value={rates.doorWoodPerUnit ?? 0} onChange={(e) => updateRate('doorWoodPerUnit', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Window (aluminum) / unit</span><input type="number" min={0} value={rates.windowAluminumPerUnit ?? 0} onChange={(e) => updateRate('windowAluminumPerUnit', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Waterproof / sq ft</span><input type="number" min={0} value={rates.waterproofPerSqFt ?? 0} onChange={(e) => updateRate('waterproofPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
-              <label className="block"><span>Gader / piece</span><input type="number" min={0} value={rates.gaderPerPiece ?? 0} onChange={(e) => updateRate('gaderPerPiece', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <h3 className="font-semibold text-gray-800">{r.openingsWaterproof}</h3>
+              <label className="block"><span>{r.doorWoodPerUnit}</span><input type="number" min={0} value={rates.doorWoodPerUnit ?? 0} onChange={(e) => updateRate('doorWoodPerUnit', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.windowAluminumPerUnit}</span><input type="number" min={0} value={rates.windowAluminumPerUnit ?? 0} onChange={(e) => updateRate('windowAluminumPerUnit', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.waterproofPerSqFt}</span><input type="number" min={0} value={rates.waterproofPerSqFt ?? 0} onChange={(e) => updateRate('waterproofPerSqFt', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
+              <label className="block"><span>{r.gaderPerPiece}</span><input type="number" min={0} value={rates.gaderPerPiece ?? 0} onChange={(e) => updateRate('gaderPerPiece', e.target.value)} className="mt-1 w-full px-3 py-2 rounded-lg border border-gray-300" /></label>
             </div>
           </div>
           <div className="mt-4 rounded-lg border border-green-200 bg-green-50 p-4 flex items-center justify-between">
-            <span className="font-semibold text-green-900">Live BOQ Total (Editable Rates)</span>
+            <span className="font-semibold text-green-900">{r.liveBoqTotal}</span>
             <span className="text-xl font-bold text-green-900">Rs {liveTotalCost.toLocaleString()}</span>
           </div>
         </div>
@@ -363,51 +362,51 @@ export default function Results() {
               <div className="w-10 h-10 bg-indigo-100 rounded-lg flex items-center justify-center">
                 <Truck className="w-5 h-5 text-indigo-600" />
               </div>
-              <h2 className="text-xl font-bold text-gray-900">Materials Required</h2>
+              <h2 className="text-xl font-bold text-gray-900">{r.materialsRequired}</h2>
             </div>
 
             <div className="space-y-4">
               {results.materials.bricks > 0 && (
                 <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                  <span className="text-gray-700">Bricks</span>
+                  <span className="text-gray-700">{r.bricks}</span>
                   <span className="font-semibold text-gray-900">
-                    {results.materials.bricks.toLocaleString()} pieces
+                    {results.materials.bricks.toLocaleString()} {r.pieces}
                   </span>
                 </div>
               )}
               <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                <span className="text-gray-700">Cement</span>
+                <span className="text-gray-700">{r.cement}</span>
                 <span className="font-semibold text-gray-900">
-                  {results.materials.cementBags} bags
+                  {results.materials.cementBags} {r.bags}
                 </span>
               </div>
               <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                <span className="text-gray-700">Masonry Volume</span>
+                <span className="text-gray-700">{r.masonryVolume}</span>
                 <span className="font-semibold text-gray-900">
                   {results.materials.masonryVolumeM3.toFixed(2)} m3
                 </span>
               </div>
               <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                <span className="text-gray-700">Mortar</span>
+                <span className="text-gray-700">{r.mortar}</span>
                 <span className="font-semibold text-gray-900">
-                  {results.materials.mortarM3.toFixed(2)} m3 ({results.materials.mortarCft} cu ft)
+                  {results.materials.mortarM3.toFixed(2)} m3 ({results.materials.mortarCft} {r.cuFt})
                 </span>
               </div>
               <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                <span className="text-gray-700">Sand</span>
+                <span className="text-gray-700">{r.sand}</span>
                 <span className="font-semibold text-gray-900">
-                  {results.materials.sand} cu ft
+                  {results.materials.sand} {r.cuFt}
                 </span>
               </div>
               <div className="flex items-center justify-between py-3 border-b border-gray-100">
-                <span className="text-gray-700">Aggregate</span>
+                <span className="text-gray-700">{r.aggregate}</span>
                 <span className="font-semibold text-gray-900">
-                  {results.materials.aggregate} cu ft
+                  {results.materials.aggregate} {r.cuFt}
                 </span>
               </div>
               {results.materials.steel > 0 && (
                 <div className="flex items-center justify-between py-3">
-                  <span className="text-gray-700">Steel Reinforcement</span>
+                  <span className="text-gray-700">{r.steelReinforcement}</span>
                   <span className="font-semibold text-gray-900">
                     {results.materials.steel} kg
                   </span>
@@ -415,32 +414,32 @@ export default function Results() {
               )}
               {results.materials.woodCft > 0 && (
                 <div className="flex items-center justify-between py-3 border-t border-gray-100">
-                  <span className="text-gray-700">Timber/Wood</span>
-                  <span className="font-semibold text-gray-900">{results.materials.woodCft} cu ft</span>
+                  <span className="text-gray-700">{r.timberWood}</span>
+                  <span className="font-semibold text-gray-900">{results.materials.woodCft} {r.cuFt}</span>
                 </div>
               )}
               <div className="flex items-center justify-between py-3 border-t border-gray-100">
-                <span className="text-gray-700">Plaster Finish</span>
-                <span className="font-semibold text-gray-900">{results.materials.plasterAreaSqFt.toFixed(1)} sq ft</span>
+                <span className="text-gray-700">{r.plasterFinish}</span>
+                <span className="font-semibold text-gray-900">{results.materials.plasterAreaSqFt.toFixed(1)} {r.sqFt}</span>
               </div>
             </div>
 
             <div className="mt-5 rounded-lg border border-indigo-200 bg-indigo-50 p-4 text-sm text-indigo-900">
-              <p className="font-semibold mb-1">Wall Volume Method</p>
+              <p className="font-semibold mb-1">{r.wallVolumeMethod}</p>
               <p>
-                House wall gross: {results.geometry.houseWallVolumeCft.toFixed(1)} cu ft | Openings removed: {results.geometry.openingsVolumeCft.toFixed(1)} cu ft
+                {r.wallGross} {results.geometry.houseWallVolumeCft.toFixed(1)} {r.cuFt} | {r.openingsRemoved} {results.geometry.openingsVolumeCft.toFixed(1)} {r.cuFt}
               </p>
               <p>
-                House wall net: {results.geometry.netHouseWallVolumeCft.toFixed(1)} cu ft | Boundary wall net: {results.geometry.netBoundaryWallVolumeCft.toFixed(1)} cu ft
+                {r.houseWallNet} {results.geometry.netHouseWallVolumeCft.toFixed(1)} {r.cuFt} | {r.boundaryNet} {results.geometry.netBoundaryWallVolumeCft.toFixed(1)} {r.cuFt}
               </p>
               <p>
-                Boundary foundation concrete: {results.geometry.boundaryFoundationVolumeCft.toFixed(1)} cu ft | Net total masonry: {results.geometry.netTotalMasonryVolumeCft.toFixed(1)} cu ft
+                {r.boundaryFoundationConcrete} {results.geometry.boundaryFoundationVolumeCft.toFixed(1)} {r.cuFt} | {r.netTotalMasonry} {results.geometry.netTotalMasonryVolumeCft.toFixed(1)} {r.cuFt}
               </p>
               <p>
-                Total footing concrete: {results.geometry.footingConcreteVolumeCft.toFixed(1)} cu ft | Net plaster area: {results.geometry.plasterAreaSqFt.toFixed(1)} sq ft
+                {r.totalFootingConcrete} {results.geometry.footingConcreteVolumeCft.toFixed(1)} {r.cuFt} | {r.netPlasterArea} {results.geometry.plasterAreaSqFt.toFixed(1)} {r.sqFt}
               </p>
               <p>
-                Openings area: {results.geometry.openingsAreaSqFt.toFixed(1)} sq ft | Concrete volume: {results.geometry.concreteVolumeCft.toFixed(1)} cu ft
+                {r.openingsArea} {results.geometry.openingsAreaSqFt.toFixed(1)} {r.sqFt} | {r.concreteVolume} {results.geometry.concreteVolumeCft.toFixed(1)} {r.cuFt}
               </p>
             </div>
           </div>
@@ -451,24 +450,24 @@ export default function Results() {
               <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
                 <Shield className="w-5 h-5 text-green-600" />
               </div>
-              <h2 className="text-xl font-bold text-gray-900">Foundation Design</h2>
+              <h2 className="text-xl font-bold text-gray-900">{r.foundationDesign}</h2>
             </div>
 
             <div className="space-y-4">
               <div>
-                <div className="text-sm text-gray-600 mb-1">Soil Type</div>
+                <div className="text-sm text-gray-600 mb-1">{r.soilType}</div>
                 <div className="font-semibold text-gray-900 text-lg">
                   {getSoilName(formData.soil)}
                 </div>
               </div>
               <div>
-                <div className="text-sm text-gray-600 mb-1">Recommended Foundation</div>
+                <div className="text-sm text-gray-600 mb-1">{r.recommendedFoundation}</div>
                 <div className="font-semibold text-gray-900 text-lg">
                   {results.foundation.type}
                 </div>
               </div>
               <div>
-                <div className="text-sm text-gray-600 mb-1">Depth</div>
+                <div className="text-sm text-gray-600 mb-1">{r.depth}</div>
                 <div className="font-semibold text-gray-900 text-lg">
                   {results.foundation.depth}
                 </div>
@@ -481,28 +480,28 @@ export default function Results() {
         </div>
 
         <div className="bg-white rounded-2xl p-6 shadow-lg mb-6">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Itemized Cost Breakdown</h2>
+          <h2 className="text-xl font-bold text-gray-900 mb-4">{r.itemizedCost}</h2>
           <div className="grid md:grid-cols-2 gap-3 text-sm">
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Bricks</span><span className="font-semibold">Rs {results.costBreakdown.brickCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Cement</span><span className="font-semibold">Rs {results.costBreakdown.cementCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Sand</span><span className="font-semibold">Rs {results.costBreakdown.sandCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Aggregate</span><span className="font-semibold">Rs {results.costBreakdown.aggregateCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Steel</span><span className="font-semibold">Rs {results.costBreakdown.steelCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Tiles</span><span className="font-semibold">Rs {results.costBreakdown.tileCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Doors/Gates</span><span className="font-semibold">Rs {results.costBreakdown.doorsCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Windows</span><span className="font-semibold">Rs {results.costBreakdown.windowsCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Wood</span><span className="font-semibold">Rs {results.costBreakdown.woodCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Plaster</span><span className="font-semibold">Rs {results.costBreakdown.plasterCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Structural</span><span className="font-semibold">Rs {results.costBreakdown.structuralCost.toLocaleString()}</span></div>
-            <div className="flex justify-between border-b border-gray-100 py-2"><span>Labor</span><span className="font-semibold">Rs {results.costBreakdown.laborCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.bricks}</span><span className="font-semibold">Rs {results.costBreakdown.brickCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.cement}</span><span className="font-semibold">Rs {results.costBreakdown.cementCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.sand}</span><span className="font-semibold">Rs {results.costBreakdown.sandCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.aggregate}</span><span className="font-semibold">Rs {results.costBreakdown.aggregateCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.steel}</span><span className="font-semibold">Rs {results.costBreakdown.steelCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.tiles}</span><span className="font-semibold">Rs {results.costBreakdown.tileCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.doorsGates}</span><span className="font-semibold">Rs {results.costBreakdown.doorsCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.windows}</span><span className="font-semibold">Rs {results.costBreakdown.windowsCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.wood}</span><span className="font-semibold">Rs {results.costBreakdown.woodCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.plaster}</span><span className="font-semibold">Rs {results.costBreakdown.plasterCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.structural}</span><span className="font-semibold">Rs {results.costBreakdown.structuralCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.labor}</span><span className="font-semibold">Rs {results.costBreakdown.laborCost.toLocaleString()}</span></div>
           </div>
 
           <div className="mt-4 rounded-lg bg-indigo-50 border border-indigo-200 p-4 space-y-2 text-sm">
-            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Material-wise Total</span><span className="text-lg font-bold text-indigo-900">Rs {results.costBreakdown.total.toLocaleString()}</span></div>
-            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Space-wise Total</span><span className="text-lg font-bold text-indigo-900">Rs {spaceWiseTotal.toLocaleString()}</span></div>
-            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Boundary Wall Cost</span><span className="text-lg font-bold text-indigo-900">Rs {results.boundaryWallCost.toLocaleString()}</span></div>
-            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">Lounge Cost</span><span className="text-lg font-bold text-indigo-900">Rs {results.loungeCost.toLocaleString()}</span></div>
-            <div className="flex justify-between items-center border-t border-indigo-200 pt-2"><span className="font-semibold text-indigo-900">Final Grand Total</span><span className="text-xl font-bold text-indigo-900">Rs {grandTotal.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">{r.materialWiseTotal}</span><span className="text-lg font-bold text-indigo-900">Rs {results.costBreakdown.total.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">{r.spaceWiseTotal}</span><span className="text-lg font-bold text-indigo-900">Rs {spaceWiseTotal.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">{r.boundaryWallCost}</span><span className="text-lg font-bold text-indigo-900">Rs {results.boundaryWallCost.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center"><span className="font-semibold text-indigo-900">{r.loungeCost}</span><span className="text-lg font-bold text-indigo-900">Rs {results.loungeCost.toLocaleString()}</span></div>
+            <div className="flex justify-between items-center border-t border-indigo-200 pt-2"><span className="font-semibold text-indigo-900">{r.finalGrandTotal}</span><span className="text-xl font-bold text-indigo-900">Rs {grandTotal.toLocaleString()}</span></div>
           </div>
         </div>
 
@@ -516,7 +515,7 @@ export default function Results() {
               <div className="w-10 h-10 bg-orange-100 rounded-lg flex items-center justify-center">
                 <Hammer className="w-5 h-5 text-orange-600" />
               </div>
-              <h2 className="text-xl font-bold text-gray-900">Step-by-Step Construction Guide</h2>
+              <h2 className="text-xl font-bold text-gray-900">{r.stepByStepGuide}</h2>
             </div>
             {expandedSteps ? (
               <ChevronUp className="w-6 h-6 text-gray-400" />
@@ -552,9 +551,9 @@ export default function Results() {
               <Shield className="w-5 h-5 text-red-600" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Disaster Resilience Recommendations</h2>
+              <h2 className="text-xl font-bold text-gray-900">{r.disasterResilienceRec}</h2>
               <p className="text-sm text-gray-600">
-                Critical safety measures for your selected hazards
+                {r.resilienceSub}
               </p>
             </div>
           </div>
@@ -568,7 +567,7 @@ export default function Results() {
                 >
                   <h3 className="font-semibold text-gray-900">{category}</h3>
                   <div className="flex items-center gap-2">
-                    <span className="text-sm text-gray-600">{tips.length} tips</span>
+                    <span className="text-sm text-gray-600">{tips.length} {r.tipsCount}</span>
                     {expandedTips.includes(category) ? (
                       <ChevronUp className="w-5 h-5 text-gray-400" />
                     ) : (
@@ -599,13 +598,13 @@ export default function Results() {
             to="/planner"
             className="px-6 py-3 rounded-lg border-2 border-indigo-600 text-indigo-600 hover:bg-indigo-50 transition-colors font-semibold"
           >
-            Plan Another Project
+            {r.planAnother}
           </Link>
           <Link
             to="/"
             className="px-6 py-3 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 transition-colors font-semibold"
           >
-            Back to Home
+            {r.backToHome}
           </Link>
         </div>
       </div>
