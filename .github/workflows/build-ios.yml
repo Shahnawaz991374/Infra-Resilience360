@@ -25,16 +25,13 @@ jobs:
       
       - name: Build web assets and sync to iOS
         run: npm run mobile:prepare
-      
-      - name: Install CocoaPods
-        run: |
-          cd ios/App
-          pod install --repo-update
+
+      # iOS uses Capacitor’s Swift Package (CapApp-SPM); there is no Podfile or xcworkspace.
       
       - name: Build iOS App (Simulator, no signing)
         run: |
           cd ios/App
-          xcodebuild -workspace App.xcworkspace \
+          xcodebuild -project App.xcodeproj \
             -scheme App \
             -configuration Release \
             -derivedDataPath build \
