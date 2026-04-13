@@ -95,18 +95,22 @@ export const normalizeFormData = (data: Partial<ConstructionInput> & Record<stri
     };
   });
 
-  const roomTemplates: RoomTemplateInput[] = spaces.map((space) => ({
-    id: space.id,
-    roomType: space.roomType,
-    category: space.category,
-    count: space.count,
-    lengthFt: space.length,
-    widthFt: space.width,
-    wallHeightFt: space.height,
-    wallThicknessIn: space.thickness,
-    doors: space.doors as RoomTemplateInput['doors'],
-    windows: space.windows as RoomTemplateInput['windows'],
-  }));
+  const roomTemplates: RoomTemplateInput[] = baseTemplates.map((rawOriginal, index) => {
+    const space = spaces[index];
+    return {
+      ...(rawOriginal as RoomTemplateInput),
+      id: space.id,
+      roomType: space.roomType,
+      category: space.category,
+      count: space.count,
+      lengthFt: space.length,
+      widthFt: space.width,
+      wallHeightFt: space.height,
+      wallThicknessIn: space.thickness,
+      doors: space.doors as RoomTemplateInput['doors'],
+      windows: space.windows as RoomTemplateInput['windows'],
+    };
+  });
 
   const incomingMaterialRates = ((data.rates as ProvinceRateCard | undefined)?.materialRates ?? {}) as Record<string, number>;
   const normalizedMaterialRates = {
