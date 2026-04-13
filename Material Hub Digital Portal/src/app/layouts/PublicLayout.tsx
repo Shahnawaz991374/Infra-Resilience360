@@ -111,13 +111,6 @@ export function PublicLayout() {
                 <span>{t.navAbout}</span>
               </Link>
             </nav>
-
-            <a
-              href="/"
-              className="relative px-4 py-2 rounded-xl border border-slate-300/90 bg-gradient-to-b from-white to-slate-100 text-slate-700 font-semibold transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_3px_0_rgb(203,213,225),0_8px_16px_rgba(15,23,42,0.14)] hover:-translate-y-[2px] hover:text-slate-800 hover:from-white hover:to-emerald-50 hover:border-emerald-300/85 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_4px_0_rgb(52,211,153),0_12px_20px_rgba(16,185,129,0.22)] active:translate-y-[1px] active:scale-[0.99]"
-            >
-              {t.backToResilience}
-            </a>
           </div>
         </div>
 
