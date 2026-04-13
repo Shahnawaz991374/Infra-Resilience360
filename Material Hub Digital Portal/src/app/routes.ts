@@ -13,6 +13,7 @@ import { DamageMonitoring } from "./pages/admin/DamageMonitoring";
 import { Analytics } from "./pages/admin/Analytics";
 import { AIAgent } from "./pages/admin/AIAgent";
 import { LoginPage } from "./pages/LoginPage";
+import { NotFoundPage } from "./pages/NotFoundPage";
 
 const resolveRouterBasename = () => {
   if (typeof window === "undefined") {
@@ -35,10 +36,13 @@ export const router = createBrowserRouter([
     Component: PublicLayout,
     children: [
       { index: true, Component: HomePage },
+      // Parent app (Resilience360) loads this SPA as …/material-hubs/index.html
+      { path: "index.html", Component: HomePage },
       { path: "locations", Component: HubLocations },
       { path: "inventory", Component: LiveInventory },
       { path: "training", Component: TrainingPortal },
       { path: "about", Component: AboutPage },
+      { path: "*", Component: NotFoundPage },
     ],
   },
   {
