@@ -627,8 +627,6 @@ const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   'Admin (Full Access)': allHomeSectionKeys,
 }
 
-const BUILD_VERSION_LABEL = String(import.meta.env.VITE_BUILD_VERSION ?? 'local').slice(0, 7)
-
 /** Visual-only metadata; titles/subtitles come from `appLocale` via `t.homeCards`. */
 const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   bestPractices: { icon: '📘', tone: 'tone-a' },
@@ -6645,7 +6643,7 @@ function App() {
                 {t.footerTaglineBefore} <strong>{t.footerTaglineStrong}</strong> {t.footerTaglineAfter}
               </p>
               <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>
-                {t.buildVersion} {BUILD_VERSION_LABEL}
+                {t.buildVersion}
               </p>
               <button onClick={() => navigateToSection('settings')}>{t.sections.settings}</button>
             </section>
