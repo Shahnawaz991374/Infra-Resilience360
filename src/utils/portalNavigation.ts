@@ -39,11 +39,9 @@ export const buildDisasterDashboardPortalCandidates = (): string[] => {
   const basePath = import.meta.env.BASE_URL
   const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
 
-  const packagedCandidates = [
-    `${normalizedBasePath}disaster-dashboard/index.html`,
-    '/disaster-dashboard/index.html',
-    'disaster-dashboard/index.html',
-  ]
+  // Only same-origin paths under Vite base (e.g. /Resilience360/). Do not use leading "/"-only
+  // paths: they resolve to the host root and load the wrong document (often the main SPA).
+  const packagedCandidates = [`${normalizedBasePath}disaster-dashboard/index.html`]
 
   const localFileCandidates = [
     DEFAULT_DISASTER_DASHBOARD_LOCAL_PATH,
@@ -57,11 +55,7 @@ export const buildSmartConstructionPortalCandidates = (): string[] => {
   const basePath = import.meta.env.BASE_URL
   const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
 
-  const packagedCandidates = [
-    `${normalizedBasePath}smart-construction/`,
-    '/smart-construction/',
-    'smart-construction/',
-  ]
+  const packagedCandidates = [`${normalizedBasePath}smart-construction/index.html`]
 
   const localFileCandidates = [
     DEFAULT_SMART_CONSTRUCTION_LOCAL_PATH,
