@@ -50,6 +50,7 @@ import {
   openInSystemBrowser,
 } from './utils/portalNavigation'
 import { appLocale } from './i18n/appLocale'
+import { bestPracticeUr } from './i18n/bestPracticeUr'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -607,6 +608,7 @@ const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
 const globalPracticeLibrary: Record<
   'flood' | 'earthquake',
   Array<{
+    id: string
     title: string
     region: string
     summary: string
@@ -616,6 +618,7 @@ const globalPracticeLibrary: Record<
 > = {
   flood: [
     {
+      id: 'flood-raised-plinth',
       title: 'Raised Plinth and Flood-Resistant Envelope',
       region: 'Bangladesh Delta Housing',
       summary: 'Raised habitable floor with water-resistant lower envelope and rapid-drain edge channels.',
@@ -623,6 +626,7 @@ const globalPracticeLibrary: Record<
       steps: ['Set flood design level', 'Raise plinth with compacted fill', 'Apply water-resistant coatings and drainage apron'],
     },
     {
+      id: 'flood-backflow-sump',
       title: 'Backflow Prevention + Pump Sump',
       region: 'Netherlands Urban Blocks',
       summary: 'Stops sewer backflow and keeps critical rooms dry during surge and intense rainfall.',
@@ -630,6 +634,7 @@ const globalPracticeLibrary: Record<
       steps: ['Install backflow valves', 'Create sump pit at low point', 'Provide dual power for pump operation'],
     },
     {
+      id: 'flood-ground-store',
       title: 'Flood-Compatible Ground Storey Strategy',
       region: 'Thailand Riverside Communities',
       summary: 'Sacrificial/use-flexible ground floor with protected utilities and vertical evacuation route.',
@@ -637,6 +642,7 @@ const globalPracticeLibrary: Record<
       steps: ['Relocate electrical panels upward', 'Use flood-compatible finishes', 'Mark vertical evacuation path'],
     },
     {
+      id: 'flood-embankment-toe',
       title: 'Embankment Toe Protection + Drainage',
       region: 'Pakistan Indus Belt Pilots',
       summary: 'Combines slope protection and toe drainage to reduce erosion and approach failures.',
@@ -644,6 +650,7 @@ const globalPracticeLibrary: Record<
       steps: ['Stabilize slope toe', 'Install sub-drain lines', 'Add vegetative cover for erosion control'],
     },
     {
+      id: 'flood-utility-elevation',
       title: 'Critical Utility Elevation Protocol',
       region: 'US Gulf Coast Schools',
       summary: 'Elevates transformers, control panels, and backup systems above flood design level.',
@@ -651,6 +658,7 @@ const globalPracticeLibrary: Record<
       steps: ['Audit utility points', 'Raise and anchor systems', 'Test post-flood quick-restart protocol'],
     },
     {
+      id: 'flood-perimeter-detention',
       title: 'Perimeter Detention and Controlled Outflow',
       region: 'Singapore Urban Resilience Sites',
       summary: 'Short-term detention with controlled release lowers local flood peak around buildings.',
@@ -658,6 +666,7 @@ const globalPracticeLibrary: Record<
       steps: ['Create detention pockets', 'Install controlled outflow points', 'Maintain desilting schedule'],
     },
     {
+      id: 'flood-amphibious',
       title: 'Amphibious Foundation Retrofit',
       region: 'Netherlands Maas Communities',
       summary: 'Buoyant foundation guidance allows controlled vertical movement during flood surge while anchored in place.',
@@ -665,6 +674,7 @@ const globalPracticeLibrary: Record<
       steps: ['Assess flood rise envelope', 'Install buoyant platform and vertical guideposts', 'Protect flexible utility connections'],
     },
     {
+      id: 'flood-deployable-barrier',
       title: 'Deployable Flood Barrier Gate System',
       region: 'Germany Rhine Industrial Blocks',
       summary: 'Rapid-install panel barriers shield critical entry points and utility corridors during flash flood warnings.',
@@ -672,6 +682,7 @@ const globalPracticeLibrary: Record<
       steps: ['Map vulnerable openings', 'Pre-stage modular barriers', 'Run deployment drills before monsoon peaks'],
     },
     {
+      id: 'flood-sponge-streets',
       title: 'Green-Blue Sponge Streets',
       region: 'China Sponge City Program',
       summary: 'Permeable paving, bioswales, and pocket retention reduce street flooding and improve infiltration.',
@@ -679,6 +690,7 @@ const globalPracticeLibrary: Record<
       steps: ['Replace impermeable lanes in phases', 'Add bioswale strips with native species', 'Schedule debris and sediment maintenance'],
     },
     {
+      id: 'flood-utility-pods',
       title: 'Floating Emergency Utility Pods',
       region: 'Japan Coastal Municipalities',
       summary: 'Floating/raised utility pods preserve emergency power, water treatment, and communication during inundation.',
@@ -686,6 +698,7 @@ const globalPracticeLibrary: Record<
       steps: ['Identify critical utility loads', 'Raise or float pod modules', 'Validate emergency transfer and restart protocol'],
     },
     {
+      id: 'flood-smart-pump',
       title: 'Smart Pump Station with IoT Gate Control',
       region: 'South Korea Smart Flood Control',
       summary: 'Sensor-driven pump and sluice coordination cuts local backflow and urban flood duration.',
@@ -693,6 +706,7 @@ const globalPracticeLibrary: Record<
       steps: ['Install water-level sensors', 'Automate pump/gate trigger thresholds', 'Maintain manual override for outages'],
     },
     {
+      id: 'flood-school-layout',
       title: 'Flood-Resilient School Compound Layout',
       region: 'Philippines Typhoon Adaptation Schools',
       summary: 'Campus zoning places refuge, WASH, and lifeline systems at safer elevations for continuity.',
@@ -702,6 +716,7 @@ const globalPracticeLibrary: Record<
   ],
   earthquake: [
     {
+      id: 'eq-masonry-bands',
       title: 'Masonry Confinement Bands Upgrade',
       region: 'Nepal Seismic Reconstruction',
       summary: 'Lintel/plinth/roof bands plus corner reinforcement to prevent brittle wall failures.',
@@ -709,6 +724,7 @@ const globalPracticeLibrary: Record<
       steps: ['Install ring bands', 'Anchor corners and junctions', 'Retrofit openings with lintel confinement'],
     },
     {
+      id: 'eq-soft-storey',
       title: 'Soft-Storey RC Frame Strengthening',
       region: 'Turkey School Retrofit Program',
       summary: 'Column jacketing and infill/shear elements for drift control at weak storeys.',
@@ -716,6 +732,7 @@ const globalPracticeLibrary: Record<
       steps: ['Identify weak bays', 'Apply jacketing with confinement ties', 'Add targeted shear walls'],
     },
     {
+      id: 'eq-roof-anchorage',
       title: 'Roof-to-Wall Anchorage and Diaphragm Ties',
       region: 'Chile Mid-Rise Housing',
       summary: 'Improves load path continuity and reduces out-of-plane wall collapse.',
@@ -723,6 +740,7 @@ const globalPracticeLibrary: Record<
       steps: ['Check anchorage continuity', 'Install tie rods/connectors', 'Verify diaphragm action'],
     },
     {
+      id: 'eq-bridge-joint',
       title: 'Bridge Approach Seismic Joint Retrofit',
       region: 'Japan Transport Corridors',
       summary: 'Joint restrainers and bearing upgrades reduce displacement and impact damage.',
@@ -730,6 +748,7 @@ const globalPracticeLibrary: Record<
       steps: ['Retrofit restrainers', 'Upgrade bearings', 'Validate expansion and movement limits'],
     },
     {
+      id: 'eq-non-structural',
       title: 'Non-Structural Hazard Mitigation Package',
       region: 'California Hospital Programs',
       summary: 'Secures parapets, equipment, and overhead services to cut injury/disruption risk.',
@@ -737,6 +756,7 @@ const globalPracticeLibrary: Record<
       steps: ['Inventory non-structural hazards', 'Anchor equipment/services', 'Run shake scenario checks'],
     },
     {
+      id: 'eq-performance-based',
       title: 'Performance-Based Retrofit Prioritization',
       region: 'New Zealand Public Assets',
       summary: 'Prioritizes interventions by life-safety and downtime impact with phased budgets.',
@@ -744,6 +764,7 @@ const globalPracticeLibrary: Record<
       steps: ['Score life-safety hotspots', 'Assign phased retrofit packages', 'Track compliance after each phase'],
     },
     {
+      id: 'eq-base-isolation',
       title: 'Base Isolation for Critical Buildings',
       region: 'Japan Essential Facilities Program',
       summary: 'Isolation bearings reduce transfer of seismic forces to superstructure and equipment.',
@@ -751,6 +772,7 @@ const globalPracticeLibrary: Record<
       steps: ['Screen candidate critical buildings', 'Design bearing system and moat gaps', 'Commission monitoring and maintenance plan'],
     },
     {
+      id: 'eq-brb',
       title: 'Buckling-Restrained Braced Frame Retrofit',
       region: 'United States Hospital Seismic Upgrades',
       summary: 'BRB systems provide stable energy dissipation and improved drift control under strong shaking.',
@@ -758,6 +780,7 @@ const globalPracticeLibrary: Record<
       steps: ['Identify weak lateral bays', 'Install BRB braces with collector continuity', 'Verify story-drift and connection performance'],
     },
     {
+      id: 'eq-damper-wall',
       title: 'Steel Damper Wall Retrofit',
       region: 'Taiwan High-Rise Seismic Program',
       summary: 'Supplemental damping walls absorb seismic energy and limit non-structural damage.',
@@ -765,6 +788,7 @@ const globalPracticeLibrary: Record<
       steps: ['Place dampers at high-response floors', 'Anchor to primary frame', 'Inspect damper condition after events'],
     },
     {
+      id: 'eq-rocking-core',
       title: 'Rocking Wall + Post-Tensioned Core System',
       region: 'New Zealand Low-Damage Design',
       summary: 'Self-centering systems reduce residual drift and post-earthquake downtime.',
@@ -772,6 +796,7 @@ const globalPracticeLibrary: Record<
       steps: ['Model self-centering demand', 'Install post-tensioned rocking elements', 'Validate recentering in design checks'],
     },
     {
+      id: 'eq-lifeline-restraint',
       title: 'Lifeline Utility Seismic Restraint Package',
       region: 'Chile Critical Infrastructure Standards',
       summary: 'Seismic restraints for MEP pipelines, tanks, and cable trays protect essential operations.',
@@ -779,6 +804,7 @@ const globalPracticeLibrary: Record<
       steps: ['Inventory critical utility runs', 'Add braces and flexible joints', 'Perform shake-ready inspection checklist'],
     },
     {
+      id: 'eq-infill-decoupling',
       title: 'Masonry Infill Decoupling Retrofit',
       region: 'Italy School Safety Retrofit',
       summary: 'Controlled infill-frame interaction reduces brittle failures and falling hazards.',
@@ -786,6 +812,39 @@ const globalPracticeLibrary: Record<
       steps: ['Map vulnerable infill panels', 'Introduce decoupling gaps/connectors', 'Strengthen panel anchorage and edge details'],
     },
   ],
+}
+
+const resolveBestPracticeView = (
+  practice: (typeof globalPracticeLibrary)['flood'][number],
+  useUrdu: boolean,
+) => {
+  const imageTitle = practice.title
+  if (!useUrdu) {
+    return {
+      title: practice.title,
+      region: practice.region,
+      summary: practice.summary,
+      steps: practice.steps,
+      imageTitle,
+    }
+  }
+  const ur = bestPracticeUr[practice.id]
+  if (!ur) {
+    return {
+      title: practice.title,
+      region: practice.region,
+      summary: practice.summary,
+      steps: practice.steps,
+      imageTitle,
+    }
+  }
+  return {
+    title: ur.title,
+    region: ur.region,
+    summary: ur.summary,
+    steps: ur.steps,
+    imageTitle,
+  }
 }
 
 const bestPracticeImageModules = import.meta.glob('./assets/best-practices/*.{jpg,png}', {
@@ -3727,25 +3786,26 @@ function App() {
           </div>
 
           {visibleGlobalPractices.map((practice) => {
-            const practiceImage = getBestPracticeImage(practice.title)
+            const view = resolveBestPracticeView(practice, isUrdu)
+            const practiceImage = getBestPracticeImage(view.imageTitle)
 
             return (
-              <details key={`${practice.title}-${practice.region}`} className="best-practice-item">
-                <summary>{practice.title}</summary>
+              <details key={practice.id} className="best-practice-item">
+                <summary>{view.title}</summary>
                 {practiceImage && (
                   <img
                     className="practice-image"
                     src={practiceImage}
-                    alt={`${practice.title} AI illustration`}
+                    alt={`${view.title} AI illustration`}
                     loading="lazy"
                   />
                 )}
                 <p>
-                  <strong>{t.bestPractices.globalReference}</strong> {practice.region}
+                  <strong>{t.bestPractices.globalReference}</strong> {view.region}
                 </p>
-                <p>{practice.summary}</p>
+                <p>{view.summary}</p>
                 <ol>
-                  {practice.steps.map((step) => (
+                  {view.steps.map((step) => (
                     <li key={step}>{step}</li>
                   ))}
                 </ol>
@@ -3756,6 +3816,7 @@ function App() {
                   className="best-practice-action"
                   onClick={() => {
                     setApplyHazard(bestPracticeHazard)
+                    setApplyBestPracticeTitle(practice.title)
                     navigateToSection('applyRegion')
                   }}
                 >
@@ -4022,14 +4083,12 @@ function App() {
 
             {isStructureReviewExpanded && (
               <div id="structure-review-panel">
-                <p style={{ fontSize: '0.88rem', color: '#dbe6f5', marginTop: 0, marginBottom: '0.9rem' }}>
-                  Professional workflow for structural screening using civil engineering principles (ACI 318, FEMA 154, Capacity Design, Pakistan Building Code 2007/2023).
-                </p>
+                <p style={{ fontSize: '0.88rem', color: '#dbe6f5', marginTop: 0, marginBottom: '0.9rem' }}>{t.cadReview.intro}</p>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#f8f9ff', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #007bff' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#005fd1', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 1 — File Upload</h4>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#005fd1', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step1Title}</h4>
                   <p style={{ marginTop: 0, marginBottom: '0.4rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' }}>
-                    Accepted files: <strong>.dwg, .dxf, .ifc, .pdf, image scans</strong>
+                    {t.cadReview.acceptedFiles} <strong>{t.cadReview.fileFormats}</strong>
                   </p>
                   <input
                     type="file"
@@ -4040,21 +4099,21 @@ function App() {
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#fff8f0', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #fd7e14' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#c65d00', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 2 — Building Information</h4>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#c65d00', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step2Title}</h4>
                   <div className="inline-controls" style={{ alignItems: 'stretch', gap: '0.7rem' }}>
                     <label style={{ color: '#1b2430' }}>
-                      Structure Type
+                      {t.cadReview.structureType}
                       <select value={structureReviewType} onChange={(event) => setStructureReviewType(event.target.value as typeof structureReviewType)}>
-                        <option>Home</option>
-                        <option>School</option>
-                        <option>Clinic</option>
-                        <option>Bridge</option>
-                        <option>Commercial</option>
-                        <option>Industrial</option>
+                        <option value="Home">{t.cadReview.optHome}</option>
+                        <option value="School">{t.cadReview.optSchool}</option>
+                        <option value="Clinic">{t.cadReview.optClinic}</option>
+                        <option value="Bridge">{t.cadReview.optBridge}</option>
+                        <option value="Commercial">{t.cadReview.optCommercial}</option>
+                        <option value="Industrial">{t.cadReview.optIndustrial}</option>
                       </select>
                     </label>
                     <label style={{ color: '#1b2430' }}>
-                      Floors
+                      {t.cadReview.floors}
                       <input
                         type="number"
                         min={1}
@@ -4064,7 +4123,7 @@ function App() {
                       />
                     </label>
                     <label style={{ color: '#1b2430' }}>
-                      Year Built
+                      {t.cadReview.yearBuiltLabel}
                       <input
                         type="number"
                         min={1900}
@@ -4074,7 +4133,7 @@ function App() {
                       />
                     </label>
                     <label style={{ color: '#1b2430' }}>
-                      GPS (optional)
+                      {t.cadReview.gpsOptional}
                       <input
                         type="text"
                         value={structureReviewGps}
@@ -4086,39 +4145,51 @@ function App() {
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#f0fff4', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #28a745' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#157347', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 3 — Layer Intelligence</h4>
-                  <p style={{ marginTop: 0, marginBottom: '0.35rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' }}>Detected structural entities from drawing layers (or image inference):</p>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#157347', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step3Title}</h4>
+                  <p style={{ marginTop: 0, marginBottom: '0.35rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' }}>{t.cadReview.step3Lead}</p>
                   <ul style={{ margin: 0, paddingLeft: '1rem', fontSize: '0.85rem', lineHeight: 1.38, color: '#1b2430' }}>
-                    <li style={{ color: '#1b2430' }}>Columns (size, spacing, continuity)</li>
-                    <li style={{ color: '#1b2430' }}>Beams (depth, span, framing compatibility)</li>
-                    <li style={{ color: '#1b2430' }}>Slabs and diaphragms (thickness, load path behavior)</li>
-                    <li style={{ color: '#1b2430' }}>Walls/openings (irregularity and torsion contribution)</li>
+                    <li style={{ color: '#1b2430' }}>{t.cadReview.layerColumns}</li>
+                    <li style={{ color: '#1b2430' }}>{t.cadReview.layerBeams}</li>
+                    <li style={{ color: '#1b2430' }}>{t.cadReview.layerSlabs}</li>
+                    <li style={{ color: '#1b2430' }}>{t.cadReview.layerWalls}</li>
                   </ul>
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#fff3f0', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.85rem', borderLeft: '4px solid #dc3545' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#b42318', fontSize: '0.95rem', lineHeight: 1.3 }}>STEP 4 — Engineering Rule Engine</h4>
+                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#b42318', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step4Title}</h4>
                   <ul style={{ margin: 0, paddingLeft: '1rem', fontSize: '0.85rem', lineHeight: 1.38, color: '#1b2430' }}>
-                    <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Minimum Column Size (ACI 318):</strong> column adequacy check against building height and seismic demand.</li>
-                    <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Soft Story (FEMA 154):</strong> detects risky stiffness discontinuity in ground storey.</li>
-                    <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Beam-Column Capacity Design:</strong> flags weak-column/strong-beam risk pattern.</li>
-                    <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Plan Regularity and Torsion (PBC 2007/2023):</strong> identifies mass/stiffness asymmetry risk.</li>
-                    <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Column Grid/Spacing:</strong> checks long spans requiring intermediate support.</li>
-                    <li style={{ color: '#1b2430' }}><strong style={{ color: '#1b2430' }}>Vertical Continuity:</strong> validates uninterrupted gravity and lateral load path.</li>
+                    <li style={{ color: '#1b2430' }}>
+                      <strong style={{ color: '#1b2430' }}>{t.cadReview.ruleAc318Label}</strong> {t.cadReview.ruleAc318Desc}
+                    </li>
+                    <li style={{ color: '#1b2430' }}>
+                      <strong style={{ color: '#1b2430' }}>{t.cadReview.ruleFemaLabel}</strong> {t.cadReview.ruleFemaDesc}
+                    </li>
+                    <li style={{ color: '#1b2430' }}>
+                      <strong style={{ color: '#1b2430' }}>{t.cadReview.ruleBcLabel}</strong> {t.cadReview.ruleBcDesc}
+                    </li>
+                    <li style={{ color: '#1b2430' }}>
+                      <strong style={{ color: '#1b2430' }}>{t.cadReview.rulePbcLabel}</strong> {t.cadReview.rulePbcDesc}
+                    </li>
+                    <li style={{ color: '#1b2430' }}>
+                      <strong style={{ color: '#1b2430' }}>{t.cadReview.ruleGridLabel}</strong> {t.cadReview.ruleGridDesc}
+                    </li>
+                    <li style={{ color: '#1b2430' }}>
+                      <strong style={{ color: '#1b2430' }}>{t.cadReview.ruleVertLabel}</strong> {t.cadReview.ruleVertDesc}
+                    </li>
                   </ul>
                 </div>
 
                 <button onClick={submitStructureRiskReview} disabled={isSubmittingStructureReview || !structureReviewFile}>
-                  {isSubmittingStructureReview ? '🤖 Running CAD/BIM Engineering Analysis...' : '🤖 Run Engineering Risk Review'}
+                  {isSubmittingStructureReview ? t.cadReview.runningAnalysis : t.cadReview.runReview}
                 </button>
                 {structureReviewError && <p style={{ color: '#ffd4d4' }}>{structureReviewError}</p>}
                 {structureReviewResult && (
                   <div className="retrofit-ai-guidance" style={{ marginTop: '0.7rem' }}>
                     <p style={{ margin: '0.1rem 0 0.35rem 0' }}>
-                      <strong>Engineering Risk Summary:</strong> {structureReviewResult.summary}
+                      <strong>{t.cadReview.engineeringSummary}</strong> {structureReviewResult.summary}
                     </p>
                     <p style={{ margin: '0.1rem 0 0.5rem 0' }}>
-                      <strong>Risk score:</strong>{' '}
+                      <strong>{t.cadReview.riskScoreLabel}</strong>{' '}
                       {Math.min(100, Math.max(30, 45 + structureReviewResult.defects.length * 9 + (riskValue === 'Very High' ? 22 : riskValue === 'High' ? 14 : 8)))}/100
                     </p>
                     <ul style={{ margin: 0, paddingLeft: '1rem', lineHeight: 1.35 }}>
@@ -4131,7 +4202,7 @@ function App() {
                         navigateToSection('designToolkit')
                       }}
                     >
-                      🔗 Open Design Guide Links
+                      {t.cadReview.openDesignGuide}
                     </button>
                   </div>
                 )}
@@ -4151,7 +4222,6 @@ function App() {
       const floodRiskBand = designHazardOverlay.floodDepth100y >= 1.5 ? 'High' : designHazardOverlay.floodDepth100y >= 0.8 ? 'Medium' : 'Low'
       const floodRiskBandDisplay =
         floodRiskBand === 'High' ? t.designToolkit.high : floodRiskBand === 'Medium' ? t.designToolkit.medium : t.designToolkit.low
-      const windExposureLabel = coastalCities.has(designCity) ? 'Coastal High' : 'Inland Moderate'
       const windExposureLabelDisplay = coastalCities.has(designCity) ? t.designToolkit.coastalHigh : t.designToolkit.inlandModerate
 
       return (
@@ -5021,22 +5091,22 @@ function App() {
                 {expandedPanels.selfAssessment && (
                   <>
                     <label>
-                      Building Type
+                      {t.readiness.buildingType}
                       <select value={buildingType} onChange={(event) => setBuildingType(event.target.value)}>
-                        <option>Residential</option>
-                        <option>Commercial</option>
-                        <option>Critical Infrastructure</option>
+                        <option value="Residential">{t.readiness.residential}</option>
+                        <option value="Commercial">{t.readiness.commercial}</option>
+                        <option value="Critical Infrastructure">{t.readiness.criticalInfrastructure}</option>
                       </select>
                     </label>
                     <label>
-                      Lifeline Presence
+                      {t.readiness.lifelinePresence}
                       <select value={lifeline} onChange={(event) => setLifeline(event.target.value)}>
-                        <option>No</option>
-                        <option>Yes</option>
+                        <option value="No">{t.readiness.no}</option>
+                        <option value="Yes">{t.readiness.yes}</option>
                       </select>
                     </label>
                     <label>
-                      Year Built
+                      {t.readiness.yearBuilt}
                       <input
                         type="number"
                         min={1950}
@@ -5046,51 +5116,51 @@ function App() {
                       />
                     </label>
                     <label>
-                      Construction Type
+                      {t.readiness.constructionType}
                       <select
                         value={selfAssessmentConstruction}
                         onChange={(event) => setSelfAssessmentConstruction(event.target.value)}
                       >
-                        <option>Reinforced Concrete</option>
-                        <option>Steel Frame</option>
-                        <option>Unreinforced Masonry</option>
+                        <option value="Reinforced Concrete">{t.readiness.reinforcedConcrete}</option>
+                        <option value="Steel Frame">{t.readiness.steelFrame}</option>
+                        <option value="Unreinforced Masonry">{t.readiness.unreinforcedMasonry}</option>
                       </select>
                     </label>
                     <div className="readiness-advanced-grid">
                       <label>
-                        Nearby Drainage
+                        {t.readiness.nearbyDrainage}
                         <select
                           value={selfAssessmentDrainage}
                           onChange={(event) => setSelfAssessmentDrainage(event.target.value as 'Good' | 'Average' | 'Poor')}
                         >
-                          <option>Good</option>
-                          <option>Average</option>
-                          <option>Poor</option>
+                          <option value="Good">{t.readiness.good}</option>
+                          <option value="Average">{t.readiness.average}</option>
+                          <option value="Poor">{t.readiness.poor}</option>
                         </select>
                       </label>
                       <label>
-                        Seismic Zone
+                        {t.readiness.seismicZoneLabel}
                         <select
                           value={selfAssessmentSeismicZone}
                           onChange={(event) => setSelfAssessmentSeismicZone(event.target.value as 'Low' | 'Medium' | 'High')}
                         >
-                          <option>Low</option>
-                          <option>Medium</option>
-                          <option>High</option>
+                          <option value="Low">{t.designToolkit.low}</option>
+                          <option value="Medium">{t.designToolkit.medium}</option>
+                          <option value="High">{t.designToolkit.high}</option>
                         </select>
                       </label>
                       <label>
-                        Foundation
+                        {t.readiness.foundation}
                         <select
                           value={selfAssessmentFoundation}
                           onChange={(event) =>
                             setSelfAssessmentFoundation(event.target.value as 'Isolated Footing' | 'Raft' | 'Stone Masonry' | 'Unknown')
                           }
                         >
-                          <option>Isolated Footing</option>
-                          <option>Raft</option>
-                          <option>Stone Masonry</option>
-                          <option>Unknown</option>
+                          <option value="Isolated Footing">{t.readiness.isolatedFooting}</option>
+                          <option value="Raft">{t.readiness.raft}</option>
+                          <option value="Stone Masonry">{t.readiness.stoneMasonry}</option>
+                          <option value="Unknown">{t.readiness.unknown}</option>
                         </select>
                       </label>
                     </div>
@@ -5153,7 +5223,7 @@ function App() {
                   <div className="readiness-collapsible-inner">
                     {expandedPanels.fireSafetyCalculator && (
                       <Suspense fallback={<p>{t.readiness.loadingFire}</p>}>
-                        <FireSafetyCalculator />
+                        <FireSafetyCalculator labels={t.fireSafety} />
                       </Suspense>
                     )}
                   </div>
@@ -5207,9 +5277,7 @@ function App() {
                     borderRadius: '12px 12px 0 0',
                   }}
                 >
-                  <h2 style={{ margin: 0, color: 'white', fontSize: '1.8rem', fontWeight: 700 }}>
-                    🔍 Readiness Calculator Logic
-                  </h2>
+                  <h2 style={{ margin: 0, color: 'white', fontSize: '1.8rem', fontWeight: 700 }}>{t.readiness.logicModalTitle}</h2>
                   <button
                     onClick={() => setShowReadinessLogicModal(false)}
                     style={{
@@ -5240,120 +5308,117 @@ function App() {
                 {/* Content */}
                 <div className="readiness-logic-content" style={{ padding: '2.5rem', fontSize: '1rem', lineHeight: 1.9, color: '#2c3e50' }}>
                   <div style={{ backgroundColor: '#f8f9ff', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #007bff' }}>
-                    <h3 style={{ marginTop: 0, color: '#007bff', fontSize: '1.2rem' }}>📊 Overview</h3>
-                    <p style={{ margin: '0.5rem 0 0 0', color: '#34495e', lineHeight: 1.8 }}>
-                      The readiness calculator evaluates your building's resilience to earthquakes and floods using a scientifically-based 0-100 score system.
-                      Higher scores indicate better readiness and lower risk. The system is grounded in Pakistan's Building Codes and seismic hazard maps.
-                    </p>
+                    <h3 style={{ marginTop: 0, color: '#007bff', fontSize: '1.2rem' }}>{t.readiness.overviewTitle}</h3>
+                    <p style={{ margin: '0.5rem 0 0 0', color: '#34495e', lineHeight: 1.8 }}>{t.readiness.overviewBody}</p>
                   </div>
 
                   <h3 style={{ marginTop: '2rem', marginBottom: '1rem', color: '#007bff', fontSize: '1.3rem', fontWeight: 700, borderBottom: '3px solid #007bff', paddingBottom: '0.5rem' }}>
-                    🏗️ The 7 Scoring Factors
+                    {t.readiness.sevenFactors}
                   </h3>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
                     <div style={{ backgroundColor: '#f0f7ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #28a745' }}>
-                      <h4 style={{ marginTop: 0, color: '#28a745', fontSize: '1.1rem', fontWeight: 700 }}>Factor 1: Building Age</h4>
+                      <h4 style={{ marginTop: 0, color: '#28a745', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF1Title}</h4>
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
-                        <li><strong>Post-2007:</strong> -0-5 pts (Modern codes)</li>
-                        <li><strong>1990-2007:</strong> -12-22 pts (BCP 1986)</li>
-                        <li><strong>1975-1990:</strong> -25-33 pts (Basic engineering)</li>
-                        <li><strong>Pre-1975:</strong> -35 pts (Pre-code)</li>
+                        <li>{t.readiness.logicF1B1}</li>
+                        <li>{t.readiness.logicF1B2}</li>
+                        <li>{t.readiness.logicF1B3}</li>
+                        <li>{t.readiness.logicF1B4}</li>
                       </ul>
                     </div>
 
                     <div style={{ backgroundColor: '#fff3f0', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #dc3545' }}>
-                      <h4 style={{ marginTop: 0, color: '#dc3545', fontSize: '1.1rem', fontWeight: 700 }}>Factor 2: Construction Type</h4>
+                      <h4 style={{ marginTop: 0, color: '#dc3545', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF2Title}</h4>
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
-                        <li><strong>Steel Frame:</strong> +5 pts (Excellent)</li>
-                        <li><strong>Reinforced Concrete:</strong> Baseline</li>
-                        <li><strong>URM:</strong> -25 pts (High risk)</li>
+                        <li>{t.readiness.logicF2B1}</li>
+                        <li>{t.readiness.logicF2B2}</li>
+                        <li>{t.readiness.logicF2B3}</li>
                       </ul>
                     </div>
 
                     <div style={{ backgroundColor: '#f0f8ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #17a2b8' }}>
-                      <h4 style={{ marginTop: 0, color: '#17a2b8', fontSize: '1.1rem', fontWeight: 700 }}>Factor 3: Drainage System</h4>
+                      <h4 style={{ marginTop: 0, color: '#17a2b8', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF3Title}</h4>
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
-                        <li><strong>Good:</strong> +5 pts</li>
-                        <li><strong>Average:</strong> -8 pts</li>
-                        <li><strong>Poor:</strong> -18 pts</li>
+                        <li>{t.readiness.logicF3B1}</li>
+                        <li>{t.readiness.logicF3B2}</li>
+                        <li>{t.readiness.logicF3B3}</li>
                       </ul>
                     </div>
 
                     <div style={{ backgroundColor: '#fff8f0', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #fd7e14' }}>
-                      <h4 style={{ marginTop: 0, color: '#fd7e14', fontSize: '1.1rem', fontWeight: 700 }}>Factor 4: Seismic Zone</h4>
+                      <h4 style={{ marginTop: 0, color: '#fd7e14', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF4Title}</h4>
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
-                        <li><strong>Low (Zone 2):</strong> -3 pts</li>
-                        <li><strong>Medium (Zone 3):</strong> -8 pts</li>
-                        <li><strong>High (Zone 4):</strong> -15 pts</li>
+                        <li>{t.readiness.logicF4B1}</li>
+                        <li>{t.readiness.logicF4B2}</li>
+                        <li>{t.readiness.logicF4B3}</li>
                       </ul>
                     </div>
 
                     <div style={{ backgroundColor: '#f0fff4', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #20c997' }}>
-                      <h4 style={{ marginTop: 0, color: '#20c997', fontSize: '1.1rem', fontWeight: 700 }}>Factor 5: Foundation Type</h4>
+                      <h4 style={{ marginTop: 0, color: '#20c997', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF5Title}</h4>
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
-                        <li><strong>Raft:</strong> +8 pts</li>
-                        <li><strong>Isolated Footing:</strong> +3 pts</li>
-                        <li><strong>Stone Masonry:</strong> -10 pts</li>
-                        <li><strong>Unknown:</strong> -15 pts</li>
+                        <li>{t.readiness.logicF5B1}</li>
+                        <li>{t.readiness.logicF5B2}</li>
+                        <li>{t.readiness.logicF5B3}</li>
+                        <li>{t.readiness.logicF5B4}</li>
                       </ul>
                     </div>
 
                     <div style={{ backgroundColor: '#f8f0ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #6f42c1' }}>
-                      <h4 style={{ marginTop: 0, color: '#6f42c1', fontSize: '1.1rem', fontWeight: 700 }}>Factor 6: Building Type</h4>
+                      <h4 style={{ marginTop: 0, color: '#6f42c1', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF6Title}</h4>
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
-                        <li><strong>Residential:</strong> Baseline</li>
-                        <li><strong>Commercial:</strong> -5 pts</li>
-                        <li><strong>Critical:</strong> -12 pts</li>
+                        <li>{t.readiness.logicF6B1}</li>
+                        <li>{t.readiness.logicF6B2}</li>
+                        <li>{t.readiness.logicF6B3}</li>
                       </ul>
                     </div>
 
                     <div style={{ backgroundColor: '#fff0f5', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #e83e8c' }}>
-                      <h4 style={{ marginTop: 0, color: '#e83e8c', fontSize: '1.1rem', fontWeight: 700 }}>Factor 7: Lifeline Systems</h4>
+                      <h4 style={{ marginTop: 0, color: '#e83e8c', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF7Title}</h4>
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
-                        <li><strong>Yes:</strong> +8 pts</li>
-                        <li><strong>No:</strong> -5 pts</li>
+                        <li>{t.readiness.logicF7B1}</li>
+                        <li>{t.readiness.logicF7B2}</li>
                       </ul>
                     </div>
 
                   </div>
 
                   <div style={{ backgroundColor: '#f0f4ff', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #007bff' }}>
-                    <h3 style={{ marginTop: 0, marginBottom: '1rem', color: '#007bff', fontSize: '1.1rem', fontWeight: 700 }}>📈 Risk Level Interpretation</h3>
+                    <h3 style={{ marginTop: 0, marginBottom: '1rem', color: '#007bff', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.riskInterpretation}</h3>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
                       <div style={{ backgroundColor: '#d4edda', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #28a745' }}>
-                        <strong style={{ color: '#155724' }}>80-100: 🟢 LOW RISK</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#155724', fontSize: '0.95rem' }}>Excellent readiness, well-built structure</p>
+                        <strong style={{ color: '#155724' }}>{t.readiness.logicRisk80Strong}</strong>
+                        <p style={{ margin: '0.3rem 0 0 0', color: '#155724', fontSize: '0.95rem' }}>{t.readiness.logicRisk80Desc}</p>
                       </div>
                       <div style={{ backgroundColor: '#fff3cd', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #ffc107' }}>
-                        <strong style={{ color: '#856404' }}>60-79: 🟡 MODERATE RISK</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#856404', fontSize: '0.95rem' }}>Improvements recommended</p>
+                        <strong style={{ color: '#856404' }}>{t.readiness.logicRisk60Strong}</strong>
+                        <p style={{ margin: '0.3rem 0 0 0', color: '#856404', fontSize: '0.95rem' }}>{t.readiness.logicRisk60Desc}</p>
                       </div>
                       <div style={{ backgroundColor: '#f8d7da', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #dc3545' }}>
-                        <strong style={{ color: '#721c24' }}>40-59: 🔴 HIGH RISK</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>Retrofitting advised</p>
+                        <strong style={{ color: '#721c24' }}>{t.readiness.logicRisk40Strong}</strong>
+                        <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>{t.readiness.logicRisk40Desc}</p>
                       </div>
                       <div style={{ backgroundColor: '#f5c6cb', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #bd2130' }}>
-                        <strong style={{ color: '#721c24' }}>0-39: 🔴🔴 VERY HIGH RISK</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>Urgent action needed</p>
+                        <strong style={{ color: '#721c24' }}>{t.readiness.logicRisk0Strong}</strong>
+                        <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>{t.readiness.logicRisk0Desc}</p>
                       </div>
                     </div>
                   </div>
 
                   <div style={{ backgroundColor: '#f1f3f5', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #6c757d' }}>
-                    <h3 style={{ marginTop: 0, color: '#495057', fontSize: '1.1rem', fontWeight: 700 }}>🎯 How It Works</h3>
+                    <h3 style={{ marginTop: 0, color: '#495057', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.howItWorks}</h3>
                     <ol style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50', lineHeight: 1.9 }}>
-                      <li>Start with a <strong>base score of 100</strong> (perfect building)</li>
-                      <li><strong>Apply penalties</strong> for risk factors (age, poor drainage, seismic zone, etc.)</li>
-                      <li><strong>Apply bonuses</strong> for protective factors (good foundation, lifelines, etc.)</li>
-                      <li><strong>Constrain</strong> final score between 0-100</li>
-                      <li><strong>Generate recommendations</strong> addressing your specific vulnerabilities</li>
+                      <li>{t.readiness.logicHow1}</li>
+                      <li>{t.readiness.logicHow2}</li>
+                      <li>{t.readiness.logicHow3}</li>
+                      <li>{t.readiness.logicHow4}</li>
+                      <li>{t.readiness.logicHow5}</li>
                     </ol>
                   </div>
 
                   <div style={{ backgroundColor: '#e7f5ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #007bff', borderRight: '5px solid #0056b3' }}>
                     <p style={{ margin: 0, color: '#004085', fontSize: '0.95rem', lineHeight: 1.8 }}>
-                      <strong>⚠️ Important Disclaimer:</strong> This calculator provides a preliminary assessment based on general civil engineering principles. For <strong>critical infrastructure</strong> or <strong>high-risk structures</strong>, always consult with qualified structural engineers and follow local building authorities' guidelines. This tool does not replace professional engineering evaluation.
+                      {t.readiness.disclaimerModal}
                     </p>
                   </div>
                 </div>
@@ -5368,13 +5433,13 @@ function App() {
       return (
         <div className="panel section-panel section-retrofit">
           <div className="retrofit-title-row">
-            <h2>🏠 Retrofit Guide</h2>
+            <h2>{t.retrofit.title}</h2>
           </div>
 
           <div className="retrofit-main-card">
             <div className="retrofit-model-output retrofit-location-card">
-              <h3>Location for Labor/Material Rates</h3>
-              <div className="retrofit-action-row retrofit-location-actions" role="group" aria-label="Retrofit location mode">
+              <h3>{t.retrofit.locationRates}</h3>
+              <div className="retrofit-action-row retrofit-location-actions" role="group" aria-label={t.retrofit.ariaLocationMode}>
                 <button
                   type="button"
                   className="retrofit-btn retrofit-btn-primary"
@@ -5384,16 +5449,16 @@ function App() {
                   }}
                   disabled={isDetectingLocation}
                 >
-                  {isDetectingLocation ? '📡 Detecting Location...' : '📍 Use My Location'}
+                  {isDetectingLocation ? t.retrofit.detecting : t.retrofit.useMyLocation}
                 </button>
                 <button type="button" className="retrofit-btn retrofit-btn-secondary" onClick={() => setRetrofitLocationMode('manual')}>
-                  📍 Enter Location Manually
+                  {t.retrofit.enterManually}
                 </button>
               </div>
               {retrofitLocationMode === 'manual' ? (
                 <div className="inline-controls retrofit-manual-controls">
                   <label>
-                    Province (Pakistan)
+                    {t.retrofit.provincePakistan}
                     <select
                       value={retrofitManualProvince}
                       onChange={(event) => {
@@ -5408,7 +5473,7 @@ function App() {
                     </select>
                   </label>
                   <label>
-                    City / District (Pakistan)
+                    {t.retrofit.cityDistrictPakistan}
                     <select value={retrofitManualCity} onChange={(event) => setRetrofitManualCity(event.target.value)}>
                       {availableRetrofitManualCities.map((city) => (
                         <option key={city}>{city}</option>
@@ -5416,22 +5481,20 @@ function App() {
                     </select>
                   </label>
                   <p className="retrofit-location-target">
-                    <strong>Manual Location:</strong> {retrofitManualCity}, {retrofitManualProvince}
+                    <strong>{t.retrofit.manualLocation}</strong> {retrofitManualCity}, {retrofitManualProvince}
                   </p>
                 </div>
               ) : (
                 <p className="retrofit-location-target">
                   <strong>{effectiveRetrofitLocation.label}</strong>
-                  {effectiveRetrofitLocation.source === 'manual' && (
-                    <> (Auto-detection unavailable, fallback to manual input)</>
-                  )}
+                  {effectiveRetrofitLocation.source === 'manual' && <> {t.retrofit.autoFallback}</>}
                 </p>
               )}
               {locationAccessMsg && <p className="retrofit-location-msg">{locationAccessMsg}</p>}
             </div>
 
             <label className="retrofit-upload-label">
-              Upload Defect Photos in Series (Image 1, 2, 3...)
+              {t.retrofit.uploadSeries}
               <input
                 ref={retrofitUploadInputRef}
                 className="retrofit-upload-input"
@@ -5447,32 +5510,28 @@ function App() {
 
             {retrofitImageSeriesFiles.length > 0 && (
               <p className="retrofit-selected-photos">
-                Selected Photos: <strong>{retrofitImageSeriesFiles.length}</strong>
+                {t.retrofit.selectedPhotos} <strong>{retrofitImageSeriesFiles.length}</strong>
               </p>
             )}
 
-            <div className="retrofit-action-row retrofit-action-row-main" role="group" aria-label="Retrofit estimate actions">
+            <div className="retrofit-action-row retrofit-action-row-main" role="group" aria-label={t.retrofit.ariaEstimateActions}>
               <button
                 className="retrofit-btn retrofit-btn-primary"
                 onClick={() => void generateRetrofitGuidanceFromSeries()}
                 disabled={isGeneratingRetrofitGuidance}
               >
-                {isGeneratingRetrofitGuidance
-                  ? '🔄 Analyzing Images + Generating Guidance...'
-                  : '🛠️ Retrofit Guidance'}
+                {isGeneratingRetrofitGuidance ? t.retrofit.analyzing : t.retrofit.guidance}
               </button>
               <button
                 className="retrofit-btn retrofit-btn-secondary"
                 onClick={openRetrofitCalculatorPage}
               >
-                🧮 Calculate Retrofit Estimated Cost
+                {t.retrofit.calculateCost}
               </button>
             </div>
           </div>
 
-          {isCalculatingRetrofitEstimate && (
-            <p>Deep analysis in progress: inspecting each image, deriving defect severity, and generating final cost estimate.</p>
-          )}
+          {isCalculatingRetrofitEstimate && <p>{t.retrofit.deepAnalysis}</p>}
           {retrofitError && <p>{retrofitError}</p>}
 
           {retrofitImageSeriesPreviewUrls.length > 0 && (
@@ -5483,12 +5542,14 @@ function App() {
                   className="retrofit-defect-card retrofit-upload-card"
                   onClick={() => retrofitUploadInputRef.current?.click()}
                 >
-                  <h4>Image {index + 1}</h4>
+                  <h4>
+                    {t.retrofit.imageN} {index + 1}
+                  </h4>
                   <div className="retrofit-preview-wrap">
-                    <img src={preview} alt={`Retrofit upload ${index + 1}`} className="retrofit-preview" />
+                    <img src={preview} alt={`${t.retrofit.imageN} ${index + 1}`} className="retrofit-preview" />
                   </div>
                   <p>
-                    <strong>Click this photo to add more images</strong>
+                    <strong>{t.retrofit.clickForMore}</strong>
                   </p>
                 </article>
               ))}
@@ -5497,24 +5558,24 @@ function App() {
 
           {retrofitImageSeriesResults.length > 0 && (
             <div className="retrofit-model-output">
-              <h3>Per-Image Cost Analysis</h3>
+              <h3>{t.retrofit.perImageAnalysis}</h3>
               <div className="retrofit-defect-list">
                 {retrofitImageSeriesResults.map((item, index) => (
                   <article key={item.id} className="retrofit-defect-card">
                     <h4>
-                      Image {index + 1}: {item.fileName}
+                      {t.retrofit.imageN} {index + 1}: {item.fileName}
                     </h4>
                     <p>
-                      <strong>Summary:</strong> {item.summary}
+                      <strong>{t.retrofit.summary}</strong> {item.summary}
                     </p>
                     <p>
-                      <strong>Defects:</strong> {item.defectCount} | <strong>Severity Score:</strong> {item.severityScore}/100
+                      <strong>{t.retrofit.defects}</strong> {item.defectCount} | <strong>{t.retrofit.severityScore}</strong> {item.severityScore}/100
                     </p>
                     <p>
-                      <strong>Affected Area:</strong> {item.affectedAreaPercent}% | <strong>Visibility:</strong> {item.visibility}
+                      <strong>{t.retrofit.affectedArea}</strong> {item.affectedAreaPercent}% | <strong>{t.retrofit.visibility}</strong> {item.visibility}
                     </p>
                     <p>
-                      <strong>Estimated Cost (image):</strong> PKR {Math.round(item.estimatedCost).toLocaleString()}
+                      <strong>{t.retrofit.estimatedCostImage}</strong> PKR {Math.round(item.estimatedCost).toLocaleString()}
                     </p>
                   </article>
                 ))}
@@ -5524,23 +5585,23 @@ function App() {
 
           {retrofitGuidanceResults.length > 0 && (
             <div className="retrofit-model-output">
-              <h3>Retrofit Guidance (Image-Based)</h3>
+              <h3>{t.retrofit.guidanceImageBased}</h3>
               <div className="retrofit-defect-list">
                 {retrofitGuidanceResults.map((item, index) => (
                   <article key={item.id} className="retrofit-defect-card">
                     <h4>
-                      Image {index + 1}: {item.fileName}
+                      {t.retrofit.imageN} {index + 1}: {item.fileName}
                     </h4>
                     <p>
-                      <strong>Summary:</strong> {item.summary}
+                      <strong>{t.retrofit.summary}</strong> {item.summary}
                     </p>
                     <p>
-                      <strong>Image Visibility:</strong> {item.visibility}
+                      <strong>{t.retrofit.imageVisibility}</strong> {item.visibility}
                     </p>
                     <p>
-                      <strong>Safety Note:</strong> {item.safetyNote}
+                      <strong>{t.retrofit.safetyNote}</strong> {item.safetyNote}
                     </p>
-                    <h4>Recommended Guidance</h4>
+                    <h4>{t.retrofit.recommendedGuidance}</h4>
                     <ul>
                       {item.recommendations.map((recommendation) => (
                         <li key={`${item.id}-${recommendation}`}>{recommendation}</li>
@@ -5548,13 +5609,13 @@ function App() {
                     </ul>
                     {item.defectFeatures && item.defectFeatures.length > 0 && (
                       <>
-                        <h4>Detected Damage Features</h4>
+                        <h4>{t.retrofit.detectedDamage}</h4>
                         <ul>
                           {item.defectFeatures.map((feature, featureIndex) => (
                             <li key={`${item.id}-feature-${featureIndex}`}>
-                              {feature.damageType} at {feature.component} ({feature.locationDetail}) - pattern: {feature.pattern};
-                              crack width: {feature.crackWidthMinMm.toFixed(1)}-{feature.crackWidthMaxMm.toFixed(1)} mm;
-                              extent: {feature.estimatedExtentM.toFixed(2)} m
+                              {feature.damageType} {t.retrofit.atWord} {feature.component} ({feature.locationDetail}) - pattern: {feature.pattern};
+                              {t.retrofit.crackWidth} {feature.crackWidthMinMm.toFixed(1)}-{feature.crackWidthMaxMm.toFixed(1)} mm;
+                              {t.retrofit.extentWord} {feature.estimatedExtentM.toFixed(2)} m
                             </li>
                           ))}
                         </ul>
@@ -5562,9 +5623,9 @@ function App() {
                     )}
                     {item.structuredGuidance && (
                       <>
-                        <h4>1) Damage Classification</h4>
+                        <h4>{t.retrofit.damageClassTitle}</h4>
                         <p>
-                          <strong>Primary:</strong> {item.structuredGuidance.damageClassification.primary}
+                          <strong>{t.retrofit.primary}</strong> {item.structuredGuidance.damageClassification.primary}
                         </p>
                         <ul>
                           {item.structuredGuidance.damageClassification.detected.map((detected) => (
@@ -5572,48 +5633,48 @@ function App() {
                           ))}
                         </ul>
 
-                        <h4>2) Severity</h4>
+                        <h4>{t.retrofit.severityShortTitle}</h4>
                         <p>
-                          <strong>Level:</strong> {item.structuredGuidance.severity.level}
+                          <strong>{t.retrofit.level}</strong> {item.structuredGuidance.severity.level}
                         </p>
                         <p>
-                          <strong>Rationale:</strong> {item.structuredGuidance.severity.rationale}
+                          <strong>{t.retrofit.rationale}</strong> {item.structuredGuidance.severity.rationale}
                         </p>
 
-                        <h4>3) Probable Causes</h4>
+                        <h4>{t.retrofit.probableCausesTitle}</h4>
                         <ul>
                           {item.structuredGuidance.probableCauses.map((cause) => (
                             <li key={`${item.id}-cause-${cause}`}>{cause}</li>
                           ))}
                         </ul>
 
-                        <h4>4) Risk Assessment</h4>
+                        <h4>{t.retrofit.riskAssessmentTitle}</h4>
                         <p>
-                          <strong>Life Safety:</strong> {item.structuredGuidance.risk.lifeSafety}
+                          <strong>{t.retrofit.lifeSafety}</strong> {item.structuredGuidance.risk.lifeSafety}
                         </p>
                         <p>
-                          <strong>Serviceability:</strong> {item.structuredGuidance.risk.serviceability}
+                          <strong>{t.retrofit.serviceability}</strong> {item.structuredGuidance.risk.serviceability}
                         </p>
                         <p>
-                          <strong>Progression Risk:</strong> {item.structuredGuidance.risk.progressionRisk}
+                          <strong>{t.retrofit.progressionRisk}</strong> {item.structuredGuidance.risk.progressionRisk}
                         </p>
 
-                        <h4>5) Step-by-Step Retrofit Methods</h4>
+                        <h4>{t.retrofit.stepByStepMethods}</h4>
                         {item.structuredGuidance.retrofitMethods.map((method) => (
                           <div key={`${item.id}-method-${method.step}`} style={{ marginBottom: 10 }}>
                             <p>
                               <strong>
-                                Step {method.step}: {method.technique}
+                                {t.retrofit.stepWord} {method.step}: {method.technique}
                               </strong>
                             </p>
                             <p>
-                              <strong>Target Condition:</strong> {method.targetCondition}
+                              <strong>{t.retrofit.targetCondition}</strong> {method.targetCondition}
                             </p>
                             <p>
-                              <strong>Procedure:</strong> {method.procedure}
+                              <strong>{t.retrofit.procedure}</strong> {method.procedure}
                             </p>
                             <p>
-                              <strong>Materials:</strong>
+                              <strong>{t.retrofit.materialsLabel}</strong>
                             </p>
                             <ul>
                               {method.materials.map((material, materialIndex) => (
@@ -5623,7 +5684,7 @@ function App() {
                               ))}
                             </ul>
                             <p>
-                              <strong>Tools:</strong>
+                              <strong>{t.retrofit.toolsLabel}</strong>
                             </p>
                             <ul>
                               {method.tools.map((tool) => (
@@ -5631,7 +5692,7 @@ function App() {
                               ))}
                             </ul>
                             <p>
-                              <strong>QA Checks:</strong>
+                              <strong>{t.retrofit.qaChecksLabel}</strong>
                             </p>
                             <ul>
                               {method.qaChecks.map((qa) => (
@@ -5641,19 +5702,19 @@ function App() {
                           </div>
                         ))}
 
-                        <h4>6) Safety Precautions</h4>
+                        <h4>{t.retrofit.safetyPrecautionsTitle}</h4>
                         <ul>
                           {item.structuredGuidance.safetyPrecautions.map((safety) => (
                             <li key={`${item.id}-safety-${safety}`}>{safety}</li>
                           ))}
                         </ul>
 
-                        <h4>7) Localized Cost Estimation</h4>
+                        <h4>{t.retrofit.localizedCostTitle}</h4>
                         <p>
-                          <strong>Province:</strong> {item.structuredGuidance.localizedCostEstimation.province}
+                          <strong>{t.designToolkit.province}:</strong> {item.structuredGuidance.localizedCostEstimation.province}
                         </p>
                         <p>
-                          <strong>Total Estimated Cost:</strong> {item.structuredGuidance.localizedCostEstimation.currency}{' '}
+                          <strong>{t.retrofit.totalEstimatedCostLabel}</strong> {item.structuredGuidance.localizedCostEstimation.currency}{' '}
                           {Math.round(item.structuredGuidance.localizedCostEstimation.totalEstimatedCostPkr).toLocaleString()}
                         </p>
                         <ul>
@@ -5674,59 +5735,65 @@ function App() {
 
           {retrofitFinalEstimate && (
             <div className="retrofit-model-output">
-              <h3>Final Estimated Retrofit Cost</h3>
+              <h3>{t.retrofit.finalEstimate}</h3>
               <p>
-                Estimate Source: <strong>{retrofitFinalEstimate.estimateSource}</strong>
-                {retrofitFinalEstimate.estimateSource === 'ML Model' && ' (AI + ML triggered from multi-image analysis)'}
+                {t.retrofit.estimateSource} <strong>{retrofitFinalEstimate.estimateSource}</strong>
+                {retrofitFinalEstimate.estimateSource === 'ML Model' && t.retrofit.aiMlFromImages}
               </p>
               {retrofitFinalEstimate.mlModel && (
                 <p>
-                  ML Model: <strong>{retrofitFinalEstimate.mlModel}</strong>
+                  {t.retrofit.mlModel} <strong>{retrofitFinalEstimate.mlModel}</strong>
                   {typeof retrofitFinalEstimate.mlConfidence === 'number' && (
                     <>
                       {' '}
-                      | Confidence: <strong>{(retrofitFinalEstimate.mlConfidence * 100).toFixed(0)}%</strong>
+                      | {t.retrofit.confidence} <strong>{(retrofitFinalEstimate.mlConfidence * 100).toFixed(0)}%</strong>
                     </>
                   )}
                 </p>
               )}
               <div className="retrofit-insights-grid">
                 <p>
-                  Photos Analyzed: <strong>{retrofitFinalEstimate.imageCount}</strong>
+                  {t.retrofit.photosAnalyzed} <strong>{retrofitFinalEstimate.imageCount}</strong>
                 </p>
                 <p>
-                  Inferred Area from Images: <strong>{retrofitFinalEstimate.totalAreaSqft.toLocaleString()} sq ft</strong>
+                  {t.retrofit.inferredArea}{' '}
+                  <strong>
+                    {retrofitFinalEstimate.totalAreaSqft.toLocaleString()} {t.retrofit.sqFt}
+                  </strong>
                 </p>
                 <p>
-                  Final Estimated Cost: <strong>PKR {Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}</strong>
+                  {t.retrofit.finalCost} <strong>PKR {Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}</strong>
                 </p>
                 <p>
-                  Estimated Range:{' '}
+                  {t.retrofit.estimatedRange}{' '}
                   <strong>
                     PKR {Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR{' '}
                     {Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}
                   </strong>
                 </p>
                 <p>
-                  Effective Rate: <strong>PKR {Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/sq ft</strong>
+                  {t.retrofit.effectiveRate}{' '}
+                  <strong>
+                    PKR {Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/{t.retrofit.sqFt}
+                  </strong>
                 </p>
                 <p>
-                  Scope: <strong>{retrofitFinalEstimate.scope}</strong>
+                  {t.retrofit.scope} <strong>{retrofitFinalEstimate.scope}</strong>
                 </p>
                 <p>
-                  Damage Level: <strong>{retrofitFinalEstimate.damageLevel}</strong>
+                  {t.retrofit.damageLevel} <strong>{retrofitFinalEstimate.damageLevel}</strong>
                 </p>
                 <p>
-                  Urgency: <strong>{retrofitFinalEstimate.urgencyLevel}</strong>
+                  {t.retrofit.urgency} <strong>{retrofitFinalEstimate.urgencyLevel}</strong>
                 </p>
                 <p>
-                  Avg Affected Area: <strong>{retrofitFinalEstimate.affectedAreaPercent}%</strong>
+                  {t.retrofit.avgAffected} <strong>{retrofitFinalEstimate.affectedAreaPercent}%</strong>
                 </p>
                 <p>
-                  Location Cost Factor: <strong>{retrofitFinalEstimate.locationFactor.toFixed(2)}x</strong>
+                  {t.retrofit.locationFactor} <strong>{retrofitFinalEstimate.locationFactor.toFixed(2)}x</strong>
                 </p>
                 <p>
-                  Estimated Duration: <strong>{retrofitFinalEstimate.durationWeeks} weeks</strong>
+                  {t.retrofit.duration} <strong>{retrofitFinalEstimate.durationWeeks} {t.retrofit.weeks}</strong>
                 </p>
               </div>
               {mlEstimate?.guidanceDetailed && mlEstimate.guidanceDetailed.length > 0 && (
@@ -5737,10 +5804,10 @@ function App() {
                         {item.priority} | {item.action}
                       </h4>
                       <p>
-                        <strong>Rationale:</strong> {item.rationale}
+                        <strong>{t.retrofit.rationale}</strong> {item.rationale}
                       </p>
                       <p>
-                        <strong>Expected Impact:</strong> {item.estimatedImpact}
+                        <strong>{t.retrofit.expectedImpact}</strong> {item.estimatedImpact}
                       </p>
                     </article>
                   ))}
@@ -5749,12 +5816,12 @@ function App() {
               {mlEstimate?.engineeringGuidance && (
                 <div className="retrofit-defect-list">
                   <article className="retrofit-defect-card">
-                    <h4>1) Damage Classification</h4>
+                    <h4>{t.retrofit.damageClassTitle}</h4>
                     <p>
-                      <strong>Primary:</strong> {mlEstimate.engineeringGuidance.damageClassification.primary}
+                      <strong>{t.retrofit.primary}</strong> {mlEstimate.engineeringGuidance.damageClassification.primary}
                     </p>
                     <p>
-                      <strong>Detected Damage Types:</strong>
+                      <strong>{t.retrofit.detectedTypes}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.damageClassification.detected.map((item) => (
@@ -5762,7 +5829,7 @@ function App() {
                       ))}
                     </ul>
                     <p>
-                      <strong>Basis:</strong>
+                      <strong>{t.retrofit.basis}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.damageClassification.basis.map((item) => (
@@ -5772,20 +5839,20 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>2) Severity Level</h4>
+                    <h4>{t.retrofit.severityLevelTitle}</h4>
                     <p>
-                      <strong>Level:</strong> {mlEstimate.engineeringGuidance.severityLevel.level}
+                      <strong>{t.retrofit.level}</strong> {mlEstimate.engineeringGuidance.severityLevel.level}
                     </p>
                     <p>
-                      <strong>Score:</strong> {mlEstimate.engineeringGuidance.severityLevel.score}/100
+                      <strong>{t.retrofit.score}</strong> {mlEstimate.engineeringGuidance.severityLevel.score}/100
                     </p>
                     <p>
-                      <strong>Rationale:</strong> {mlEstimate.engineeringGuidance.severityLevel.rationale}
+                      <strong>{t.retrofit.rationale}</strong> {mlEstimate.engineeringGuidance.severityLevel.rationale}
                     </p>
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>3) Probable Causes</h4>
+                    <h4>{t.retrofit.probableCausesTitle}</h4>
                     <ul>
                       {mlEstimate.engineeringGuidance.probableCauses.map((item) => (
                         <li key={`cause-${item}`}>{item}</li>
@@ -5794,42 +5861,42 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>4) Risk Assessment</h4>
+                    <h4>{t.retrofit.riskAssessmentTitle}</h4>
                     <p>
-                      <strong>Life Safety:</strong> {mlEstimate.engineeringGuidance.riskAssessment.lifeSafety}
+                      <strong>{t.retrofit.lifeSafety}</strong> {mlEstimate.engineeringGuidance.riskAssessment.lifeSafety}
                     </p>
                     <p>
-                      <strong>Serviceability:</strong> {mlEstimate.engineeringGuidance.riskAssessment.serviceability}
+                      <strong>{t.retrofit.serviceability}</strong> {mlEstimate.engineeringGuidance.riskAssessment.serviceability}
                     </p>
                     <p>
-                      <strong>Progression Risk:</strong> {mlEstimate.engineeringGuidance.riskAssessment.progressionRisk}
+                      <strong>{t.retrofit.progressionRisk}</strong> {mlEstimate.engineeringGuidance.riskAssessment.progressionRisk}
                     </p>
                     <p>
-                      <strong>Occupancy Recommendation:</strong>{' '}
+                      <strong>{t.retrofit.occupancyRecommendation}</strong>{' '}
                       {mlEstimate.engineeringGuidance.riskAssessment.occupancyRecommendation}
                     </p>
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>5) Step-by-Step Retrofit Measures</h4>
+                    <h4>{t.retrofit.stepByStepMeasures}</h4>
                     {mlEstimate.engineeringGuidance.retrofitMeasures.map((measure) => (
                       <div key={`measure-${measure.step}-${measure.title}`} style={{ marginBottom: 12 }}>
                         <p>
                           <strong>
-                            Step {measure.step}: {measure.title}
+                            {t.retrofit.stepWord} {measure.step}: {measure.title}
                           </strong>
                         </p>
                         <p>
-                          <strong>Objective:</strong> {measure.objective}
+                          <strong>{t.retrofit.objective}</strong> {measure.objective}
                         </p>
                         <p>
-                          <strong>Method:</strong> {measure.method}
+                          <strong>{t.retrofit.method}</strong> {measure.method}
                         </p>
                         <p>
-                          <strong>Applicability:</strong> {measure.applicability}
+                          <strong>{t.retrofit.applicability}</strong> {measure.applicability}
                         </p>
                         <p>
-                          <strong>Materials and Estimated Quantities:</strong>
+                          <strong>{t.retrofit.materialsAndQuantities}</strong>
                         </p>
                         <ul>
                           {measure.materials.map((mat) => (
@@ -5839,7 +5906,7 @@ function App() {
                           ))}
                         </ul>
                         <p>
-                          <strong>Tools:</strong>
+                          <strong>{t.retrofit.toolsLabel}</strong>
                         </p>
                         <ul>
                           {measure.tools.map((tool) => (
@@ -5847,7 +5914,7 @@ function App() {
                           ))}
                         </ul>
                         <p>
-                          <strong>Execution Sequence:</strong>
+                          <strong>{t.retrofit.executionSequence}</strong>
                         </p>
                         <ul>
                           {measure.execution.map((item) => (
@@ -5855,7 +5922,7 @@ function App() {
                           ))}
                         </ul>
                         <p>
-                          <strong>Quality Checks:</strong>
+                          <strong>{t.retrofit.qualityChecksLabel2}</strong>
                         </p>
                         <ul>
                           {measure.qualityChecks.map((item) => (
@@ -5867,7 +5934,7 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>6) Safety Precautions</h4>
+                    <h4>{t.retrofit.safetyPrecautionsTitle}</h4>
                     <ul>
                       {mlEstimate.engineeringGuidance.safetyPrecautions.map((item) => (
                         <li key={`safety-${item}`}>{item}</li>
@@ -5876,55 +5943,55 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>7) Location-Based Cost Estimation</h4>
+                    <h4>{t.retrofit.locationCostTitle}</h4>
                     <p>
-                      <strong>Region:</strong> {mlEstimate.engineeringGuidance.locationBasedCostEstimation.city},{' '}
+                      <strong>{t.retrofit.region}</strong> {mlEstimate.engineeringGuidance.locationBasedCostEstimation.city},{' '}
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.region}
                     </p>
                     <p>
-                      <strong>Structure Type:</strong>{' '}
+                      <strong>{t.retrofit.structureTypeLabel}</strong>{' '}
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.structureType}
                     </p>
                     <p>
-                      <strong>Total Estimated Cost:</strong> PKR{' '}
+                      <strong>{t.retrofit.totalEstimatedCostLabel}</strong> PKR{' '}
                       {Math.round(mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.total).toLocaleString()}
                     </p>
                     <p>
-                      <strong>Rate:</strong> PKR{' '}
+                      <strong>{t.retrofit.rateLabel}</strong> PKR{' '}
                       {Math.round(
                         mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.ratePerSqft,
                       ).toLocaleString()}
-                      /sq ft
+                      /{t.retrofit.sqFt}
                     </p>
                     <p>
-                      <strong>Breakdown:</strong>
+                      <strong>{t.retrofit.breakdown}</strong>
                     </p>
                     <ul>
                       <li>
-                        Labor: PKR{' '}
+                        {t.retrofit.labor} PKR{' '}
                         {Math.round(mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.labor).toLocaleString()}
                       </li>
                       <li>
-                        Materials: PKR{' '}
+                        {t.retrofit.materialsBreakdown} PKR{' '}
                         {Math.round(
                           mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.materials,
                         ).toLocaleString()}
                       </li>
                       <li>
-                        Equipment: PKR{' '}
+                        {t.retrofit.equipment} PKR{' '}
                         {Math.round(
                           mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.equipment,
                         ).toLocaleString()}
                       </li>
                       <li>
-                        Contingency: PKR{' '}
+                        {t.retrofit.contingency} PKR{' '}
                         {Math.round(
                           mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.contingency,
                         ).toLocaleString()}
                       </li>
                     </ul>
                     <p>
-                      <strong>Line Items:</strong>
+                      <strong>{t.retrofit.lineItems}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.lineItems.map((item) => (
@@ -5935,7 +6002,7 @@ function App() {
                       ))}
                     </ul>
                     <p>
-                      <strong>Assumptions:</strong>
+                      <strong>{t.retrofit.assumptions}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.assumptions.map((item) => (
@@ -5945,7 +6012,7 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>Field Implementation Notes</h4>
+                    <h4>{t.retrofit.fieldImplementationNotes}</h4>
                     <ul>
                       {mlEstimate.engineeringGuidance.fieldImplementationNotes.map((item) => (
                         <li key={`field-note-${item}`}>{item}</li>
@@ -5954,7 +6021,7 @@ function App() {
                   </article>
                 </div>
               )}
-              <button onClick={downloadRetrofitEstimate}>📥 Download Retrofit Estimate PDF</button>
+              <button onClick={downloadRetrofitEstimate}>{t.retrofit.downloadEstimatePdf}</button>
             </div>
           )}
 
@@ -5963,21 +6030,23 @@ function App() {
     }
 
     if (activeSection === 'warning') {
-      const warningMapUpdatedAt = pmdLiveSnapshot ? new Date(pmdLiveSnapshot.updatedAt).toLocaleString() : 'Live map awaiting PMD sync'
+      const warningMapUpdatedAt = pmdLiveSnapshot ? new Date(pmdLiveSnapshot.updatedAt).toLocaleString() : t.warning.liveMapAwaiting
 
       return (
         <div className="panel section-panel section-warning">
           <div className="warning-hero-card">
             <h2>{t.sections.warning}</h2>
-            <p className="warning-hero-subtitle">Provide Real-Time Multi-Hazard Early Warning Updates for Pakistan — FMC-CDRI NEL</p>
+              <p className="warning-hero-subtitle">{t.warning.heroSubtitle}</p>
             <div className="warning-actions-row warning-tabs-row">
               <button onClick={loadLiveAlerts} disabled={isLoadingAlerts}>
-                {isLoadingAlerts ? '🔄 Refreshing Risk Alert Map...' : '🌐 Risk Alert Map View'}
+                {isLoadingAlerts ? t.warning.refreshingMap : t.warning.riskAlertMapView}
               </button>
               <button onClick={loadPmdLive} disabled={isLoadingPmdLive}>
-                {isLoadingPmdLive ? '🔄 Syncing FMC Details...' : '🧾 Details FMC Help'}
+                {isLoadingPmdLive ? t.warning.syncingFmc : t.warning.detailsFmcHelp}
               </button>
-              <button type="button" className="warning-search-btn" aria-label="Search warning updates">🔍</button>
+              <button type="button" className="warning-search-btn" aria-label={t.warning.searchAria}>
+                🔍
+              </button>
             </div>
           </div>
 
@@ -5992,28 +6061,28 @@ function App() {
             <div className="warning-map-canvas">
               {pmdLiveSnapshot?.satellite.imageUrl ? (
                 <a href={pmdLiveSnapshot.links.satellite} target="_blank" rel="noreferrer">
-                  <img src={pmdLiveSnapshot.satellite.imageUrl} alt="Latest PMD satellite" className="warning-main-map" />
+                  <img src={pmdLiveSnapshot.satellite.imageUrl} alt={t.warning.altPmdSatellite} className="warning-main-map" />
                 </a>
               ) : (
-                <p>Satellite image preview is not currently available. Tap Details FMC Help to sync PMD live map.</p>
+                <p>{t.warning.satelliteUnavailable}</p>
               )}
             </div>
             {pmdLiveSnapshot && (
               <div className="warning-map-links">
                 <a href={pmdLiveSnapshot.links.satellite} target="_blank" rel="noreferrer">
-                  Open full satellite page
+                  {t.warning.openFullSatellite}
                 </a>
                 <a href={pmdLiveSnapshot.links.radar} target="_blank" rel="noreferrer">
-                  Open PMD radar
+                  {t.warning.openPmdRadarLink}
                 </a>
               </div>
             )}
           </div>
 
           <div className="warning-updates-card">
-            <h3>PMD Updates</h3>
+            <h3>{t.warning.pmdUpdates}</h3>
             {alertLog.length === 0 ? (
-              <p>No alerts available yet.</p>
+              <p>{t.warning.noAlertsYet}</p>
             ) : (
               <ul className="warning-updates-list">
                 {alertLog.slice(0, 8).map((alert) => {
@@ -6036,14 +6105,14 @@ function App() {
           <div className="warning-whatnow-card">
             <h3>
               <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('warningWhatToDoNow')} aria-expanded={expandedPanels.warningWhatToDoNow}>
-                <span>What To Do Now</span>
+                <span>{t.warning.whatToDoNow}</span>
                 <span>{expandedPanels.warningWhatToDoNow ? '▾' : '▸'}</span>
               </button>
             </h3>
             {expandedPanels.warningWhatToDoNow && (
               <div className="warning-toolkit-grid">
                 <article className="warning-toolkit-column">
-                  <h4>👜 Emergency Kit Checklist</h4>
+                  <h4>{t.retrofit.emergencyKit}</h4>
                   <ul className="warning-toolkit-list warning-checklist-list">
                     {emergencyKitChecklistItems.map((item) => (
                       <li key={item}>
@@ -6095,7 +6164,7 @@ function App() {
             <div className="pmd-live-widget">
               <h3>
                 <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('pmdLiveWeather')} aria-expanded={expandedPanels.pmdLiveWeather}>
-                  <span>PMD Live City Weather</span>
+                  <span>{t.warning.pmdLiveCityWeather}</span>
                   <span>{expandedPanels.pmdLiveWeather ? '▾' : '▸'}</span>
                 </button>
               </h3>
@@ -6111,15 +6180,15 @@ function App() {
                       ))}
                     </div>
                   ) : (
-                    <p>Live city temperatures are temporarily unavailable from PMD. Satellite/radar links remain live.</p>
+                    <p>{t.warning.liveCityTempUnavailable}</p>
                   )}
                   {pmdLiveSnapshot.mode === 'rss-fallback' && (
-                    <p className="pmd-live-meta">PMD web endpoints are slow/unreachable right now; showing CAP RSS fallback updates.</p>
+                    <p className="pmd-live-meta">{t.warning.pmdRssFallback}</p>
                   )}
                   {pmdLiveSnapshot.warning && <p className="pmd-live-meta">{pmdLiveSnapshot.warning}</p>}
                   {pmdLiveSnapshot.latestAlerts && pmdLiveSnapshot.latestAlerts.length > 0 && (
                     <div className="pmd-media-card">
-                      <h4>Latest PMD Updates (CAP)</h4>
+                      <h4>{t.warning.latestPmdCap}</h4>
                       <ul>
                         {pmdLiveSnapshot.latestAlerts.slice(0, 5).map((item) => (
                           <li key={item.id}>
@@ -6132,24 +6201,26 @@ function App() {
                       </ul>
                     </div>
                   )}
-                  <p className="pmd-live-meta">Updated: {new Date(pmdLiveSnapshot.updatedAt).toLocaleString()}</p>
+                  <p className="pmd-live-meta">
+                    {t.warning.updatedLabel} {new Date(pmdLiveSnapshot.updatedAt).toLocaleString()}
+                  </p>
 
                   <div className="pmd-media-grid">
                     <article className="pmd-media-card">
-                      <h4>PMD Satellite</h4>
+                      <h4>{t.warning.pmdSatelliteHeading}</h4>
                       {pmdLiveSnapshot.satellite.imageUrl ? (
                         <a href={pmdLiveSnapshot.links.satellite} target="_blank" rel="noreferrer">
-                          <img src={pmdLiveSnapshot.satellite.imageUrl} alt="Latest PMD satellite" className="pmd-satellite-img" />
+                          <img src={pmdLiveSnapshot.satellite.imageUrl} alt={t.warning.altPmdSatellite} className="pmd-satellite-img" />
                         </a>
                       ) : (
-                        <p>Satellite image preview is not currently available.</p>
+                        <p>{t.warning.satellitePreviewShort}</p>
                       )}
                     </article>
 
                     <article className="pmd-media-card">
-                      <h4>PMD Radar</h4>
+                      <h4>{t.warning.pmdRadarHeading}</h4>
                       <a href={pmdLiveSnapshot.links.radar} target="_blank" rel="noreferrer">
-                        Open latest radar imagery
+                        {t.warning.openLatestRadar}
                       </a>
                     </article>
                   </div>
@@ -6157,23 +6228,23 @@ function App() {
               )}
             </div>
           ) : (
-            <p className="pmd-live-meta">PMD live city weather is not available right now. Use “Details FMC Help” to refresh.</p>
+            <p className="pmd-live-meta">{t.warning.pmdLiveUnavailable}</p>
           )}
-            <h3>🌧️ Smart Drainage & Rain Alert Notification</h3>
-            <p>Reference source: Pakistan Meteorological Department (PMD) live weather + CAP alerts.</p>
+            <h3>{t.warning.smartDrainageTitle}</h3>
+            <p>{t.warning.referenceSource}</p>
             <div className="inline-controls">
               <button type="button" onClick={runSmartDrainageAlertCheck}>
-                Check Smart Drainage Alert
+                {t.warning.checkSmartDrainage}
               </button>
               <button type="button" onClick={requestCurrentUserLocation} disabled={isDetectingLocation}>
-                {isDetectingLocation ? 'Detecting GPS...' : 'Use My Location for Alerts'}
+                {isDetectingLocation ? t.warning.detectingGps : t.warning.useMyLocationAlerts}
               </button>
             </div>
             {smartDrainageStatus && <p>{smartDrainageStatus}</p>}
             <ul>
-              <li>Alternative route suggestion: prioritize raised roads and avoid low underpasses.</li>
-              <li>Flooded road warning: do not cross standing water above wheel level.</li>
-              <li>High-risk users receive recommended shelter move advice before severe rain.</li>
+              <li>{t.warning.altRouteSuggestion}</li>
+              <li>{t.warning.floodedRoadWarning}</li>
+              <li>{t.warning.highRiskShelter}</li>
             </ul>
         </div>
       )
@@ -6189,25 +6260,31 @@ function App() {
 
           {!isLearnVideoVisible && (
             <div className="card-grid learn-video-grid">
-              {learnTrainingVideos.map((video) => (
-                <article key={video.id} className="learn-video-card">
-                  <h3>
-                    <span className="learn-video-icon">{learnVideoIconById[video.id] ?? '🎬'}</span>
-                    <span>{video.title}</span>
-                  </h3>
-                  <p>{video.summary}</p>
-                  <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.fileName)}>
-                    {t.learn.watchVideo}
-                  </button>
-                </article>
-              ))}
+              {learnTrainingVideos.map((video) => {
+                const copy = t.learnVideos[video.id as keyof typeof t.learnVideos]
+                const videoTitle = copy?.title ?? video.title
+                const videoSummary = copy?.summary ?? video.summary
+                return (
+                  <article key={video.id} className="learn-video-card">
+                    <h3>
+                      <span className="learn-video-icon">{learnVideoIconById[video.id] ?? '🎬'}</span>
+                      <span>{videoTitle}</span>
+                    </h3>
+                    <p>{videoSummary}</p>
+                    <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.fileName)}>
+                      {t.learn.watchVideo}
+                    </button>
+                  </article>
+                )
+              })}
             </div>
           )}
 
           {isLearnVideoVisible && activeLearnVideo && (
             <div className="infra-video-panel learn-video-player-panel">
               <h3>
-                {t.learn.nowPlaying} {activeLearnVideo.title}
+                {t.learn.nowPlaying}{' '}
+                {t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}
               </h3>
               <video
                 key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}`}
@@ -6310,11 +6387,11 @@ function App() {
                 void openInSystemBrowser(activeDisasterDashboardPortalSrc)
               }}
             >
-              Open Disaster Dashboard in browser
+              {t.portals.openDisasterDashboard}
             </a>
           </div>
           <iframe
-            title="Disaster Dashboard Portal"
+            title={t.portals.disasterDashboardFrameTitle}
             className="pgbc-portal-frame"
             src={activeDisasterDashboardPortalSrc}
             loading="lazy"
@@ -6328,7 +6405,7 @@ function App() {
     if (activeSection === 'costEstimator') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>🏗️ Smart Construction</h2>
+          <h2>{t.portals.smartConstructionHeading}</h2>
           <div className="inline-controls">
             <a
               href={activeSmartConstructionPortalSrc}
@@ -6339,11 +6416,11 @@ function App() {
                 void openInSystemBrowser(activeSmartConstructionPortalSrc)
               }}
             >
-              Open Smart Construction in browser
+              {t.portals.openSmartConstruction}
             </a>
           </div>
           <iframe
-            title="Smart Construction Portal"
+            title={t.portals.smartConstructionFrameTitle}
             className="pgbc-portal-frame"
             src={activeSmartConstructionPortalSrc}
             loading="lazy"
