@@ -6569,11 +6569,11 @@ function App() {
           <div className="logo-badge">{t.logoText}</div>
           {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isWarningView ? (
             <div className="hero-title-wrap">
-              <h1 className="hero-title">{t.heroTitle}</h1>
+              <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'}>{t.heroTitle}</h1>
               <p className="hero-subtitle">{t.heroSubtitle}</p>
             </div>
           ) : (
-            <h1>{t.appTitle}</h1>
+            <h1 dir={isUrdu ? 'rtl' : 'ltr'}>{t.appTitle}</h1>
           )}
         </div>
         <div className="nav-controls">
