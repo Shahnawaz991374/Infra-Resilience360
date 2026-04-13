@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Package, TrendingDown, AlertCircle, Building2, ChevronDown } from "lucide-react";
 import { useLiveHubData } from "../../hooks/useLiveHubData";
 import { MATERIAL_HUB_SEED_ROWS } from "../../data/materialHubCatalog";
+import { useMaterialHubStrings } from "../../../i18n/materialHubStrings";
+import { usePortalLanguage } from "../../../i18n/portalLanguage";
 
 type HubTableRow = {
   itemName: string;
@@ -11,6 +13,9 @@ type HubTableRow = {
 };
 
 export function LiveInventory() {
+  const t = useMaterialHubStrings();
+  const lang = usePortalLanguage();
+  const dateLocale = lang === "ur" ? "ur-PK" : "en-US";
   const { hubs, inventory, isLoading, error } = useLiveHubData();
   const [selectedHub, setSelectedHub] = useState<string>("all");
   const [activeHubId, setActiveHubId] = useState<string | null>(null);
@@ -56,7 +61,7 @@ export function LiveInventory() {
   };
 
   if (isLoading) {
-    return <div className="max-w-7xl mx-auto px-4 py-10 text-gray-600">Loading live inventory...</div>;
+    return <div className="max-w-7xl mx-auto px-4 py-10 text-gray-600">{t.liveInvLoading}</div>;
   }
 
   if (error) {
@@ -67,17 +72,13 @@ export function LiveInventory() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Header */}
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Live Inventory Dashboard</h1>
-        <p className="text-xl text-gray-600">
-          Real-time material stock levels across all hubs
-        </p>
+        <h1 className="text-4xl font-bold text-gray-900 mb-4">{t.liveInvTitle}</h1>
+        <p className="text-xl text-gray-600">{t.liveInvSubtitle}</p>
       </div>
 
       {/* Hub Filter */}
       <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-8">
-        <label className="text-sm font-semibold text-gray-700 mb-3 block">
-          Filter by Hub
-        </label>
+        <label className="text-sm font-semibold text-gray-700 mb-3 block">{t.liveInvFilterHub}</label>
         <div className="flex flex-wrap gap-3">
           <button
             onClick={() => setSelectedHub("all")}
@@ -87,7 +88,7 @@ export function LiveInventory() {
                 : "bg-gray-100 text-gray-700 hover:bg-gray-200"
             }`}
           >
-            All Hubs
+            {t.liveInvAllHubs}
           </button>
           {hubs.map((hub) => (
             <button
@@ -126,17 +127,18 @@ export function LiveInventory() {
                   <div>
                     <h2 className="text-2xl font-bold">{hubInventory.hubName}</h2>
                     <p className="text-emerald-100 text-sm">
-                      Last Updated: {new Date(hubInventory.lastUpdated).toLocaleDateString('en-US', {
-                        year: 'numeric',
-                        month: 'long',
-                        day: 'numeric'
+                      {t.liveInvLastUpdated}{" "}
+                      {new Date(hubInventory.lastUpdated).toLocaleDateString(dateLocale, {
+                        year: "numeric",
+                        month: "long",
+                        day: "numeric",
                       })}
                     </p>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className="text-3xl font-bold">{hubRows.length}</div>
-                  <div className="text-emerald-100 text-sm">Material Items</div>
+                  <div className="text-emerald-100 text-sm">{t.liveInvMaterialItems}</div>
                 </div>
                 <ChevronDown
                   className={`h-7 w-7 ml-4 text-white/90 transition-transform duration-300 ${isExpanded ? "rotate-180" : "rotate-0"}`}
@@ -151,8 +153,8 @@ export function LiveInventory() {
                 <table className="w-full">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">Material</th>
-                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">Hub Quantity</th>
+                    <th className="px-6 py-4 text-left text-sm font-semibold text-gray-700">{t.liveInvThMaterial}</th>
+                    <th className="px-6 py-4 text-right text-sm font-semibold text-gray-700">{t.liveInvThHubQty}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-gray-200">
@@ -183,10 +185,12 @@ export function LiveInventory() {
                 <div className="flex items-start space-x-3">
                   <AlertCircle className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-sm font-semibold text-amber-900">Low Hub Stock Alert</p>
+                    <p className="text-sm font-semibold text-amber-900">{t.liveInvLowStockTitle}</p>
                     <p className="text-sm text-amber-800">
-                      {hubRows.filter(m => m.stockPercentage < 20).length} material(s)
-                      below 20% hub coverage threshold.
+                      {t.liveInvLowStockBody.replace(
+                        "{n}",
+                        String(hubRows.filter((m) => m.stockPercentage < 20).length),
+                      )}
                     </p>
                   </div>
                 </div>
@@ -204,7 +208,7 @@ export function LiveInventory() {
           <div className="text-3xl font-bold mb-2">
             {inventory.reduce((sum, hub) => sum + hub.materials.length, 0)}
           </div>
-          <div className="text-emerald-100">Total Material Types</div>
+          <div className="text-emerald-100">{t.liveInvTotalTypes}</div>
         </div>
 
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
@@ -214,7 +218,7 @@ export function LiveInventory() {
               sum + hub.materials.reduce((s, m) => s + m.issued, 0), 0
             ).toLocaleString()}
           </div>
-          <div className="text-blue-100">Total Items Issued</div>
+          <div className="text-blue-100">{t.liveInvTotalIssued}</div>
         </div>
 
         <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white shadow-lg">
@@ -224,13 +228,13 @@ export function LiveInventory() {
               sum + hub.materials.reduce((s, m) => s + m.damaged, 0), 0
             ).toLocaleString()}
           </div>
-          <div className="text-purple-100">Total Damaged Items</div>
+          <div className="text-purple-100">{t.liveInvTotalDamaged}</div>
         </div>
 
         <div className="bg-gradient-to-br from-orange-600 to-orange-700 rounded-xl p-6 text-white shadow-lg">
           <Building2 className="h-10 w-10 mb-3 opacity-80" />
           <div className="text-3xl font-bold mb-2">{hubs.length}</div>
-          <div className="text-orange-100">Active Hubs</div>
+          <div className="text-orange-100">{t.liveInvActiveHubs}</div>
         </div>
       </div>
 
@@ -239,9 +243,11 @@ export function LiveInventory() {
         <div className="flex items-start space-x-4">
           <Package className="h-6 w-6 text-blue-600 flex-shrink-0 mt-1" />
           <div>
-            <h3 className="font-bold text-blue-900 mb-2">How to Read This Data</h3>
+            <h3 className="font-bold text-blue-900 mb-2">{t.liveInvHowToReadTitle}</h3>
             <ul className="text-sm text-blue-800 space-y-1">
-              <li>• <strong>Hub Quantity:</strong> Quantity currently assigned to the selected hub</li>
+              <li>
+                • <strong>{t.liveInvThHubQty}:</strong> {t.liveInvHowToReadLi}
+              </li>
             </ul>
           </div>
         </div>

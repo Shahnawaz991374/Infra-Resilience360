@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Home, Plus, Trash2 } from 'lucide-react';
+import { useSmartConstructionStrings } from '../../i18n/smartConstructionStrings';
 import type {
   BeamConfig,
   BoundaryWallConfig,
@@ -126,7 +127,7 @@ const getSquarePlotDimensions = (plotAreaSqFt: number): { sideFt: number; perime
   };
 };
 
-const defaultBoundary = (plotAreaSqFt: number): BoundaryWallConfig => {
+const defaultBoundary = (plotAreaSqFt: number, mainGateLabel: string): BoundaryWallConfig => {
   const { sideFt } = getSquarePlotDimensions(plotAreaSqFt);
   return {
     enabled: false,
@@ -142,18 +143,50 @@ const defaultBoundary = (plotAreaSqFt: number): BoundaryWallConfig => {
     gatesCount: 1,
     footing: { type: 'strip', depthFt: 2.5, widthFt: 1.75, concreteGrade: 'M20' },
     plasterEnabled: true,
-    boundaryDoors: [{ id: createId('boundary-gate'), label: 'Main Gate', widthFt: 10, heightFt: 7, count: 1, roomCategory: 'boundary' }],
+    boundaryDoors: [{ id: createId('boundary-gate'), label: mainGateLabel, widthFt: 10, heightFt: 7, count: 1, roomCategory: 'boundary' }],
     boundaryWindows: [],
   };
 };
 
-const getSpaceTitle = (space: RoomTemplateInput, index: number): string => {
+const getSpaceTitle = (space: RoomTemplateInput, index: number, f: Record<string, string>): string => {
   const number = Math.max(1, Number(space.spaceNumber) || index + 1);
-  if (space.spaceType === 'kitchen' || space.category === 'kitchen') return `Kitchen ${number}`;
-  if (space.spaceType === 'bathroom' || space.category === 'bathroom') return `Bathroom ${number}`;
-  if (space.spaceType === 'store' || space.category === 'store') return `Store ${number}`;
-  return `Room ${number}`;
+  if (space.spaceType === 'kitchen' || space.category === 'kitchen') return f.cf_space_kitchen.replace('{n}', String(number));
+  if (space.spaceType === 'bathroom' || space.category === 'bathroom') return f.cf_space_bath.replace('{n}', String(number));
+  if (space.spaceType === 'store' || space.category === 'store') return f.cf_space_store.replace('{n}', String(number));
+  return f.cf_space_room.replace('{n}', String(number));
 };
+
+function doorLabelForCategory(category: string | undefined, f: Record<string, string>): string {
+  switch (category) {
+    case 'bedroom':
+    case 'living':
+      return f.cf_door_bedroom;
+    case 'kitchen':
+      return f.cf_door_kitchen;
+    case 'bathroom':
+      return f.cf_door_bathroom;
+    case 'store':
+      return f.cf_door_store;
+    default:
+      return f.cf_door;
+  }
+}
+
+function windowLabelForCategory(category: string | undefined, f: Record<string, string>): string {
+  switch (category) {
+    case 'bedroom':
+    case 'living':
+      return f.cf_win_bedroom;
+    case 'kitchen':
+      return f.cf_win_kitchen;
+    case 'bathroom':
+      return f.cf_win_bathroom;
+    case 'store':
+      return f.cf_win_store;
+    default:
+      return f.cf_window;
+  }
+}
 
 const ensureArray = <T,>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
 
@@ -208,6 +241,7 @@ const toCounts = (spaces: RoomTemplateInput[]) => {
 };
 
 export default function ConstructionForm({ data, onChange }: ConstructionFormProps) {
+  const { form: f } = useSmartConstructionStrings();
   const [activeSpaceId, setActiveSpaceId] = useState<string | null>(null);
   const [areaError, setAreaError] = useState('');
   const countersRef = useRef<{ room: number; kitchen: number; bathroom: number; store: number }>({
@@ -229,21 +263,18 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   }, [spaces]);
 
   useEffect(() => {
-    console.log('SPACE DATA:', spaces);
-  }, [spaces]);
-
-  useEffect(() => {
     const updates: Partial<FormData> = {};
 
     if (!data.totalPlotAreaSqFt) updates.totalPlotAreaSqFt = 1200;
     if (!data.wallThicknessIn) updates.wallThicknessIn = 9;
     if (!data.floorConfig) updates.floorConfig = defaultFloor();
     if (!data.ceilingConfig) updates.ceilingConfig = defaultCeiling(data.constructionType || '');
-    if (!data.boundaryWall) updates.boundaryWall = defaultBoundary(updates.totalPlotAreaSqFt ?? data.totalPlotAreaSqFt ?? 1200);
+    if (!data.boundaryWall)
+      updates.boundaryWall = defaultBoundary(updates.totalPlotAreaSqFt ?? data.totalPlotAreaSqFt ?? 1200, f.cf_mainGate);
     if (!Array.isArray(data.roomTemplates)) updates.roomTemplates = [];
 
     if (Object.keys(updates).length > 0) onChange(updates);
-  }, [data, onChange]);
+  }, [data, onChange, f.cf_mainGate]);
 
   const usedArea = useMemo(
     () =>
@@ -288,7 +319,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
     }, 0);
 
     if (totalArea > 0 && nextUsed > totalArea) {
-      setAreaError('Used area cannot exceed total plot area. Reduce space dimensions or remove a space.');
+      setAreaError(f.cf_areaErr);
       return;
     }
 
@@ -333,8 +364,28 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       },
       floorConfig: defaultFloor(),
       ceilingConfig: defaultCeiling(data.constructionType || ''),
-      doors: [{ id: createId('door'), label: `${def.roomType} Door`, openingType: 'wooden', widthFt: 3, heightFt: 7, count: 1, roomCategory: def.category }],
-      windows: [{ id: createId('window'), label: `${def.roomType} Window`, openingType: 'aluminum', widthFt: 4, heightFt: 4, count: kind === 'bathroom' ? 1 : 2, roomCategory: def.category }],
+      doors: [
+        {
+          id: createId('door'),
+          label: doorLabelForCategory(def.category, f),
+          openingType: 'wooden',
+          widthFt: 3,
+          heightFt: 7,
+          count: 1,
+          roomCategory: def.category,
+        },
+      ],
+      windows: [
+        {
+          id: createId('window'),
+          label: windowLabelForCategory(def.category, f),
+          openingType: 'aluminum',
+          widthFt: 4,
+          heightFt: 4,
+          count: kind === 'bathroom' ? 1 : 2,
+          roomCategory: def.category,
+        },
+      ],
       waterproofing: true,
       rccBeamAboveOpenings: true,
       rccColumnsEnabled: true,
@@ -487,8 +538,24 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
       const list = ensureArray(space[type]);
       const opening: OpeningInput =
         type === 'doors'
-          ? { id: createId('door'), label: 'Door', openingType: 'wooden', widthFt: 3, heightFt: 7, count: 1, roomCategory: space.category }
-          : { id: createId('window'), label: 'Window', openingType: 'aluminum', widthFt: 4, heightFt: 4, count: 1, roomCategory: space.category };
+          ? {
+              id: createId('door'),
+              label: doorLabelForCategory(space.category, f),
+              openingType: 'wooden',
+              widthFt: 3,
+              heightFt: 7,
+              count: 1,
+              roomCategory: space.category,
+            }
+          : {
+              id: createId('window'),
+              label: windowLabelForCategory(space.category, f),
+              openingType: 'aluminum',
+              widthFt: 4,
+              heightFt: 4,
+              count: 1,
+              roomCategory: space.category,
+            };
       return { ...space, [type]: [...list, opening] } as RoomTemplateInput;
     });
   };
@@ -527,7 +594,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   };
 
   const updateBoundary = (field: keyof BoundaryWallConfig, value: string | boolean) => {
-    const boundary = data.boundaryWall ?? defaultBoundary(totalArea || 1200);
+    const boundary = data.boundaryWall ?? defaultBoundary(totalArea || 1200, f.cf_mainGate);
     const nextBoundary: BoundaryWallConfig = {
       ...boundary,
       [field]: typeof value === 'boolean' ? value : field === 'materialType' ? value : Number(value) || 0,
@@ -536,7 +603,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
   };
 
   const updateBoundaryFooting = (field: keyof FootingConfig, value: string) => {
-    const boundaryData = data.boundaryWall ?? defaultBoundary(totalArea || 1200);
+    const boundaryData = data.boundaryWall ?? defaultBoundary(totalArea || 1200, f.cf_mainGate);
     const footing = boundaryData.footing ?? { type: 'strip', depthFt: 3, widthFt: 2, concreteGrade: 'M20' };
     onChange({
       boundaryWall: {
@@ -549,7 +616,7 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
     });
   };
 
-  const boundary = data.boundaryWall ?? defaultBoundary(totalArea || 1200);
+  const boundary = data.boundaryWall ?? defaultBoundary(totalArea || 1200, f.cf_mainGate);
   const boundaryFooting = boundary.footing ?? { type: 'strip', depthFt: 3, widthFt: 2, concreteGrade: 'M20' };
   const squareBoundary = getSquarePlotDimensions(totalArea || 1200);
 
@@ -562,45 +629,45 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
             <Home className="h-6 w-6 text-[#00BFA6]" />
           </div>
           <div>
-            <h2 className="text-2xl font-bold text-[#2C2C2C]">Construction Details</h2>
-            <p className="text-sm text-[#60708F]">Modern planner for structured, space-wise construction input.</p>
+            <h2 className="text-2xl font-bold text-[#2C2C2C]">{f.cf_title}</h2>
+            <p className="text-sm text-[#60708F]">{f.cf_subtitle}</p>
           </div>
         </div>
 
         <div className={cardClass}>
-          <label className="mb-2 block text-sm font-semibold text-[#2C2C2C]">Total Plot Area (sq ft) *</label>
+          <label className="mb-2 block text-sm font-semibold text-[#2C2C2C]">{f.cf_totalPlot}</label>
           <input
             type="number"
             min="300"
             value={data.totalPlotAreaSqFt ?? 1200}
-            placeholder="Enter total plot area"
+            placeholder={f.cf_plotPh}
             onChange={(e) => {
               const next = Math.max(300, Number(e.target.value) || 1200);
-              onChange({ totalPlotAreaSqFt: next, boundaryWall: defaultBoundary(next) });
+              onChange({ totalPlotAreaSqFt: next, boundaryWall: defaultBoundary(next, f.cf_mainGate) });
             }}
             className={inputClass}
           />
-          <p className="mt-2 text-xs text-[#6B7894]">Tip: Enter your full plot area; remaining area auto-reserves for lounge/circulation.</p>
+          <p className="mt-2 text-xs text-[#6B7894]">{f.cf_plotTip}</p>
         </div>
       </div>
 
       <div className="rounded-xl border-l-4 border-[#6C63FF] bg-[#EEF2FF] p-4 text-sm text-[#40507A]">
         <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
-          <div>Total Area: <span className="font-semibold text-[#2C2C2C]">{totalArea.toFixed(1)} sq ft</span></div>
-          <div>Used Area: <span className="font-semibold text-[#2C2C2C]">{usedArea.toFixed(1)} sq ft</span></div>
-          <div>Remaining Area: <span className="font-semibold text-[#2C2C2C]">{remainingArea.toFixed(1)} sq ft</span></div>
+          <div>{f.cf_totalArea} <span className="font-semibold text-[#2C2C2C]">{totalArea.toFixed(1)} {f.cf_sqft}</span></div>
+          <div>{f.cf_usedArea} <span className="font-semibold text-[#2C2C2C]">{usedArea.toFixed(1)} {f.cf_sqft}</span></div>
+          <div>{f.cf_remainingArea} <span className="font-semibold text-[#2C2C2C]">{remainingArea.toFixed(1)} {f.cf_sqft}</span></div>
         </div>
-        <div className="mt-1 text-xs">Remaining area will be used as Lounge/Circulation.</div>
+        <div className="mt-1 text-xs">{f.cf_remainingNote}</div>
         {areaError && <div className="mt-2 rounded-lg border border-red-200 bg-red-50 p-2 font-semibold text-red-700">{areaError}</div>}
       </div>
 
       <div className={cardClass}>
-        <h3 className={sectionTitleClass}>🏠 Space Builder</h3>
+        <h3 className={sectionTitleClass}>🏠 {f.cf_spaceBuilder}</h3>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => addSpace('room')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#6C63FF] to-[#8E7CFF] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> Add Room</button>
-          <button type="button" onClick={() => addSpace('kitchen')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#00BFA6] to-[#2ED8BE] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> Add Kitchen</button>
-          <button type="button" onClick={() => addSpace('bathroom')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#FF9800] to-[#FFB74D] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> Add Bathroom</button>
-          <button type="button" onClick={() => addSpace('store')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#7D879C] to-[#A5ADBE] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> Add Store</button>
+          <button type="button" onClick={() => addSpace('room')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#6C63FF] to-[#8E7CFF] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> {f.cf_addRoom}</button>
+          <button type="button" onClick={() => addSpace('kitchen')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#00BFA6] to-[#2ED8BE] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> {f.cf_addKitchen}</button>
+          <button type="button" onClick={() => addSpace('bathroom')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#FF9800] to-[#FFB74D] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> {f.cf_addBathroom}</button>
+          <button type="button" onClick={() => addSpace('store')} className="inline-flex items-center gap-1 rounded-xl bg-gradient-to-r from-[#7D879C] to-[#A5ADBE] px-3 py-2 text-xs font-semibold text-white transition-transform duration-200 hover:scale-[1.03]"><Plus className="h-3 w-3" /> {f.cf_addStore}</button>
         </div>
       </div>
 
@@ -622,131 +689,131 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
                     onClick={() => setActiveSpaceId(isActive ? null : space.id)}
                     className="text-left"
                   >
-                    <h3 className="text-base font-semibold text-[#2C2C2C]">{getSpaceTitle(space, index)}</h3>
-                    <p className="text-xs text-[#67758F]">Area: {area.toFixed(1)} sq ft</p>
+                    <h3 className="text-base font-semibold text-[#2C2C2C]">{getSpaceTitle(space, index, f)}</h3>
+                    <p className="text-xs text-[#67758F]">{f.cf_areaLabel} {area.toFixed(1)} {f.cf_sqft}</p>
                   </button>
-                  <button type="button" onClick={() => removeSpace(space.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"><Trash2 className="h-3 w-3" /> Remove</button>
+                  <button type="button" onClick={() => removeSpace(space.id)} className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-2 py-1 text-xs font-medium text-red-700 hover:bg-red-50"><Trash2 className="h-3 w-3" /> {f.cf_remove}</button>
                 </div>
 
                 {isActive && (
                   <div className="space-y-3">
-                    <h4 className={sectionTitleClass}>🏠 Room Details</h4>
+                    <h4 className={sectionTitleClass}>🏠 {f.cf_roomDetails}</h4>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                      <label className="block"><span className="text-xs text-[#5A6781]">Length (ft)</span><input type="number" min="4" step="0.5" value={space.lengthFt} placeholder="Enter length (ft)" onChange={(e) => updateSpaceField(space.id, 'lengthFt', Number(e.target.value) || 0)} className={inputClass} /></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Width (ft)</span><input type="number" min="4" step="0.5" value={space.widthFt} placeholder="Enter width (ft)" onChange={(e) => updateSpaceField(space.id, 'widthFt', Number(e.target.value) || 0)} className={inputClass} /></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Area (sq ft)</span><input type="text" readOnly value={area.toFixed(1)} className={readonlyClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_lengthFt}</span><input type="number" min="4" step="0.5" value={space.lengthFt} placeholder={f.cf_lenPh} onChange={(e) => updateSpaceField(space.id, 'lengthFt', Number(e.target.value) || 0)} className={inputClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_widthFt}</span><input type="number" min="4" step="0.5" value={space.widthFt} placeholder={f.cf_widPh} onChange={(e) => updateSpaceField(space.id, 'widthFt', Number(e.target.value) || 0)} className={inputClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_areaSqft}</span><input type="text" readOnly value={area.toFixed(1)} className={readonlyClass} /></label>
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                      <label className="block"><span className="text-xs text-[#5A6781]">Adjacent/Separate</span><select value={space.adjacencyMode ?? 'separate'} onChange={(e) => updateSpaceField(space.id, 'adjacencyMode', e.target.value)} className={selectClass}><option value="adjacent">Adjacent to another space</option><option value="separate">Separate</option></select></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_adjMode}</span><select value={space.adjacencyMode ?? 'separate'} onChange={(e) => updateSpaceField(space.id, 'adjacencyMode', e.target.value)} className={selectClass}><option value="adjacent">{f.cf_adjAdjacent}</option><option value="separate">{f.cf_adjSeparate}</option></select></label>
                       {space.category === 'bathroom' && (
                         <>
-                          <label className="block"><span className="text-xs text-[#5A6781]">Bathroom Placement</span><select value={space.bathroomPlacement ?? 'separate'} onChange={(e) => updateSpaceField(space.id, 'bathroomPlacement', e.target.value)} className={selectClass}><option value="inside">Inside existing room</option><option value="separate">Separate</option></select></label>
+                          <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_bathPlace}</span><select value={space.bathroomPlacement ?? 'separate'} onChange={(e) => updateSpaceField(space.id, 'bathroomPlacement', e.target.value)} className={selectClass}><option value="inside">{f.cf_bathInside}</option><option value="separate">{f.cf_bathSeparate}</option></select></label>
                           {space.bathroomPlacement === 'inside' && (
-                            <label className="block"><span className="text-xs text-[#5A6781]">Inside Which Space</span><select value={space.parentSpaceId ?? ''} onChange={(e) => updateSpaceField(space.id, 'parentSpaceId', e.target.value)} className={selectClass}><option value="">Select parent space</option>{nonBathroomSpaces.map((parent) => (<option key={parent.id} value={parent.id}>{parent.roomType}</option>))}</select></label>
+                            <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_parentSpace}</span><select value={space.parentSpaceId ?? ''} onChange={(e) => updateSpaceField(space.id, 'parentSpaceId', e.target.value)} className={selectClass}><option value="">{f.cf_selectParent}</option>{nonBathroomSpaces.map((parent) => (<option key={parent.id} value={parent.id}>{parent.roomType}</option>))}</select></label>
                           )}
                         </>
                       )}
                     </div>
 
-                    <h4 className={sectionTitleClass}>🧱 Wall Configuration</h4>
-                    <p className="-mt-2 text-xs text-[#7B88A3]">Standard wall height: 10 ft</p>
+                    <h4 className={sectionTitleClass}>🧱 {f.cf_wallCfg}</h4>
+                    <p className="-mt-2 text-xs text-[#7B88A3]">{f.cf_stdWallH}</p>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                      <label className="block"><span className="text-xs text-[#5A6781]">Wall Height (ft)</span><input type="number" min="8" max="15" step="0.5" value={space.wallHeightFt ?? 10} placeholder="Enter wall height" onChange={(e) => updateSpaceField(space.id, 'wallHeightFt', Number(e.target.value) || 10)} className={inputClass} /></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Wall Thickness (in)</span><select value={space.wallThicknessIn ?? 9} onChange={(e) => updateSpaceField(space.id, 'wallThicknessIn', Number(e.target.value) || 9)} className={selectClass}><option value={4.5}>4.5</option><option value={9}>9</option></select></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Wall Material</span><select value={space.wallMaterial ?? 'brick'} onChange={(e) => updateSpaceField(space.id, 'wallMaterial', e.target.value)} className={selectClass}><option value="brick">Brick</option><option value="block">Block</option></select></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_wallHeight}</span><input type="number" min="8" max="15" step="0.5" value={space.wallHeightFt ?? 10} placeholder={f.cf_wallHeightPh} onChange={(e) => updateSpaceField(space.id, 'wallHeightFt', Number(e.target.value) || 10)} className={inputClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_wallThick}</span><select value={space.wallThicknessIn ?? 9} onChange={(e) => updateSpaceField(space.id, 'wallThicknessIn', Number(e.target.value) || 9)} className={selectClass}><option value={4.5}>4.5</option><option value={9}>9</option></select></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_wallMat}</span><select value={space.wallMaterial ?? 'brick'} onChange={(e) => updateSpaceField(space.id, 'wallMaterial', e.target.value)} className={selectClass}><option value="brick">{f.cf_brick}</option><option value="block">{f.cf_block}</option></select></label>
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                      <label className="block"><span className="text-xs text-[#5A6781]">Floor Type</span><select value={floor.floorType} onChange={(e) => updateSpaceFloor(space.id, 'floorType', e.target.value)} className={selectClass}><option value="tiles">Tiles</option><option value="concrete">Concrete</option><option value="masonry">Masonry</option></select></label>
-                      {floor.floorType === 'tiles' && <label className="block"><span className="text-xs text-[#5A6781]">Tile L (mm)</span><input type="number" min="100" value={floor.tileLengthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileLengthMm', e.target.value)} className={inputClass} /></label>}
-                      {floor.floorType === 'tiles' && <label className="block"><span className="text-xs text-[#5A6781]">Tile W (mm)</span><input type="number" min="100" value={floor.tileWidthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileWidthMm', e.target.value)} className={inputClass} /></label>}
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_floorType}</span><select value={floor.floorType} onChange={(e) => updateSpaceFloor(space.id, 'floorType', e.target.value)} className={selectClass}><option value="tiles">{f.cf_tiles}</option><option value="concrete">{f.cf_concrete}</option><option value="masonry">{f.cf_masonry}</option></select></label>
+                      {floor.floorType === 'tiles' && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_tileL}</span><input type="number" min="100" value={floor.tileLengthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileLengthMm', e.target.value)} className={inputClass} /></label>}
+                      {floor.floorType === 'tiles' && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_tileW}</span><input type="number" min="100" value={floor.tileWidthMm} onChange={(e) => updateSpaceFloor(space.id, 'tileWidthMm', e.target.value)} className={inputClass} /></label>}
                     </div>
 
-                    <h4 className={sectionTitleClass}>🧪 Waterproofing & Footing</h4>
+                    <h4 className={sectionTitleClass}>🧪 {f.cf_wpFoot}</h4>
                     <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E8ECF6] bg-[#F8FAFF] p-4 md:grid-cols-3">
-                      <label className="block"><span className="text-xs text-[#5A6781]">Footing Type</span><select value={footing.type} onChange={(e) => updateSpaceFooting(space.id, 'type', e.target.value)} className={selectClass}><option value="strip">Strip</option><option value="isolated">Isolated</option><option value="raft">Raft</option></select></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Footing Depth (ft)</span><input type="number" min="1.5" step="0.25" value={footing.depthFt} onChange={(e) => updateSpaceFooting(space.id, 'depthFt', e.target.value)} className={inputClass} /></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Footing Width (ft)</span><input type="number" min="1" step="0.25" value={footing.widthFt} onChange={(e) => updateSpaceFooting(space.id, 'widthFt', e.target.value)} className={inputClass} /></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Concrete Grade</span><select value={footing.concreteGrade} onChange={(e) => updateSpaceFooting(space.id, 'concreteGrade', e.target.value)} className={selectClass}><option value="M10">M10</option><option value="M15">M15</option><option value="M20">M20</option><option value="M25">M25</option></select></label>
-                      <div className="mt-5"><ToggleSwitch checked={Boolean(finishing.plasterEnabled)} onChange={(checked) => updateSpaceFinishing(space.id, 'plasterEnabled', checked)} label="Plaster Enabled" /></div>
-                      <div className="mt-5"><ToggleSwitch checked={Boolean(finishing.waterproofingEnabled)} onChange={(checked) => updateSpaceFinishing(space.id, 'waterproofingEnabled', checked)} label="Waterproofing" /></div>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_footType}</span><select value={footing.type} onChange={(e) => updateSpaceFooting(space.id, 'type', e.target.value)} className={selectClass}><option value="strip">{f.cf_footStrip}</option><option value="isolated">{f.cf_footIso}</option><option value="raft">{f.cf_footRaft}</option></select></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_footDepth}</span><input type="number" min="1.5" step="0.25" value={footing.depthFt} onChange={(e) => updateSpaceFooting(space.id, 'depthFt', e.target.value)} className={inputClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_footWidth}</span><input type="number" min="1" step="0.25" value={footing.widthFt} onChange={(e) => updateSpaceFooting(space.id, 'widthFt', e.target.value)} className={inputClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_concGrade}</span><select value={footing.concreteGrade} onChange={(e) => updateSpaceFooting(space.id, 'concreteGrade', e.target.value)} className={selectClass}><option value="M10">M10</option><option value="M15">M15</option><option value="M20">M20</option><option value="M25">M25</option></select></label>
+                      <div className="mt-5"><ToggleSwitch checked={Boolean(finishing.plasterEnabled)} onChange={(checked) => updateSpaceFinishing(space.id, 'plasterEnabled', checked)} label={f.cf_plasterEn} /></div>
+                      <div className="mt-5"><ToggleSwitch checked={Boolean(finishing.waterproofingEnabled)} onChange={(checked) => updateSpaceFinishing(space.id, 'waterproofingEnabled', checked)} label={f.cf_waterproof} /></div>
                     </div>
 
                     {finishing.waterproofingEnabled && (
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                        <label className="block"><span className="text-xs text-[#5A6781]">Waterproofing Type</span><select value={finishing.waterproofingType ?? 'bitumen'} onChange={(e) => updateSpaceFinishing(space.id, 'waterproofingType', e.target.value as WaterproofingType)} className={selectClass}><option value="bitumen">Bitumen</option><option value="plastic_sheet">Plastic Sheet</option><option value="chemical">Chemical</option><option value="membrane">Membrane</option></select></label>
+                        <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_wpType}</span><select value={finishing.waterproofingType ?? 'bitumen'} onChange={(e) => updateSpaceFinishing(space.id, 'waterproofingType', e.target.value as WaterproofingType)} className={selectClass}><option value="bitumen">{f.cf_wpBitumen}</option><option value="plastic_sheet">{f.cf_wpPlastic}</option><option value="chemical">{f.cf_wpChemical}</option><option value="membrane">{f.cf_wpMembrane}</option></select></label>
                       </div>
                     )}
 
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                      <label className="block"><span className="text-xs text-[#5A6781]">Wall Tiles Height (ft)</span><input type="number" min="0" max="10" step="0.5" value={finishing.wallTilesHeightFt} onChange={(e) => updateSpaceFinishing(space.id, 'wallTilesHeightFt', e.target.value)} className={inputClass} /></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Tile Waste (%)</span><input type="number" min="0" max="25" step="0.5" value={floor.tileWastagePercent} onChange={(e) => updateSpaceFloor(space.id, 'tileWastagePercent', e.target.value)} className={inputClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_wallTilesH}</span><input type="number" min="0" max="10" step="0.5" value={finishing.wallTilesHeightFt} onChange={(e) => updateSpaceFinishing(space.id, 'wallTilesHeightFt', e.target.value)} className={inputClass} /></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_tileWaste}</span><input type="number" min="0" max="25" step="0.5" value={floor.tileWastagePercent} onChange={(e) => updateSpaceFloor(space.id, 'tileWastagePercent', e.target.value)} className={inputClass} /></label>
                     </div>
 
-                    <h4 className={sectionTitleClass}>🏗️ Structure (RCC / Ceiling)</h4>
+                    <h4 className={sectionTitleClass}>🏗️ {f.cf_structCeiling}</h4>
                     <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                      <label className="block"><span className="text-xs text-[#5A6781]">Ceiling Type</span><select value={ceiling.ceilingType} onChange={(e) => updateSpaceCeiling(space.id, 'ceilingType', e.target.value)} className={selectClass}><option value="rcc_slab">RCC Slab</option><option value="t_beam_girder">Gader/Tear + Strip</option><option value="wooden">Wooden</option></select></label>
-                      <label className="block"><span className="text-xs text-[#5A6781]">Ceiling Height (ft)</span><input type="number" min="8" step="0.5" value={ceiling.ceilingHeightFt} onChange={(e) => updateSpaceCeiling(space.id, 'ceilingHeightFt', e.target.value)} className={inputClass} /></label>
-                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-[#5A6781]">Slab Thickness (in)</span><input type="number" min="3" step="0.5" value={ceiling.slabThicknessIn} onChange={(e) => updateSpaceCeiling(space.id, 'slabThicknessIn', e.target.value)} className={inputClass} /></label>}
-                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-[#5A6781]">Steel Grade</span><input type="text" value={ceiling.steelGrade} onChange={(e) => updateSpaceCeiling(space.id, 'steelGrade', e.target.value)} className={inputClass} /></label>}
-                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-[#5A6781]">Bar Spacing (in)</span><input type="number" min="3" step="0.5" value={ceiling.barSpacingIn} onChange={(e) => updateSpaceCeiling(space.id, 'barSpacingIn', e.target.value)} className={inputClass} /></label>}
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_ceilingType}</span><select value={ceiling.ceilingType} onChange={(e) => updateSpaceCeiling(space.id, 'ceilingType', e.target.value)} className={selectClass}><option value="rcc_slab">{f.cf_rccSlab}</option><option value="t_beam_girder">{f.cf_gaderStrip}</option><option value="wooden">{f.cf_woodCeil}</option></select></label>
+                      <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_ceilingH}</span><input type="number" min="8" step="0.5" value={ceiling.ceilingHeightFt} onChange={(e) => updateSpaceCeiling(space.id, 'ceilingHeightFt', e.target.value)} className={inputClass} /></label>
+                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_slabTh}</span><input type="number" min="3" step="0.5" value={ceiling.slabThicknessIn} onChange={(e) => updateSpaceCeiling(space.id, 'slabThicknessIn', e.target.value)} className={inputClass} /></label>}
+                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_steelGr}</span><input type="text" value={ceiling.steelGrade} onChange={(e) => updateSpaceCeiling(space.id, 'steelGrade', e.target.value)} className={inputClass} /></label>}
+                      {ceiling.ceilingType === 'rcc_slab' && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_barSpace}</span><input type="number" min="3" step="0.5" value={ceiling.barSpacingIn} onChange={(e) => updateSpaceCeiling(space.id, 'barSpacingIn', e.target.value)} className={inputClass} /></label>}
                     </div>
 
                     {ceiling.ceilingType === 't_beam_girder' && (
                       <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#FFE1C2] bg-[#FFF4E8] p-3 md:grid-cols-3">
-                        <label className="block"><span className="text-xs text-[#5A6781]">Number of Gader</span><input type="number" min="1" value={ceiling.gaderCount ?? 4} onChange={(e) => updateSpaceCeiling(space.id, 'gaderCount', e.target.value)} className={inputClass} /></label>
-                        <label className="block"><span className="text-xs text-[#5A6781]">Strip Spacing (ft)</span><input type="number" min="1" step="0.25" value={ceiling.stripSpacingFt ?? 2} onChange={(e) => updateSpaceCeiling(space.id, 'stripSpacingFt', e.target.value)} className={inputClass} /></label>
-                        <label className="block"><span className="text-xs text-[#5A6781]">Gader Material</span><select value={ceiling.gaderMaterial ?? 'steel'} onChange={(e) => updateSpaceCeiling(space.id, 'gaderMaterial', e.target.value)} className={selectClass}><option value="steel">Steel</option><option value="precast_concrete">Precast Concrete</option><option value="timber">Timber</option></select></label>
+                        <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_numGader}</span><input type="number" min="1" value={ceiling.gaderCount ?? 4} onChange={(e) => updateSpaceCeiling(space.id, 'gaderCount', e.target.value)} className={inputClass} /></label>
+                        <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_stripSpace}</span><input type="number" min="1" step="0.25" value={ceiling.stripSpacingFt ?? 2} onChange={(e) => updateSpaceCeiling(space.id, 'stripSpacingFt', e.target.value)} className={inputClass} /></label>
+                        <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_gaderMat}</span><select value={ceiling.gaderMaterial ?? 'steel'} onChange={(e) => updateSpaceCeiling(space.id, 'gaderMaterial', e.target.value)} className={selectClass}><option value="steel">{f.cf_steel}</option><option value="precast_concrete">{f.cf_precast}</option><option value="timber">{f.cf_timber}</option></select></label>
                       </div>
                     )}
 
                     {ceiling.ceilingType === 'wooden' && (
                       <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#FFE1C2] bg-[#FFF4E8] p-3 md:grid-cols-3">
-                        <label className="block"><span className="text-xs text-[#5A6781]">Wooden Beams Count</span><input type="number" min="1" value={ceiling.woodenBeamCount ?? 8} onChange={(e) => updateSpaceCeiling(space.id, 'woodenBeamCount', e.target.value)} className={inputClass} /></label>
-                        <label className="block"><span className="text-xs text-[#5A6781]">Beam Spacing (ft)</span><input type="number" min="1" step="0.25" value={ceiling.woodenBeamSpacingFt ?? 2.5} onChange={(e) => updateSpaceCeiling(space.id, 'woodenBeamSpacingFt', e.target.value)} className={inputClass} /></label>
+                        <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_woodBeams}</span><input type="number" min="1" value={ceiling.woodenBeamCount ?? 8} onChange={(e) => updateSpaceCeiling(space.id, 'woodenBeamCount', e.target.value)} className={inputClass} /></label>
+                        <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_beamSpace}</span><input type="number" min="1" step="0.25" value={ceiling.woodenBeamSpacingFt ?? 2.5} onChange={(e) => updateSpaceCeiling(space.id, 'woodenBeamSpacingFt', e.target.value)} className={inputClass} /></label>
                       </div>
                     )}
 
                     <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E8ECF6] bg-[#F8FAFF] p-4 md:grid-cols-4">
-                      <div className="mt-5"><ToggleSwitch checked={Boolean(beam.enabled)} onChange={(checked) => updateSpaceBeam(space.id, 'enabled', checked)} label="RCC Beam Above Openings" /></div>
-                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">Beam Width (in)</span><input type="number" min="6" value={beam.widthIn} onChange={(e) => updateSpaceBeam(space.id, 'widthIn', e.target.value)} className={inputClass} /></label>}
-                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">Beam Depth (in)</span><input type="number" min="9" value={beam.depthIn} onChange={(e) => updateSpaceBeam(space.id, 'depthIn', e.target.value)} className={inputClass} /></label>}
-                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">Steel Bars</span><select value={beam.steelBars} onChange={(e) => updateSpaceBeam(space.id, 'steelBars', e.target.value)} className={selectClass}><option value={2}>2 bars</option><option value={4}>4 bars</option><option value={6}>6 bars</option></select></label>}
-                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">Stirrups Spacing (in)</span><input type="number" min="3" step="0.5" value={beam.stirrupSpacingIn} onChange={(e) => updateSpaceBeam(space.id, 'stirrupSpacingIn', e.target.value)} className={inputClass} /></label>}
+                      <div className="mt-5"><ToggleSwitch checked={Boolean(beam.enabled)} onChange={(checked) => updateSpaceBeam(space.id, 'enabled', checked)} label={f.cf_rccBeamOpen} /></div>
+                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_beamW}</span><input type="number" min="6" value={beam.widthIn} onChange={(e) => updateSpaceBeam(space.id, 'widthIn', e.target.value)} className={inputClass} /></label>}
+                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_beamD}</span><input type="number" min="9" value={beam.depthIn} onChange={(e) => updateSpaceBeam(space.id, 'depthIn', e.target.value)} className={inputClass} /></label>}
+                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_steelBars}</span><select value={beam.steelBars} onChange={(e) => updateSpaceBeam(space.id, 'steelBars', e.target.value)} className={selectClass}><option value={2}>{f.cf_bars2}</option><option value={4}>{f.cf_bars4}</option><option value={6}>{f.cf_bars6}</option></select></label>}
+                      {beam.enabled && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_stirrup}</span><input type="number" min="3" step="0.5" value={beam.stirrupSpacingIn} onChange={(e) => updateSpaceBeam(space.id, 'stirrupSpacingIn', e.target.value)} className={inputClass} /></label>}
                     </div>
 
                     <div className="grid grid-cols-1 gap-3 rounded-xl border border-[#E8ECF6] bg-[#F8FAFF] p-4 md:grid-cols-4">
-                      <div className="mt-5"><ToggleSwitch checked={Boolean(columns.enabled)} onChange={(checked) => updateSpaceColumns(space.id, 'enabled', checked)} label="RCC Columns at Corners" /></div>
-                      {columns.enabled && <label className="block"><span className="text-xs text-[#5A6781]">Column Size</span><select value={columns.columnSize} onChange={(e) => updateSpaceColumns(space.id, 'columnSize', e.target.value)} className={selectClass}><option value="9x9">9x9</option><option value="12x12">12x12</option></select></label>}
-                      {columns.enabled && <label className="block"><span className="text-xs text-[#5A6781]">Steel Bars</span><select value={columns.steelBars} onChange={(e) => updateSpaceColumns(space.id, 'steelBars', e.target.value)} className={selectClass}><option value={4}>4 bars</option><option value={6}>6 bars</option><option value={8}>8 bars</option></select></label>}
-                      {columns.enabled && <label className="block"><span className="text-xs text-[#5A6781]">Stirrups Spacing (in)</span><input type="number" min="3" step="0.5" value={columns.stirrupSpacingIn} onChange={(e) => updateSpaceColumns(space.id, 'stirrupSpacingIn', e.target.value)} className={inputClass} /></label>}
+                      <div className="mt-5"><ToggleSwitch checked={Boolean(columns.enabled)} onChange={(checked) => updateSpaceColumns(space.id, 'enabled', checked)} label={f.cf_rccCol} /></div>
+                      {columns.enabled && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_colSize}</span><select value={columns.columnSize} onChange={(e) => updateSpaceColumns(space.id, 'columnSize', e.target.value)} className={selectClass}><option value="9x9">9x9</option><option value="12x12">12x12</option></select></label>}
+                      {columns.enabled && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_steelBars}</span><select value={columns.steelBars} onChange={(e) => updateSpaceColumns(space.id, 'steelBars', e.target.value)} className={selectClass}><option value={4}>{f.cf_bars4}</option><option value={6}>{f.cf_bars6}</option><option value={8}>{f.cf_bars8}</option></select></label>}
+                      {columns.enabled && <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_stirrup}</span><input type="number" min="3" step="0.5" value={columns.stirrupSpacingIn} onChange={(e) => updateSpaceColumns(space.id, 'stirrupSpacingIn', e.target.value)} className={inputClass} /></label>}
                     </div>
 
-                    <h4 className={sectionTitleClass}>🚪 Doors & Windows</h4>
+                    <h4 className={sectionTitleClass}>🚪 {f.cf_doorsWin}</h4>
                     <div className="grid gap-3 md:grid-cols-2">
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase text-[#546180]">Doors</p><button type="button" onClick={() => addSpaceOpening(space.id, 'doors')} className="inline-flex items-center gap-1 rounded-lg border border-[#D8DFF0] px-2 py-1 text-xs text-[#4A5672]"><Plus className="h-3 w-3" /> Add</button></div>
+                        <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase text-[#546180]">{f.cf_doors}</p><button type="button" onClick={() => addSpaceOpening(space.id, 'doors')} className="inline-flex items-center gap-1 rounded-lg border border-[#D8DFF0] px-2 py-1 text-xs text-[#4A5672]"><Plus className="h-3 w-3" /> {f.cf_add}</button></div>
                         {ensureArray(space.doors).map((door) => (
                           <div key={door.id} className="flex flex-wrap items-end gap-2 rounded-xl border border-[#E5EAF7] bg-[#FAFBFF] p-2">
-                            <div className="min-w-[120px] flex-1"><select value={String(door.openingType ?? 'wooden')} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'openingType', e.target.value)} className={selectClass}><option value="wooden">Wooden</option><option value="steel">Steel</option><option value="aluminum">Aluminum</option></select></div>
+                            <div className="min-w-[120px] flex-1"><select value={String(door.openingType ?? 'wooden')} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'openingType', e.target.value)} className={selectClass}><option value="wooden">{f.cf_doorWood}</option><option value="steel">{f.cf_doorSteel}</option><option value="aluminum">{f.cf_doorAlum}</option></select></div>
                             <div className="w-20"><input type="number" min="1" step="0.1" value={door.widthFt} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'widthFt', e.target.value)} className={inputClass} /></div>
                             <div className="w-20"><input type="number" min="1" step="0.1" value={door.heightFt} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'heightFt', e.target.value)} className={inputClass} /></div>
                             <div className="w-16"><input type="number" min="0" value={door.count} onChange={(e) => updateSpaceOpening(space.id, 'doors', door.id, 'count', e.target.value)} className={inputClass} /></div>
-                            <button type="button" onClick={() => removeSpaceOpening(space.id, 'doors', door.id)} className="rounded-lg border border-red-200 px-2 py-2 text-xs text-red-700">Delete</button>
+                            <button type="button" onClick={() => removeSpaceOpening(space.id, 'doors', door.id)} className="rounded-lg border border-red-200 px-2 py-2 text-xs text-red-700">{f.cf_del}</button>
                           </div>
                         ))}
                       </div>
 
                       <div className="space-y-2">
-                        <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase text-[#546180]">Windows</p><button type="button" onClick={() => addSpaceOpening(space.id, 'windows')} className="inline-flex items-center gap-1 rounded-lg border border-[#D8DFF0] px-2 py-1 text-xs text-[#4A5672]"><Plus className="h-3 w-3" /> Add</button></div>
+                        <div className="flex items-center justify-between"><p className="text-xs font-semibold uppercase text-[#546180]">{f.cf_windows}</p><button type="button" onClick={() => addSpaceOpening(space.id, 'windows')} className="inline-flex items-center gap-1 rounded-lg border border-[#D8DFF0] px-2 py-1 text-xs text-[#4A5672]"><Plus className="h-3 w-3" /> {f.cf_add}</button></div>
                         {ensureArray(space.windows).map((windowItem) => (
                           <div key={windowItem.id} className="flex flex-wrap items-end gap-2 rounded-xl border border-[#E5EAF7] bg-[#FAFBFF] p-2">
-                            <div className="min-w-[120px] flex-1"><select value={String(windowItem.openingType ?? 'aluminum')} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'openingType', e.target.value)} className={selectClass}><option value="aluminum">Aluminum</option><option value="wooden">Wooden</option><option value="glass">Glass</option></select></div>
+                            <div className="min-w-[120px] flex-1"><select value={String(windowItem.openingType ?? 'aluminum')} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'openingType', e.target.value)} className={selectClass}><option value="aluminum">{f.cf_winAlum}</option><option value="wooden">{f.cf_winWood}</option><option value="glass">{f.cf_winGlass}</option></select></div>
                             <div className="w-20"><input type="number" min="1" step="0.1" value={windowItem.widthFt} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'widthFt', e.target.value)} className={inputClass} /></div>
                             <div className="w-20"><input type="number" min="1" step="0.1" value={windowItem.heightFt} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'heightFt', e.target.value)} className={inputClass} /></div>
                             <div className="w-16"><input type="number" min="0" value={windowItem.count} onChange={(e) => updateSpaceOpening(space.id, 'windows', windowItem.id, 'count', e.target.value)} className={inputClass} /></div>
-                            <button type="button" onClick={() => removeSpaceOpening(space.id, 'windows', windowItem.id)} className="rounded-lg border border-red-200 px-2 py-2 text-xs text-red-700">Delete</button>
+                            <button type="button" onClick={() => removeSpaceOpening(space.id, 'windows', windowItem.id)} className="rounded-lg border border-red-200 px-2 py-2 text-xs text-red-700">{f.cf_del}</button>
                           </div>
                         ))}
                       </div>
@@ -760,35 +827,35 @@ export default function ConstructionForm({ data, onChange }: ConstructionFormPro
 
         <div className={`${cardClass} space-y-3`}>
           <div className="flex items-center justify-between">
-            <h3 className={sectionTitleClass}>🏡 Boundary Wall</h3>
-            <ToggleSwitch checked={Boolean(boundary.enabled)} onChange={(checked) => updateBoundary('enabled', checked)} label="Enable Boundary Wall" />
+            <h3 className={sectionTitleClass}>🏡 {f.cf_boundary}</h3>
+            <ToggleSwitch checked={Boolean(boundary.enabled)} onChange={(checked) => updateBoundary('enabled', checked)} label={f.cf_enableBound} />
           </div>
 
           {boundary.enabled && (
             <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <label className="block"><span className="text-xs text-[#5A6781]">Square Plot Side (ft)</span><input type="text" value={squareBoundary.sideFt.toFixed(1)} readOnly className={readonlyClass} /></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Boundary Perimeter (ft)</span><input type="text" value={squareBoundary.perimeterFt.toFixed(1)} readOnly className={readonlyClass} /></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Height (ft)</span><input type="number" min="5" step="0.5" value={boundary.heightFt} onChange={(e) => updateBoundary('heightFt', e.target.value)} className={inputClass} /></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Thickness (in)</span><select value={boundary.thicknessIn} onChange={(e) => updateBoundary('thicknessIn', e.target.value)} className={selectClass}><option value={4.5}>4.5</option><option value={9}>9</option></select></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Material Type</span><select value={boundary.materialType} onChange={(e) => updateBoundary('materialType', e.target.value)} className={selectClass}><option value="masonry">Masonry</option><option value="block">Block</option><option value="rcc">RCC</option></select></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Gate Width (ft)</span><input type="number" min="0" step="0.5" value={boundary.gateWidthFt} onChange={(e) => updateBoundary('gateWidthFt', e.target.value)} className={inputClass} /></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Gate Height (ft)</span><input type="number" min="0" step="0.5" value={boundary.gateHeightFt} onChange={(e) => updateBoundary('gateHeightFt', e.target.value)} className={inputClass} /></label>
-              <div className="mt-5"><ToggleSwitch checked={Boolean(boundary.plasterEnabled ?? true)} onChange={(checked) => updateBoundary('plasterEnabled', checked)} label="Boundary Plaster" /></div>
-              <label className="block"><span className="text-xs text-[#5A6781]">Footing Type</span><select value={boundaryFooting.type} onChange={(e) => updateBoundaryFooting('type', e.target.value)} className={selectClass}><option value="strip">Strip</option><option value="isolated">Isolated</option><option value="raft">Raft</option></select></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Footing Width (ft)</span><input type="number" min="1" step="0.25" value={boundaryFooting.widthFt} onChange={(e) => updateBoundaryFooting('widthFt', e.target.value)} className={inputClass} /></label>
-              <label className="block"><span className="text-xs text-[#5A6781]">Footing Depth (ft)</span><input type="number" min="1.5" step="0.25" value={boundaryFooting.depthFt} onChange={(e) => updateBoundaryFooting('depthFt', e.target.value)} className={inputClass} /></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_sqPlotSide}</span><input type="text" value={squareBoundary.sideFt.toFixed(1)} readOnly className={readonlyClass} /></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_boundPerim}</span><input type="text" value={squareBoundary.perimeterFt.toFixed(1)} readOnly className={readonlyClass} /></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_heightFt}</span><input type="number" min="5" step="0.5" value={boundary.heightFt} onChange={(e) => updateBoundary('heightFt', e.target.value)} className={inputClass} /></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_thickIn}</span><select value={boundary.thicknessIn} onChange={(e) => updateBoundary('thicknessIn', e.target.value)} className={selectClass}><option value={4.5}>4.5</option><option value={9}>9</option></select></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_matType}</span><select value={boundary.materialType} onChange={(e) => updateBoundary('materialType', e.target.value)} className={selectClass}><option value="masonry">{f.cf_matMasonry}</option><option value="block">{f.cf_matBlock}</option><option value="rcc">{f.cf_matRcc}</option></select></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_gateW}</span><input type="number" min="0" step="0.5" value={boundary.gateWidthFt} onChange={(e) => updateBoundary('gateWidthFt', e.target.value)} className={inputClass} /></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_gateH}</span><input type="number" min="0" step="0.5" value={boundary.gateHeightFt} onChange={(e) => updateBoundary('gateHeightFt', e.target.value)} className={inputClass} /></label>
+              <div className="mt-5"><ToggleSwitch checked={Boolean(boundary.plasterEnabled ?? true)} onChange={(checked) => updateBoundary('plasterEnabled', checked)} label={f.cf_boundPlaster} /></div>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_footType}</span><select value={boundaryFooting.type} onChange={(e) => updateBoundaryFooting('type', e.target.value)} className={selectClass}><option value="strip">{f.cf_footStrip}</option><option value="isolated">{f.cf_footIso}</option><option value="raft">{f.cf_footRaft}</option></select></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_footWidth}</span><input type="number" min="1" step="0.25" value={boundaryFooting.widthFt} onChange={(e) => updateBoundaryFooting('widthFt', e.target.value)} className={inputClass} /></label>
+              <label className="block"><span className="text-xs text-[#5A6781]">{f.cf_footDepth}</span><input type="number" min="1.5" step="0.25" value={boundaryFooting.depthFt} onChange={(e) => updateBoundaryFooting('depthFt', e.target.value)} className={inputClass} /></label>
             </div>
           )}
         </div>
 
         <div className={cardClass}>
-          <label className="mb-2 block text-sm font-semibold text-[#2C2C2C]">Soil Type *</label>
+          <label className="mb-2 block text-sm font-semibold text-[#2C2C2C]">{f.cf_soil}</label>
           <select value={data.soil} onChange={(e) => onChange({ soil: e.target.value })} className={selectClass}>
-            <option value="">Select soil type</option>
-            <option value="sandy">Sandy - Light, loose soil</option>
-            <option value="clay">Clay - Heavy, compact soil</option>
-            <option value="rocky">Rocky - Hard, stable ground</option>
-            <option value="mixed">Mixed - Combination of soil types</option>
+            <option value="">{f.cf_selectSoil}</option>
+            <option value="sandy">{f.cf_soilSandy}</option>
+            <option value="clay">{f.cf_soilClay}</option>
+            <option value="rocky">{f.cf_soilRocky}</option>
+            <option value="mixed">{f.cf_soilMixed}</option>
           </select>
         </div>
     </div>

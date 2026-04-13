@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { usePortalLanguage, type PortalLang } from "./portalLanguage";
+import { MATERIAL_HUB_PAGE_STRINGS, type MaterialHubPageStrings } from "./materialHubPageStrings";
 
 export type MaterialHubStrings = {
   brandShort: string;
@@ -73,7 +74,7 @@ export type MaterialHubStrings = {
   transparencyTitle: string;
   transparencyBody: string;
   hubImagesUnavailable: string;
-};
+} & MaterialHubPageStrings;
 
 const STRINGS: Record<PortalLang, MaterialHubStrings> = {
   en: {
@@ -155,6 +156,7 @@ const STRINGS: Record<PortalLang, MaterialHubStrings> = {
     transparencyBody:
       "All data on this portal is updated in real-time to ensure maximum transparency and accountability. Stock levels below 75% trigger automatic alerts to NDMA headquarters for replenishment as per the Issuance SOP.",
     hubImagesUnavailable: "Hub images unavailable.",
+    ...MATERIAL_HUB_PAGE_STRINGS.en,
   },
   ur: {
     brandShort: "این ایم ایچ ڈی پی",
@@ -236,6 +238,7 @@ const STRINGS: Record<PortalLang, MaterialHubStrings> = {
     transparencyBody:
       "اس پورٹل کا تمام ڈیٹا براہِ راست اپ ڈیٹ ہوتا ہے تاکہ شفافیت اور جوابدہی برقرار رہے۔ ۷۵٪ سے کم ذخیرے پر این ڈی ایم اے ہیڈ کوارٹر کو خودکار انتباہ جاتا ہے، اجراء کے ایس او پی کے مطابق۔",
     hubImagesUnavailable: "مراکز کی تصاویر دستیاب نہیں۔",
+    ...MATERIAL_HUB_PAGE_STRINGS.ur,
   },
 };
 

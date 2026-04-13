@@ -5,8 +5,10 @@ import { motion } from "motion/react"
 import { useAppContext, type CityRateConfiguration } from "../context/AppContext"
 import { analyzeBuildingWithVision } from "../services/retrofitApi"
 import { getCurrentPosition, getLocationFromIP, getCityRates, pakistaniCities } from "../services/geolocationService"
+import { useRetrofitStrings } from "../../i18n/retrofitStrings"
 
 export function Dashboard() {
+  const r = useRetrofitStrings()
   const navigate = useNavigate()
   const { 
     selectedFile, 
@@ -105,7 +107,7 @@ export function Dashboard() {
 
   const updateSelectedFile = (file: File) => {
     if (!file.type.startsWith("image/")) {
-      setAnalysisError("Please upload a valid image file.")
+      setAnalysisError(r.dash_errImage)
       return
     }
 
@@ -145,7 +147,7 @@ export function Dashboard() {
   
   const handleAnalyze = async () => {
     if (!selectedFile) {
-      setAnalysisError("Upload an image to start AI analysis.")
+      setAnalysisError(r.dash_errUpload)
       return
     }
 
@@ -191,19 +193,21 @@ export function Dashboard() {
 
       navigate("/detection")
     } catch (error) {
-      const message = error instanceof Error ? error.message : "AI analysis failed"
+      const message = error instanceof Error ? error.message : r.dash_errAnalysis
       setAnalysisError(message)
     } finally {
       setIsAnalyzing(false)
     }
   }
 
-  const rateFields = editedRates ? [
-    { label: "Surface Preparation Rate", value: editedRates.surfacePreparationRate, key: "surfacePreparationRate" as const, unit: "PKR/m²" },
-    { label: "Epoxy Injection Rate", value: editedRates.epoxyInjectionRate, key: "epoxyInjectionRate" as const, unit: "PKR/m" },
-    { label: "RC Jacketing Rate", value: editedRates.rcJacketingRate, key: "rcJacketingRate" as const, unit: "PKR/m³" },
-    { label: "Skilled Labor Rate", value: editedRates.skilledLaborRate, key: "skilledLaborRate" as const, unit: "PKR/hr" },
-  ] : []
+  const rateFields = editedRates
+    ? [
+        { label: r.rate_surfacePrep, value: editedRates.surfacePreparationRate, key: "surfacePreparationRate" as const, unit: "PKR/m²" },
+        { label: r.rate_epoxy, value: editedRates.epoxyInjectionRate, key: "epoxyInjectionRate" as const, unit: "PKR/m" },
+        { label: r.rate_rcJacket, value: editedRates.rcJacketingRate, key: "rcJacketingRate" as const, unit: "PKR/m³" },
+        { label: r.rate_skilledLabor, value: editedRates.skilledLaborRate, key: "skilledLaborRate" as const, unit: "PKR/hr" },
+      ]
+    : []
 
   // STAGE 1: Location Selection and Rate Configuration
   if (!cityRates || !cityRates.isConfirmed) {
@@ -223,8 +227,8 @@ export function Dashboard() {
         <div className="relative" style={{ zIndex: 1 }}>
           <div className="bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] border-b border-blue-600 shadow-lg">
             <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-              <h1 className="text-white text-3xl font-bold tracking-tight mb-2">Retrofit Cost Configuration</h1>
-              <p className="text-blue-100 text-base">Set your location and confirm retrofit rates before assessment</p>
+              <h1 className="text-white text-3xl font-bold tracking-tight mb-2">{r.loc_configTitle}</h1>
+              <p className="text-blue-100 text-base">{r.loc_configSubtitle}</p>
             </div>
           </div>
 
@@ -237,7 +241,7 @@ export function Dashboard() {
               >
                 <h2 className="text-2xl font-bold text-[#0F172A] mb-6 flex items-center gap-2">
                   <MapPin className="w-6 h-6 text-[#2563EB]" />
-                  Select Your Location
+                  {r.loc_selectTitle}
                 </h2>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
@@ -251,13 +255,13 @@ export function Dashboard() {
                     {isDetecting ? (
                       <>
                         <Loader2 className="w-8 h-8 animate-spin" />
-                        <span className="font-semibold text-lg">Detecting Location...</span>
+                        <span className="font-semibold text-lg">{r.loc_detecting}</span>
                       </>
                     ) : (
                       <>
                         <MapPin className="w-8 h-8" />
-                        <span className="font-semibold text-lg">Use My Current Location</span>
-                        <span className="text-sm text-blue-100">Auto-detect using GPS/IP</span>
+                        <span className="font-semibold text-lg">{r.loc_useCurrent}</span>
+                        <span className="text-sm text-blue-100">{r.loc_gpsHint}</span>
                       </>
                     )}
                   </motion.button>
@@ -269,8 +273,8 @@ export function Dashboard() {
                     whileTap={{ scale: 0.98 }}
                   >
                     <Edit2 className="w-8 h-8" />
-                    <span className="font-semibold text-lg">Enter Location Manually</span>
-                    <span className="text-sm text-slate-600">Select from list</span>
+                    <span className="font-semibold text-lg">{r.loc_manual}</span>
+                    <span className="text-sm text-slate-600">{r.loc_selectList}</span>
                   </motion.button>
                 </div>
 
@@ -278,7 +282,7 @@ export function Dashboard() {
                   <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-lg">
                     <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 flex-shrink-0" />
                     <div>
-                      <p className="text-sm font-medium text-red-900 mb-1">Location Detection Failed</p>
+                      <p className="text-sm font-medium text-red-900 mb-1">{r.loc_failTitle}</p>
                       <p className="text-xs text-red-700">{detectionError}</p>
                     </div>
                   </div>
@@ -292,14 +296,14 @@ export function Dashboard() {
                       animate={{ opacity: 1, scale: 1 }}
                     >
                       <div className="p-6 border-b border-slate-200">
-                        <h3 className="text-xl font-bold text-[#0F172A] mb-4">Select City</h3>
+                        <h3 className="text-xl font-bold text-[#0F172A] mb-4">{r.loc_selectCity}</h3>
                         <div className="relative">
                           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                           <input
                             type="text"
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            placeholder="Search cities..."
+                            placeholder={r.loc_searchPh}
                             className="w-full pl-10 pr-4 py-3 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:border-transparent"
                             autoFocus
                           />
@@ -316,7 +320,7 @@ export function Dashboard() {
                           </button>
                         ))}
                         {filteredCities.length === 0 && (
-                          <p className="text-center text-slate-500 py-8">No cities found</p>
+                          <p className="text-center text-slate-500 py-8">{r.loc_noCities}</p>
                         )}
                       </div>
                       <div className="p-4 border-t border-slate-200">
@@ -327,7 +331,7 @@ export function Dashboard() {
                           }}
                           className="w-full px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
                         >
-                          Cancel
+                          {r.loc_cancel}
                         </button>
                       </div>
                     </motion.div>
@@ -345,7 +349,7 @@ export function Dashboard() {
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-2xl font-bold text-[#0F172A] flex items-center gap-2">
                     <Edit2 className="w-6 h-6 text-[#2563EB]" />
-                    Configure Retrofit Rates
+                    {r.loc_configureRates}
                   </h2>
                   <span className="px-4 py-2 bg-blue-50 text-[#2563EB] rounded-lg text-sm font-semibold">
                     {cityRates.cityName}
@@ -356,8 +360,8 @@ export function Dashboard() {
                   <div className="flex items-start gap-3 p-4 bg-green-50 border border-green-200 rounded-lg mb-6">
                     <CheckCircle className="w-5 h-5 text-green-600 mt-0.5 flex-shrink-0" />
                     <div>
-                      <p className="text-sm font-medium text-green-900 mb-1">Location Auto-Detected</p>
-                      <p className="text-xs text-green-700">Rates have been automatically loaded for your city. You can edit them below.</p>
+                      <p className="text-sm font-medium text-green-900 mb-1">{r.loc_autoDetected}</p>
+                      <p className="text-xs text-green-700">{r.loc_autoDetectedBody}</p>
                     </div>
                   </div>
                 )}
@@ -390,14 +394,14 @@ export function Dashboard() {
                     }}
                     className="px-6 py-3 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
                   >
-                    Change Location
+                    {r.loc_changeLocation}
                   </button>
                   <button
                     onClick={handleConfirmRates}
                     className="flex-1 px-6 py-3 bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] hover:from-[#1D4ED8] hover:to-[#1E40AF] text-white rounded-lg transition-all shadow-lg hover:shadow-xl font-semibold flex items-center justify-center gap-2"
                   >
                     <CheckCircle className="w-5 h-5" />
-                    Confirm Rates & Continue
+                    {r.loc_confirmRates}
                   </button>
                 </div>
               </motion.div>
@@ -430,10 +434,10 @@ export function Dashboard() {
               animate={{ opacity: 1, y: 0 }}
             >
               <h1 className="text-[#0F172A] text-[24px] sm:text-[28px] font-semibold tracking-tight mb-2">
-                AI-Powered Retrofit Assessment
+                {r.dash_aiTitle}
               </h1>
               <p className="text-slate-600 text-[15px]">
-                Upload structural defect images for instant cost estimation and analysis
+                {r.dash_aiSubtitle}
               </p>
             </motion.div>
           </div>
@@ -473,7 +477,7 @@ export function Dashboard() {
                         className="max-h-72 sm:max-h-96 mx-auto rounded-lg shadow-lg border border-slate-200"
                       />
                       <div className="absolute top-3 right-3 bg-green-500 text-white px-4 py-2 rounded-lg text-sm font-medium shadow-lg">
-                        ✓ Ready to analyze
+                        {r.dash_readyAnalyze}
                       </div>
                     </motion.div>
                   ) : (
@@ -484,13 +488,13 @@ export function Dashboard() {
                         </div>
                       </div>
                       <h3 className="text-[17px] font-semibold text-[#0F172A] mb-2">
-                        Upload Structural Defect Image
+                        {r.dash_uploadTitle}
                       </h3>
                       <p className="text-slate-500 text-[15px] mb-4">
-                        Supports: Columns, Beams, Slabs, Walls
+                        {r.dash_uploadSub}
                       </p>
                       <p className="text-[#2563EB] text-sm font-medium">
-                        Drag and drop or click to browse
+                        {r.dash_dragHint}
                       </p>
                     </div>
                   )}
@@ -508,7 +512,7 @@ export function Dashboard() {
                       whileTap={{ scale: 0.98 }}
                     >
                       <Upload className="w-4 h-4" />
-                      {selectedFile ? "Change Image" : "Select Image"}
+                      {selectedFile ? r.dash_changeImage : r.dash_selectImage}
                     </motion.span>
                   </label>
                   
@@ -526,16 +530,16 @@ export function Dashboard() {
                 <div className="mt-6">
                   <label className="block text-[15px] font-medium text-slate-700 mb-3 flex items-center gap-2">
                     <MapPin className="w-4 h-4 text-slate-500" />
-                    Project Location: {location}
+                    {r.dash_projectLoc} {location}
                   </label>
                   <button
                     onClick={() => setCityRates(null)}
                     className="px-4 py-2 text-[#2563EB] hover:bg-blue-50 rounded-lg transition-colors font-medium text-sm border border-[#2563EB]"
                   >
-                    Change Location & Rates
+                    {r.dash_changeLocRates}
                   </button>
                   <p className="mt-2 text-xs text-slate-500">
-                    Location: {location} • Multiplier: {cityRates?.locationMultiplier}×
+                    {r.dash_locMeta} {location} • ×{cityRates?.locationMultiplier}
                   </p>
                 </div>
                 
@@ -553,12 +557,12 @@ export function Dashboard() {
                   {isAnalyzing ? (
                     <div className="flex items-center justify-center gap-3">
                       <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                      <span>Analyzing with AI...</span>
+                      <span>{r.dash_analyzing}</span>
                     </div>
                   ) : (
                     <div className="flex items-center justify-center gap-2">
                       <Zap className="w-5 h-5" />
-                      <span>Start AI Analysis</span>
+                      <span>{r.dash_startAi}</span>
                     </div>
                   )}
                 </motion.button>
@@ -579,24 +583,24 @@ export function Dashboard() {
                   <div className="p-2 bg-blue-50 rounded-lg">
                     <Shield className="w-5 h-5 text-[#2563EB]" />
                   </div>
-                  <h3 className="text-[16px] font-semibold text-[#0F172A]">System Performance</h3>
+                  <h3 className="text-[16px] font-semibold text-[#0F172A]">{r.dash_sysPerf}</h3>
                 </div>
                 
                 <div className="space-y-4">
                   <div className="pb-4 border-b border-slate-100">
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-slate-600">Analyzer Status</span>
+                      <span className="text-sm text-slate-600">{r.dash_analyzerStatus}</span>
                       <span className="text-lg font-semibold text-[#0F172A]">
-                        {isAnalyzing ? "Running" : "Ready"}
+                        {isAnalyzing ? r.dash_running : r.dash_ready}
                       </span>
                     </div>
                   </div>
                   
                   <div>
                     <div className="flex justify-between items-center">
-                      <span className="text-sm text-slate-600">Current File</span>
+                      <span className="text-sm text-slate-600">{r.dash_currentFile}</span>
                       <span className="text-sm font-semibold text-[#0F172A] truncate max-w-[140px]">
-                        {selectedFile?.name ?? "Not selected"}
+                        {selectedFile?.name ?? r.dash_notSelected}
                       </span>
                     </div>
                   </div>
@@ -611,20 +615,20 @@ export function Dashboard() {
               >
                 <div className="flex items-center gap-2 mb-4">
                   <TrendingUp className="w-5 h-5" />
-                  <h3 className="text-[16px] font-semibold">Quick Facts</h3>
+                  <h3 className="text-[16px] font-semibold">{r.dash_quickFacts}</h3>
                 </div>
                 <ul className="space-y-3 text-sm text-blue-50">
                   <li className="flex items-start gap-2">
                     <span className="text-blue-200 mt-0.5">•</span>
-                    <span>Analysis uses your uploaded image and live backend inference</span>
+                    <span>{r.dash_qf1}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-blue-200 mt-0.5">•</span>
-                    <span>Location-sensitive costing is applied in next steps</span>
+                    <span>{r.dash_qf2}</span>
                   </li>
                   <li className="flex items-start gap-2">
                     <span className="text-blue-200 mt-0.5">•</span>
-                    <span>Final report can be downloaded and shared</span>
+                    <span>{r.dash_qf3}</span>
                   </li>
                 </ul>
               </motion.div>
@@ -638,9 +642,9 @@ export function Dashboard() {
                 <div className="flex items-start gap-3">
                   <Clock className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
                   <div>
-                    <p className="text-sm font-medium text-amber-900 mb-1">Best Practices</p>
+                    <p className="text-sm font-medium text-amber-900 mb-1">{r.dash_bestPractices}</p>
                     <p className="text-xs text-amber-700 leading-relaxed">
-                      Capture clear images with good lighting and include reference objects for scale
+                      {r.dash_bestPracticesBody}
                     </p>
                   </div>
                 </div>

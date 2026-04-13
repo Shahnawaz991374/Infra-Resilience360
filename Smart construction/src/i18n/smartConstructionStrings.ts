@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { usePortalLanguage, type PortalLang } from "./portalLanguage";
+import { SMART_FORM } from "./smartConstructionFormStrings";
 
 type S = {
   title: string;
@@ -29,6 +30,7 @@ type S = {
   noData: { title: string; message: string; goPlanner: string };
   results: Record<string, string>;
   planner: Record<string, string>;
+  form: Record<string, string>;
 };
 
 const enResults: Record<string, string> = {
@@ -364,6 +366,7 @@ const STRINGS: Record<PortalLang, S> = {
     },
     results: enResults,
     planner: enPlanner,
+    form: SMART_FORM.en,
   },
   ur: {
     title: "ذہین تعمیر کا منصوبہ ساز",
@@ -406,6 +409,7 @@ const STRINGS: Record<PortalLang, S> = {
     },
     results: urResults,
     planner: urPlanner,
+    form: SMART_FORM.ur,
   },
 };
 

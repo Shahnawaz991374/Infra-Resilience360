@@ -4,14 +4,16 @@ import { Info, ChevronDown, DollarSign, Calculator, Package, Users, AlertTriangl
 import { motion } from "motion/react"
 import { useAppContext } from "../context/AppContext"
 import { getMlRetrofitEstimate } from "../services/retrofitApi"
+import { useRetrofitStrings } from "../../i18n/retrofitStrings"
 
 export function ElementCostBreakdown() {
+  const r = useRetrofitStrings()
   const navigate = useNavigate()
   const { addDefect, formData, detectionData, location, manualAnnotation, cityRates, setActiveEstimate } = useAppContext()
   const [showCalculation, setShowCalculation] = useState(false)
   const [calculating, setCalculating] = useState(true)
   const [mlError, setMlError] = useState<string | null>(null)
-  const [mlCostPerSqft, setMlCostPerSqft] = useState<number | null>(null)
+  const [, setMlCostPerSqft] = useState<number | null>(null)
   const [mlDurationWeeks, setMlDurationWeeks] = useState<number | null>(null)
 
   const navigateWithFallback = (path: "/" | "/final-report") => {
@@ -83,12 +85,12 @@ export function ElementCostBreakdown() {
     const skilledLabor = Math.round((32 + formData.damageExtent * 0.8) * laborRate)
 
     return [
-      { item: "Surface Preparation", quantity: `${dimensions.surfaceAreaM2.toFixed(2)} m²`, unitCost: surfacePrepRate, total: surfacePreparation, icon: Package },
-      { item: "Epoxy Injection", quantity: `${dimensions.crackLengthM.toFixed(2)} m`, unitCost: epoxyRate, total: epoxyInjection, icon: Package },
-      { item: "RC Jacketing", quantity: `${dimensions.jacketVolumeM3.toFixed(2)} m³`, unitCost: rcJacketRate, total: rcJacketing, icon: Package },
-      { item: "Skilled Labor", quantity: `${Math.round(32 + formData.damageExtent * 0.8)} hrs`, unitCost: laborRate, total: skilledLabor, icon: Users },
+      { item: r.cost_item_surface, quantity: `${dimensions.surfaceAreaM2.toFixed(2)} m²`, unitCost: surfacePrepRate, total: surfacePreparation, icon: Package },
+      { item: r.cost_item_epoxy, quantity: `${dimensions.crackLengthM.toFixed(2)} m`, unitCost: epoxyRate, total: epoxyInjection, icon: Package },
+      { item: r.cost_item_rc, quantity: `${dimensions.jacketVolumeM3.toFixed(2)} m³`, unitCost: rcJacketRate, total: rcJacketing, icon: Package },
+      { item: r.cost_item_labor, quantity: `${Math.round(32 + formData.damageExtent * 0.8)} hrs`, unitCost: laborRate, total: skilledLabor, icon: Users },
     ]
-  }, [dimensions.crackLengthM, dimensions.jacketVolumeM3, dimensions.surfaceAreaM2, formData.damageExtent, cityRates])
+  }, [dimensions.crackLengthM, dimensions.jacketVolumeM3, dimensions.surfaceAreaM2, formData.damageExtent, cityRates, r])
 
   const annotationCostItems = useMemo(() => {
     if (!manualAnnotation || manualAnnotation.paintedPixels <= 0) {
@@ -114,8 +116,8 @@ export function ElementCostBreakdown() {
     if (manualAnnotation.investigationRequired) {
       const investigationCost = cityRates?.investigationCost ?? 0
       severityRows.push({
-        item: "Detailed structural investigation",
-        quantity: "Lump sum",
+        item: r.cost_item_investigation,
+        quantity: r.cost_qty_lump,
         unitCost: investigationCost,
         total: investigationCost,
         icon: Info,
@@ -125,8 +127,8 @@ export function ElementCostBreakdown() {
     if (manualAnnotation.replacementRecommended) {
       const replacementCost = cityRates?.replacementAllowance ?? 0
       severityRows.push({
-        item: "High-severity replacement allowance",
-        quantity: "Lump sum",
+        item: r.cost_item_replacement,
+        quantity: r.cost_qty_lump,
         unitCost: replacementCost,
         total: replacementCost,
         icon: AlertTriangle,
@@ -134,7 +136,7 @@ export function ElementCostBreakdown() {
     }
 
     return severityRows
-  }, [complexityMultiplier, locationMultiplier, manualAnnotation, cityRates])
+  }, [complexityMultiplier, locationMultiplier, manualAnnotation, cityRates, r])
 
   const costItems = annotationCostItems.length > 0 ? annotationCostItems : deterministicCostItems
 
@@ -308,15 +310,15 @@ export function ElementCostBreakdown() {
           >
             <div>
               <h1 className="text-[#0F172A] text-[24px] sm:text-[28px] font-semibold tracking-tight mb-2">
-                Detailed Cost Breakdown
+                {r.cost_title}
               </h1>
               <p className="text-slate-600 text-[15px]">
-                Element-level cost analysis with regional multipliers
+                {r.cost_subtitle}
               </p>
             </div>
             <div className="flex items-center gap-2 px-4 py-2 bg-green-50 text-green-700 border border-green-200 rounded-lg">
               <Calculator className="w-5 h-5" />
-              <span className="text-sm font-medium">92% Confidence</span>
+              <span className="text-sm font-medium">{r.cost_confidenceBadge}</span>
             </div>
           </motion.div>
         </div>
@@ -333,8 +335,8 @@ export function ElementCostBreakdown() {
               <FileText className="w-6 h-6 text-[#2563EB]" />
             </div>
             <div>
-              <h2 className="text-[20px] font-semibold text-[#0F172A]">{detectionData?.elementType ?? "Element"} Retrofit Estimate</h2>
-              <p className="text-sm text-slate-500">Location-sensitive structural retrofit costing</p>
+              <h2 className="text-[20px] font-semibold text-[#0F172A]">{detectionData?.elementType ?? "Element"} {r.cost_estimateTitle}</h2>
+              <p className="text-sm text-slate-500">{r.cost_estimateSub}</p>
             </div>
           </div>
           
@@ -345,7 +347,7 @@ export function ElementCostBreakdown() {
               animate={{ opacity: 1 }}
             >
               <div className="w-12 h-12 border-4 border-[#2563EB] border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
-              <p className="text-slate-600 text-sm">Calculating detailed costs...</p>
+              <p className="text-slate-600 text-sm">{r.cost_calculating}</p>
             </motion.div>
           ) : (
             <>
@@ -354,10 +356,10 @@ export function ElementCostBreakdown() {
                 <table className="w-full">
                   <thead className="bg-slate-50 border-b border-slate-200">
                     <tr>
-                      <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">Item Description</th>
-                      <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">Quantity</th>
-                      <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">Unit Cost</th>
-                      <th className="text-right px-6 py-3 text-sm font-semibold text-slate-700">Total</th>
+                      <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_colItem}</th>
+                      <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_colQty}</th>
+                      <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_colUnit}</th>
+                      <th className="text-right px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_colTotal}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
@@ -386,7 +388,7 @@ export function ElementCostBreakdown() {
                   </tbody>
                   <tfoot className="bg-slate-50 border-t border-slate-200">
                     <tr>
-                      <td colSpan={3} className="px-6 py-4 text-sm font-semibold text-slate-700">Base Cost Subtotal</td>
+                      <td colSpan={3} className="px-6 py-4 text-sm font-semibold text-slate-700">{r.cost_baseSubtotal}</td>
                       <td className="px-6 py-4 text-right font-semibold text-slate-900 text-sm">PKR {baseCost.toLocaleString()}</td>
                     </tr>
                   </tfoot>
@@ -398,10 +400,10 @@ export function ElementCostBreakdown() {
                   <table className="w-full">
                     <thead className="bg-slate-50 border-b border-slate-200">
                       <tr>
-                        <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">Severity Layer</th>
-                        <th className="text-right px-6 py-3 text-sm font-semibold text-slate-700">Area %</th>
-                        <th className="text-right px-6 py-3 text-sm font-semibold text-slate-700">Area m²</th>
-                        <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">Retrofit Strategy</th>
+                        <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_severityLayer}</th>
+                        <th className="text-right px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_areaPct}</th>
+                        <th className="text-right px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_areaM2}</th>
+                        <th className="text-left px-6 py-3 text-sm font-semibold text-slate-700">{r.cost_strategy}</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -432,45 +434,45 @@ export function ElementCostBreakdown() {
               >
                 <div className="flex items-center gap-2 mb-5">
                   <DollarSign className="w-5 h-5 text-slate-700" />
-                  <h3 className="text-[16px] font-semibold text-[#0F172A]">Cost Calculation Summary</h3>
+                  <h3 className="text-[16px] font-semibold text-[#0F172A]">{r.cost_summaryTitle}</h3>
                 </div>
                 <div className="space-y-3">
                   <div className="flex justify-between items-center p-3 bg-white rounded-lg">
-                    <span className="text-sm text-slate-600">Base Repair Cost (Sum of Damage Zones)</span>
+                    <span className="text-sm text-slate-600">{r.cost_baseRepair}</span>
                     <span className="text-sm font-semibold text-slate-900">PKR {baseCost.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-white rounded-lg">
-                    <span className="text-sm text-slate-600">Location Factor ({location})</span>
+                    <span className="text-sm text-slate-600">{r.cost_locFactor} ({location})</span>
                     <span className="text-sm font-semibold text-[#2563EB]">×{locationMultiplier}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-white rounded-lg">
-                    <span className="text-sm text-slate-600">Complexity Factor</span>
+                    <span className="text-sm text-slate-600">{r.cost_complexity}</span>
                     <span className="text-sm font-semibold text-[#2563EB]">×{complexityMultiplier.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-white rounded-lg">
-                    <span className="text-sm text-slate-600">Retrofit Level Factor</span>
+                    <span className="text-sm text-slate-600">{r.cost_retrofitFactor}</span>
                     <span className="text-sm font-semibold text-[#2563EB]">×{retrofitLevelFactor.toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg border-2 border-blue-200">
-                    <span className="text-sm font-medium text-slate-700">Adjusted Subtotal</span>
+                    <span className="text-sm font-medium text-slate-700">{r.cost_adjSubtotal}</span>
                     <span className="text-sm font-bold text-[#2563EB]">PKR {adjustedSubtotal.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-white rounded-lg">
-                    <span className="text-sm text-slate-600">Contingency (10% of subtotal)</span>
+                    <span className="text-sm text-slate-600">{r.cost_contingency}</span>
                     <span className="text-sm font-semibold text-amber-600">PKR {contingency.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between items-center p-3 bg-white rounded-lg border-b-2 border-slate-200 pb-4">
-                    <span className="text-sm text-slate-600">Contractor Overhead (15% of subtotal)</span>
+                    <span className="text-sm text-slate-600">{r.cost_overhead}</span>
                     <span className="text-sm font-semibold text-amber-600">PKR {overhead.toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between items-center pt-2 p-4 bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] rounded-lg shadow-sm">
-                    <span className="text-white text-base font-medium">Total Estimated Cost</span>
+                    <span className="text-white text-base font-medium">{r.cost_totalEst}</span>
                     <span className="text-white text-2xl font-bold">PKR {totalCost.toLocaleString()}</span>
                   </div>
                 </div>
               </motion.div>
               {mlError && (
-                <p className="text-xs text-amber-700 mb-4">ML estimate unavailable: {mlError}. Using engineering fallback formula.</p>
+                <p className="text-xs text-amber-700 mb-4">{r.cost_mlFallback} {mlError}. {r.cost_mlFallbackEnd}</p>
               )}
               
               {/* Expandable Calculation Details */}
@@ -480,7 +482,7 @@ export function ElementCostBreakdown() {
               >
                 <div className="flex items-center gap-2">
                   <Info className="w-4 h-4 text-slate-500" />
-                  <span className="text-sm font-medium">Calculation Methodology</span>
+                  <span className="text-sm font-medium">{r.cost_methodology}</span>
                 </div>
                 <ChevronDown className={`w-5 h-5 transition-transform ${showCalculation ? 'rotate-180' : ''}`} />
               </button>
@@ -492,22 +494,22 @@ export function ElementCostBreakdown() {
                   animate={{ opacity: 1, height: "auto" }}
                   exit={{ opacity: 0, height: 0 }}
                 >
-                  <h4 className="text-[15px] font-semibold text-[#0F172A] mb-4">How We Calculate Costs</h4>
+                  <h4 className="text-[15px] font-semibold text-[#0F172A] mb-4">{r.cost_howTitle}</h4>
                   <div className="space-y-3 text-sm text-slate-700">
                     <p className="p-3 bg-white rounded-lg">
-                      <strong>Surface Preparation:</strong> Based on computed element surface area and cleaning/priming rates.
+                      <strong>{r.cost_how1}</strong>{r.cost_how1b}
                     </p>
                     <p className="p-3 bg-white rounded-lg">
-                      <strong>Epoxy Injection:</strong> Crack length inferred from damage extent and element perimeter.
+                      <strong>{r.cost_how2}</strong>{r.cost_how2b}
                     </p>
                     <p className="p-3 bg-white rounded-lg">
-                      <strong>RC Jacketing:</strong> Jacket concrete quantity from geometry and retrofit-level assumptions.
+                      <strong>{r.cost_how3}</strong>{r.cost_how3b}
                     </p>
                     <p className="p-3 bg-white rounded-lg">
-                      <strong>Labor:</strong> Labor effort scales with damage extent, access limits, and occupancy constraints.
+                      <strong>{r.cost_how4}</strong>{r.cost_how4b}
                     </p>
                     <p className="p-3 bg-white rounded-lg">
-                      <strong>Regional Adjustments:</strong> Location multiplier and complexity coefficient are applied to base cost.
+                      <strong>{r.cost_how5}</strong>{r.cost_how5b}
                     </p>
                   </div>
                 </motion.div>
@@ -518,10 +520,10 @@ export function ElementCostBreakdown() {
                 <AlertTriangle className="w-5 h-5 text-amber-600 mt-0.5 flex-shrink-0" />
                 <div>
                   <p className="text-sm font-medium text-amber-900 mb-1">
-                    Cost Accuracy Range: ±15%
+                    {r.cost_accuracyTitle}
                   </p>
                   <p className="text-xs text-amber-700 leading-relaxed">
-                    Final costs may vary based on material availability, contractor rates, and site-specific conditions. This estimate serves as a professional guideline.
+                    {r.cost_accuracyBody}
                   </p>
                 </div>
               </div>
@@ -535,7 +537,7 @@ export function ElementCostBreakdown() {
                   whileTap={{ scale: 0.99 }}
                 >
                   <Plus className="w-5 h-5" />
-                  Add Another Defect
+                  {r.cost_addDefect}
                 </motion.button>
                 <motion.button
                   onClick={handleViewReport}
@@ -544,7 +546,7 @@ export function ElementCostBreakdown() {
                   whileTap={{ scale: 0.99 }}
                 >
                   <FileText className="w-5 h-5" />
-                  Generate Full Report
+                  {r.cost_genReport}
                 </motion.button>
               </div>
             </>

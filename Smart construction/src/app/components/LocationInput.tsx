@@ -1,4 +1,5 @@
 import { MapPin } from 'lucide-react';
+import { useSmartConstructionStrings } from '../../i18n/smartConstructionStrings';
 
 interface LocationInputProps {
   data: {
@@ -18,7 +19,14 @@ const PAKISTAN_PROVINCES = [
   'Islamabad Capital Territory',
 ];
 
+function provinceLabel(f: Record<string, string>, value: string): string {
+  const key = `province_${value.replace(/[-\s]+/g, '_')}`;
+  return f[key] ?? value;
+}
+
 export default function LocationInput({ data, onChange }: LocationInputProps) {
+  const { form: t } = useSmartConstructionStrings();
+
   const handleChange = (field: string, value: string) => {
     onChange({ ...data, country: 'Pakistan', [field]: value });
   };
@@ -30,15 +38,15 @@ export default function LocationInput({ data, onChange }: LocationInputProps) {
           <MapPin className="w-6 h-6 text-blue-600" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Location Information</h2>
-          <p className="text-gray-600">Enter your construction site location</p>
+          <h2 className="text-2xl font-bold text-gray-900">{t.loc_title}</h2>
+          <p className="text-gray-600">{t.loc_subtitle}</p>
         </div>
       </div>
 
       <div className="space-y-5">
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-2">
-            Province/State *
+            {t.loc_province}
           </label>
           <select
             value={data.province}
@@ -46,10 +54,10 @@ export default function LocationInput({ data, onChange }: LocationInputProps) {
             className="w-full px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-indigo-500 focus:outline-none transition-colors"
             required
           >
-            <option value="">Select province/region</option>
+            <option value="">{t.loc_selectProvince}</option>
             {PAKISTAN_PROVINCES.map((province) => (
               <option key={province} value={province}>
-                {province}
+                {provinceLabel(t, province)}
               </option>
             ))}
           </select>
@@ -57,21 +65,20 @@ export default function LocationInput({ data, onChange }: LocationInputProps) {
 
         <div>
           <label className="block text-sm font-semibold text-gray-700 mb-2">
-            District (Optional)
+            {t.loc_district}
           </label>
           <input
             type="text"
             value={data.district}
             onChange={(e) => handleChange('district', e.target.value)}
-            placeholder="e.g., Lahore, Karachi"
+            placeholder={t.loc_districtPh}
             className="w-full px-4 py-3 rounded-lg border-2 border-gray-200 focus:border-indigo-500 focus:outline-none transition-colors"
           />
         </div>
 
         <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
           <p className="text-sm text-blue-800">
-            <span className="font-semibold">💡 Note:</span> Location helps us provide seismic zone information, 
-            flood risk assessment, and local soil type recommendations.
+            <span className="font-semibold">💡 {t.loc_noteBold}</span> {t.loc_note}
           </p>
         </div>
       </div>

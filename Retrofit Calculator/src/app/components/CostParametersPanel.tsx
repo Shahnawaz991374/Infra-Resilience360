@@ -2,8 +2,10 @@ import { useState } from "react"
 import { X, Save, RotateCcw, Database, AlertCircle } from "lucide-react"
 import { motion, AnimatePresence } from "motion/react"
 import { useAppContext } from "../context/AppContext"
+import { useRetrofitStrings } from "../../i18n/retrofitStrings"
 
 export function CostParametersPanel({ onClose }: { onClose: () => void }) {
+  const r = useRetrofitStrings()
   const { cityRates, updateCityRateParameter } = useAppContext()
   const [hasChanges, setHasChanges] = useState(false)
 
@@ -25,7 +27,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
             <div className="p-6 border-b border-slate-200 flex items-center justify-between">
               <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
                 <Database className="w-6 h-6 text-red-500" />
-                Database Not Connected
+                {r.panel_dbTitle}
               </h2>
               <button
                 onClick={onClose}
@@ -38,8 +40,8 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
             <div className="flex-1 flex items-center justify-center p-8">
               <div className="text-center">
                 <AlertCircle className="w-12 h-12 text-slate-400 mx-auto mb-4" />
-                <p className="text-slate-600 text-lg font-medium mb-2">No Cost Parameters Available</p>
-                <p className="text-slate-500 text-sm">Please configure your location and cost rates first to access the cost parameters panel.</p>
+                <p className="text-slate-600 text-lg font-medium mb-2">{r.panel_noParams}</p>
+                <p className="text-slate-500 text-sm">{r.panel_noParamsBody}</p>
               </div>
             </div>
 
@@ -48,7 +50,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
                 onClick={onClose}
                 className="w-full px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg transition-colors font-medium"
               >
-                Close
+                {r.panel_close}
               </button>
             </div>
           </motion.div>
@@ -72,52 +74,48 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
 
   const parameterGroups = [
     {
-      title: "Retrofit Method Unit Prices",
-      description: "Cost per unit for each retrofit method",
+      title: r.panel_group_method,
+      description: r.panel_group_method_d,
       params: [
-        { label: "Surface Preparation Rate", key: "surfacePreparationRate" as const, unit: "PKR/m²", step: 100 },
-        { label: "Epoxy Injection Rate", key: "epoxyInjectionRate" as const, unit: "PKR/m", step: 50 },
-        { label: "RC Jacketing Rate", key: "rcJacketingRate" as const, unit: "PKR/m³", step: 500 },
+        { label: r.rate_surfacePrep, key: "surfacePreparationRate" as const, unit: "PKR/m²", step: 100 },
+        { label: r.rate_epoxy, key: "epoxyInjectionRate" as const, unit: "PKR/m", step: 50 },
+        { label: r.rate_rcJacket, key: "rcJacketingRate" as const, unit: "PKR/m³", step: 500 },
       ],
     },
     {
-      title: "Labor Rates",
-      description: "Skilled labor and service rates",
+      title: r.panel_group_labor,
+      description: r.panel_group_labor_d,
+      params: [{ label: r.rate_skilledLabor, key: "skilledLaborRate" as const, unit: "PKR/hr", step: 50 }],
+    },
+    {
+      title: r.panel_group_severity,
+      description: r.panel_group_severity_d,
       params: [
-        { label: "Skilled Labor Rate", key: "skilledLaborRate" as const, unit: "PKR/hr", step: 50 },
+        { label: r.rate_severeSurf, key: "severeSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
+        { label: r.rate_modSurf, key: "moderateSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
+        { label: r.rate_lowSurf, key: "lowSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
+        { label: r.rate_vlowSurf, key: "veryLowSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
       ],
     },
     {
-      title: "Surface Repair Rates by Severity",
-      description: "Unit prices for surface repairs based on damage severity",
+      title: r.panel_group_multi,
+      description: r.panel_group_multi_d,
+      params: [{ label: r.rate_locMult, key: "locationMultiplier" as const, unit: "×", step: 0.05 }],
+    },
+    {
+      title: r.panel_group_overhead,
+      description: r.panel_group_overhead_d,
       params: [
-        { label: "Severe Surface Repair Rate", key: "severeSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
-        { label: "Moderate Surface Repair Rate", key: "moderateSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
-        { label: "Low Surface Repair Rate", key: "lowSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
-        { label: "Very Low Surface Repair Rate", key: "veryLowSurfaceRepairRate" as const, unit: "PKR/m²", step: 100 },
+        { label: r.rate_contingencyPct, key: "contingencyPercent" as const, unit: "%", step: 0.5 },
+        { label: r.rate_overheadPct, key: "overheadPercent" as const, unit: "%", step: 0.5 },
       ],
     },
     {
-      title: "Cost Multipliers & Indices",
-      description: "Adjustment factors for location and project complexity",
+      title: r.panel_group_extra,
+      description: r.panel_group_extra_d,
       params: [
-        { label: "Location Multiplier", key: "locationMultiplier" as const, unit: "×", step: 0.05 },
-      ],
-    },
-    {
-      title: "Contingency & Overhead",
-      description: "Percentage allocations for contingencies and contractor overhead",
-      params: [
-        { label: "Contingency Percentage", key: "contingencyPercent" as const, unit: "%", step: 0.5 },
-        { label: "Contractor Overhead Percentage", key: "overheadPercent" as const, unit: "%", step: 0.5 },
-      ],
-    },
-    {
-      title: "Additional Cost Variables",
-      description: "Fixed costs and allowances for special conditions",
-      params: [
-        { label: "Investigation Cost", key: "investigationCost" as const, unit: "PKR", step: 1000 },
-        { label: "Replacement Allowance", key: "replacementAllowance" as const, unit: "PKR", step: 1000 },
+        { label: r.rate_investigation, key: "investigationCost" as const, unit: "PKR", step: 1000 },
+        { label: r.rate_replacement, key: "replacementAllowance" as const, unit: "PKR", step: 1000 },
       ],
     },
   ]
@@ -160,7 +158,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
             <div>
               <h2 className="text-2xl font-bold text-slate-900 flex items-center gap-2">
                 <Database className="w-6 h-6 text-green-600" />
-                Cost Parameters Database
+                {r.panel_titleCostDb}
               </h2>
               <p className="text-sm text-slate-600 mt-1">{cityRates.cityName}</p>
             </div>
@@ -176,7 +174,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
           <div className="flex-1 overflow-y-auto p-6 space-y-8">
             {/* Supported Cities */}
             <div>
-              <h3 className="text-lg font-semibold text-slate-900 mb-3">Supported Cities</h3>
+              <h3 className="text-lg font-semibold text-slate-900 mb-3">{r.panel_supportedCities}</h3>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
                 {supportedCities.map((city) => (
                   <div
@@ -232,7 +230,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
             {/* Info Box */}
             <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
               <p className="text-sm text-blue-900">
-                <span className="font-semibold">💡 Note:</span> All changes to cost parameters will automatically recalculate the estimated costs in the Cost Breakdown and Final Report pages in real-time.
+                <span className="font-semibold">💡</span> {r.panel_noteRecalc}
               </p>
             </div>
           </div>
@@ -247,7 +245,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
                   className="flex items-center gap-2 text-amber-600 text-sm font-medium"
                 >
                   <div className="w-2 h-2 bg-amber-600 rounded-full animate-pulse" />
-                  Unsaved changes
+                  {r.panel_unsaved}
                 </motion.div>
               )}
             </div>
@@ -257,7 +255,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
                 className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-lg transition-colors font-medium flex items-center gap-2"
               >
                 <RotateCcw className="w-4 h-4" />
-                Reset
+                {r.panel_reset}
               </button>
               <button
                 onClick={() => {
@@ -267,7 +265,7 @@ export function CostParametersPanel({ onClose }: { onClose: () => void }) {
                 className="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition-colors font-semibold flex items-center gap-2 shadow-lg hover:shadow-xl"
               >
                 <Save className="w-4 h-4" />
-                Save & Close
+                {r.panel_saveClose}
               </button>
             </div>
           </div>

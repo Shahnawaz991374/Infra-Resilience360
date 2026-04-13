@@ -4,8 +4,23 @@ import { useMemo } from "react"
 import { motion } from "motion/react"
 import { jsPDF } from "jspdf"
 import { useAppContext } from "../context/AppContext"
+import { useRetrofitStrings } from "../../i18n/retrofitStrings"
+import { usePortalLanguage } from "../../i18n/portalLanguage"
+
+function formatSeverityLabel(raw: string, r: ReturnType<typeof useRetrofitStrings>): string {
+  const s = String(raw || "").trim().toLowerCase()
+  if (s === "high") return r.report_dataHigh
+  if (s === "moderate") return r.report_dataModerate
+  if (s === "low") return r.report_dataLow
+  if (s === "very low" || s === "verylow") return r.report_legend_vlow
+  if (s === "severe") return r.brush_severe
+  return raw || r.report_unknown
+}
 
 export function FinalReport() {
+  const r = useRetrofitStrings()
+  const lang = usePortalLanguage()
+  const dateLocale = lang === "ur" ? "ur-PK" : "en-US"
   const { defects, activeEstimate, location, detectionData, manualAnnotation, imagePreview, cityRates, formData } = useAppContext()
 
   // Recalculate location multiplier from current cityRates
@@ -54,7 +69,7 @@ export function FinalReport() {
 
   const grouped = Object.values(
     rows.reduce<Record<string, { name: string; cost: number }>>((accumulator, row) => {
-      const key = row.elementType || "Unknown"
+      const key = row.elementType || r.report_unknown
       accumulator[key] = accumulator[key] ?? { name: key, cost: 0 }
       accumulator[key].cost += row.cost
       return accumulator
@@ -94,7 +109,7 @@ export function FinalReport() {
     new Promise<HTMLImageElement>((resolve, reject) => {
       const image = new Image()
       image.onload = () => resolve(image)
-      image.onerror = () => reject(new Error("Unable to load image for PDF export"))
+      image.onerror = () => reject(new Error(r.report_pdfUnableImage))
       image.src = source
     })
 
@@ -145,12 +160,16 @@ export function FinalReport() {
     pdf.setFont("helvetica", "bold")
     pdf.setFontSize(24)
     pdf.setTextColor(255, 255, 255)
-    pdf.text("Seismic Retrofit Assessment Report", margin, 15)
+    pdf.text(r.report_pdfTitle, margin, 15)
     
     pdf.setFont("helvetica", "normal")
     pdf.setFontSize(9)
-    const reportDate = new Date().toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
-    pdf.text(`Generated: ${reportDate} | Location: ${location}`, margin, 24)
+    const reportDate = new Date().toLocaleDateString(dateLocale, { year: "numeric", month: "long", day: "numeric" })
+    pdf.text(
+      r.report_pdfGenerated.replace("{date}", reportDate).replace("{location}", location),
+      margin,
+      24,
+    )
 
     y = 48
 
@@ -158,7 +177,7 @@ export function FinalReport() {
     pdf.setTextColor(0, 0, 0)
     pdf.setFont("helvetica", "bold")
     pdf.setFontSize(12)
-    pdf.text("Executive Summary", margin, y)
+    pdf.text(r.report_pdfExecSummary, margin, y)
     y += 7
 
     pdf.setFillColor(240, 245, 255)
@@ -166,13 +185,39 @@ export function FinalReport() {
     
     pdf.setFont("helvetica", "normal")
     pdf.setFontSize(10)
-    pdf.text(`Most Likely Cost: PKR ${total.toLocaleString()}`, margin + 5, y + 6)
-    pdf.text(`Cost Range: PKR ${minEstimate.toLocaleString()} – PKR ${maxEstimate.toLocaleString()}`, margin + 5, y + 12)
-    pdf.text(`Total Defects: ${rows.length}  |  Confidence: ${activeEstimate?.confidence ?? 'N/A'}%`, margin + 5, y + 18)
-    pdf.text(`Estimated Duration: ${activeEstimate?.estimatedDurationWeeks ?? 'N/A'} weeks`, margin + 5, y + 24)
+    pdf.text(
+      r.report_pdfMostLikely.replace("{amount}", total.toLocaleString()),
+      margin + 5,
+      y + 6,
+    )
+    pdf.text(
+      r.report_pdfCostRange
+        .replace("{min}", minEstimate.toLocaleString())
+        .replace("{max}", maxEstimate.toLocaleString()),
+      margin + 5,
+      y + 12,
+    )
+    pdf.text(
+      r.report_pdfDefectsConf
+        .replace("{n}", String(rows.length))
+        .replace("{c}", String(activeEstimate?.confidence ?? "N/A")),
+      margin + 5,
+      y + 18,
+    )
+    pdf.text(
+      r.report_pdfDuration.replace("{w}", String(activeEstimate?.estimatedDurationWeeks ?? "N/A")),
+      margin + 5,
+      y + 24,
+    )
     
     if (manualAnnotation) {
-      pdf.text(`Damage Coverage: ${manualAnnotation.damagePercent.toFixed(1)}%  |  Risk Score: ${manualAnnotation.weightedRiskScore}/100`, margin + 5, y + 30)
+      pdf.text(
+        r.report_pdfDamageRisk
+          .replace("{d}", manualAnnotation.damagePercent.toFixed(1))
+          .replace("{r}", String(manualAnnotation.weightedRiskScore)),
+        margin + 5,
+        y + 30,
+      )
     }
 
     y += 50
@@ -180,7 +225,7 @@ export function FinalReport() {
     // Cost Breakdown Summary
     pdf.setFont("helvetica", "bold")
     pdf.setFontSize(12)
-    pdf.text("Cost Breakdown", margin, y)
+    pdf.text(r.report_pdfCostBreakdown, margin, y)
     y += 7
 
     // Defect table
@@ -192,9 +237,9 @@ export function FinalReport() {
     pdf.rect(margin + contentWidth * 0.4, y - 4, contentWidth * 0.3, 6, "F")
     pdf.rect(margin + contentWidth * 0.7, y - 4, contentWidth * 0.3, 6, "F")
 
-    pdf.text("Element", margin + 2, y)
-    pdf.text("Severity", margin + contentWidth * 0.4 + 2, y)
-    pdf.text("Estimated Cost", margin + contentWidth * 0.7 + 2, y)
+    pdf.text(r.report_pdfThElement, margin + 2, y)
+    pdf.text(r.report_pdfThSeverity, margin + contentWidth * 0.4 + 2, y)
+    pdf.text(r.report_pdfThEstCost, margin + contentWidth * 0.7 + 2, y)
     y += 7
 
     pdf.setTextColor(0, 0, 0)
@@ -210,7 +255,7 @@ export function FinalReport() {
       }
       
       pdf.text(row.elementType, margin + 2, y)
-      pdf.text(row.severity, margin + contentWidth * 0.4 + 2, y)
+      pdf.text(formatSeverityLabel(row.severity, r), margin + contentWidth * 0.4 + 2, y)
       pdf.text(`PKR ${row.cost.toLocaleString()}`, margin + contentWidth * 0.7 + 2, y)
       y += 6
     })
@@ -220,7 +265,7 @@ export function FinalReport() {
     pdf.setTextColor(255, 255, 255)
     pdf.setFont("helvetica", "bold")
     pdf.rect(margin, y - 4, contentWidth, 6, "F")
-    pdf.text("TOTAL COST", margin + 2, y)
+    pdf.text(r.report_pdfTotalCost, margin + 2, y)
     pdf.text(`PKR ${total.toLocaleString()}`, margin + contentWidth * 0.7 + 2, y)
 
     y += 15
@@ -232,7 +277,7 @@ export function FinalReport() {
 
       pdf.setFont("helvetica", "bold")
       pdf.setFontSize(14)
-      pdf.text("Damage Assessment Visualization", margin, y)
+      pdf.text(r.report_pdfDamageViz, margin, y)
       y += 10
 
       // Side-by-side images
@@ -242,13 +287,13 @@ export function FinalReport() {
       try {
         if (imagePreview) {
           await loadImage(imagePreview)
-          pdf.text("Original Condition", margin, y - 2)
+          pdf.text(r.report_pdfOriginal, margin, y - 2)
           pdf.addImage(imagePreview, "JPEG", margin, y, imageWidth, imageHeight)
         }
 
         const annotatedImg = await buildAnnotatedImageForPdf()
         if (annotatedImg) {
-          pdf.text("Damage Assessment Map", margin + imageWidth + 4, y - 2)
+          pdf.text(r.report_pdfDamageMap, margin + imageWidth + 4, y - 2)
           pdf.addImage(annotatedImg, "JPEG", margin + imageWidth + 4, y, imageWidth, imageHeight)
         }
 
@@ -260,7 +305,7 @@ export function FinalReport() {
       // Color Legend Table
       pdf.setFont("helvetica", "bold")
       pdf.setFontSize(11)
-      pdf.text("Color Legend & Retrofit Actions", margin, y)
+      pdf.text(r.report_pdfLegendTitle, margin, y)
       y += 7
 
       // Legend table header
@@ -281,18 +326,18 @@ export function FinalReport() {
       pdf.rect(margin + colWidths[0] + colWidths[1], y - 3, colWidths[2], 5, "F")
       pdf.rect(margin + colWidths[0] + colWidths[1] + colWidths[2], y - 3, colWidths[3], 5, "F")
 
-      pdf.text("Color", margin + 2, y)
-      pdf.text("Severity", margin + colWidths[0] + 2, y)
-      pdf.text("Description", margin + colWidths[0] + colWidths[1] + 2, y)
-      pdf.text("Retrofit Action", margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, y)
+      pdf.text(r.report_pdfThColor, margin + 2, y)
+      pdf.text(r.report_pdfThSeverity, margin + colWidths[0] + 2, y)
+      pdf.text(r.report_pdfThDesc, margin + colWidths[0] + colWidths[1] + 2, y)
+      pdf.text(r.report_pdfThRetrofitAction, margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, y)
       y += 6
 
       // Legend data - removed green "No Damage" as unmarked areas are considered no damage
       const legendData = [
-        { color: "#EF4444", severity: "Severe", desc: "Structural integrity compromised", action: "Full strengthening required" },
-        { color: "#C4A484", severity: "Moderate", desc: "Significant cracking/spalling", action: "Partial strengthening + repair" },
-        { color: "#FACC15", severity: "Low", desc: "Surface-level defects", action: "Minor repair treatment" },
-        { color: "#3B82F6", severity: "Very Low", desc: "Hairline or cosmetic defects", action: "Monitoring/preventive care" },
+        { color: "#EF4444", severity: r.report_legend_sev, desc: r.report_legend_sevDesc, action: r.report_legend_sevAction },
+        { color: "#C4A484", severity: r.report_legend_mod, desc: r.report_legend_modDesc, action: r.report_legend_modAction },
+        { color: "#FACC15", severity: r.report_legend_low, desc: r.report_legend_lowDesc, action: r.report_legend_lowAction },
+        { color: "#3B82F6", severity: r.report_legend_vlow, desc: r.report_legend_vlowDesc, action: r.report_legend_vlowAction },
       ]
 
       pdf.setTextColor(0, 0, 0)
@@ -325,7 +370,7 @@ export function FinalReport() {
       if (manualAnnotation) {
         pdf.setFont("helvetica", "bold")
         pdf.setFontSize(10)
-        pdf.text("Damage Assessment Summary", margin, y)
+        pdf.text(r.report_pdfAnnotSummary, margin, y)
         y += 6
 
         pdf.setFont("helvetica", "normal")
@@ -334,11 +379,11 @@ export function FinalReport() {
         pdf.rect(margin, y - 3, contentWidth, 20, "F")
 
         const summaryLines = [
-          `• Total Damage Coverage: ${manualAnnotation.damagePercent.toFixed(1)}%`,
-          `• High Severity Zone: ${manualAnnotation.severePercent.toFixed(1)}%`,
-          `• Risk Assessment Score: ${manualAnnotation.weightedRiskScore}/100`,
-          `• Replacement Recommended: ${manualAnnotation.replacementRecommended ? "Yes – Full element replacement assessment required" : "No – Repair strategy is feasible"}`,
-          `• Investigation Required: ${manualAnnotation.investigationRequired ? "Yes – Include detailed structural assessment" : "No – Standard retrofit approach sufficient"}`,
+          r.report_pdfBulletDamage.replace("{p}", manualAnnotation.damagePercent.toFixed(1)),
+          r.report_pdfBulletHigh.replace("{p}", manualAnnotation.severePercent.toFixed(1)),
+          r.report_pdfBulletRisk.replace("{s}", String(manualAnnotation.weightedRiskScore)),
+          `• ${r.report_pdfReplaceRecommended} ${manualAnnotation.replacementRecommended ? r.report_pdfReplaceYes : r.report_pdfReplaceNo}`,
+          `• ${r.report_pdfInvestigationRequired} ${manualAnnotation.investigationRequired ? r.report_pdfInvYes : r.report_pdfInvNo}`,
         ]
 
         summaryLines.forEach((line) => {
@@ -356,8 +401,13 @@ export function FinalReport() {
       pdf.setFontSize(8)
       pdf.setTextColor(150, 150, 150)
       pdf.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12)
-      pdf.text(`Page ${i} of ${totalPages}`, pageWidth / 2, pageHeight - 8, { align: "center" })
-      pdf.text("Confidential | Resilience360 Assessment | AI-Powered Retrofit Cost Analysis", margin, pageHeight - 8)
+      pdf.text(
+        r.report_pdfPageOf.replace("{i}", String(i)).replace("{n}", String(totalPages)),
+        pageWidth / 2,
+        pageHeight - 8,
+        { align: "center" },
+      )
+      pdf.text(r.report_pdfFooter, margin, pageHeight - 8)
     }
 
     pdf.save(`retrofit-report-${Date.now()}.pdf`)
@@ -375,24 +425,33 @@ export function FinalReport() {
   }
 
   const shareReport = async () => {
-    const shareText = `Retrofit estimate for ${location}: PKR ${total.toLocaleString()} (range PKR ${minEstimate.toLocaleString()} - ${maxEstimate.toLocaleString()})`
+    const shareText = r.report_shareText
+      .replace("{location}", location)
+      .replace("{total}", total.toLocaleString())
+      .replace("{min}", minEstimate.toLocaleString())
+      .replace("{max}", maxEstimate.toLocaleString())
 
     if (navigator.share) {
       await navigator.share({
-        title: "Retrofit Assessment Report",
+        title: r.report_shareTitle,
         text: shareText,
       })
       return
     }
 
     await navigator.clipboard.writeText(shareText)
-    window.alert("Report summary copied to clipboard.")
+    window.alert(r.report_clipboardOk)
   }
 
   const requestReview = () => {
-    const subject = encodeURIComponent("Engineer Review Request - Retrofit Assessment")
+    const subject = encodeURIComponent(r.report_mailSubject)
     const body = encodeURIComponent(
-      `Please review this retrofit assessment.\n\nLocation: ${location}\nTotal Estimate: PKR ${total.toLocaleString()}\nEstimated Range: PKR ${minEstimate.toLocaleString()} - ${maxEstimate.toLocaleString()}\nDetected Defect: ${detectionData?.defectType ?? "N/A"}`,
+      r.report_mailBody
+        .replace("{location}", location)
+        .replace("{total}", total.toLocaleString())
+        .replace("{min}", minEstimate.toLocaleString())
+        .replace("{max}", maxEstimate.toLocaleString())
+        .replace("{defect}", detectionData?.defectType ?? "N/A"),
     )
     window.location.href = `mailto:?subject=${subject}&body=${body}`
   }
@@ -415,8 +474,13 @@ export function FinalReport() {
       <div className="relative" style={{ zIndex: 1 }}>
         <div className="bg-gradient-to-r from-[#2563EB] to-[#1D4ED8] border-b border-blue-600 shadow-lg">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
-          <h1 className="text-white text-[28px] sm:text-[32px] font-bold tracking-tight mb-2">Seismic Retrofit Assessment Report</h1>
-          <p className="text-blue-100 text-[15px]">Professional Assessment • Generated {new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+          <h1 className="text-white text-[28px] sm:text-[32px] font-bold tracking-tight mb-2">{r.report_pageTitle}</h1>
+          <p className="text-blue-100 text-[15px]">
+            {r.report_generatedProf.replace(
+              "{date}",
+              new Date().toLocaleDateString(dateLocale, { year: "numeric", month: "long", day: "numeric" }),
+            )}
+          </p>
         </div>
       </div>
 
@@ -433,27 +497,27 @@ export function FinalReport() {
               <DollarSign className="w-7 h-7 text-green-600" />
             </div>
             <div>
-              <h2 className="text-[22px] font-bold text-[#0F172A]">Executive Summary</h2>
-              <p className="text-sm text-slate-600">Total cost estimate and project overview</p>
+              <h2 className="text-[22px] font-bold text-[#0F172A]">{r.report_execSummary}</h2>
+              <p className="text-sm text-slate-600">{r.report_execSub}</p>
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
             <div className="bg-slate-50 rounded-xl p-5 border-2 border-slate-200">
-              <p className="text-sm font-medium text-slate-600 mb-1">Minimum Estimate</p>
+              <p className="text-sm font-medium text-slate-600 mb-1">{r.report_minEst}</p>
               <p className="text-2xl font-bold text-[#0F172A]">PKR {minEstimate.toLocaleString()}</p>
-              <p className="text-xs text-slate-500 mt-1">Conservative scenario</p>
+              <p className="text-xs text-slate-500 mt-1">{r.report_conservative}</p>
             </div>
             <div className="bg-gradient-to-br from-[#2563EB] to-[#1D4ED8] rounded-xl p-5 shadow-lg relative overflow-hidden">
               <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-5 rounded-full -mr-16 -mt-16"></div>
-              <p className="text-sm font-medium text-blue-100 mb-1">Most Likely Cost</p>
+              <p className="text-sm font-medium text-blue-100 mb-1">{r.report_mostLikely}</p>
               <p className="text-3xl font-bold text-white">PKR {total.toLocaleString()}</p>
-              <p className="text-xs text-blue-100 mt-1">Recommended budget</p>
+              <p className="text-xs text-blue-100 mt-1">{r.report_recommendedBudget}</p>
             </div>
             <div className="bg-slate-50 rounded-xl p-5 border-2 border-slate-200">
-              <p className="text-sm font-medium text-slate-600 mb-1">Maximum Estimate</p>
+              <p className="text-sm font-medium text-slate-600 mb-1">{r.report_maxEst}</p>
               <p className="text-2xl font-bold text-[#0F172A]">PKR {maxEstimate.toLocaleString()}</p>
-              <p className="text-xs text-slate-500 mt-1">Contingency included</p>
+              <p className="text-xs text-slate-500 mt-1">{r.report_contingencyIncluded}</p>
             </div>
           </div>
 
@@ -463,7 +527,7 @@ export function FinalReport() {
                 <Package className="w-5 h-5 text-blue-600" />
               </div>
               <div>
-                <p className="text-xs text-slate-600">Location</p>
+                <p className="text-xs text-slate-600">{r.report_location}</p>
                 <p className="font-semibold text-[#0F172A]">{location}</p>
               </div>
             </div>
@@ -472,7 +536,7 @@ export function FinalReport() {
                 <AlertTriangle className="w-5 h-5 text-orange-600" />
               </div>
               <div>
-                <p className="text-xs text-slate-600">Defects Assessed</p>
+                <p className="text-xs text-slate-600">{r.report_defectsAssessed}</p>
                 <p className="font-semibold text-[#0F172A]">{rows.length}</p>
               </div>
             </div>
@@ -481,8 +545,10 @@ export function FinalReport() {
                 <Calendar className="w-5 h-5 text-green-600" />
               </div>
               <div>
-                <p className="text-xs text-slate-600">Est. Duration</p>
-                <p className="font-semibold text-[#0F172A]">{activeEstimate?.estimatedDurationWeeks ?? 'N/A'} weeks</p>
+                <p className="text-xs text-slate-600">{r.report_estDuration}</p>
+                <p className="font-semibold text-[#0F172A]">
+                  {activeEstimate?.estimatedDurationWeeks ?? "N/A"} {r.report_weeks}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-3">
@@ -490,7 +556,7 @@ export function FinalReport() {
                 <TrendingUp className="w-5 h-5 text-purple-600" />
               </div>
               <div>
-                <p className="text-xs text-slate-600">Confidence</p>
+                <p className="text-xs text-slate-600">{r.report_confidence}</p>
                 <p className="font-semibold text-[#0F172A]">{activeEstimate?.confidence ?? 'N/A'}%</p>
               </div>
             </div>
@@ -505,20 +571,20 @@ export function FinalReport() {
             transition={{ delay: 0.1 }}
           >
             <div className="p-6 sm:p-8 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
-              <h3 className="text-[20px] font-bold text-[#0F172A] mb-1">Annotated Severity Segmentation</h3>
-              <p className="text-sm text-slate-600">Manual color-coded zones converted to measurable area and retrofit strategy</p>
+              <h3 className="text-[20px] font-bold text-[#0F172A] mb-1">{r.report_annotatedTitle}</h3>
+              <p className="text-sm text-slate-600">{r.report_annotatedSub}</p>
             </div>
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 p-6 sm:p-8 border-b border-slate-200 bg-slate-50">
               <div className="bg-white rounded-lg border border-slate-200 p-4">
-                <p className="text-xs text-slate-600 mb-1">Weighted Risk Score</p>
+                <p className="text-xs text-slate-600 mb-1">{r.report_weightedRisk}</p>
                 <p className="text-2xl font-bold text-[#0F172A]">{manualAnnotation.weightedRiskScore}/100</p>
               </div>
               <div className="bg-white rounded-lg border border-slate-200 p-4">
-                <p className="text-xs text-slate-600 mb-1">Damage Coverage</p>
+                <p className="text-xs text-slate-600 mb-1">{r.report_damageCoverage}</p>
                 <p className="text-2xl font-bold text-[#0F172A]">{manualAnnotation.damagePercent.toFixed(1)}%</p>
               </div>
               <div className="bg-white rounded-lg border border-slate-200 p-4">
-                <p className="text-xs text-slate-600 mb-1">High-Severity Coverage</p>
+                <p className="text-xs text-slate-600 mb-1">{r.report_highSevCoverage}</p>
                 <p className="text-2xl font-bold text-[#0F172A]">{manualAnnotation.severePercent.toFixed(1)}%</p>
               </div>
             </div>
@@ -526,11 +592,11 @@ export function FinalReport() {
               <table className="w-full">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Severity</th>
-                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">Area %</th>
-                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">Area (m²)</th>
-                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">Estimated Cost</th>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Recommended Action</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_severity}</th>
+                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_areaPct}</th>
+                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_areaM2}</th>
+                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_estCost}</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_recAction}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -553,8 +619,8 @@ export function FinalReport() {
             </div>
             {(manualAnnotation.replacementRecommended || manualAnnotation.investigationRequired) && (
               <div className="px-6 sm:px-8 py-4 bg-amber-50 border-t border-amber-200 text-sm text-amber-900">
-                {manualAnnotation.replacementRecommended && "Severe area threshold exceeded: full element replacement assessment is recommended. "}
-                {manualAnnotation.investigationRequired && "Detailed structural investigation should be included in the project scope."}
+                {manualAnnotation.replacementRecommended && r.report_warnReplace}
+                {manualAnnotation.investigationRequired && r.report_warnInvestigate}
               </div>
             )}
           </motion.div>
@@ -568,18 +634,18 @@ export function FinalReport() {
           transition={{ delay: 0.1 }}
         >
           <div className="p-6 sm:p-8 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
-            <h3 className="text-[20px] font-bold text-[#0F172A] mb-1">Detailed Defect Breakdown</h3>
-            <p className="text-sm text-slate-600">Complete list of identified defects and estimated costs</p>
+            <h3 className="text-[20px] font-bold text-[#0F172A] mb-1">{r.report_defectBreakdownTitle}</h3>
+            <p className="text-sm text-slate-600">{r.report_defectBreakdownSub}</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="bg-slate-50 border-b border-slate-200">
                 <tr>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">#</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Element Type</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Defect Type</th>
-                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Severity</th>
-                  <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">Estimated Cost</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_num}</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_elementType}</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_defectType}</th>
+                  <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_severityCol}</th>
+                  <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_estCost}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
@@ -594,14 +660,14 @@ export function FinalReport() {
                         row.severity === 'Moderate' ? 'bg-yellow-100 text-yellow-700' :
                         'bg-green-100 text-green-700'
                       }`}>
-                        {row.severity}
+                        {formatSeverityLabel(row.severity, r)}
                       </span>
                     </td>
                     <td className="px-6 py-4 text-sm font-semibold text-right text-[#0F172A]">PKR {row.cost.toLocaleString()}</td>
                   </tr>
                 ))}
                 <tr className="bg-slate-50 font-bold">
-                  <td colSpan={4} className="px-6 py-4 text-sm text-[#0F172A]">Total Estimated Cost</td>
+                  <td colSpan={4} className="px-6 py-4 text-sm text-[#0F172A]">{r.report_totalEstCost}</td>
                   <td className="px-6 py-4 text-sm text-right text-[#2563EB]">PKR {total.toLocaleString()}</td>
                 </tr>
               </tbody>
@@ -618,7 +684,7 @@ export function FinalReport() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <h3 className="text-[18px] font-bold text-[#0F172A] mb-6">Cost Distribution by Element</h3>
+            <h3 className="text-[18px] font-bold text-[#0F172A] mb-6">{r.report_costByElement}</h3>
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
@@ -626,7 +692,7 @@ export function FinalReport() {
                   cx="50%"
                   cy="50%"
                   labelLine={false}
-                  label={({ name, percent }) => `${name} (${(percent * 100).toFixed(0)}%)`}
+                  label={({ name, percent }) => `${String(name)} (${(percent * 100).toFixed(0)}%)`}
                   outerRadius={100}
                   fill="#8884d8"
                   dataKey="cost"
@@ -648,7 +714,7 @@ export function FinalReport() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.25 }}
           >
-            <h3 className="text-[18px] font-bold text-[#0F172A] mb-6">Defects by Severity Level</h3>
+            <h3 className="text-[18px] font-bold text-[#0F172A] mb-6">{r.report_defectsBySeverity}</h3>
             <ResponsiveContainer width="100%" height={300}>
               <PieChart>
                 <Pie
@@ -656,7 +722,7 @@ export function FinalReport() {
                   cx="50%"
                   cy="50%"
                   labelLine={false}
-                  label={({ name, value }) => `${name}: ${value}`}
+                  label={({ name, value }) => `${formatSeverityLabel(String(name), r)}: ${value}`}
                   outerRadius={100}
                   fill="#8884d8"
                   dataKey="value"
@@ -679,13 +745,16 @@ export function FinalReport() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
         >
-          <h3 className="text-[18px] font-bold text-[#0F172A] mb-6">Cost Comparison by Element Type</h3>
+          <h3 className="text-[18px] font-bold text-[#0F172A] mb-6">{r.report_costCompareElement}</h3>
           <ResponsiveContainer width="100%" height={320}>
             <BarChart data={grouped}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
               <XAxis dataKey="name" stroke="#64748B" fontSize={13} tickLine={false} axisLine={{ stroke: "#E2E8F0" }} />
               <YAxis stroke="#64748B" fontSize={13} tickLine={false} axisLine={{ stroke: "#E2E8F0" }} tickFormatter={(value) => `${Math.round(Number(value) / 1000)}k`} />
-              <Tooltip formatter={(value: number) => [`PKR ${value.toLocaleString()}`, "Cost"]} contentStyle={{ borderRadius: '8px', border: '1px solid #E2E8F0' }} />
+              <Tooltip
+                formatter={(value: number) => [`PKR ${value.toLocaleString()}`, r.report_tooltipCost]}
+                contentStyle={{ borderRadius: "8px", border: "1px solid #E2E8F0" }}
+              />
               <Bar dataKey="cost" radius={[8, 8, 0, 0]} fill="#2563EB" maxBarSize={70} />
             </BarChart>
           </ResponsiveContainer>
@@ -700,17 +769,17 @@ export function FinalReport() {
             transition={{ delay: 0.35 }}
           >
             <div className="p-6 sm:p-8 border-b border-slate-200 bg-gradient-to-r from-slate-50 to-white">
-              <h3 className="text-[20px] font-bold text-[#0F172A] mb-1">Detailed Cost Line Items</h3>
-              <p className="text-sm text-slate-600">Breakdown of materials, labor, and services</p>
+              <h3 className="text-[20px] font-bold text-[#0F172A] mb-1">{r.report_lineItemsTitle}</h3>
+              <p className="text-sm text-slate-600">{r.report_lineItemsSub}</p>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
                 <thead className="bg-slate-50 border-b border-slate-200">
                   <tr>
-                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">Item Description</th>
-                    <th className="px-6 py-4 text-center text-xs font-semibold text-slate-700 uppercase tracking-wider">Quantity</th>
-                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">Unit Cost (PKR)</th>
-                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">Total (PKR)</th>
+                    <th className="px-6 py-4 text-left text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_itemDesc}</th>
+                    <th className="px-6 py-4 text-center text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_qty}</th>
+                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_unitCost}</th>
+                    <th className="px-6 py-4 text-right text-xs font-semibold text-slate-700 uppercase tracking-wider">{r.report_th_total}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200">
@@ -738,7 +807,7 @@ export function FinalReport() {
           >
             <h3 className="text-[18px] font-bold text-amber-900 mb-4 flex items-center gap-2">
               <AlertTriangle className="w-5 h-5" />
-              Project Assumptions & Notes
+              {r.report_assumptionsTitle}
             </h3>
             <ul className="space-y-2">
               {activeEstimate.assumptions.map((assumption, index) => (
@@ -760,15 +829,15 @@ export function FinalReport() {
         >
           <button onClick={() => { void downloadReport() }} className="px-6 py-4 bg-[#2563EB] hover:bg-[#1D4ED8] text-white rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg hover:shadow-xl font-semibold">
             <Download className="w-5 h-5" />
-            Download PDF Report
+            {r.report_downloadPdf}
           </button>
           <button onClick={() => { void shareReport() }} className="px-6 py-4 bg-white hover:bg-slate-50 border-2 border-slate-300 text-slate-700 rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow-md font-semibold">
             <Share2 className="w-5 h-5" />
-            Share Summary
+            {r.report_shareSummary}
           </button>
           <button onClick={requestReview} className="px-6 py-4 bg-white hover:bg-slate-50 border-2 border-[#2563EB] text-[#2563EB] rounded-xl transition-all flex items-center justify-center gap-2 shadow-sm hover:shadow-md font-semibold">
             <FileCheck className="w-5 h-5" />
-            Engineer Review
+            {r.report_engineerReview}
           </button>
         </motion.div>
       </div>

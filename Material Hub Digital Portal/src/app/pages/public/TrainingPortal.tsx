@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { GraduationCap, Clock, Images, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useMaterialHubStrings } from "../../../i18n/materialHubStrings";
 
 type VideoTutorial = {
   title: string;
@@ -101,68 +102,45 @@ const getGuidanceThumbnail = (title: string): string => {
   return bestImage ? `./assets/guidance/${bestImage}` : "./assets/guidance/bamboo-installation-guide.png";
 };
 
-export function TrainingPortal() {
-  const videos: VideoTutorial[] = [
-    {
-      title: "Bamboo Installation Guide",
-      duration: "15 min",
-      views: 1234,
-      description: "Step-by-step bamboo pole setup with correct spacing and secure anchoring for shelter frames.",
-    },
-    {
-      title: "Wooden Stick Chick Mat Application",
-      duration: "12 min",
-      views: 987,
-      description: "How to weave, align, and fix chick mats onto structural members for durable wall sections.",
-    },
-    {
-      title: "Polythene Sheet Usage",
-      duration: "10 min",
-      views: 1543,
-      description: "Best practices for waterproof polythene sheet layering, overlap direction, and edge sealing.",
-    },
-    {
-      title: "Cotton Rope Tying Methods",
-      duration: "9 min",
-      views: 876,
-      description: "Reliable knotting and lashing methods to increase joint strength and material stability.",
-    },
-    {
-      title: "Steel Girder Placement",
-      duration: "18 min",
-      views: 1102,
-      description: "Safe girder positioning sequence, alignment checks, and load path considerations on site.",
-    },
-    {
-      title: "CGI Sheet Roofing",
-      duration: "20 min",
-      views: 2341,
-      description: "Proper corrugated sheet overlap, fastener spacing, and ridge detailing for leak-resistant roofs.",
-    },
-    {
-      title: "Wooden Plank Assembly",
-      duration: "14 min",
-      views: 765,
-      description: "Plank joining and frame integration workflow to improve rigidity and long-term performance.",
-    },
-    {
-      title: "EPS Panel Fitting",
-      duration: "16 min",
-      views: 1320,
-      description: "Correct EPS panel placement and fixing methods to ensure thermal efficiency and fit accuracy.",
-    },
-    {
-      title: "Pallet Handling and Storage",
-      duration: "11 min",
-      views: 642,
-      description: "Material handling and stacking standards to prevent moisture damage and keep pallet stock organized.",
-    },
-  ];
+/** English titles for thumbnail matching (image filenames); display titles come from i18n. */
+const GUIDANCE_THUMB_TITLES = [
+  "Bamboo Installation Guide",
+  "Wooden Stick Chick Mat Application",
+  "Polythene Sheet Usage",
+  "Cotton Rope Tying Methods",
+  "Steel Girder Placement",
+  "CGI Sheet Roofing",
+  "Wooden Plank Assembly",
+  "EPS Panel Fitting",
+  "Pallet Handling and Storage",
+] as const;
 
-  const videosWithThumbnails = useMemo(() => videos.map((video) => ({
-    ...video,
-    thumbnail: getGuidanceThumbnail(video.title),
-  })), [videos]);
+export function TrainingPortal() {
+  const t = useMaterialHubStrings();
+
+  const videos: VideoTutorial[] = useMemo(
+    () => [
+      { title: t.train1Title, duration: t.train1Dur, views: 1234, description: t.train1Desc },
+      { title: t.train2Title, duration: t.train2Dur, views: 987, description: t.train2Desc },
+      { title: t.train3Title, duration: t.train3Dur, views: 1543, description: t.train3Desc },
+      { title: t.train4Title, duration: t.train4Dur, views: 876, description: t.train4Desc },
+      { title: t.train5Title, duration: t.train5Dur, views: 1102, description: t.train5Desc },
+      { title: t.train6Title, duration: t.train6Dur, views: 2341, description: t.train6Desc },
+      { title: t.train7Title, duration: t.train7Dur, views: 765, description: t.train7Desc },
+      { title: t.train8Title, duration: t.train8Dur, views: 1320, description: t.train8Desc },
+      { title: t.train9Title, duration: t.train9Dur, views: 642, description: t.train9Desc },
+    ],
+    [t],
+  );
+
+  const videosWithThumbnails = useMemo(
+    () =>
+      videos.map((video, index) => ({
+        ...video,
+        thumbnail: getGuidanceThumbnail(GUIDANCE_THUMB_TITLES[index] ?? GUIDANCE_THUMB_TITLES[0]),
+      })),
+    [videos],
+  );
 
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -259,10 +237,8 @@ export function TrainingPortal() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Header */}
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Guidance Gallery</h1>
-        <p className="text-xl text-gray-600">
-          Image-first guidance resources based on current Material Hub inventory data
-        </p>
+        <h1 className="text-4xl font-bold text-gray-900 mb-4">{t.trainTitle}</h1>
+        <p className="text-xl text-gray-600">{t.trainSubtitle}</p>
       </div>
 
       {/* Overview Cards */}
@@ -270,19 +246,19 @@ export function TrainingPortal() {
         <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-xl p-6 text-white shadow-lg">
           <GraduationCap className="h-10 w-10 mb-3 opacity-80" />
           <div className="text-3xl font-bold mb-2">3</div>
-          <div className="text-emerald-100">Active Hubs</div>
+          <div className="text-emerald-100">{t.trainActiveHubs}</div>
         </div>
 
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
           <Images className="h-10 w-10 mb-3 opacity-80" />
           <div className="text-3xl font-bold mb-2">{videosWithThumbnails.length}</div>
-          <div className="text-blue-100">Guidance Images</div>
+          <div className="text-blue-100">{t.trainGuidanceImages}</div>
         </div>
 
         <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white shadow-lg">
           <Clock className="h-10 w-10 mb-3 opacity-80" />
           <div className="text-3xl font-bold mb-2">{totalViews.toLocaleString()}</div>
-          <div className="text-purple-100">Total Views</div>
+          <div className="text-purple-100">{t.trainTotalViews}</div>
         </div>
       </div>
 
@@ -290,7 +266,7 @@ export function TrainingPortal() {
       <div className="bg-gradient-to-br from-slate-50 via-cyan-50 to-emerald-50/90 rounded-2xl p-8 mb-12 border border-slate-200/80 shadow-sm shadow-slate-200/70">
         <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
           <Images className="h-7 w-7 mr-3 text-emerald-600" />
-          Guidance Library
+          {t.trainGuidanceLibrary}
         </h2>
         
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -324,7 +300,9 @@ export function TrainingPortal() {
                   <Clock className="h-4 w-4 mr-1" />
                   {video.duration}
                 </span>
-                <span>{video.views.toLocaleString()} views</span>
+                <span>
+                  {video.views.toLocaleString()} {t.trainViewsSuffix}
+                </span>
               </div>
             </button>
             );

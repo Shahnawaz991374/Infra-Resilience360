@@ -1204,6 +1204,232 @@
       const MAX_PAKISTAN_BUILDINGS = 2500;
       const MAX_IMPACT_QUERY_RADIUS_METERS = 180000;
 
+      function eqLang() {
+        try {
+          return new URLSearchParams(window.location.search).get('lang') === 'ur' ? 'ur' : 'en';
+        } catch {
+          return 'en';
+        }
+      }
+
+      const EQ_I18N = {
+        en: {
+          docTitle: 'Live Earthquake Alerts',
+          headerTitle: 'Earthquake Live Monitor',
+          statusLive: 'Live Data',
+          lastUpdated: 'Last Updated:',
+          justNow: 'Just Now',
+          back: 'Back',
+          uploadEmails: 'Upload Emails',
+          motionStop: 'Stop Motion',
+          motionStart: 'Start Motion',
+          fullscreen: 'Fullscreen',
+          refresh: 'Refresh',
+          formulaTitle: 'Open Formula Table',
+          recentActivity: 'Recent Activity',
+          locationsTab: 'Locations',
+          country: 'Country',
+          magnitude: 'Magnitude',
+          live: 'Live',
+          sourceLoading: 'Source: loading…',
+          sourceLive: 'Source: live feed',
+          sourceUnavailable: 'Source: unavailable',
+          buildingsLoading: 'Buildings: loading',
+          buildingsUnavailable: 'Buildings: unavailable',
+          buildingsLabel: 'Buildings:',
+          statsTotal: 'Total Events',
+          statsAvg: 'Avg. Magnitude',
+          statsLargest: 'Largest',
+          statsLocations: 'Locations',
+          statsCountries: 'Countries',
+          magnitudeScale: 'Magnitude Scale',
+          globalStats: 'Global Statistics (24h)',
+          worldView: 'World View',
+          impactTitle: 'Seismic Impact Assessment',
+          impactEmpty: 'Click an earthquake marker to view details.',
+          map2dLabel: '2D earthquake map',
+          layerCycle: 'Cycle globe layer',
+          defaultMode: 'Default Mode',
+          switch2d: 'Switch to 2D Map',
+          switch3d: 'Switch to 3D Globe',
+          layerDefault: 'Default Mode',
+          layerHeatmap: 'Heatmap Mode',
+          layerSatellite: 'Satellite Mode',
+          emailModalTitle: 'Earthquake Email Alerts (M > 5)',
+          close: 'Close',
+          emailHelp:
+            'Enter Gmail addresses to receive live notifications for earthquakes above magnitude 5. This subscription is shared across devices.',
+          emailPlaceholder: 'example@gmail.com',
+          addGmail: 'Add Gmail',
+          thresholdTag: 'Threshold: M 5.0+',
+          noSubscribers: 'No Gmail subscribers added yet.',
+          formulaModalTitle: '🧮 Seismic Logic & Formula',
+          formulaPopNote: 'Population is computed from the Pakistan population raster when available.',
+          formulaWaitOsm: 'Waiting for live OSM building query.',
+          unknownLocation: 'Unknown location',
+          unknown: 'Unknown',
+          primarySecondaryOuter: 'Primary {p}, Secondary {s}, Outer {o}',
+          populationComputed: 'Population is computed from the Pakistan population raster when available.',
+          buildingsEq: 'Buildings = {n}',
+          waitingOsm: 'Waiting for live OSM building query.',
+          buildingSourceShort: 'OSM Overpass API',
+          buildingSourceLong: 'OSM Overpass API (way count)',
+          noActiveQuakes: 'No active earthquakes',
+          stateLiveSuffix: 'live',
+          thresholdPrefix: 'Threshold:',
+        },
+        ur: {
+          docTitle: 'زلزلے کی براہ راست انتباہات',
+          headerTitle: 'زلزلہ براہ راست نگرانی',
+          statusLive: 'براہ راست ڈیٹا',
+          lastUpdated: 'آخری اپ ڈیٹ:',
+          justNow: 'ابھی',
+          back: 'واپس',
+          uploadEmails: 'ای میل اپ لوڈ',
+          motionStop: 'حرکت روکیں',
+          motionStart: 'حرکت شروع کریں',
+          fullscreen: 'پوری سکرین',
+          refresh: 'تازہ کریں',
+          formulaTitle: 'فارمولہ کی جدول کھولیں',
+          recentActivity: 'حالیہ سرگرمی',
+          locationsTab: 'مقامات',
+          country: 'ملک',
+          magnitude: 'شدت',
+          live: 'براہ راست',
+          sourceLoading: 'ماخذ: لوڈ ہو رہا ہے…',
+          sourceLive: 'ماخذ: براہ راست فیڈ',
+          sourceUnavailable: 'ماخذ: دستیاب نہیں',
+          buildingsLoading: 'عمارتیں: لوڈ',
+          buildingsUnavailable: 'عمارتیں: دستیاب نہیں',
+          buildingsLabel: 'عمارتیں:',
+          statsTotal: 'کل واقعات',
+          statsAvg: 'اوسط شدت',
+          statsLargest: 'سب سے بڑا',
+          statsLocations: 'مقامات',
+          statsCountries: 'ممالک',
+          magnitudeScale: 'شدت کا پیمانہ',
+          globalStats: 'عالمی اعداد (۲۴ گھنٹے)',
+          worldView: 'عالمی منظر',
+          impactTitle: 'زلزلے کے اثر کی تشخیص',
+          impactEmpty: 'تفصیل کے لیے زلزلے کا نشان منتخب کریں۔',
+          map2dLabel: '۲ ڈی زلزلہ نقشہ',
+          layerCycle: 'گلوب کی تہہ تبدیل کریں',
+          defaultMode: 'طے شدہ موڈ',
+          switch2d: '۲ ڈی نقشے پر جائیں',
+          switch3d: '۳ ڈی گلوب پر جائیں',
+          layerDefault: 'طے شدہ موڈ',
+          layerHeatmap: 'ہیٹ میپ موڈ',
+          layerSatellite: 'سیٹلائٹ موڈ',
+          emailModalTitle: 'زلزلے کی ای میل انتباہات (M > 5)',
+          close: 'بند کریں',
+          emailHelp:
+            '۵ سے بڑی شدت کے زلزلوں کی فوری اطلاع کے لیے جی میل پتے درج کریں۔ یہ سبسکرپشن تمام آلات پر مشترک ہے۔',
+          emailPlaceholder: 'example@gmail.com',
+          addGmail: 'جی میل شامل کریں',
+          thresholdTag: 'حد: M 5.0+',
+          noSubscribers: 'ابھی کوئی جی میل سبسکرائبر نہیں۔',
+          formulaModalTitle: '🧮 زلزلی منطق اور فارمولا',
+          formulaPopNote: 'آبادی پاکستان کی آبادی راسٹر سے نکالی جاتی ہے جب دستیاب ہو۔',
+          formulaWaitOsm: 'او ایس ایم عمارت کے استفسار کا انتظار۔',
+          unknownLocation: 'نامعلوم مقام',
+          unknown: 'نامعلوم',
+          primarySecondaryOuter: 'ابتدائی {p}، ثانوی {s}، بیرونی {o}',
+          populationComputed: 'آبادی پاکستان کی آبادی راسٹر سے نکالی جاتی ہے جب دستیاب ہو۔',
+          buildingsEq: 'عمارتیں = {n}',
+          waitingOsm: 'او ایس ایم عمارت کے استفسار کا انتظار۔',
+          buildingSourceShort: 'OSM Overpass API',
+          buildingSourceLong: 'OSM Overpass API (way count)',
+          noActiveQuakes: 'کوئی فعال زلزلہ نہیں',
+          stateLiveSuffix: 'براہ راست',
+          thresholdPrefix: 'حد:',
+        },
+      };
+
+      function eqT(key) {
+        const pack = EQ_I18N[eqLang()] || EQ_I18N.en;
+        return pack[key] !== undefined ? pack[key] : EQ_I18N.en[key];
+      }
+
+      function applyEqStaticLabels() {
+        const isUr = eqLang() === 'ur';
+        if (isUr) {
+          document.documentElement.setAttribute('lang', 'ur-PK');
+          document.documentElement.setAttribute('dir', 'rtl');
+        } else {
+          document.documentElement.setAttribute('lang', 'en');
+          document.documentElement.removeAttribute('dir');
+        }
+        document.title = eqT('docTitle');
+        const titleEl = document.querySelector('.page .header .title');
+        if (titleEl) titleEl.innerHTML = '<span class="title-icon">📡</span> ' + eqT('headerTitle');
+        const st = document.querySelector('.page .header .status');
+        if (st) {
+          st.innerHTML =
+            '<span class="dot"></span> ' +
+            eqT('statusLive') +
+            ' <small id="updatedAt">' +
+            eqT('lastUpdated') +
+            ' ' +
+            eqT('justNow') +
+            '</small>';
+        }
+        const setTxt = (id, text) => {
+          const el = document.getElementById(id);
+          if (el) el.textContent = text;
+        };
+        setTxt('backBtn', eqT('back'));
+        setTxt('emailAlertsBtn', eqT('uploadEmails'));
+        setTxt('autoRotateBtn', eqT('motionStop'));
+        setTxt('fullscreenBtn', eqT('fullscreen'));
+        setTxt('refreshBtn', eqT('refresh'));
+        const formulaBtn = document.getElementById('formulaBtn');
+        if (formulaBtn) {
+          formulaBtn.setAttribute('title', eqT('formulaTitle'));
+          formulaBtn.setAttribute('aria-label', eqT('formulaTitle'));
+        }
+        const asideH = document.querySelector('.left.card h2');
+        if (asideH) asideH.textContent = eqT('recentActivity');
+        setTxt('tabRecentBtn', eqT('recentActivity'));
+        setTxt('tabLocationsBtn', eqT('locationsTab'));
+        const recentHead = document.querySelector('#recentPanel .left-head');
+        if (recentHead) {
+          recentHead.innerHTML = '<span>' + eqT('country') + '</span><span>' + eqT('magnitude') + '</span>';
+        }
+        const locHead = document.querySelector('#locationsPanel .left-head');
+        if (locHead) {
+          locHead.innerHTML = '<span>' + eqT('country') + '</span><span>' + eqT('live') + '</span>';
+        }
+        setTxt('sourceMeta', eqT('sourceLoading'));
+        const impactPopup = document.getElementById('impactPopup');
+        if (impactPopup) {
+          const h4 = impactPopup.querySelector('.impact-title h4');
+          if (h4) h4.textContent = eqT('impactTitle');
+          const empty = impactPopup.querySelector('.impact-empty');
+          if (empty) empty.textContent = eqT('impactEmpty');
+        }
+        const map2d = document.getElementById('map2D');
+        if (map2d) map2d.setAttribute('aria-label', eqT('map2dLabel'));
+        const legendH = document.querySelector('.legend.card h3');
+        if (legendH) legendH.textContent = eqT('magnitudeScale');
+        const statsH = document.querySelector('.stats.card > h3');
+        if (statsH) statsH.textContent = eqT('globalStats');
+        const mini = document.querySelector('.right.card .mini');
+        if (mini) mini.textContent = eqT('worldView');
+        setTxt('emailModalTitle', eqT('emailModalTitle'));
+        setTxt('emailModalCloseBtn', eqT('close'));
+        const emailHelp = document.querySelector('.email-help');
+        if (emailHelp) emailHelp.textContent = eqT('emailHelp');
+        const emailInput = document.getElementById('emailInput');
+        if (emailInput) emailInput.setAttribute('placeholder', eqT('emailPlaceholder'));
+        setTxt('emailAddBtn', eqT('addGmail'));
+        setTxt('formulaModalTitle', eqT('formulaModalTitle'));
+        setTxt('formulaModalCloseBtn', eqT('close'));
+        const fp = document.getElementById('formulaPopulationNote');
+        if (fp) fp.textContent = eqT('formulaPopNote');
+        const fds = document.getElementById('formulaDensitySource');
+        if (fds) fds.textContent = eqT('formulaWaitOsm');
+      }
+
       function stripTrailingSlash(value) {
         return String(value || '').replace(/\/+$/, '');
       }
@@ -1331,7 +1557,8 @@
 
         try {
           const sourceMeta = document.getElementById('sourceMeta');
-          if (sourceMeta) sourceMeta.textContent = `${window.__sourceLabel || 'Source: live feed'} · Buildings: loading`;
+          if (sourceMeta)
+            sourceMeta.textContent = `${window.__sourceLabel || eqT('sourceLive')} · ${eqT('buildingsLoading')}`;
 
           const response = await fetch(OVERPASS_API_URL, {
             method: 'POST',
@@ -1352,12 +1579,13 @@
 
           globeInstance.__pakBuildingsLoaded = true;
           if (sourceMeta) {
-            sourceMeta.textContent = `${window.__sourceLabel || 'Source: live feed'} · Buildings: ${limitedBuildings.length.toLocaleString()}`;
+            sourceMeta.textContent = `${window.__sourceLabel || eqT('sourceLive')} · ${eqT('buildingsLabel')} ${limitedBuildings.length.toLocaleString()}`;
           }
         } catch (error) {
           console.error('Pakistan building load failed:', error);
           const sourceMeta = document.getElementById('sourceMeta');
-          if (sourceMeta) sourceMeta.textContent = `${window.__sourceLabel || 'Source: live feed'} · Buildings: unavailable`;
+          if (sourceMeta)
+            sourceMeta.textContent = `${window.__sourceLabel || eqT('sourceLive')} · ${eqT('buildingsUnavailable')}`;
         } finally {
           globeInstance.__pakBuildingsLoading = false;
         }
@@ -1612,7 +1840,7 @@
 
         if (mapToggleBtn) {
           mapToggleBtn.classList.toggle('is-active', is2DMap);
-          mapToggleBtn.title = is2DMap ? 'Switch to 3D Globe' : 'Switch to 2D Map';
+          mapToggleBtn.title = is2DMap ? eqT('switch3d') : eqT('switch2d');
           mapToggleBtn.setAttribute('aria-label', mapToggleBtn.title);
         }
 
@@ -1739,11 +1967,6 @@
 
       const LayerManager = (() => {
         const modes = ['default', 'heatmap', 'satellite'];
-        const modeTitle = {
-          default: 'Default Mode',
-          heatmap: 'Heatmap Mode',
-          satellite: 'Satellite Mode',
-        };
 
         const isMode = (value) => modes.includes(value);
 
@@ -1752,7 +1975,10 @@
             return activeGlobeLayer;
           },
           getTitle(mode) {
-            return modeTitle[mode] || modeTitle.default;
+            const m = mode === 'heatmap' ? 'heatmap' : mode === 'satellite' ? 'satellite' : 'default';
+            if (m === 'heatmap') return eqT('layerHeatmap');
+            if (m === 'satellite') return eqT('layerSatellite');
+            return eqT('layerDefault');
           },
           cycle() {
             const currentIndex = modes.indexOf(activeGlobeLayer);
@@ -1999,13 +2225,13 @@
                   <div class="state-block">
                     <div class="state-head">
                       <span class="state-name">${sub.name}</span>
-                      <span>${sub.events.length} live</span>
+                      <span>${sub.events.length} ${eqT('stateLiveSuffix')}</span>
                     </div>
                     <div class="state-events">${events}</div>
                   </div>
                 `;
               }).join('')
-            : '<div class="state-empty">No active earthquakes</div>';
+            : '<div class="state-empty">' + eqT('noActiveQuakes') + '</div>';
 
           return `
             <div class="${rowClass}">
@@ -2049,11 +2275,11 @@
         if (!host) return;
 
         if (thresholdTag) {
-          thresholdTag.textContent = `Threshold: M ${Number(earthquakeAlertThreshold || 5).toFixed(1)}+`;
+          thresholdTag.textContent = `${eqT('thresholdPrefix')} M ${Number(earthquakeAlertThreshold || 5).toFixed(1)}+`;
         }
 
         if (!emailSubscribers.length) {
-          host.innerHTML = '<div class="state-empty">No Gmail subscribers added yet.</div>';
+          host.innerHTML = '<div class="state-empty">' + eqT('noSubscribers') + '</div>';
           return;
         }
 
@@ -2379,7 +2605,7 @@
           totalPopulation: populationAffected,
           populationAffected,
           buildingsAffected: 0,
-          buildingSource: 'OSM Overpass API',
+          buildingSource: eqT('buildingSourceShort'),
           impactBreakdown: {
             primary: { buildingCount: 0, population: primaryPopulation },
             secondary: { buildingCount: 0, population: secondaryPopulation },
@@ -2536,7 +2762,7 @@
             secondary: { buildingCount: secondaryCount, population: populationValues.secondaryPopulation },
             outer: { buildingCount: outerCount, population: populationValues.feltPopulation },
           },
-          buildingSource: 'OSM Overpass API (way count)',
+          buildingSource: eqT('buildingSourceLong'),
         };
       }
 
@@ -2551,9 +2777,9 @@
         if (!assessment) {
           areaValue.textContent = '--';
           buildingDensityValue.textContent = '--';
-          resultLine.textContent = 'Buildings = --';
-          sourceLine.textContent = 'Waiting for live OSM building query.';
-          populationNote.textContent = 'Population is computed from the Pakistan population raster when available.';
+          resultLine.textContent = eqT('buildingsEq').replace('{n}', '--');
+          sourceLine.textContent = eqT('waitingOsm');
+          populationNote.textContent = eqT('populationComputed');
           return;
         }
 
@@ -2562,9 +2788,12 @@
         const comparison = assessment.populationComparison || null;
 
         areaValue.textContent = Number(assessment.area || 0).toFixed(1);
-        buildingDensityValue.textContent = assessment.buildingSource || 'OSM Overpass API';
-        resultLine.textContent = `Buildings = ${buildings.toLocaleString()}`;
-        sourceLine.textContent = `Primary ${assessment.impactBreakdown?.primary?.buildingCount?.toLocaleString?.() ?? 0}, Secondary ${assessment.impactBreakdown?.secondary?.buildingCount?.toLocaleString?.() ?? 0}, Outer ${assessment.impactBreakdown?.outer?.buildingCount?.toLocaleString?.() ?? 0}`;
+        buildingDensityValue.textContent = assessment.buildingSource || eqT('buildingSourceShort');
+        resultLine.textContent = eqT('buildingsEq').replace('{n}', buildings.toLocaleString());
+        sourceLine.textContent = eqT('primarySecondaryOuter')
+          .replace('{p}', assessment.impactBreakdown?.primary?.buildingCount?.toLocaleString?.() ?? '0')
+          .replace('{s}', assessment.impactBreakdown?.secondary?.buildingCount?.toLocaleString?.() ?? '0')
+          .replace('{o}', assessment.impactBreakdown?.outer?.buildingCount?.toLocaleString?.() ?? '0');
         const sourceText = comparison
           ? `Raster ${Number(comparison.raster || 0).toLocaleString()} | Density ${Math.round(population).toLocaleString()} | Diff ${(Number(comparison.difference || 0) >= 0 ? '+' : '') + Number(comparison.difference || 0).toLocaleString()}`
           : `Density estimate = ${Math.round(population).toLocaleString()}`;
@@ -2807,7 +3036,7 @@
 
         const autoRotateBtn = document.getElementById('autoRotateBtn');
         if (autoRotateBtn) {
-          autoRotateBtn.textContent = isAutoRotateEnabled ? 'Stop Motion' : 'Start Motion';
+          autoRotateBtn.textContent = isAutoRotateEnabled ? eqT('motionStop') : eqT('motionStart');
         }
       }
 
@@ -2878,9 +3107,9 @@
             lat,
             lng,
             depthKm,
-            place: String(e.properties.place || 'Unknown location'),
+            place: String(e.properties.place || eqT('unknownLocation')),
             time: Number(e.properties.time || Date.now()),
-            label: `<strong>M ${mag.toFixed(1)}</strong><br/>${e.properties.place || 'Unknown'}<br/>${new Date(e.properties.time).toLocaleString()}`,
+            label: `<strong>M ${mag.toFixed(1)}</strong><br/>${e.properties.place || eqT('unknown')}<br/>${new Date(e.properties.time).toLocaleString()}`,
           };
         }).filter((x) => Number.isFinite(x.lat) && Number.isFinite(x.lng));
 
@@ -2900,7 +3129,7 @@
         refreshPointsAppearance();
 
         if (sourceMeta) {
-          sourceMeta.textContent = window.__sourceLabel || 'Source: live feed';
+          sourceMeta.textContent = window.__sourceLabel || eqT('sourceLive');
         }
 
         const mags = data.map((x) => Number(x.properties.mag || 0));
@@ -2916,13 +3145,13 @@
         const countries = locationsData.filter((row) => row.total > 0).length;
 
         statsGrid.innerHTML = `
-          <div class="stats-item"><small>Total Events</small><strong>${data.length}</strong></div>
-          <div class="stats-item"><small>Avg. Magnitude</small><strong>${avg.toFixed(1)}</strong></div>
-          <div class="stats-item"><small>Largest</small><strong>M ${max.toFixed(1)}</strong><span class="stat-subtitle" title="${escapeHtml(largestPlace)}">${escapeHtml(largestPlace)}</span></div>
-          <div class="stats-item"><small>Locations</small><strong>${countries} Countries</strong></div>
+          <div class="stats-item"><small>${eqT('statsTotal')}</small><strong>${data.length}</strong></div>
+          <div class="stats-item"><small>${eqT('statsAvg')}</small><strong>${avg.toFixed(1)}</strong></div>
+          <div class="stats-item"><small>${eqT('statsLargest')}</small><strong>M ${max.toFixed(1)}</strong><span class="stat-subtitle" title="${escapeHtml(largestPlace)}">${escapeHtml(largestPlace)}</span></div>
+          <div class="stats-item"><small>${eqT('statsLocations')}</small><strong>${countries} ${eqT('statsCountries')}</strong></div>
         `;
 
-        updatedAt.textContent = `Last Updated: ${new Date().toLocaleTimeString()}`;
+        updatedAt.textContent = `${eqT('lastUpdated')} ${new Date().toLocaleTimeString()}`;
 
         if (selectedEarthquake) {
           const refreshedSelection = eventsData.find((item) => item.id === selectedEarthquake.id) || null;
@@ -2945,7 +3174,7 @@
           render(features);
           await triggerAlertDispatch();
         } catch {
-          window.__sourceLabel = 'Source: unavailable';
+          window.__sourceLabel = eqT('sourceUnavailable');
           render([]);
         }
       }
@@ -3104,45 +3333,12 @@
         setIs2DMap(false);
       }
 
+      applyEqStaticLabels();
       bindControls();
       loadSubscribers();
       void loadPopulationRaster();
       load();
       window.setInterval(load, 60000);
-    </script>
-    <script>
-      (function () {
-        try {
-          if (new URLSearchParams(window.location.search).get('lang') !== 'ur') return;
-          document.documentElement.setAttribute('lang', 'ur-PK');
-          document.documentElement.setAttribute('dir', 'rtl');
-          var h = document.querySelector('.page .header .title');
-          if (h) {
-            h.innerHTML = '<span class="title-icon">📡</span> زلزلہ براہ راست نگرانی';
-          }
-          var st = document.querySelector('.page .header .status');
-          if (st) {
-            st.innerHTML =
-              '<span class="dot"></span> براہ راست ڈیٹا <small id="updatedAt">آخری اپ ڈیٹ: ابھی</small>';
-          }
-          var b = document.getElementById('backBtn');
-          if (b) b.textContent = 'واپس';
-          var r = document.getElementById('refreshBtn');
-          if (r) r.textContent = 'تازہ کریں';
-          var fs = document.getElementById('fullscreenBtn');
-          if (fs) fs.textContent = 'پوری سکرین';
-          var ar = document.getElementById('autoRotateBtn');
-          if (ar) ar.textContent = 'حرکت روکیں';
-          var em = document.getElementById('emailAlertsBtn');
-          if (em) em.textContent = 'ای میل اپ لوڈ';
-          var aside = document.querySelector('.left.card h2');
-          if (aside) aside.textContent = 'حالیہ سرگرمی';
-          var tabR = document.getElementById('tabRecentBtn');
-          if (tabR) tabR.textContent = 'حالیہ سرگرمی';
-        } catch (e) {
-          /* ignore */
-        }
-      })();
     </script>
   </body>
 </html>

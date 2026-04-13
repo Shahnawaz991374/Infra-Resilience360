@@ -1,53 +1,18 @@
 import { AlertTriangle, Waves, Flame, Sun, Wind, AlertCircle } from 'lucide-react';
+import { useSmartConstructionStrings } from '../../i18n/smartConstructionStrings';
 
 interface HazardSelectorProps {
   selected: string[];
   onChange: (hazards: string[]) => void;
 }
 
-const hazards = [
-  {
-    id: 'earthquake',
-    name: 'Earthquake',
-    icon: AlertTriangle,
-    description: 'Seismic activity and tremors',
-    color: 'red',
-  },
-  {
-    id: 'flood',
-    name: 'Flood',
-    icon: Waves,
-    description: 'Water logging and inundation',
-    color: 'blue',
-  },
-  {
-    id: 'fire',
-    name: 'Fire',
-    icon: Flame,
-    description: 'Fire hazards and risks',
-    color: 'orange',
-  },
-  {
-    id: 'heatwave',
-    name: 'Heatwave',
-    icon: Sun,
-    description: 'Extreme heat conditions',
-    color: 'yellow',
-  },
-  {
-    id: 'wind',
-    name: 'Wind/Storm',
-    icon: Wind,
-    description: 'Strong winds and storms',
-    color: 'cyan',
-  },
-  {
-    id: 'other',
-    name: 'Other',
-    icon: AlertCircle,
-    description: 'Other natural hazards',
-    color: 'gray',
-  },
+const HAZARD_DEFS = [
+  { id: 'earthquake', icon: AlertTriangle, color: 'red' as const, nameKey: 'hz_earthquake', descKey: 'hz_earthquake_d' },
+  { id: 'flood', icon: Waves, color: 'blue' as const, nameKey: 'hz_flood', descKey: 'hz_flood_d' },
+  { id: 'fire', icon: Flame, color: 'orange' as const, nameKey: 'hz_fire', descKey: 'hz_fire_d' },
+  { id: 'heatwave', icon: Sun, color: 'yellow' as const, nameKey: 'hz_heatwave', descKey: 'hz_heatwave_d' },
+  { id: 'wind', icon: Wind, color: 'cyan' as const, nameKey: 'hz_wind', descKey: 'hz_wind_d' },
+  { id: 'other', icon: AlertCircle, color: 'gray' as const, nameKey: 'hz_other', descKey: 'hz_other_d' },
 ];
 
 const colorClasses = {
@@ -102,6 +67,13 @@ const colorClasses = {
 };
 
 export default function HazardSelector({ selected, onChange }: HazardSelectorProps) {
+  const { form: f } = useSmartConstructionStrings();
+
+  const hazardName = (id: string): string => {
+    const def = HAZARD_DEFS.find((h) => h.id === id);
+    return def ? f[def.nameKey] : id;
+  };
+
   const toggleHazard = (hazardId: string) => {
     if (selected.includes(hazardId)) {
       onChange(selected.filter((id) => id !== hazardId));
@@ -110,6 +82,8 @@ export default function HazardSelector({ selected, onChange }: HazardSelectorPro
     }
   };
 
+  const selectedList = selected.map((id) => hazardName(id)).join(', ');
+
   return (
     <div>
       <div className="flex items-center gap-3 mb-6">
@@ -117,20 +91,23 @@ export default function HazardSelector({ selected, onChange }: HazardSelectorPro
           <AlertTriangle className="w-6 h-6 text-orange-600" />
         </div>
         <div>
-          <h2 className="text-2xl font-bold text-gray-900">Potential Hazards</h2>
-          <p className="text-gray-600">Select all hazards your location might face</p>
+          <h2 className="text-2xl font-bold text-gray-900">{f.hz_title}</h2>
+          <p className="text-gray-600">{f.hz_subtitle}</p>
         </div>
       </div>
 
       <div className="grid md:grid-cols-2 gap-4 mb-6">
-        {hazards.map((hazard) => {
+        {HAZARD_DEFS.map((hazard) => {
           const isSelected = selected.includes(hazard.id);
-          const colors = colorClasses[hazard.color as keyof typeof colorClasses];
+          const colors = colorClasses[hazard.color];
           const Icon = hazard.icon;
+          const name = f[hazard.nameKey];
+          const desc = f[hazard.descKey];
 
           return (
             <button
               key={hazard.id}
+              type="button"
               onClick={() => toggleHazard(hazard.id)}
               className={`p-4 rounded-lg border-2 transition-all text-left ${
                 isSelected
@@ -154,14 +131,14 @@ export default function HazardSelector({ selected, onChange }: HazardSelectorPro
                       isSelected ? 'text-white' : 'text-gray-900'
                     }`}
                   >
-                    {hazard.name}
+                    {name}
                   </h3>
                   <p
                     className={`text-sm ${
                       isSelected ? 'text-white/90' : 'text-gray-600'
                     }`}
                   >
-                    {hazard.description}
+                    {desc}
                   </p>
                 </div>
                 <div
@@ -184,8 +161,7 @@ export default function HazardSelector({ selected, onChange }: HazardSelectorPro
       {selected.length === 0 && (
         <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
           <p className="text-sm text-amber-800">
-            <span className="font-semibold">⚠️ Note:</span> Please select at least one hazard to receive 
-            specific resilience recommendations for your construction.
+            <span className="font-semibold">⚠️ {f.hz_warnNoneBold}</span> {f.hz_warnNone}
           </p>
         </div>
       )}
@@ -193,9 +169,10 @@ export default function HazardSelector({ selected, onChange }: HazardSelectorPro
       {selected.length > 0 && (
         <div className="bg-green-50 border border-green-200 rounded-lg p-4">
           <p className="text-sm text-green-800">
-            <span className="font-semibold">✅ Selected {selected.length} hazard{selected.length > 1 ? 's' : ''}:</span>{' '}
-            You'll receive tailored resilience recommendations for{' '}
-            {selected.map((id) => hazards.find((h) => h.id === id)?.name).join(', ')}.
+            <span className="font-semibold">
+              {f.hz_selectedBold.replace('{n}', String(selected.length))}{' '}
+            </span>
+            {f.hz_selected.replace('{list}', selectedList)}
           </p>
         </div>
       )}
