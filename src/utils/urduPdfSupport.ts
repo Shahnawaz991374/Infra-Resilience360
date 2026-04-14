@@ -53,6 +53,34 @@ export async function ensureUrduPdfFont(pdf: jsPDF): Promise<void> {
   pdf.setFont(FONT_FAMILY, 'normal')
 }
 
+let urduWebFontLoaded = false
+
+/**
+ * Loads Noto Nastaliq Urdu into the document so canvas/html2canvas can shape Urdu correctly.
+ * Uses logical Unicode (no arabic-persian-reshaper); the browser applies OpenType/GSUB shaping.
+ */
+export async function ensureUrduWebFontLoaded(): Promise<void> {
+  if (typeof document === 'undefined' || urduWebFontLoaded) return
+  const relative = getNotoNastaliqUrduFontUrl()
+  const url =
+    typeof window !== 'undefined' ? new URL(relative, window.location.href).href : relative
+
+  try {
+    if (document.fonts.check(`16px "${FONT_FAMILY}"`)) {
+      urduWebFontLoaded = true
+      return
+    }
+  } catch {
+    /* continue */
+  }
+
+  const face = new FontFace(FONT_FAMILY, `url(${url}) format("truetype")`)
+  await face.load()
+  document.fonts.add(face)
+  await document.fonts.ready
+  urduWebFontLoaded = true
+}
+
 /**
  * Logical-order Urdu/Arabic (plus mixed Latin/digits) → presentation forms for the embedded font.
  * RTL placement is done with jsPDF `align: 'right'` and right-edge coordinates, not by reordering

@@ -6,12 +6,7 @@ import { jsPDF } from "jspdf"
 import { useAppContext } from "../context/AppContext"
 import { useRetrofitStrings } from "../../i18n/retrofitStrings"
 import { usePortalLanguage } from "../../i18n/portalLanguage"
-import {
-  ensureUrduPdfFont,
-  pdfTx,
-  setPdfBodyFont,
-  setPdfBoldFont,
-} from "@resilience/urdu-pdf-support"
+import { downloadUrduRetrofitReportPdf } from "./urduRetrofitReportPdf"
 
 function formatSeverityLabel(raw: string, r: ReturnType<typeof useRetrofitStrings>): string {
   const s = String(raw || "").trim().toLowerCase()
@@ -146,6 +141,25 @@ export function FinalReport() {
   }
 
   const downloadReport = async () => {
+    if (lang === "ur") {
+      const annotatedImg = await buildAnnotatedImageForPdf()
+      await downloadUrduRetrofitReportPdf({
+        r,
+        location,
+        dateLocale,
+        rows,
+        total,
+        minEstimate,
+        maxEstimate,
+        activeEstimate,
+        manualAnnotation,
+        imagePreview,
+        annotatedImageDataUrl: annotatedImg,
+        formatSeverityLabel: (raw) => formatSeverityLabel(raw, r),
+      })
+      return
+    }
+
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
     const pageWidth = pdf.internal.pageSize.getWidth()
     const pageHeight = pdf.internal.pageSize.getHeight()
@@ -153,20 +167,11 @@ export function FinalReport() {
     const contentWidth = pageWidth - margin * 2
     let y = margin
 
-    const isUrduPdf = lang === "ur"
-    const tx = (s: string) => pdfTx(isUrduPdf, s)
-    const edgeStart = isUrduPdf ? pageWidth - margin : margin
-    const alignMain = isUrduPdf ? ("right" as const) : ("left" as const)
-
-    if (isUrduPdf) {
-      await ensureUrduPdfFont(pdf)
-    } else {
-      pdf.setFont("helvetica", "normal")
-    }
+    pdf.setFont("helvetica", "normal")
 
     const wrapPdfLine = (text: string, maxWidth: number) => {
-      setPdfBodyFont(pdf, isUrduPdf)
-      return pdf.splitTextToSize(tx(text), maxWidth)
+      pdf.setFont("helvetica", "normal")
+      return pdf.splitTextToSize(text, maxWidth)
     }
 
     const addNewPage = () => {
@@ -178,34 +183,34 @@ export function FinalReport() {
     pdf.setFillColor(37, 99, 235)
     pdf.rect(0, 0, pageWidth, 40, "F")
 
-    setPdfBoldFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "bold")
     pdf.setFontSize(24)
     pdf.setTextColor(255, 255, 255)
-    pdf.text(tx(r.report_pdfTitle), edgeStart, 15, { align: alignMain })
+    pdf.text(r.report_pdfTitle, margin, 15, { align: "left" })
 
-    setPdfBodyFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "normal")
     pdf.setFontSize(9)
     const reportDate = new Date().toLocaleDateString(dateLocale, { year: "numeric", month: "long", day: "numeric" })
     const metaStr = r.report_pdfGenerated.replace("{date}", reportDate).replace("{location}", location)
     const metaLines = wrapPdfLine(metaStr, contentWidth)
     let metaY = 20
     metaLines.forEach((line) => {
-      pdf.text(line, edgeStart, metaY, { align: alignMain })
+      pdf.text(line, margin, metaY, { align: "left" })
       metaY += 4
     })
 
     y = 48
 
     pdf.setTextColor(0, 0, 0)
-    setPdfBoldFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "bold")
     pdf.setFontSize(12)
-    pdf.text(tx(r.report_pdfExecSummary), edgeStart, y, { align: alignMain })
+    pdf.text(r.report_pdfExecSummary, margin, y, { align: "left" })
     y += 7
 
     pdf.setFillColor(240, 245, 255)
     pdf.rect(margin, y, contentWidth, 40, "F")
 
-    setPdfBodyFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "normal")
     pdf.setFontSize(10)
     const boxLines: string[] = [
       r.report_pdfMostLikely.replace("{amount}", total.toLocaleString()),
@@ -228,19 +233,19 @@ export function FinalReport() {
     boxLines.forEach((line) => {
       const lines = wrapPdfLine(line, contentWidth - 10)
       lines.forEach((ln) => {
-        pdf.text(ln, isUrduPdf ? pageWidth - margin - 5 : margin + 5, boxY, { align: alignMain })
+        pdf.text(ln, margin + 5, boxY, { align: "left" })
         boxY += 5
       })
     })
 
     y += 50
 
-    setPdfBoldFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "bold")
     pdf.setFontSize(12)
-    pdf.text(tx(r.report_pdfCostBreakdown), edgeStart, y, { align: alignMain })
+    pdf.text(r.report_pdfCostBreakdown, margin, y, { align: "left" })
     y += 7
 
-    setPdfBoldFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "bold")
     pdf.setFontSize(9)
     pdf.setFillColor(37, 99, 235)
     pdf.setTextColor(255, 255, 255)
@@ -248,19 +253,13 @@ export function FinalReport() {
     pdf.rect(margin + contentWidth * 0.4, y - 4, contentWidth * 0.3, 6, "F")
     pdf.rect(margin + contentWidth * 0.7, y - 4, contentWidth * 0.3, 6, "F")
 
-    if (isUrduPdf) {
-      pdf.text(tx(r.report_pdfThElement), margin + contentWidth * 0.4 - 2, y, { align: "right" })
-      pdf.text(tx(r.report_pdfThSeverity), margin + contentWidth * 0.7 - 2, y, { align: "right" })
-      pdf.text(tx(r.report_pdfThEstCost), margin + contentWidth - 2, y, { align: "right" })
-    } else {
-      pdf.text(r.report_pdfThElement, margin + 2, y, { align: "left" })
-      pdf.text(r.report_pdfThSeverity, margin + contentWidth * 0.4 + 2, y, { align: "left" })
-      pdf.text(r.report_pdfThEstCost, margin + contentWidth * 0.7 + 2, y, { align: "left" })
-    }
+    pdf.text(r.report_pdfThElement, margin + 2, y, { align: "left" })
+    pdf.text(r.report_pdfThSeverity, margin + contentWidth * 0.4 + 2, y, { align: "left" })
+    pdf.text(r.report_pdfThEstCost, margin + contentWidth * 0.7 + 2, y, { align: "left" })
     y += 7
 
     pdf.setTextColor(0, 0, 0)
-    setPdfBodyFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "normal")
     pdf.setFontSize(9)
 
     rows.forEach((row, index) => {
@@ -274,30 +273,19 @@ export function FinalReport() {
       const el = row.elementType
       const sev = formatSeverityLabel(row.severity, r)
       const amt = `PKR ${row.cost.toLocaleString()}`
-      if (isUrduPdf) {
-        pdf.text(tx(el), margin + contentWidth * 0.4 - 2, y, { align: "right" })
-        pdf.text(tx(sev), margin + contentWidth * 0.7 - 2, y, { align: "right" })
-        pdf.text(amt, margin + contentWidth - 2, y, { align: "right" })
-      } else {
-        pdf.text(el, margin + 2, y, { align: "left" })
-        pdf.text(sev, margin + contentWidth * 0.4 + 2, y, { align: "left" })
-        pdf.text(amt, margin + contentWidth * 0.7 + 2, y, { align: "left" })
-      }
+      pdf.text(el, margin + 2, y, { align: "left" })
+      pdf.text(sev, margin + contentWidth * 0.4 + 2, y, { align: "left" })
+      pdf.text(amt, margin + contentWidth * 0.7 + 2, y, { align: "left" })
       y += 6
     })
 
     y += 3
     pdf.setFillColor(37, 99, 235)
     pdf.setTextColor(255, 255, 255)
-    setPdfBoldFont(pdf, isUrduPdf)
+    pdf.setFont("helvetica", "bold")
     pdf.rect(margin, y - 4, contentWidth, 6, "F")
-    if (isUrduPdf) {
-      pdf.text(tx(r.report_pdfTotalCost), margin + contentWidth * 0.7 - 2, y, { align: "right" })
-      pdf.text(`PKR ${total.toLocaleString()}`, margin + contentWidth - 2, y, { align: "right" })
-    } else {
-      pdf.text(r.report_pdfTotalCost, margin + 2, y, { align: "left" })
-      pdf.text(`PKR ${total.toLocaleString()}`, margin + contentWidth * 0.7 + 2, y, { align: "left" })
-    }
+    pdf.text(r.report_pdfTotalCost, margin + 2, y, { align: "left" })
+    pdf.text(`PKR ${total.toLocaleString()}`, margin + contentWidth * 0.7 + 2, y, { align: "left" })
 
     y += 15
     pdf.setTextColor(0, 0, 0)
@@ -305,9 +293,9 @@ export function FinalReport() {
     if (imagePreview || manualAnnotation?.annotationImage) {
       addNewPage()
 
-      setPdfBoldFont(pdf, isUrduPdf)
+      pdf.setFont("helvetica", "bold")
       pdf.setFontSize(14)
-      pdf.text(tx(r.report_pdfDamageViz), edgeStart, y, { align: alignMain })
+      pdf.text(r.report_pdfDamageViz, margin, y, { align: "left" })
       y += 10
 
       const imageWidth = (contentWidth - 4) / 2
@@ -316,22 +304,14 @@ export function FinalReport() {
       try {
         if (imagePreview) {
           await loadImage(imagePreview)
-          if (isUrduPdf) {
-            pdf.text(tx(r.report_pdfOriginal), margin + imageWidth - 2, y - 2, { align: "right" })
-          } else {
-            pdf.text(r.report_pdfOriginal, margin, y - 2, { align: "left" })
-          }
+          pdf.text(r.report_pdfOriginal, margin, y - 2, { align: "left" })
           pdf.addImage(imagePreview, "JPEG", margin, y, imageWidth, imageHeight)
         }
 
         const annotatedImg = await buildAnnotatedImageForPdf()
         if (annotatedImg) {
           const capX = margin + imageWidth + 4
-          if (isUrduPdf) {
-            pdf.text(tx(r.report_pdfDamageMap), capX + imageWidth - 2, y - 2, { align: "right" })
-          } else {
-            pdf.text(r.report_pdfDamageMap, capX, y - 2, { align: "left" })
-          }
+          pdf.text(r.report_pdfDamageMap, capX, y - 2, { align: "left" })
           pdf.addImage(annotatedImg, "JPEG", capX, y, imageWidth, imageHeight)
         }
 
@@ -340,9 +320,9 @@ export function FinalReport() {
         y += 15
       }
 
-      setPdfBoldFont(pdf, isUrduPdf)
+      pdf.setFont("helvetica", "bold")
       pdf.setFontSize(11)
-      pdf.text(tx(r.report_pdfLegendTitle), edgeStart, y, { align: alignMain })
+      pdf.text(r.report_pdfLegendTitle, margin, y, { align: "left" })
       y += 7
 
       pdf.setFontSize(8)
@@ -356,19 +336,12 @@ export function FinalReport() {
       pdf.rect(margin + colWidths[0] + colWidths[1], y - 3, colWidths[2], 5, "F")
       pdf.rect(margin + colWidths[0] + colWidths[1] + colWidths[2], y - 3, colWidths[3], 5, "F")
 
-      if (isUrduPdf) {
-        pdf.text(tx(r.report_pdfThColor), margin + colWidths[0] - 2, y, { align: "right" })
-        pdf.text(tx(r.report_pdfThSeverity), margin + colWidths[0] + colWidths[1] - 2, y, { align: "right" })
-        pdf.text(tx(r.report_pdfThDesc), margin + colWidths[0] + colWidths[1] + colWidths[2] - 2, y, { align: "right" })
-        pdf.text(tx(r.report_pdfThRetrofitAction), margin + contentWidth - 2, y, { align: "right" })
-      } else {
-        pdf.text(r.report_pdfThColor, margin + 2, y, { align: "left" })
-        pdf.text(r.report_pdfThSeverity, margin + colWidths[0] + 2, y, { align: "left" })
-        pdf.text(r.report_pdfThDesc, margin + colWidths[0] + colWidths[1] + 2, y, { align: "left" })
-        pdf.text(r.report_pdfThRetrofitAction, margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, y, {
-          align: "left",
-        })
-      }
+      pdf.text(r.report_pdfThColor, margin + 2, y, { align: "left" })
+      pdf.text(r.report_pdfThSeverity, margin + colWidths[0] + 2, y, { align: "left" })
+      pdf.text(r.report_pdfThDesc, margin + colWidths[0] + colWidths[1] + 2, y, { align: "left" })
+      pdf.text(r.report_pdfThRetrofitAction, margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, y, {
+        align: "left",
+      })
       y += 6
 
       const legendData = [
@@ -379,7 +352,7 @@ export function FinalReport() {
       ]
 
       pdf.setTextColor(0, 0, 0)
-      setPdfBodyFont(pdf, isUrduPdf)
+      pdf.setFont("helvetica", "normal")
       pdf.setFontSize(8)
 
       legendData.forEach((item, index) => {
@@ -394,37 +367,21 @@ export function FinalReport() {
         pdf.rect(margin + 2, y - 2, 6, 5, "F")
 
         pdf.setTextColor(0, 0, 0)
-        if (isUrduPdf) {
-          pdf.text(tx(item.severity), margin + colWidths[0] + colWidths[1] - 2, y + 1, { align: "right" })
-          pdf.text(
-            wrapPdfLine(item.desc, colWidths[2] - 3)[0] ?? "",
-            margin + colWidths[0] + colWidths[1] + colWidths[2] - 2,
-            y + 1,
-            { align: "right" },
-          )
-          pdf.text(
-            wrapPdfLine(item.action, colWidths[3] - 3)[0] ?? "",
-            margin + contentWidth - 2,
-            y + 1,
-            { align: "right" },
-          )
-        } else {
-          pdf.text(item.severity, margin + colWidths[0] + 2, y + 1)
-          pdf.text(wrapText(item.desc, colWidths[2] - 3, pdf), margin + colWidths[0] + colWidths[1] + 2, y + 1)
-          pdf.text(wrapText(item.action, colWidths[3] - 3, pdf), margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, y + 1)
-        }
+        pdf.text(item.severity, margin + colWidths[0] + 2, y + 1)
+        pdf.text(wrapText(item.desc, colWidths[2] - 3, pdf), margin + colWidths[0] + colWidths[1] + 2, y + 1)
+        pdf.text(wrapText(item.action, colWidths[3] - 3, pdf), margin + colWidths[0] + colWidths[1] + colWidths[2] + 2, y + 1)
         y += 12
       })
 
       y += 5
 
       if (manualAnnotation) {
-        setPdfBoldFont(pdf, isUrduPdf)
+        pdf.setFont("helvetica", "bold")
         pdf.setFontSize(10)
-        pdf.text(tx(r.report_pdfAnnotSummary), edgeStart, y, { align: alignMain })
+        pdf.text(r.report_pdfAnnotSummary, margin, y, { align: "left" })
         y += 6
 
-        setPdfBodyFont(pdf, isUrduPdf)
+        pdf.setFont("helvetica", "normal")
         pdf.setFontSize(9)
         pdf.setFillColor(255, 248, 240)
         pdf.rect(margin, y - 3, contentWidth, 20, "F")
@@ -440,7 +397,7 @@ export function FinalReport() {
         summaryLines.forEach((line) => {
           const lines = wrapPdfLine(line, contentWidth - 6)
           lines.forEach((ln) => {
-            pdf.text(ln, isUrduPdf ? pageWidth - margin - 3 : margin + 3, y, { align: alignMain })
+            pdf.text(ln, margin + 3, y, { align: "left" })
             y += 4
           })
         })
@@ -450,7 +407,7 @@ export function FinalReport() {
     const totalPages = pdf.internal.pages.length - 1
     for (let i = 1; i <= totalPages; i++) {
       pdf.setPage(i)
-      setPdfBodyFont(pdf, isUrduPdf)
+      pdf.setFont("helvetica", "normal")
       pdf.setFontSize(8)
       pdf.setTextColor(150, 150, 150)
       pdf.line(margin, pageHeight - 12, pageWidth - margin, pageHeight - 12)
@@ -460,9 +417,7 @@ export function FinalReport() {
         pageHeight - 8,
         { align: "center" },
       )
-      pdf.text(tx(r.report_pdfFooter), isUrduPdf ? pageWidth - margin : margin, pageHeight - 8, {
-        align: isUrduPdf ? "right" : "left",
-      })
+      pdf.text(r.report_pdfFooter, margin, pageHeight - 8, { align: "left" })
     }
 
     pdf.save(`retrofit-report-${Date.now()}.pdf`)
