@@ -1,17 +1,18 @@
 /**
- * Urdu-only retrofit PDF: HTML + native text shaping + html2canvas → jsPDF.
- * English path stays on vector jsPDF in FinalReport.tsx.
+ * Urdu-only retrofit PDF: UTF-8 HTML + Noto Nastaliq Urdu + native shaping → html2canvas → jsPDF.
+ * English path uses vector jsPDF in FinalReport.tsx.
  */
-import { jsPDF } from "jspdf"
-import html2canvas from "html2canvas"
 import type { RetrofitStrings } from "../../i18n/retrofitStrings"
 import type { CostEstimate, ManualAnnotationSummary } from "../context/AppContext"
 import {
-  ensureUrduPdfFont,
-  ensureUrduWebFontLoaded,
-  getNotoNastaliqUrduFontUrl,
-  pdfTx,
-} from "@resilience/urdu-pdf-support"
+  appendUrduPdfRoot,
+  createUrduPdfHost,
+  downloadUrduHtmlAsPdf,
+  removeUrduPdfHost,
+  URDU_PDF_LAYOUT_WIDTH_PX,
+} from "@resilience/urdu-html-to-pdf"
+import { ensureUrduPdfFont, getNotoNastaliqUrduFontUrl, pdfTx } from "@resilience/urdu-pdf-support"
+import { jsPDF } from "jspdf"
 
 export type UrduRetrofitReportPdfInput = {
   r: RetrofitStrings
@@ -86,17 +87,20 @@ function buildReportHtml(input: UrduRetrofitReportPdfInput): HTMLElement {
 
   const fontUrl = getNotoNastaliqUrduFontUrl()
   const wrap = document.createElement("div")
+  wrap.setAttribute("lang", "ur")
   wrap.setAttribute("dir", "rtl")
   wrap.style.cssText = [
     "box-sizing:border-box",
-    "width:794px",
-    "padding:32px 48px",
+    `width:${URDU_PDF_LAYOUT_WIDTH_PX}px`,
+    "padding:32px 48px 40px",
     "background:#ffffff",
     "color:#111827",
-    `font-family:"NotoNastaliqUrdu","Noto Nastaliq Urdu",serif`,
+    `font-family:\"NotoNastaliqUrdu\",\"Noto Nastaliq Urdu\",serif`,
     "font-size:15px",
-    "line-height:1.75",
+    "line-height:1.9",
     "text-align:right",
+    "direction:rtl",
+    "unicode-bidi:embed",
   ].join(";")
 
   wrap.innerHTML = `
@@ -108,26 +112,46 @@ function buildReportHtml(input: UrduRetrofitReportPdfInput): HTMLElement {
   font-style: normal;
   font-display: block;
 }
-.ur-pdf-h1 { font-size: 26px; font-weight: 700; margin: 0 0 8px 0; }
-.ur-pdf-meta { font-size: 13px; opacity: 0.95; line-height: 1.6; }
-.ur-pdf-h2 { font-size: 17px; font-weight: 700; margin: 22px 0 10px 0; color: #111827; }
-.ur-pdf-box { background: #f0f5ff; padding: 14px 16px; border-radius: 6px; margin-bottom: 8px; }
-.ur-pdf-box p { margin: 0 0 8px 0; }
+.ur-pdf-root * { font-family: inherit; }
+.ur-pdf-h1 { font-size: 26px; font-weight: 700; margin: 0 0 10px 0; text-align: right; }
+.ur-pdf-meta { font-size: 13px; opacity: 0.95; line-height: 1.75; text-align: right; word-wrap: break-word; overflow-wrap: anywhere; }
+.ur-pdf-h2 { font-size: 17px; font-weight: 700; margin: 22px 0 10px 0; color: #111827; text-align: right; }
+.ur-pdf-box { background: #f0f5ff; padding: 16px 18px; border-radius: 6px; margin-bottom: 8px; }
+.ur-pdf-box p { margin: 0 0 10px 0; text-align: right; word-wrap: break-word; overflow-wrap: anywhere; }
 .ur-pdf-box p:last-child { margin-bottom: 0; }
-.ur-table-wrap { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13px; }
-.ur-th { background: #2563eb; color: #fff; padding: 8px 6px; font-weight: 700; }
-.ur-td { padding: 8px 6px; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
-.ur-tr-alt { background: #f5f5f5; }
-.ur-total-row { background: #2563eb; color: #fff; font-weight: 700; }
-.ur-img-cap { font-size: 13px; font-weight: 600; margin-bottom: 6px; }
-.ur-img-row { display: flex; flex-direction: row; gap: 12px; justify-content: space-between; margin-top: 12px; }
+.ur-table-wrap {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 13px;
+  table-layout: fixed;
+  direction: rtl;
+}
+.ur-th, .ur-td {
+  text-align: right;
+  vertical-align: top;
+  padding: 10px 8px;
+  border-bottom: 1px solid #e5e7eb;
+  word-wrap: break-word;
+  overflow-wrap: anywhere;
+  hyphens: manual;
+}
+.ur-th { background: #2563eb; color: #fff; font-weight: 700; border-bottom: none; }
+.ur-tr-alt { background: #f9fafb; }
+.ur-total-row .ur-td { background: #2563eb; color: #fff; font-weight: 700; border-bottom: none; }
+.ur-td-num { white-space: nowrap; text-align: left; direction: ltr; unicode-bidi: isolate; }
+.ur-img-cap { font-size: 13px; font-weight: 600; margin-bottom: 8px; text-align: right; }
+/* Mirror English layout: original on left in LTR → row-reverse puts original on right in RTL doc */
+.ur-img-row { display: flex; flex-direction: row-reverse; gap: 14px; justify-content: space-between; margin-top: 14px; align-items: flex-start; }
 .ur-img-col { flex: 1; min-width: 0; }
 .ur-img-col img { width: 100%; height: auto; border-radius: 4px; display: block; }
-.ur-legend th, .ur-legend td { font-size: 12px; padding: 8px 6px; vertical-align: top; }
-.ur-annot { background: #fff8f0; padding: 12px 14px; border-radius: 6px; margin-top: 10px; }
-.ur-annot p { margin: 0 0 6px 0; font-size: 13px; }
+.ur-legend .ur-th, .ur-legend .ur-td { font-size: 12px; padding: 9px 7px; }
+.ur-legend .ur-sw { text-align: center; }
+.ur-annot { background: #fff8f0; padding: 14px 16px; border-radius: 6px; margin-top: 12px; }
+.ur-annot p { margin: 0 0 8px 0; font-size: 13px; text-align: right; word-wrap: break-word; overflow-wrap: anywhere; }
 </style>
-<div style="background:#2563eb;color:#fff;padding:22px 24px;margin:-32px -48px 24px -48px;">
+<div class="ur-pdf-root">
+<div style="background:#2563eb;color:#fff;padding:22px 24px;margin:-32px -48px 26px -48px;">
   <div class="ur-pdf-h1">${escapeHtml(r.report_pdfTitle)}</div>
   <div class="ur-pdf-meta">${escapeHtml(metaStr)}</div>
 </div>
@@ -141,8 +165,8 @@ function buildReportHtml(input: UrduRetrofitReportPdfInput): HTMLElement {
 <table class="ur-table-wrap" dir="rtl">
   <thead>
     <tr>
-      <th class="ur-th" style="width:40%">${escapeHtml(r.report_pdfThElement)}</th>
-      <th class="ur-th" style="width:28%">${escapeHtml(r.report_pdfThSeverity)}</th>
+      <th class="ur-th" style="width:38%">${escapeHtml(r.report_pdfThElement)}</th>
+      <th class="ur-th" style="width:30%">${escapeHtml(r.report_pdfThSeverity)}</th>
       <th class="ur-th" style="width:32%">${escapeHtml(r.report_pdfThEstCost)}</th>
     </tr>
   </thead>
@@ -153,19 +177,19 @@ function buildReportHtml(input: UrduRetrofitReportPdfInput): HTMLElement {
         const sev = escapeHtml(formatSeverityLabel(row.severity))
         const amt = `PKR ${row.cost.toLocaleString()}`
         const alt = index % 2 === 0 ? " ur-tr-alt" : ""
-        return `<tr class="${alt}"><td class="ur-td">${el}</td><td class="ur-td">${sev}</td><td class="ur-td" style="white-space:nowrap">${escapeHtml(amt)}</td></tr>`
+        return `<tr class="${alt}"><td class="ur-td">${el}</td><td class="ur-td">${sev}</td><td class="ur-td ur-td-num">${escapeHtml(amt)}</td></tr>`
       })
       .join("")}
     <tr class="ur-total-row">
-      <td class="ur-td" colspan="2" style="border:none">${escapeHtml(r.report_pdfTotalCost)}</td>
-      <td class="ur-td" style="border:none;white-space:nowrap">PKR ${escapeHtml(total.toLocaleString())}</td>
+      <td class="ur-td" colspan="2">${escapeHtml(r.report_pdfTotalCost)}</td>
+      <td class="ur-td ur-td-num">PKR ${escapeHtml(total.toLocaleString())}</td>
     </tr>
   </tbody>
 </table>
 ${
   imagePreview || annotatedImageDataUrl
     ? `
-<div style="margin-top:28px;page-break-inside:avoid">
+<div style="margin-top:28px">
   <div class="ur-pdf-h2" style="font-size:19px">${escapeHtml(r.report_pdfDamageViz)}</div>
   <div class="ur-img-row">
     ${
@@ -180,13 +204,13 @@ ${
     }
   </div>
 
-  <div class="ur-pdf-h2" style="margin-top:20px">${escapeHtml(r.report_pdfLegendTitle)}</div>
-  <table class="ur-table-wrap ur-legend" dir="rtl" style="margin-top:6px">
+  <div class="ur-pdf-h2" style="margin-top:22px">${escapeHtml(r.report_pdfLegendTitle)}</div>
+  <table class="ur-table-wrap ur-legend" dir="rtl" style="margin-top:8px">
     <thead>
-      <tr style="background:#2563eb;color:#fff">
-        <th class="ur-th" style="width:15%">${escapeHtml(r.report_pdfThColor)}</th>
+      <tr>
+        <th class="ur-th ur-sw" style="width:14%">${escapeHtml(r.report_pdfThColor)}</th>
         <th class="ur-th" style="width:18%">${escapeHtml(r.report_pdfThSeverity)}</th>
-        <th class="ur-th" style="width:35%">${escapeHtml(r.report_pdfThDesc)}</th>
+        <th class="ur-th" style="width:36%">${escapeHtml(r.report_pdfThDesc)}</th>
         <th class="ur-th" style="width:32%">${escapeHtml(r.report_pdfThRetrofitAction)}</th>
       </tr>
     </thead>
@@ -195,7 +219,7 @@ ${
         .map(
           (item, index) => `
       <tr class="${index % 2 === 0 ? "ur-tr-alt" : ""}">
-        <td class="ur-td" style="text-align:center"><span style="display:inline-block;width:18px;height:12px;border-radius:2px;background:${item.color}"></span></td>
+        <td class="ur-td ur-sw"><span style="display:inline-block;width:20px;height:14px;border-radius:2px;background:${item.color}"></span></td>
         <td class="ur-td">${escapeHtml(item.severity)}</td>
         <td class="ur-td">${escapeHtml(item.desc)}</td>
         <td class="ur-td">${escapeHtml(item.action)}</td>
@@ -221,54 +245,10 @@ ${
 </div>`
     : ""
 }
+</div>
 `
 
   return wrap
-}
-
-function addRasterToPdf(pdf: jsPDF, sourceCanvas: HTMLCanvasElement): void {
-  const pageWidth = pdf.internal.pageSize.getWidth()
-  const pageHeight = pdf.internal.pageSize.getHeight()
-  const margin = 15
-  const pdfWidth = pageWidth - 2 * margin
-  const pageInnerHeight = pageHeight - 2 * margin
-
-  const scaledHeight = (sourceCanvas.height * pdfWidth) / sourceCanvas.width
-  let remainingHeight = scaledHeight
-  let sourceY = 0
-
-  while (remainingHeight > 0.5) {
-    const sliceHeight = Math.min(remainingHeight, pageInnerHeight)
-    const sourceSliceHeight = (sliceHeight / scaledHeight) * sourceCanvas.height
-
-    const sliceCanvas = document.createElement("canvas")
-    sliceCanvas.width = sourceCanvas.width
-    sliceCanvas.height = Math.max(1, Math.ceil(sourceSliceHeight))
-    const ctx = sliceCanvas.getContext("2d")
-    if (!ctx) break
-    ctx.fillStyle = "#ffffff"
-    ctx.fillRect(0, 0, sliceCanvas.width, sliceCanvas.height)
-    ctx.drawImage(
-      sourceCanvas,
-      0,
-      sourceY,
-      sourceCanvas.width,
-      sourceSliceHeight,
-      0,
-      0,
-      sourceCanvas.width,
-      sourceSliceHeight,
-    )
-
-    const imgData = sliceCanvas.toDataURL("image/jpeg", 0.92)
-    pdf.addImage(imgData, "JPEG", margin, margin, pdfWidth, sliceHeight)
-
-    remainingHeight -= sliceHeight
-    sourceY += sourceSliceHeight
-    if (remainingHeight > 0.5) {
-      pdf.addPage()
-    }
-  }
 }
 
 async function drawFooters(pdf: jsPDF, r: RetrofitStrings): Promise<void> {
@@ -294,36 +274,20 @@ async function drawFooters(pdf: jsPDF, r: RetrofitStrings): Promise<void> {
 }
 
 export async function downloadUrduRetrofitReportPdf(input: UrduRetrofitReportPdfInput): Promise<void> {
-  await ensureUrduWebFontLoaded()
-
-  const host = document.createElement("div")
-  host.style.cssText =
-    "position:fixed;left:-10000px;top:0;z-index:-1;pointer-events:none;overflow:visible"
+  const host = createUrduPdfHost()
   const el = buildReportHtml(input)
-  host.appendChild(el)
-  document.body.appendChild(host)
+  appendUrduPdfRoot(host, el)
 
   try {
-    await document.fonts.load(`18px "NotoNastaliqUrdu"`)
-
-    const canvas = await html2canvas(el, {
+    await downloadUrduHtmlAsPdf({
+      element: el,
+      filename: `retrofit-report-${Date.now()}.pdf`,
       scale: 2,
-      useCORS: true,
-      allowTaint: true,
-      backgroundColor: "#ffffff",
-      logging: false,
-      width: el.scrollWidth,
-      height: el.scrollHeight,
-      windowWidth: el.scrollWidth,
-      windowHeight: el.scrollHeight,
+      afterRaster: async (pdf) => {
+        await drawFooters(pdf, input.r)
+      },
     })
-
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
-    addRasterToPdf(pdf, canvas)
-    await drawFooters(pdf, input.r)
-
-    pdf.save(`retrofit-report-${Date.now()}.pdf`)
   } finally {
-    host.remove()
+    removeUrduPdfHost(host)
   }
 }

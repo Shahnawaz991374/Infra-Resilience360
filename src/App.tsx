@@ -2,6 +2,13 @@ import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState
 import { jsPDF } from 'jspdf'
 import { ensureUrduPdfFont, pdfTx, setPdfBodyFont, setPdfBoldFont } from './utils/urduPdfSupport'
 import {
+  appendUrduPdfRoot,
+  createUrduPdfHost,
+  downloadUrduHtmlAsPdf,
+  removeUrduPdfHost,
+} from './utils/urduHtmlToPdf'
+import { buildUrduAdvisoryAnswerElement, buildUrduRetrofitEstimateElement } from './utils/urduMainAppPdfHtml'
+import {
   AlignmentType,
   Document,
   HeadingLevel,
@@ -3237,6 +3244,60 @@ function App() {
       return
     }
 
+    if (isUrdu) {
+      const provinceProfile = provinceRisk[retrofitFinalEstimate.province] ?? provinceRisk.Punjab
+      const defectCount = retrofitImageSeriesResults.reduce((sum, item) => sum + item.defectCount, 0)
+      const summary =
+        retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? t.retrofit.pdfNoModelSummary
+      const clippedSummary = summary.length > 110 ? `${summary.slice(0, 107)}...` : summary
+
+      const bodyLines = [
+        `${t.retrofit.pdfDate} ${new Date().toLocaleString()}`,
+        `${t.retrofit.pdfProvince} ${retrofitFinalEstimate.province}`,
+        `${t.retrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`,
+        `${t.retrofit.pdfStructureType} ${structureType}`,
+        `${t.retrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`,
+        `${t.retrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`,
+        `${t.retrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`,
+        `${t.retrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`,
+        `${t.retrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${t.retrofit.sqFt}`,
+        `${t.retrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${t.retrofit.pdfWeeks}`,
+        `${t.retrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`,
+        `${t.retrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`,
+        `${t.retrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
+        `${t.retrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${t.retrofit.sqFt}`,
+        `${t.retrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`,
+        `${t.retrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`,
+      ]
+
+      const hazardBullets = [
+        `- ${t.retrofit.pdfEarthquake}: ${provinceProfile.earthquake}`,
+        `- ${t.retrofit.pdfFlood}: ${provinceProfile.flood}`,
+        `- ${t.retrofit.pdfLandslide}: ${provinceProfile.landslide}`,
+      ]
+
+      const el = buildUrduRetrofitEstimateElement({
+        mainTitle: t.retrofit.pdfMainTitle,
+        bodyLines,
+        hazardHeading: t.retrofit.pdfHazardProfile,
+        hazardBullets,
+        summaryLine: `${t.retrofit.pdfModelSummary} ${clippedSummary}`,
+        defectsLine: `${t.retrofit.pdfDetectedDefects} ${defectCount}`,
+      })
+      const host = createUrduPdfHost()
+      appendUrduPdfRoot(host, el)
+      try {
+        await downloadUrduHtmlAsPdf({
+          element: el,
+          filename: `resilience360-retrofit-estimate-${Date.now()}.pdf`,
+          scale: 2,
+        })
+      } finally {
+        removeUrduPdfHost(host)
+      }
+      return
+    }
+
     const doc = new jsPDF({ unit: 'mm', format: 'a4' })
     const pw = doc.internal.pageSize.getWidth()
     const margin = 14
@@ -3385,6 +3446,37 @@ function App() {
     const latestAssistant = [...advisoryMessages].reverse().find((message) => message.role === 'assistant')
     const latestQuestion = [...advisoryMessages].reverse().find((message) => message.role === 'user')
     if (!latestAssistant) return
+
+    if (isUrdu) {
+      const districtLabel = selectedDistrict ?? t.riskMap.advisoryPdfNotSelected
+      const provinceLine = t.riskMap.advisoryPdfProvinceLine
+        .replace('{province}', selectedProvince)
+        .replace('{district}', districtLabel)
+        .replace('{layer}', mapLayer)
+        .replace('{risk}', riskValue)
+
+      const el = buildUrduAdvisoryAnswerElement({
+        title: t.riskMap.advisoryPdfTitle,
+        provinceLine,
+        generatedLine: `${t.riskMap.advisoryPdfGenerated} ${new Date().toLocaleString()}`,
+        questionBlock: latestQuestion
+          ? `${t.riskMap.advisoryPdfQuestionPrefix} ${latestQuestion.text}`
+          : undefined,
+        answerBlock: `${t.riskMap.advisoryPdfAnswerPrefix} ${latestAssistant.text}`,
+      })
+      const host = createUrduPdfHost()
+      appendUrduPdfRoot(host, el)
+      try {
+        await downloadUrduHtmlAsPdf({
+          element: el,
+          filename: `resilience360-advisory-answer-${selectedProvince}-${selectedDistrict ?? 'district'}-${Date.now()}.pdf`,
+          scale: 2,
+        })
+      } finally {
+        removeUrduPdfHost(host)
+      }
+      return
+    }
 
     const doc = new jsPDF({ unit: 'mm', format: 'a4' })
     const pw = doc.internal.pageSize.getWidth()
