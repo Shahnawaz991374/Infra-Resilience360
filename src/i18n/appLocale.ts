@@ -5,6 +5,8 @@
  * Keys are fixed; values are `string` at the type level so any language text type-checks
  * (no English-only literal unions from `as const`).
  */
+import { retrofitPortalByLang } from './retrofitPortalLocale'
+
 export type AppLanguage = 'en' | 'ur'
 
 /** Recursively widens leaf string literals to `string` while preserving nested key structure. */
@@ -96,6 +98,8 @@ const en = {
     openSmartConstruction: 'Open Smart Construction in browser',
     smartConstructionFrameTitle: 'Smart Construction Portal',
   },
+  /** Retrofit Calculator embedded portal (same strings as `retrofitPortalByLang` in retrofitPortalLocale.ts) */
+  retrofitPortal: retrofitPortalByLang.en,
   learn: {
     title: '🎓 Learn & Train',
     intro:
@@ -949,6 +953,7 @@ const ur: AppLocaleStrings = {
     openSmartConstruction: 'ذہین تعمیر براؤزر میں کھولیں',
     smartConstructionFrameTitle: 'ذہین تعمیر پورٹل',
   },
+  retrofitPortal: retrofitPortalByLang.ur,
   learn: {
     title: '🎓 تعلیم و تربیت',
     intro:

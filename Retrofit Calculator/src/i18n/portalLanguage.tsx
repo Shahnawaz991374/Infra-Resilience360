@@ -43,8 +43,31 @@ function subscribeLang(callback: () => void): () => void {
     origReplace(...args);
     callback();
   };
+
+  const onParentLangMessage = (event: MessageEvent) => {
+    const d = event.data as { type?: string; lang?: string } | undefined;
+    if (d?.type !== "r360-portal-lang" || (d.lang !== "ur" && d.lang !== "en")) {
+      return;
+    }
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set("lang", d.lang);
+      window.history.replaceState({}, "", u.pathname + u.search + u.hash);
+      try {
+        sessionStorage.setItem(STORAGE_KEY, d.lang);
+      } catch {
+        /* ignore */
+      }
+      callback();
+    } catch {
+      /* ignore */
+    }
+  };
+  window.addEventListener("message", onParentLangMessage);
+
   return () => {
     window.removeEventListener("popstate", callback);
+    window.removeEventListener("message", onParentLangMessage);
     history.pushState = origPush;
     history.replaceState = origReplace;
   };

@@ -1667,6 +1667,17 @@ function App() {
     [activeSmartConstructionPortalSrc, language],
   )
 
+  useEffect(() => {
+    const iframes = document.querySelectorAll<HTMLIFrameElement>('iframe.pgbc-portal-frame')
+    iframes.forEach((iframe) => {
+      try {
+        iframe.contentWindow?.postMessage({ type: 'r360-portal-lang', lang: language }, '*')
+      } catch {
+        /* ignore */
+      }
+    })
+  }, [language])
+
   const handleLearnVideoLoadError = useCallback(() => {
     setLearnVideoSourceIndex((previous) => {
       if (previous >= activeLearnVideoSourceCandidates.length - 1) {

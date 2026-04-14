@@ -19,7 +19,11 @@
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "baseUrl": ".",
+    "paths": {
+      "@resilience/retrofit-portal-locale": ["../src/i18n/retrofitPortalLocale.ts"]
+    }
   },
   "include": ["src"]
 }
