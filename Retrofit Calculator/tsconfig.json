@@ -22,7 +22,8 @@
     "noFallthroughCasesInSwitch": true,
     "baseUrl": ".",
     "paths": {
-      "@resilience/retrofit-portal-locale": ["../src/i18n/retrofitPortalLocale.ts"]
+      "@resilience/retrofit-portal-locale": ["../src/i18n/retrofitPortalLocale.ts"],
+      "@resilience/urdu-pdf-support": ["../src/utils/urduPdfSupport.ts"]
     }
   },
   "include": ["src"]

@@ -1,5 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { jsPDF } from 'jspdf'
+import { ensureUrduPdfFont, pdfTx, setPdfBodyFont, setPdfBoldFont } from './utils/urduPdfSupport'
 import {
   AlignmentType,
   Document,
@@ -3230,62 +3231,82 @@ function App() {
     localStorage.setItem('r360-lightweight', String(lightweight))
   }
 
-  const downloadRetrofitEstimate = () => {
+  const downloadRetrofitEstimate = async () => {
     if (!retrofitFinalEstimate) {
       setRetrofitError(t.errors.calculateFirst)
       return
     }
 
-    const doc = new jsPDF()
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+    const pw = doc.internal.pageSize.getWidth()
+    const margin = 14
+    const edgeX = isUrdu ? pw - margin : margin
+    const align = isUrdu ? ('right' as const) : ('left' as const)
+    const tx = (s: string) => pdfTx(isUrdu, s)
+
+    if (isUrdu) {
+      await ensureUrduPdfFont(doc)
+    } else {
+      doc.setFont('helvetica', 'normal')
+    }
+
     const provinceProfile = provinceRisk[retrofitFinalEstimate.province] ?? provinceRisk.Punjab
     const defectCount = retrofitImageSeriesResults.reduce((sum, item) => sum + item.defectCount, 0)
 
-    doc.setFontSize(16)
-    doc.text(t.retrofit.pdfMainTitle, 14, 18)
-    doc.setFontSize(11)
-    doc.text(`${t.retrofit.pdfDate} ${new Date().toLocaleString()}`, 14, 28)
-    doc.text(`${t.retrofit.pdfProvince} ${retrofitFinalEstimate.province}`, 14, 36)
-    doc.text(`${t.retrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`, 14, 44)
-    doc.text(`${t.retrofit.pdfStructureType} ${structureType}`, 14, 52)
-    doc.text(`${t.retrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`, 14, 60)
-    doc.text(`${t.retrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`, 14, 68)
-    doc.text(`${t.retrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`, 14, 76)
-    doc.text(`${t.retrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`, 14, 84)
-    doc.text(
-      `${t.retrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${t.retrofit.sqFt}`,
-      14,
-      92,
-    )
-    doc.text(
-      `${t.retrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${t.retrofit.pdfWeeks}`,
-      14,
-      100,
-    )
-    doc.text(`${t.retrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`, 14, 108)
-    doc.text(`${t.retrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`, 14, 116)
-    doc.text(
-      `${t.retrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
-      14,
-      124,
-    )
-    doc.text(
-      `${t.retrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${t.retrofit.sqFt}`,
-      14,
-      132,
-    )
-    doc.text(`${t.retrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`, 14, 140)
-    doc.text(`${t.retrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`, 14, 148)
+    let y = 18
+    const line = (text: string, delta = 8) => {
+      doc.text(tx(text), edgeX, y, { align })
+      y += delta
+    }
 
-    doc.text(t.retrofit.pdfHazardProfile, 14, 160)
-    doc.text(`- ${t.retrofit.pdfEarthquake}: ${provinceProfile.earthquake}`, 18, 168)
-    doc.text(`- ${t.retrofit.pdfFlood}: ${provinceProfile.flood}`, 18, 176)
-    doc.text(`- ${t.retrofit.pdfLandslide}: ${provinceProfile.landslide}`, 18, 184)
+    setPdfBoldFont(doc, isUrdu)
+    doc.setFontSize(16)
+    line(t.retrofit.pdfMainTitle, 10)
+    setPdfBodyFont(doc, isUrdu)
+    doc.setFontSize(11)
+    line(`${t.retrofit.pdfDate} ${new Date().toLocaleString()}`)
+    line(`${t.retrofit.pdfProvince} ${retrofitFinalEstimate.province}`)
+    line(`${t.retrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`)
+    line(`${t.retrofit.pdfStructureType} ${structureType}`)
+    line(`${t.retrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`)
+    line(`${t.retrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`)
+    line(`${t.retrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`)
+    line(`${t.retrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`)
+    line(
+      `${t.retrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${t.retrofit.sqFt}`,
+    )
+    line(`${t.retrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${t.retrofit.pdfWeeks}`)
+    line(`${t.retrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`)
+    line(`${t.retrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`)
+    line(
+      `${t.retrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
+    )
+    line(
+      `${t.retrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${t.retrofit.sqFt}`,
+    )
+    line(`${t.retrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`)
+    line(`${t.retrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`)
+
+    line(t.retrofit.pdfHazardProfile, 8)
+    const bulletX = isUrdu ? pw - margin - 4 : margin + 4
+    doc.text(tx(`- ${t.retrofit.pdfEarthquake}: ${provinceProfile.earthquake}`), bulletX, y, { align })
+    y += 8
+    doc.text(tx(`- ${t.retrofit.pdfFlood}: ${provinceProfile.flood}`), bulletX, y, { align })
+    y += 8
+    doc.text(tx(`- ${t.retrofit.pdfLandslide}: ${provinceProfile.landslide}`), bulletX, y, { align })
+    y += 12
 
     const summary =
       retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? t.retrofit.pdfNoModelSummary
     const clippedSummary = summary.length > 110 ? `${summary.slice(0, 107)}...` : summary
-    doc.text(`${t.retrofit.pdfModelSummary} ${clippedSummary}`, 14, 196)
-    doc.text(`${t.retrofit.pdfDetectedDefects} ${defectCount}`, 14, 204)
+    const summaryLine = `${t.retrofit.pdfModelSummary} ${clippedSummary}`
+    const maxW = pw - margin * 2
+    const summaryLines = doc.splitTextToSize(tx(summaryLine), maxW)
+    summaryLines.forEach((sl: string) => {
+      doc.text(sl, edgeX, y, { align })
+      y += 6
+    })
+    line(`${t.retrofit.pdfDetectedDefects} ${defectCount}`)
 
     const filename = `resilience360-retrofit-estimate-${Date.now()}.pdf`
     doc.save(filename)
@@ -3360,45 +3381,55 @@ function App() {
     }
   }
 
-  const downloadLatestAdvisoryAnswerPdf = () => {
+  const downloadLatestAdvisoryAnswerPdf = async () => {
     const latestAssistant = [...advisoryMessages].reverse().find((message) => message.role === 'assistant')
     const latestQuestion = [...advisoryMessages].reverse().find((message) => message.role === 'user')
     if (!latestAssistant) return
 
     const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+    const pw = doc.internal.pageSize.getWidth()
     const margin = 12
-    const width = doc.internal.pageSize.getWidth() - margin * 2
-    let cursorY = 18
+    const edgeX = isUrdu ? pw - margin : margin
+    const align = isUrdu ? ('right' as const) : ('left' as const)
+    const tx = (s: string) => pdfTx(isUrdu, s)
+    const width = pw - margin * 2
 
-    doc.setFontSize(14)
-    doc.text(t.riskMap.advisoryPdfTitle, margin, cursorY)
-    cursorY += 8
-
-    doc.setFontSize(10)
-    const districtLabel = selectedDistrict ?? t.riskMap.advisoryPdfNotSelected
-    doc.text(
-      t.riskMap.advisoryPdfProvinceLine
-        .replace('{province}', selectedProvince)
-        .replace('{district}', districtLabel)
-        .replace('{layer}', mapLayer)
-        .replace('{risk}', riskValue),
-      margin,
-      cursorY,
-    )
-    cursorY += 7
-    doc.text(`${t.riskMap.advisoryPdfGenerated} ${new Date().toLocaleString()}`, margin, cursorY)
-    cursorY += 8
-
-    if (latestQuestion) {
-      const questionLines = doc.splitTextToSize(`${t.riskMap.advisoryPdfQuestionPrefix} ${latestQuestion.text}`, width)
-      doc.setFont('helvetica', 'bold')
-      doc.text(questionLines, margin, cursorY)
-      cursorY += questionLines.length * 5 + 3
+    if (isUrdu) {
+      await ensureUrduPdfFont(doc)
+    } else {
       doc.setFont('helvetica', 'normal')
     }
 
-    const answerLines = doc.splitTextToSize(`${t.riskMap.advisoryPdfAnswerPrefix} ${latestAssistant.text}`, width)
-    doc.text(answerLines, margin, cursorY)
+    let cursorY = 18
+
+    setPdfBoldFont(doc, isUrdu)
+    doc.setFontSize(14)
+    doc.text(tx(t.riskMap.advisoryPdfTitle), edgeX, cursorY, { align })
+    cursorY += 8
+
+    setPdfBodyFont(doc, isUrdu)
+    doc.setFontSize(10)
+    const districtLabel = selectedDistrict ?? t.riskMap.advisoryPdfNotSelected
+    const provinceLine = t.riskMap.advisoryPdfProvinceLine
+      .replace('{province}', selectedProvince)
+      .replace('{district}', districtLabel)
+      .replace('{layer}', mapLayer)
+      .replace('{risk}', riskValue)
+    doc.text(tx(provinceLine), edgeX, cursorY, { align })
+    cursorY += 7
+    doc.text(tx(`${t.riskMap.advisoryPdfGenerated} ${new Date().toLocaleString()}`), edgeX, cursorY, { align })
+    cursorY += 8
+
+    if (latestQuestion) {
+      const questionLines = doc.splitTextToSize(tx(`${t.riskMap.advisoryPdfQuestionPrefix} ${latestQuestion.text}`), width)
+      setPdfBoldFont(doc, isUrdu)
+      doc.text(questionLines, edgeX, cursorY, { align })
+      cursorY += questionLines.length * 5 + 3
+      setPdfBodyFont(doc, isUrdu)
+    }
+
+    const answerLines = doc.splitTextToSize(tx(`${t.riskMap.advisoryPdfAnswerPrefix} ${latestAssistant.text}`), width)
+    doc.text(answerLines, edgeX, cursorY, { align })
 
     doc.save(`resilience360-advisory-answer-${selectedProvince}-${selectedDistrict ?? 'district'}-${Date.now()}.pdf`)
   }
@@ -4135,7 +4166,7 @@ function App() {
                         </p>
                       ))}
                       <div className="inline-controls">
-                        <button onClick={downloadLatestAdvisoryAnswerPdf}>{t.riskMap.downloadLatestPdf}</button>
+                        <button onClick={() => void downloadLatestAdvisoryAnswerPdf()}>{t.riskMap.downloadLatestPdf}</button>
                         <button onClick={() => { void copyLatestAdvisoryAnswer() }}>{t.riskMap.copyAnswer}</button>
                       </div>
                       {advisoryCopyMsg && <p>{advisoryCopyMsg}</p>}
@@ -6114,7 +6145,7 @@ function App() {
                   </article>
                 </div>
               )}
-              <button onClick={downloadRetrofitEstimate}>{t.retrofit.downloadEstimatePdf}</button>
+              <button onClick={() => void downloadRetrofitEstimate()}>{t.retrofit.downloadEstimatePdf}</button>
             </div>
           )}
 

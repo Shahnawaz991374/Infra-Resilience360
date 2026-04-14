@@ -17,6 +17,7 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
       // Shared with Resilience360/src/i18n (same strings as appLocale.retrofitPortal)
       '@resilience/retrofit-portal-locale': path.resolve(__dirname, '../src/i18n/retrofitPortalLocale.ts'),
+      '@resilience/urdu-pdf-support': path.resolve(__dirname, '../src/utils/urduPdfSupport.ts'),
     },
   },
 
