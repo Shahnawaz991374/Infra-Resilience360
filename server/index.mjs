@@ -19,6 +19,7 @@ import {
   prepareFcmMessage,
   readRegisteredDevices,
 } from './notifications.mjs'
+import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 
 const app = express()
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
@@ -1506,6 +1507,8 @@ const requireAdminSession = (_req, _res) => ({
   email: 'anonymous',
   expiresAt: Date.now() + 86400000 * 365,
 })
+
+registerSectionContentRoutes(app, { repoRootDir, requireAdminSession })
 
 const parseJsonBodyField = (value, fallback = null) => {
   if (typeof value !== 'string' || !value.trim()) {

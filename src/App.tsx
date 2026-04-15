@@ -55,6 +55,8 @@ import { buildDisasterDashboardPortalCandidates, openInSystemBrowser } from './u
 import { appendPortalLangParam } from './utils/appendPortalLangParam'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
+import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
+import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -432,21 +434,6 @@ const learnTrainingVideos: LearnTrainingVideo[] = [
     fileName: 'video 3.mp4',
   },
 ]
-
-const buildLearnVideoFileNameVariants = (fileName: string): string[] => {
-  const extensionMatch = /\.([a-z0-9]+)$/i.exec(fileName)
-  const extension = extensionMatch ? `.${extensionMatch[1].toLowerCase()}` : ''
-  const stem = extension ? fileName.slice(0, -extension.length) : fileName
-  const slugStem = stem
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[^a-zA-Z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .toLowerCase()
-
-  const slugFileName = slugStem ? `${slugStem}${extension || '.mp4'}` : fileName
-  return [...new Set([fileName, slugFileName])]
-}
 
 const provinceRisk: Record<string, { earthquake: string; flood: string; infraRisk: string; landslide: string }> = {
   Punjab: { earthquake: 'Medium', flood: 'High', infraRisk: 'High', landslide: 'Low' },
@@ -1357,6 +1344,7 @@ function App() {
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('Engineer / Planner')
+  const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
@@ -1574,42 +1562,21 @@ function App() {
 
     const basePath = import.meta.env.BASE_URL
     const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-    const cacheBypassQuery = '?play=1'
-    const relativePaths = buildLearnVideoFileNameVariants(activeLearnVideo.fileName).map(
-      (candidateFileName) => `videos/iapd-web/${encodeURIComponent(candidateFileName)}`,
+    return buildLearnVideoPlaybackCandidates(
+      activeLearnVideo,
+      normalizedBasePath,
+      sectionContentBySection.learn?.videos,
     )
-
-    const candidates = relativePaths.flatMap((relativePath) => [
-      `${normalizedBasePath}${relativePath}${cacheBypassQuery}`,
-      `/${relativePath}${cacheBypassQuery}`,
-      `${relativePath}${cacheBypassQuery}`,
-      `${normalizedBasePath}${relativePath}`,
-      `/${relativePath}`,
-      relativePath,
-    ])
-
-    return [...new Set(candidates)]
-  }, [activeLearnVideo])
+  }, [activeLearnVideo, sectionContentBySection.learn])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
 
   const infraLayoutVideoSourceCandidates = useMemo(() => {
     const basePath = import.meta.env.BASE_URL
     const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-    const relativePaths = ['videos/layout.mp4', 'videos/iapd-web/video-3.mp4']
-    const cacheBypassQuery = '?play=1'
-
-    const candidates = relativePaths.flatMap((relativePath) => [
-      `${normalizedBasePath}${relativePath}${cacheBypassQuery}`,
-      `/${relativePath}${cacheBypassQuery}`,
-      `${relativePath}${cacheBypassQuery}`,
-      `${normalizedBasePath}${relativePath}`,
-      `/${relativePath}`,
-      relativePath,
-    ])
-
-    return [...new Set(candidates)]
-  }, [])
+    const layoutOverride = sectionContentBySection.infraModels?.videos?.find((item) => item.id === 'layout')?.url
+    return buildInfraLayoutPlaybackCandidates(normalizedBasePath, layoutOverride)
+  }, [sectionContentBySection.infraModels])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
   const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
@@ -1793,6 +1760,23 @@ function App() {
       active = false
     }
   }, [])
+
+  useEffect(() => {
+    if (!activeSection) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const data = await fetchSectionContent(activeSection)
+        if (cancelled) return
+        setSectionContentBySection((previous) => ({ ...previous, [activeSection]: data }))
+      } catch {
+        /* keep cached section content */
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [activeSection])
 
   useEffect(() => {
     localStorage.setItem('r360-offline', String(isOfflineMode))
@@ -4676,7 +4660,7 @@ function App() {
                   autoPlay
                   playsInline
                   onError={handleInfraLayoutVideoLoadError}
-                  preload="auto"
+                  preload="metadata"
                 >
                   <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || infraLayoutVideoSrc} type="video/mp4" />
                   {t.videoUnsupported}

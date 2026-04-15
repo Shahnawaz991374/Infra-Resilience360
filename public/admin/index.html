@@ -41,6 +41,7 @@
         <nav class="tabs card">
           <button class="tab active" data-tab="codesPanel">Green Building Codes</button>
           <button class="tab" data-tab="hubsPanel">Material Hubs Portal</button>
+          <button class="tab" data-tab="contentPanel">Section media</button>
         </nav>
 
         <section id="codesPanel" class="panel card active-panel">
@@ -118,6 +119,38 @@
                 </table>
               </div>
             </div>
+          </div>
+        </section>
+
+        <section id="contentPanel" class="panel card">
+          <div class="panel-header">
+            <h3>Dynamic section media</h3>
+            <p style="margin: 0; opacity: 0.85; font-size: 0.92rem">
+              Uploads override the app when the client loads <code>GET /api/content/:section</code>; local assets and S3
+              remain fallbacks.
+            </p>
+          </div>
+          <div class="panel-actions" style="flex-wrap: wrap; gap: 12px; align-items: flex-end">
+            <label style="display: flex; flex-direction: column; gap: 6px">
+              <span>Section key</span>
+              <select id="contentSectionSelect" style="min-width: 220px"></select>
+            </label>
+            <button id="refreshContentBtn" class="secondary" type="button">Reload manifest</button>
+            <button id="uploadContentBtn" type="button">Upload file</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Kind</th>
+                  <th>Id</th>
+                  <th>Title</th>
+                  <th>URL</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="contentTableBody"></tbody>
+            </table>
           </div>
         </section>
 

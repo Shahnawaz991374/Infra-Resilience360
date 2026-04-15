@@ -4,7 +4,22 @@ const state = {
   discoveredCodeKeys: [],
   hubs: [],
   entries: [],
+  contentManifest: null,
 }
+
+const CONTENT_SECTIONS = [
+  'learn',
+  'retrofit',
+  'infraModels',
+  'designToolkit',
+  'smartConstruction',
+  'materialHubs',
+  'pgbc',
+  'bestPractices',
+  'readiness',
+  'riskMaps',
+  'disasterDashboard',
+]
 
 const panelError = document.getElementById('panelError')
 const sessionInfo = document.getElementById('sessionInfo')
@@ -389,6 +404,70 @@ const updateMetrics = () => {
   document.getElementById('entriesCount').textContent = String(state.entries.length)
 }
 
+const getSelectedContentSection = () => {
+  const sel = document.getElementById('contentSectionSelect')
+  return sel?.value || 'learn'
+}
+
+const loadContentManifest = async () => {
+  const section = getSelectedContentSection()
+  const payload = await api(`/api/content/${encodeURIComponent(section)}`)
+  state.contentManifest = payload
+  renderContentTable()
+}
+
+const renderContentTable = () => {
+  const tbody = document.getElementById('contentTableBody')
+  if (!tbody) return
+  tbody.innerHTML = ''
+  const manifest = state.contentManifest || { videos: [], images: [], documents: [] }
+  const rows = []
+  ;['videos', 'images', 'documents'].forEach((bucket) => {
+    const label = bucket === 'videos' ? 'video' : bucket === 'images' ? 'image' : 'document'
+    ;(manifest[bucket] || []).forEach((item) => {
+      rows.push({ bucket, label, item })
+    })
+  })
+  rows.forEach(({ label, item }) => {
+    const tr = document.createElement('tr')
+    const assetId = item.assetId || item.id
+    const url = item.url || ''
+    tr.innerHTML = `
+      <td>${label}</td>
+      <td class="cell-clip" title="${item.id || ''}">${item.id || ''}</td>
+      <td class="cell-clip" title="${item.title || ''}">${item.title || ''}</td>
+      <td class="cell-clip"><a href="${url}" target="_blank" rel="noreferrer">Open</a></td>
+      <td class="cell-actions">
+        <button type="button" class="secondary" data-del-content="${assetId}">Delete</button>
+      </td>
+    `
+    tbody.appendChild(tr)
+  })
+  tbody.querySelectorAll('[data-del-content]').forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.getAttribute('data-del-content')
+      if (!id || !window.confirm('Delete this asset?')) return
+      const section = getSelectedContentSection()
+      await api(`/api/admin/content/${encodeURIComponent(section)}/asset/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      })
+      await loadContentManifest()
+    }
+  })
+}
+
+const populateContentSectionSelect = () => {
+  const sel = document.getElementById('contentSectionSelect')
+  if (!sel) return
+  sel.innerHTML = ''
+  CONTENT_SECTIONS.forEach((key) => {
+    const opt = document.createElement('option')
+    opt.value = key
+    opt.textContent = key
+    sel.appendChild(opt)
+  })
+}
+
 const refreshData = async () => {
   panelError.textContent = ''
   try {
@@ -528,6 +607,70 @@ const attachEvents = () => {
       },
     })
   }
+
+  populateContentSectionSelect()
+  const contentSectionSelect = document.getElementById('contentSectionSelect')
+  if (contentSectionSelect) {
+    contentSectionSelect.onchange = () => {
+      void loadContentManifest().catch((error) => {
+        if (panelError) {
+          panelError.textContent = error instanceof Error ? error.message : 'Failed to load section content.'
+        }
+      })
+    }
+  }
+  const refreshContentBtn = document.getElementById('refreshContentBtn')
+  if (refreshContentBtn) {
+    refreshContentBtn.onclick = () => {
+      void loadContentManifest().catch((error) => {
+        if (panelError) {
+          panelError.textContent = error instanceof Error ? error.message : 'Failed to load section content.'
+        }
+      })
+    }
+  }
+  const uploadContentBtn = document.getElementById('uploadContentBtn')
+  if (uploadContentBtn) {
+    uploadContentBtn.onclick = () => {
+      openEditor({
+        title: 'Upload section media',
+        fields: [
+          {
+            name: 'kind',
+            label: 'Kind',
+            type: 'select',
+            options: [
+              { value: 'video', label: 'video' },
+              { value: 'image', label: 'image' },
+              { value: 'document', label: 'document' },
+            ],
+            value: 'video',
+          },
+          {
+            name: 'targetId',
+            label: 'Target id (optional: e.g. learn video id flood-barriers, or layout for Infra Models intro)',
+          },
+          { name: 'title', label: 'Title' },
+          { name: 'file', label: 'File', type: 'file', required: true },
+        ],
+        onSubmit: async (values) => {
+          const fileInput = editorForm.querySelector('input[name="file"]')
+          const file = fileInput?.files?.[0]
+          if (!file) {
+            throw new Error('Please choose a file.')
+          }
+          const fd = new FormData()
+          fd.append('file', file)
+          fd.append('kind', values.kind || 'video')
+          fd.append('targetId', values.targetId || '')
+          fd.append('title', values.title || '')
+          const section = getSelectedContentSection()
+          await apiForm(`/api/admin/content/${encodeURIComponent(section)}/upload`, fd, 'POST')
+          await loadContentManifest()
+        },
+      })
+    }
+  }
 }
 
 const bootstrap = async () => {
@@ -538,6 +681,11 @@ const bootstrap = async () => {
       sessionInfo.textContent = `${payload.email} · session valid until ${new Date(payload.expiresAt).toLocaleString()}`
     }
     await refreshData()
+    try {
+      await loadContentManifest()
+    } catch {
+      /* optional: section API may be unavailable until server deploy */
+    }
   } catch (error) {
     if (panelError) {
       panelError.textContent = error instanceof Error ? error.message : 'Unable to load admin data.'

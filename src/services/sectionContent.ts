@@ -1,0 +1,57 @@
+import { buildApiTargets } from './apiBase'
+
+export type SectionMediaItem = {
+  id: string
+  assetId?: string
+  url: string
+  kind?: 'video' | 'image' | 'document'
+  title?: string
+  fileName?: string
+}
+
+export type SectionContentPayload = {
+  section: string
+  updatedAt?: string
+  videos: SectionMediaItem[]
+  images: SectionMediaItem[]
+  documents: SectionMediaItem[]
+}
+
+const emptyPayload = (section: string): SectionContentPayload => ({
+  section,
+  videos: [],
+  images: [],
+  documents: [],
+})
+
+/**
+ * Fetches admin-configured content for a section.
+ * Priority in callers: API → existing static → S3 fallback.
+ */
+export async function fetchSectionContent(section: string): Promise<SectionContentPayload> {
+  const safe = String(section ?? '')
+    .trim()
+    .replace(/[^a-z0-9-]/gi, '')
+    .toLowerCase()
+  if (!safe) return emptyPayload('')
+
+  const targets = buildApiTargets(`/api/content/${encodeURIComponent(safe)}`)
+  for (const url of targets) {
+    try {
+      const res = await fetch(url, { cache: 'no-store' })
+      if (!res.ok) continue
+      const data = (await res.json()) as Partial<SectionContentPayload>
+      return {
+        section: String(data.section ?? safe),
+        updatedAt: data.updatedAt,
+        videos: Array.isArray(data.videos) ? data.videos : [],
+        images: Array.isArray(data.images) ? data.images : [],
+        documents: Array.isArray(data.documents) ? data.documents : [],
+      }
+    } catch {
+      /* try next target */
+    }
+  }
+
+  return emptyPayload(safe)
+}
