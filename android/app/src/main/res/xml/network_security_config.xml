@@ -8,6 +8,8 @@
         <domain includeSubdomains="true">earthquake.usgs.gov</domain>
         <domain includeSubdomains="true">seismicportal.eu</domain>
         <domain includeSubdomains="true">api.github.com</domain>
+        <domain includeSubdomains="true">amazonaws.com</domain>
+        <domain includeSubdomains="true">s3.amazonaws.com</domain>
     </domain-config>
 
     <!-- Allow cleartext for localhost debugging only (will be disabled in release builds) -->

@@ -411,7 +411,16 @@ const getSelectedContentSection = () => {
 
 const loadContentManifest = async () => {
   const section = getSelectedContentSection()
-  const payload = await api(`/api/content/${encodeURIComponent(section)}`)
+  const enc = encodeURIComponent(section)
+  try {
+    const payload = await api(`/content/${enc}`)
+    state.contentManifest = payload
+    renderContentTable()
+    return
+  } catch {
+    /* fall back to /api/content */
+  }
+  const payload = await api(`/api/content/${enc}`)
   state.contentManifest = payload
   renderContentTable()
 }

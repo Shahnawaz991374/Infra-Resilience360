@@ -4092,3 +4092,33 @@ progress {
   background: linear-gradient(180deg, rgba(45, 57, 95, 0.95), rgba(28, 37, 66, 0.94));
   border-color: rgba(148, 179, 236, 0.33);
 }
+
+/* Additive: mobile / tablet / WebView — avoid horizontal overflow, keep flex children shrinkable */
+.app-shell main {
+  min-width: 0;
+  width: 100%;
+}
+
+.panel,
+.section-panel {
+  min-width: 0;
+}
+
+video.infra-layout-video,
+video.learn-training-video {
+  max-width: 100%;
+  height: auto;
+}
+
+.section-panel img {
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  .nav-controls button,
+  .home-card,
+  .section-back-btn {
+    touch-action: manipulation;
+  }
+}

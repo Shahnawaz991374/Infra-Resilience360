@@ -53,8 +53,14 @@ export default defineConfig({
           /\/retrofit-calculator(?:\/|$)/,
           /\/smart-construction(?:\/|$)/,
           /\/pgbc(?:\/|$)/,
+          /\/content(?:\/|$)/,
+          /\/api\/content(?:\/|$)/,
         ],
         runtimeCaching: [
+          {
+            urlPattern: /\/api\/content\//i,
+            handler: 'NetworkOnly',
+          },
           {
             urlPattern: /^https:\/\/tile\.openstreetmap\.org\/.*/i,
             handler: 'StaleWhileRevalidate',
@@ -132,6 +138,11 @@ export default defineConfig({
         secure: false,
       },
       '/api/content': {
+        target: 'http://localhost:8787',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/content': {
         target: 'http://localhost:8787',
         changeOrigin: true,
         secure: false,

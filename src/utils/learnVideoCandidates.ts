@@ -37,6 +37,14 @@ function resolveMediaUrl(maybeRelative: string): string {
   }
 }
 
+/** Bust caches for admin-served media so APK/WebView pick up uploads immediately. */
+function withAdminMediaCacheBuster(url: string, contentUpdatedAt?: string): string {
+  if (!contentUpdatedAt) return url
+  if (!url.includes('/api/content/media')) return url
+  const sep = url.includes('?') ? '&' : '?'
+  return `${url}${sep}cv=${encodeURIComponent(contentUpdatedAt)}`
+}
+
 /**
  * Priority: admin API URLs for this video id → existing static candidates → S3 fallback (last).
  */
@@ -44,12 +52,13 @@ export function buildLearnVideoPlaybackCandidates(
   video: LearnVideoLike | null,
   normalizedBasePath: string,
   apiVideos: SectionMediaItem[] | undefined,
+  contentUpdatedAt?: string,
 ): string[] {
   if (!video) return []
 
   const apiForId = (apiVideos ?? []).filter((item) => item.id === video.id && item.url)
   const apiUrls = apiForId
-    .map((item) => resolveMediaUrl(item.url))
+    .map((item) => withAdminMediaCacheBuster(resolveMediaUrl(item.url), contentUpdatedAt))
     .filter((u): u is string => Boolean(u))
 
   const relativePaths = buildLearnVideoFileNameVariants(video.fileName).map(
@@ -75,8 +84,11 @@ export function buildLearnVideoPlaybackCandidates(
 export function buildInfraLayoutPlaybackCandidates(
   normalizedBasePath: string,
   apiLayoutUrl: string | undefined,
+  contentUpdatedAt?: string,
 ): string[] {
-  const apiFirst = apiLayoutUrl ? [resolveMediaUrl(apiLayoutUrl)].filter(Boolean) : []
+  const apiFirst = apiLayoutUrl
+    ? [withAdminMediaCacheBuster(resolveMediaUrl(apiLayoutUrl), contentUpdatedAt)].filter(Boolean)
+    : []
   const relativePaths = ['videos/layout.mp4', 'videos/iapd-web/video-3.mp4']
   const cacheBypassQuery = '?play=1'
   const staticCandidates = relativePaths.flatMap((relativePath) => [

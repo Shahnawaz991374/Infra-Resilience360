@@ -1566,6 +1566,7 @@ function App() {
       activeLearnVideo,
       normalizedBasePath,
       sectionContentBySection.learn?.videos,
+      sectionContentBySection.learn?.updatedAt,
     )
   }, [activeLearnVideo, sectionContentBySection.learn])
 
@@ -1575,7 +1576,11 @@ function App() {
     const basePath = import.meta.env.BASE_URL
     const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
     const layoutOverride = sectionContentBySection.infraModels?.videos?.find((item) => item.id === 'layout')?.url
-    return buildInfraLayoutPlaybackCandidates(normalizedBasePath, layoutOverride)
+    return buildInfraLayoutPlaybackCandidates(
+      normalizedBasePath,
+      layoutOverride,
+      sectionContentBySection.infraModels?.updatedAt,
+    )
   }, [sectionContentBySection.infraModels])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''

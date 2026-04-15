@@ -25,8 +25,34 @@ const emptyPayload = (section: string): SectionContentPayload => ({
 })
 
 /**
+ * Build fetch URLs: canonical `/content/:section` first, then `/api/content/:section`,
+ * each expanded via `buildApiTargets` (same-origin + configured API base + mobile fallbacks).
+ */
+export function buildSectionContentFetchTargets(section: string): string[] {
+  const safe = String(section ?? '')
+    .trim()
+    .replace(/[^a-z0-9-]/gi, '')
+    .toLowerCase()
+  if (!safe) return []
+
+  const enc = encodeURIComponent(safe)
+  const paths = [`/content/${enc}`, `/api/content/${enc}`]
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const p of paths) {
+    for (const t of buildApiTargets(p)) {
+      if (!seen.has(t)) {
+        seen.add(t)
+        out.push(t)
+      }
+    }
+  }
+  return out
+}
+
+/**
  * Fetches admin-configured content for a section.
- * Priority in callers: API → existing static → S3 fallback.
+ * Priority in playback helpers: API → existing static → S3 fallback.
  */
 export async function fetchSectionContent(section: string): Promise<SectionContentPayload> {
   const safe = String(section ?? '')
@@ -35,7 +61,7 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
     .toLowerCase()
   if (!safe) return emptyPayload('')
 
-  const targets = buildApiTargets(`/api/content/${encodeURIComponent(safe)}`)
+  const targets = buildSectionContentFetchTargets(safe)
   for (const url of targets) {
     try {
       const res = await fetch(url, { cache: 'no-store' })

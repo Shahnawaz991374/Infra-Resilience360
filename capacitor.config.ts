@@ -7,13 +7,16 @@ const config: CapacitorConfig = {
   bundledWebRuntime: false,
   server: {
     androidScheme: 'https',
-    // Allow cleartext traffic for localhost debugging
     cleartext: true,
-  },
-  plugins: {
-    CapacitorHttp: {
-      enabled: true,
-    },
+    /** Allow in-app browser / video loads for HTTPS media (S3, APIs) inside WebView */
+    allowNavigation: [
+      'https://*.amazonaws.com',
+      'https://*.s3.amazonaws.com',
+      'https://pak-population-data.s3.amazonaws.com',
+      'https://ndma.gov.pk',
+      'https://earthquake.usgs.gov',
+      'https://tile.openstreetmap.org',
+    ],
   },
 }
 
