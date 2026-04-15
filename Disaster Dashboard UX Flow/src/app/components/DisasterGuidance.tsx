@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
@@ -53,17 +52,6 @@ const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
 type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-
-const getVideoMimeType = (videoSrc: string): string => {
-  const src = videoSrc.toLowerCase();
-  if (src.endsWith('.webm')) {
-    return 'video/webm';
-  }
-  if (src.endsWith('.mov')) {
-    return 'video/quicktime';
-  }
-  return 'video/mp4; codecs="avc1.42E01E, mp4a.40.2"';
-};
 
 const findAsset = (
   modules: Record<string, string>,
@@ -212,10 +200,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
   const openVideo = () => {
     setVideoError(null);
-    flushSync(() => {
-      setPlayVideoRequested(true);
-      setVideoReady(true);
-    });
+    setPlayVideoRequested(true);
+    setVideoReady(true);
     const el = videoRef.current;
     if (!el) {
       return;
@@ -263,7 +249,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     () =>
       media.videoCandidates.map((src) => ({
         src,
-        type: getVideoMimeType(src)
+        isWebm: src.toLowerCase().endsWith('.webm')
       })),
     [media.videoCandidates]
   );
@@ -340,65 +326,73 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
             {currentVideo && (
               <div className="dg-media-video-shell">
-                {!videoReady ? (
-                  <button
-                    type="button"
-                    className="dg-video-poster"
-                    onClick={openVideo}
-                    aria-label={`${ui.ariaPlayVideo}: ${disasterName}`}
+                <div className="dg-video-player-wrap">
+                  <video
+                    ref={videoRef}
+                    className={`dg-video-player ${!videoReady ? 'dg-video-player--under-poster' : ''}`}
+                    controls={videoReady}
+                    playsInline
+                    preload="auto"
+                    poster={media.image}
+                    onPlay={handleVideoPlay}
+                    onPause={handleVideoPause}
+                    onEnded={handleVideoPause}
+                    onError={handleVideoError}
                   >
-                    {media.image ? (
-                      <img
-                        src={media.image}
-                        alt={`${disasterName} video thumbnail`}
-                        className="dg-video-thumb"
-                        loading="lazy"
-                        decoding="async"
+                    {videoSourceList.map((videoSource) => (
+                      <source
+                        key={videoSource.src}
+                        src={videoSource.src}
+                        {...(videoSource.isWebm ? { type: 'video/webm' } : {})}
                       />
-                    ) : (
-                      <div className="dg-video-fallback" />
+                    ))}
+                    {media.subtitleEn && (
+                      <track
+                        kind="subtitles"
+                        srcLang="en"
+                        label={ui.subtitleEnglish}
+                        src={media.subtitleEn}
+                        default
+                      />
                     )}
-                    <span className="dg-video-overlay" />
-                    <span className="dg-video-play">{ui.playVideo}</span>
-                  </button>
-                ) : (
-                  <div className="dg-video-player-wrap">
-                    <video
-                      ref={videoRef}
-                      className="dg-video-player"
-                      controls
-                      playsInline
-                      preload="metadata"
-                      poster={media.image}
-                      onPlay={handleVideoPlay}
-                      onPause={handleVideoPause}
-                      onEnded={handleVideoPause}
-                      onError={handleVideoError}
-                    >
-                      {videoSourceList.map((videoSource) => (
-                        <source key={`${videoSource.src}-${videoSource.type}`} src={videoSource.src} type={videoSource.type} />
-                      ))}
-                      {media.subtitleEn && (
-                        <track
-                          kind="subtitles"
-                          srcLang="en"
-                          label={ui.subtitleEnglish}
-                          src={media.subtitleEn}
-                          default
-                        />
-                      )}
-                      {media.subtitleUr && (
-                        <track
-                          kind="subtitles"
-                          srcLang="ur"
-                          label={ui.subtitleUrdu}
-                          src={media.subtitleUr}
-                          default={false}
-                        />
-                      )}
-                      {ui.videoUnsupported}
-                    </video>
+                    {media.subtitleUr && (
+                      <track
+                        kind="subtitles"
+                        srcLang="ur"
+                        label={ui.subtitleUrdu}
+                        src={media.subtitleUr}
+                        default={false}
+                      />
+                    )}
+                    {ui.videoUnsupported}
+                  </video>
 
+                  {!videoReady && (
+                    <button
+                      type="button"
+                      className="dg-video-poster dg-video-poster--overlay"
+                      onClick={openVideo}
+                      aria-label={`${ui.ariaPlayVideo}: ${disasterName}`}
+                    >
+                      {media.image ? (
+                        <img
+                          src={media.image}
+                          alt={`${disasterName} video thumbnail`}
+                          className="dg-video-thumb"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      ) : (
+                        <div className="dg-video-fallback" />
+                      )}
+                      <span className="dg-video-overlay" />
+                      <span className="dg-video-play">{ui.playVideo}</span>
+                    </button>
+                  )}
+                </div>
+
+                {videoReady && (
+                  <>
                     <div className="dg-controls-row">
                       <label className="dg-speed-label" htmlFor="dg-video-speed">
                         {ui.speed}
@@ -446,18 +440,12 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
                     {!media.subtitleEn && !media.subtitleUr && (
                       <p className="dg-media-note">{ui.subtitlesUnavailable}</p>
                     )}
-                  </div>
+                  </>
                 )}
 
                 {videoError && (
                   <p className="dg-media-error dg-media-error--detail" role="status" aria-live="polite">
                     {videoError}
-                  </p>
-                )}
-
-                {!videoReady && playVideoRequested && !videoError && (
-                  <p className="dg-media-note" role="status" aria-live="polite">
-                    {ui.loadingVideo}
                   </p>
                 )}
               </div>

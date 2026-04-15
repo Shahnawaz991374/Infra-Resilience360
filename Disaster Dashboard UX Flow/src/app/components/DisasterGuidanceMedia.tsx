@@ -1,5 +1,4 @@
 import { useMemo, useRef, useState } from 'react';
-import { flushSync } from 'react-dom';
 import { Play, Pause, Volume2 } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
 import {
@@ -37,8 +36,6 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
 };
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-
-const videoTypeFor = (src: string) => (src.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4');
 
 const pickAsset = (
   modules: Record<string, string>,
@@ -132,28 +129,33 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
       )}
 
       {currentVideo && (
-        <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-950/90">
-          {showVideoPlayer ? (
-            <video
-              ref={videoRef}
-              className="w-full h-52 sm:h-64 md:h-72 object-cover"
-              controls
-              playsInline
-              preload="metadata"
-              onError={handleVideoError}
-            >
-              {media.videoCandidates.map((videoSource) => (
-                <source key={videoSource} src={videoSource} type={videoTypeFor(videoSource)} />
-              ))}
-            </video>
-          ) : (
+        <div className="relative mb-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-950/90 h-52 sm:h-64 md:h-72">
+          <video
+            ref={videoRef}
+            className={
+              showVideoPlayer
+                ? 'relative z-10 h-full w-full object-cover'
+                : 'pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-0'
+            }
+            controls={showVideoPlayer}
+            playsInline
+            preload="auto"
+            onError={handleVideoError}
+          >
+            {media.videoCandidates.map((videoSource) => (
+              <source
+                key={videoSource}
+                src={videoSource}
+                {...(videoSource.toLowerCase().endsWith('.webm') ? { type: 'video/webm' } : {})}
+              />
+            ))}
+          </video>
+          {!showVideoPlayer && (
             <button
               type="button"
               onClick={() => {
                 setVideoError(null);
-                flushSync(() => {
-                  setShowVideoPlayer(true);
-                });
+                setShowVideoPlayer(true);
                 const el = videoRef.current;
                 if (!el) {
                   return;
@@ -163,13 +165,13 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
                   setVideoError(formatGuidanceVideoErrorMessage(ui, el.error?.code));
                 });
               }}
-              className="relative w-full h-52 sm:h-64 md:h-72"
+              className="absolute inset-0 z-20 w-full"
               aria-label={`Play ${disasterName} guidance video`}
             >
               {media.image ? (
-                <img src={media.image} alt={`${disasterName} video thumbnail`} className="w-full h-full object-cover opacity-90" />
+                <img src={media.image} alt={`${disasterName} video thumbnail`} className="h-full w-full object-cover opacity-90" />
               ) : (
-                <div className="w-full h-full bg-slate-900" />
+                <div className="h-full w-full bg-slate-900" />
               )}
               <div className="absolute inset-0 bg-black/30" />
               <div className="absolute inset-0 flex items-center justify-center">
