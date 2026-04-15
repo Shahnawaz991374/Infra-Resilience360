@@ -10,7 +10,6 @@ The application now supports **multiple OpenAI API keys** with automatic rotatio
 2. **GBCP Portal** (`GBCP Portal/netlify/functions/ai-summary.js`) - Code summarization
 3. **Main App** (`src/App.tsx`) - All AI features
 4. **Material Hub Portal** - Uses main backend via `VITE_PORTAL_API_BASE_URL`
-5. **COE Training Portal** - Uses main backend via Supabase
 
 ## Configuration Files
 
@@ -98,13 +97,7 @@ OPENAI_API_KEY=sk-fallback-key (optional, if OPENAI_API_KEYS not provided)
 - Frontend calls: `POST https://resilience360-backend.onrender.com/api/material-hubs/ai-agent`
 - Backend uses: `OPENAI_API_KEYS` from root `.env`
 
-### 4. COE Training Portal
-
-**Uses**: Supabase authentication + Main backend for AI features
-
-**No direct API key needed** - proxied through main backend
-
-### 5. PGBC Portal
+### 4. PGBC Portal
 
 **Uses**: Both client-side and Netlify function for code summarization
 

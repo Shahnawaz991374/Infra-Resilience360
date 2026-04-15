@@ -49,7 +49,6 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 60 * 1024 * 1024,
         navigateFallbackDenylist: [
           /^\/cost-estimator(?:\/|$)/,
-          /^\/coe-portal(?:\/|$)/,
           /^\/material-hubs(?:\/|$)/,
           /^\/retrofit-calculator(?:\/|$)/,
         ],

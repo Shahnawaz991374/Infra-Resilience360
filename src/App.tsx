@@ -110,7 +110,6 @@ type SectionKey =
   | 'designToolkit'
   | 'infraModels'
   | 'disasterDashboard'
-  | 'coePortal'
   | 'materialHubs'
   | 'pgbc'
   | 'retrofitCalculator'
@@ -637,7 +636,6 @@ const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   designToolkit: { icon: '🏗️', tone: 'tone-c' },
   infraModels: { icon: '🧱', tone: 'tone-d' },
   disasterDashboard: { icon: '🚨', tone: 'tone-g' },
-  coePortal: { icon: '🎓', tone: 'tone-h' },
   materialHubs: { icon: '🏗️', tone: 'tone-b' },
   pgbc: { icon: '🏛️', tone: 'tone-c' },
   retrofitCalculator: { icon: '🧮', tone: 'tone-f' },
@@ -1570,7 +1568,6 @@ function App() {
   const isWarningView = activeSection === 'warning'
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
-    activeSection === 'coePortal' ||
     activeSection === 'materialHubs' ||
     activeSection === 'retrofitCalculator' ||
     activeSection === 'disasterDashboard' ||

@@ -34,7 +34,7 @@ Set these in Render -> Environment:
 - Any additional vars from .env.example used by backend
 - PORT is managed by Render automatically
 
-For portal credential recovery email (PGBC + COE), add:
+For portal credential recovery email (PGBC), add:
 - RECOVERY_FROM_EMAIL=<verified sender email>
 - RECOVERY_FROM_NAME=Resilience360 Recovery
 - RECOVERY_EMAIL_PROVIDER=resend (or brevo)

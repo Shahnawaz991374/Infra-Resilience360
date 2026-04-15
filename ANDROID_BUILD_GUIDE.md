@@ -206,7 +206,6 @@ adb logcat | grep resilience360
 - [ ] All PKR currency values formatted correctly
 
 ### Portals (Web Links)
-- [ ] COE Training Portal link opens
 - [ ] Material Hubs Portal link opens
 - [ ] GBCP Code Portal link opens
 - [ ] Retrofit Calculator link opens
