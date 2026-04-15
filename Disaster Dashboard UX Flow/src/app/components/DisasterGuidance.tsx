@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
@@ -129,22 +130,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   }, [disaster]);
 
   useEffect(() => {
-    if (!videoReady || !playVideoRequested || !videoRef.current) {
-      return;
-    }
-    const el = videoRef.current;
-    try {
-      el.playbackRate = playbackRate;
-    } catch {
-      // ignore invalid rate on some browsers
-    }
-    void el.play().catch((err) => {
-      console.error('[DisasterGuidance] video.play() failed', err);
-      setVideoError(ui.tapToPlay);
-    });
-  }, [videoReady, playVideoRequested, disaster, ui.tapToPlay]);
-
-  useEffect(() => {
     if (videoRef.current) {
       videoRef.current.playbackRate = playbackRate;
     }
@@ -226,9 +211,24 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   };
 
   const openVideo = () => {
-    setPlayVideoRequested(true);
     setVideoError(null);
-    setVideoReady(true);
+    flushSync(() => {
+      setPlayVideoRequested(true);
+      setVideoReady(true);
+    });
+    const el = videoRef.current;
+    if (!el) {
+      return;
+    }
+    try {
+      el.playbackRate = playbackRate;
+    } catch {
+      // ignore invalid rate on some browsers
+    }
+    void el.play().catch((err) => {
+      console.error('[DisasterGuidance] video.play() failed', err);
+      setVideoError(ui.tapToPlay);
+    });
   };
 
   const handleVideoPlay = () => {
