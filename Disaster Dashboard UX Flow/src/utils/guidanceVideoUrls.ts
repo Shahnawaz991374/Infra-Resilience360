@@ -31,8 +31,9 @@ const DASHBOARD_ASSET_VIDEO: Record<string, { folder: string; file: string }> = 
 
 /**
  * Map a path under the site `public/` root (no leading slash) to a full URL.
- * When the dashboard runs inside `.../disaster-dashboard/` (iframe / GitHub Pages),
- * absolute `/assets/...` wrongly hits the domain root; use `../assets/...` instead.
+ * When the dashboard is embedded (iframe) or served under `.../disaster-dashboard/`,
+ * root-absolute `/assets/...` would miss the deploy base (e.g. GitHub Pages /repo/).
+ * Resolve via `../` from the current document so assets load next to `disaster-dashboard/`.
  */
 export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
   const normalized = pathFromPublicRoot.replace(/^\/+/, '')
@@ -41,7 +42,16 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
     return `/${normalized}`
   }
 
-  if (window.location.pathname.includes('/disaster-dashboard')) {
+  let embedded = false
+  try {
+    embedded = window.self !== window.top
+  } catch {
+    embedded = true
+  }
+
+  const underDisasterDashboardPath = window.location.pathname.includes('/disaster-dashboard')
+
+  if (underDisasterDashboardPath || embedded) {
     try {
       return new URL(`../${normalized}`, window.location.href).href
     } catch {
