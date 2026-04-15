@@ -13,7 +13,7 @@ export const GUIDANCE_VIDEO_SLUG_BY_DISASTER: Record<string, string> = {
 }
 
 /**
- * Canonical videos shipped under repo `public/assets/for disaster dashboard/<Folder>/...`
+ * Canonical videos shipped under repo `public/assets/for-disaster-dashboard/<Folder>/...`
  * (URL-encoded path segments; matches Windows folder names.)
  */
 const DASHBOARD_ASSET_VIDEO: Record<string, { folder: string; file: string }> = {
@@ -62,10 +62,10 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
   return `/${normalized}`
 }
 
-/** e.g. /Repo/assets/for%20disaster%20dashboard/Flood/video.mp4 when nested under disaster-dashboard */
+/** e.g. /assets/for-disaster-dashboard/Flood/video.mp4 (segments encoded where needed) */
 export const buildDashboardAssetVideoUrl = (disasterKey: string): string => {
   const meta = DASHBOARD_ASSET_VIDEO[disasterKey] ?? DASHBOARD_ASSET_VIDEO.earthquake
-  const segments = ['assets', 'for disaster dashboard', meta.folder, meta.file]
+  const segments = ['assets', 'for-disaster-dashboard', meta.folder, meta.file]
   const encodedPath = segments.map((s) => encodeURIComponent(s)).join('/')
   return resolvePublicAssetUrl(encodedPath)
 }
@@ -97,7 +97,7 @@ export const toWebSafeUrl = (value?: string): string | undefined => {
 
 /**
  * Resolves every place guidance videos may live:
- * 1) Primary: /assets/for disaster dashboard/<Folder>/video.mp4 (repo public/)
+ * 1) Primary: /assets/for-disaster-dashboard/<Folder>/video.mp4 (repo public/)
  * 2) Next to the built app: videos/<slug>/video.webm | video.mp4 (Vite public/ + subpath deploys)
  * 3) Monorepo root static host: /videos/<slug>.webm | /videos/<slug>.mp4
  */

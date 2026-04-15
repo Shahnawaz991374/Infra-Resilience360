@@ -2,11 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import {
-  formatGuidanceVideoErrorMessage,
-  getGuidanceVideoCandidates,
-  toWebSafeUrl
-} from '../../utils/guidanceVideoUrls';
+import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
 
 type GuidanceContent = {
   before: string[];
@@ -76,6 +72,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   const [videoReady, setVideoReady] = useState(false);
   const [playVideoRequested, setPlayVideoRequested] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
+  const [videoLoadFailed, setVideoLoadFailed] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -113,6 +110,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setVideoReady(false);
     setPlayVideoRequested(false);
     setVideoError(null);
+    setVideoLoadFailed(false);
     setVideoPlaying(false);
     setImageVisible(false);
   }, [disaster]);
@@ -212,7 +210,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
       // ignore invalid rate on some browsers
     }
     void el.play().catch((err) => {
-      console.error('[DisasterGuidance] video.play() failed', err);
+      console.error('Video failed:', err);
       setVideoError(ui.tapToPlay);
     });
   };
@@ -228,29 +226,26 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
   const handleVideoError = () => {
     const videoElement = videoRef.current;
-    const activeSource = videoElement?.currentSrc || currentVideo || 'unknown';
-    const errorCode = videoElement?.error?.code;
-    console.error('[DisasterGuidance] Video playback error', {
-      disaster,
-      activeSource,
-      readyState: videoElement?.readyState,
-      networkState: videoElement?.networkState,
-      error: videoElement?.error?.message || errorCode || 'unknown'
-    });
+    const mediaErr = videoElement?.error ?? undefined;
+    console.error('Video failed:', mediaErr);
 
     setVideoPlaying(false);
     setVideoReady(false);
     setPlayVideoRequested(false);
     setImageVisible(true);
-    setVideoError(formatGuidanceVideoErrorMessage(ui, errorCode));
+    setVideoError(null);
+    setVideoLoadFailed(true);
   };
 
   const videoSourceList = useMemo(
     () =>
-      media.videoCandidates.map((src) => ({
-        src,
-        isWebm: src.toLowerCase().endsWith('.webm')
-      })),
+      media.videoCandidates.map((src) => {
+        const lower = src.toLowerCase();
+        return {
+          src,
+          type: lower.endsWith('.webm') ? ('video/webm' as const) : ('video/mp4' as const)
+        };
+      }),
     [media.videoCandidates]
   );
 
@@ -324,15 +319,15 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
               </div>
             )}
 
-            {currentVideo && (
+            {currentVideo && !videoLoadFailed && (
               <div className="dg-media-video-shell">
                 <div className="dg-video-player-wrap">
                   <video
                     ref={videoRef}
                     className={`dg-video-player ${!videoReady ? 'dg-video-player--under-poster' : ''}`}
-                    controls={videoReady}
+                    controls
                     playsInline
-                    preload="auto"
+                    preload="metadata"
                     poster={media.image}
                     onPlay={handleVideoPlay}
                     onPause={handleVideoPause}
@@ -340,11 +335,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
                     onError={handleVideoError}
                   >
                     {videoSourceList.map((videoSource) => (
-                      <source
-                        key={videoSource.src}
-                        src={videoSource.src}
-                        {...(videoSource.isWebm ? { type: 'video/webm' } : {})}
-                      />
+                      <source key={videoSource.src} src={videoSource.src} type={videoSource.type} />
                     ))}
                     {media.subtitleEn && (
                       <track
@@ -451,7 +442,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
               </div>
             )}
 
-            {!currentVideo && (
+            {(!currentVideo || videoLoadFailed) && (
               <p className="dg-media-note">{ui.videoUnavailable}</p>
             )}
 

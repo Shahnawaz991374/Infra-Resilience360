@@ -1,11 +1,7 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import {
-  formatGuidanceVideoErrorMessage,
-  getGuidanceVideoCandidates,
-  toWebSafeUrl
-} from '../../utils/guidanceVideoUrls';
+import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -57,6 +53,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   const { guidanceUi: ui } = useDisasterDashboardStrings();
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
+  const [videoLoadFailed, setVideoLoadFailed] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -78,17 +75,18 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const currentVideo = media.videoCandidates[0];
 
+  useEffect(() => {
+    setVideoLoadFailed(false);
+    setVideoError(null);
+    setShowVideoPlayer(false);
+  }, [disasterId]);
+
   const handleVideoError = () => {
-    const activeSource = videoRef.current?.currentSrc || currentVideo || 'unknown';
-    const errorCode = videoRef.current?.error?.code;
-    console.error('[DisasterGuidanceMedia] Video playback error', {
-      disasterId,
-      activeSource,
-      readyState: videoRef.current?.readyState,
-      networkState: videoRef.current?.networkState,
-      error: videoRef.current?.error?.message || errorCode || 'unknown'
-    });
-    setVideoError(formatGuidanceVideoErrorMessage(ui, errorCode));
+    const mediaErr = videoRef.current?.error ?? undefined;
+    console.error('Video failed:', mediaErr);
+    setVideoLoadFailed(true);
+    setVideoError(null);
+    setShowVideoPlayer(false);
   };
 
   const toggleAudio = async () => {
@@ -128,7 +126,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
         </div>
       )}
 
-      {currentVideo && (
+      {currentVideo && !videoLoadFailed && (
         <div className="relative mb-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-950/90 h-52 sm:h-64 md:h-72">
           <video
             ref={videoRef}
@@ -137,16 +135,16 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
                 ? 'relative z-10 h-full w-full object-cover'
                 : 'pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-0'
             }
-            controls={showVideoPlayer}
+            controls
             playsInline
-            preload="auto"
+            preload="metadata"
             onError={handleVideoError}
           >
             {media.videoCandidates.map((videoSource) => (
               <source
                 key={videoSource}
                 src={videoSource}
-                {...(videoSource.toLowerCase().endsWith('.webm') ? { type: 'video/webm' } : {})}
+                type={videoSource.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4'}
               />
             ))}
           </video>
@@ -161,8 +159,8 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
                   return;
                 }
                 void el.play().catch((err) => {
-                  console.error('[DisasterGuidanceMedia] video.play() failed', err);
-                  setVideoError(formatGuidanceVideoErrorMessage(ui, el.error?.code));
+                  console.error('Video failed:', err);
+                  setVideoError(ui.tapToPlay);
                 });
               }}
               className="absolute inset-0 z-20 w-full"
@@ -186,6 +184,10 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
       )}
       {videoError && (
         <p className="text-sm font-medium text-red-700 mb-4 whitespace-pre-line leading-relaxed">{videoError}</p>
+      )}
+
+      {currentVideo && videoLoadFailed && (
+        <p className="text-sm font-medium text-slate-600 mb-4">{ui.videoUnavailable}</p>
       )}
 
       {media.audio && (
