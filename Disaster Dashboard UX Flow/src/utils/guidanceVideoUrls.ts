@@ -29,11 +29,35 @@ const DASHBOARD_ASSET_VIDEO: Record<string, { folder: string; file: string }> = 
   smog: { folder: 'Smog', file: 'video.mp4' }
 }
 
-/** e.g. /assets/for%20disaster%20dashboard/Flood/video.mp4 */
+/**
+ * Map a path under the site `public/` root (no leading slash) to a full URL.
+ * When the dashboard runs inside `.../disaster-dashboard/` (iframe / GitHub Pages),
+ * absolute `/assets/...` wrongly hits the domain root; use `../assets/...` instead.
+ */
+export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
+  const normalized = pathFromPublicRoot.replace(/^\/+/, '')
+
+  if (typeof window === 'undefined') {
+    return `/${normalized}`
+  }
+
+  if (window.location.pathname.includes('/disaster-dashboard')) {
+    try {
+      return new URL(`../${normalized}`, window.location.href).href
+    } catch {
+      return `/${normalized}`
+    }
+  }
+
+  return `/${normalized}`
+}
+
+/** e.g. /Repo/assets/for%20disaster%20dashboard/Flood/video.mp4 when nested under disaster-dashboard */
 export const buildDashboardAssetVideoUrl = (disasterKey: string): string => {
   const meta = DASHBOARD_ASSET_VIDEO[disasterKey] ?? DASHBOARD_ASSET_VIDEO.earthquake
   const segments = ['assets', 'for disaster dashboard', meta.folder, meta.file]
-  return `/${segments.map((s) => encodeURIComponent(s)).join('/')}`
+  const encodedPath = segments.map((s) => encodeURIComponent(s)).join('/')
+  return resolvePublicAssetUrl(encodedPath)
 }
 
 export const toWebSafeUrl = (value?: string): string | undefined => {
@@ -85,7 +109,7 @@ export const getGuidanceVideoCandidates = (disasterKey: string): string[] => {
     }
   }
 
-  ordered.push(`/videos/${slug}.webm`, `/videos/${slug}.mp4`)
+  ordered.push(resolvePublicAssetUrl(`videos/${slug}.webm`), resolvePublicAssetUrl(`videos/${slug}.mp4`))
 
   const seen = new Set<string>()
   const out: string[] = []
