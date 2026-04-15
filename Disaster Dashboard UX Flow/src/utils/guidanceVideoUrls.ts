@@ -31,9 +31,10 @@ const DASHBOARD_ASSET_VIDEO: Record<string, { folder: string; file: string }> = 
 
 /**
  * Map a path under the site `public/` root (no leading slash) to a full URL.
- * When the dashboard is embedded (iframe) or served under `.../disaster-dashboard/`,
- * root-absolute `/assets/...` would miss the deploy base (e.g. GitHub Pages /repo/).
- * Resolve via `../` from the current document so assets load next to `disaster-dashboard/`.
+ * Repo static files live at `<deploy-root>/assets/...` (e.g. `public/assets/`).
+ * A single `../` from the current page is wrong for deep routes such as
+ * `/disaster-dashboard/disaster/flood` (it resolves under `disaster-dashboard/`, not site root).
+ * Derive deploy root as the pathname before `/disaster-dashboard`, or the origin when absent.
  */
 export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
   const normalized = pathFromPublicRoot.replace(/^\/+/, '')
@@ -42,24 +43,12 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
     return `/${normalized}`
   }
 
-  let embedded = false
-  try {
-    embedded = window.self !== window.top
-  } catch {
-    embedded = true
-  }
-
-  const underDisasterDashboardPath = window.location.pathname.includes('/disaster-dashboard')
-
-  if (underDisasterDashboardPath || embedded) {
-    try {
-      return new URL(`../${normalized}`, window.location.href).href
-    } catch {
-      return `/${normalized}`
-    }
-  }
-
-  return `/${normalized}`
+  const path = window.location.pathname
+  const marker = '/disaster-dashboard'
+  const idx = path.indexOf(marker)
+  const deployPathPrefix = idx >= 0 ? path.slice(0, idx) : ''
+  const root = `${window.location.origin}${deployPathPrefix}`.replace(/\/$/, '')
+  return `${root}/${normalized}`
 }
 
 /** e.g. /assets/for-disaster-dashboard/Flood/video.mp4 (segments encoded where needed) */
