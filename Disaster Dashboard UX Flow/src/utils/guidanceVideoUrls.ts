@@ -1,39 +1,35 @@
-/** Slug segment used under public/videos/... for each disaster id. */
-export const GUIDANCE_VIDEO_SLUG_BY_DISASTER: Record<string, string> = {
-  flood: 'flood',
-  earthquake: 'earthquake',
-  'urban-fire': 'urban-fire',
-  'crop-fire': 'crop-fire',
-  heatwave: 'heatwave',
-  'load-shedding': 'load-shedding',
-  'storm-cyclone': 'storm-cyclone',
-  landslide: 'landslide',
-  'cold-wave': 'cold-wave',
-  smog: 'smog'
+/** Root-relative paths under `public/assets/for-disaster-dashboard/` (flat filenames). */
+export const DEFAULT_GUIDANCE_VIDEO_PATH = '/assets/for-disaster-dashboard/default.mp4'
+
+export const disasterVideos: Record<string, string> = {
+  flood: '/assets/for-disaster-dashboard/flood.mp4',
+  earthquake: '/assets/for-disaster-dashboard/earthquake.mp4',
+  'urban-fire': '/assets/for-disaster-dashboard/urban-fire.mp4',
+  'crop-fire': '/assets/for-disaster-dashboard/crop-fire.mp4',
+  heatwave: '/assets/for-disaster-dashboard/heatwave.mp4',
+  'load-shedding': '/assets/for-disaster-dashboard/load-shedding.mp4',
+  'storm-cyclone': '/assets/for-disaster-dashboard/storm-cyclone.mp4',
+  landslide: '/assets/for-disaster-dashboard/landslide.mp4',
+  'cold-wave': '/assets/for-disaster-dashboard/cold-wave.mp4',
+  smog: '/assets/for-disaster-dashboard/smog.mp4'
 }
 
 /**
- * Canonical videos shipped under repo `public/assets/for-disaster-dashboard/<Folder>/...`
- * (URL-encoded path segments; matches Windows folder names.)
+ * Normalize disaster id or label for lookup: lowercase, trim, spaces/slashes → hyphen.
  */
-const DASHBOARD_ASSET_VIDEO: Record<string, { folder: string; file: string }> = {
-  flood: { folder: 'Flood', file: 'video.mp4' },
-  earthquake: { folder: 'Earthquake', file: 'video.mp4' },
-  'urban-fire': { folder: 'Urban fire', file: 'Video.mp4' },
-  'crop-fire': { folder: 'Crop Fire', file: 'Video.mp4' },
-  heatwave: { folder: 'Heatwave', file: 'video.mp4' },
-  'load-shedding': { folder: 'Loadshedding', file: 'video.mp4' },
-  'storm-cyclone': { folder: 'Storm Cyclone', file: 'Video.mp4' },
-  landslide: { folder: 'Landslide', file: 'video.mp4' },
-  'cold-wave': { folder: 'Cold wave', file: 'Video.mp4' },
-  smog: { folder: 'Smog', file: 'video.mp4' }
-}
+export const normalizeDisasterVideoKey = (raw: string): string =>
+  raw
+    .toLowerCase()
+    .trim()
+    .replace(/\s*\/\s*/g, '-')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+
+const pathToPublicRoot = (rootRelative: string): string => rootRelative.replace(/^\/+/, '')
 
 /**
  * Map a path under the site `public/` root (no leading slash) to a full URL.
  * Repo static files live at `<deploy-root>/assets/...` (e.g. `public/assets/`).
- * A single `../` from the current page is wrong for deep routes such as
- * `/disaster-dashboard/disaster/flood` (it resolves under `disaster-dashboard/`, not site root).
  * Derive deploy root as the pathname before `/disaster-dashboard`, or the origin when absent.
  */
 export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
@@ -51,12 +47,10 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
   return `${root}/${normalized}`
 }
 
-/** e.g. /assets/for-disaster-dashboard/Flood/video.mp4 (segments encoded where needed) */
-export const buildDashboardAssetVideoUrl = (disasterKey: string): string => {
-  const meta = DASHBOARD_ASSET_VIDEO[disasterKey] ?? DASHBOARD_ASSET_VIDEO.earthquake
-  const segments = ['assets', 'for-disaster-dashboard', meta.folder, meta.file]
-  const encodedPath = segments.map((s) => encodeURIComponent(s)).join('/')
-  return resolvePublicAssetUrl(encodedPath)
+/** Primary video path for a disaster id (falls back to default). */
+export const resolveGuidanceVideoPath = (disasterKey: string): string => {
+  const key = normalizeDisasterVideoKey(disasterKey)
+  return disasterVideos[key] ?? DEFAULT_GUIDANCE_VIDEO_PATH
 }
 
 export const toWebSafeUrl = (value?: string): string | undefined => {
@@ -84,35 +78,26 @@ export const toWebSafeUrl = (value?: string): string | undefined => {
   }
 }
 
+/** Resolved absolute URLs for the HTML video `src` (deploy-root aware). */
+export const getResolvedGuidanceVideoSrc = (disasterKey: string): { primary: string; fallback: string } => {
+  const primaryPath = resolveGuidanceVideoPath(disasterKey)
+  const fallbackPath = DEFAULT_GUIDANCE_VIDEO_PATH
+  return {
+    primary: resolvePublicAssetUrl(pathToPublicRoot(primaryPath)),
+    fallback: resolvePublicAssetUrl(pathToPublicRoot(fallbackPath))
+  }
+}
+
 /**
- * Resolves every place guidance videos may live:
- * 1) Primary: /assets/for-disaster-dashboard/<Folder>/video.mp4 (repo public/)
- * 2) Next to the built app: videos/<slug>/video.webm | video.mp4 (Vite public/ + subpath deploys)
- * 3) Monorepo root static host: /videos/<slug>.webm | /videos/<slug>.mp4
+ * Ordered URLs for legacy callers: primary + default when different (deduped).
  */
 export const getGuidanceVideoCandidates = (disasterKey: string): string[] => {
-  const slug = GUIDANCE_VIDEO_SLUG_BY_DISASTER[disasterKey] ?? 'earthquake'
-  const ordered: string[] = []
-
-  ordered.push(buildDashboardAssetVideoUrl(disasterKey))
-
-  if (typeof window !== 'undefined') {
-    try {
-      const baseHref = new URL(import.meta.env.BASE_URL || '/', window.location.href).href
-      ordered.push(
-        new URL(`videos/${slug}/video.webm`, baseHref).href,
-        new URL(`videos/${slug}/video.mp4`, baseHref).href
-      )
-    } catch {
-      // ignore invalid base
-    }
-  }
-
-  ordered.push(resolvePublicAssetUrl(`videos/${slug}.webm`), resolvePublicAssetUrl(`videos/${slug}.mp4`))
+  const { primary, fallback } = getResolvedGuidanceVideoSrc(disasterKey)
+  const paths = primary === fallback ? [fallback] : [primary, fallback]
 
   const seen = new Set<string>()
   const out: string[] = []
-  for (const raw of ordered) {
+  for (const raw of paths) {
     const safe = toWebSafeUrl(raw)
     if (!safe || seen.has(safe)) continue
     seen.add(safe)

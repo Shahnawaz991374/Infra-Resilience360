@@ -2,7 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
+import {
+  getGuidanceVideoCandidates,
+  getResolvedGuidanceVideoSrc,
+  toWebSafeUrl
+} from '../../utils/guidanceVideoUrls';
 
 type GuidanceContent = {
   before: string[];
@@ -83,12 +87,14 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
   const folderName = useMemo(() => FOLDER_BY_DISASTER[disaster], [disaster]);
   const videoPathKey = useMemo(() => String(disaster ?? '').trim().toLowerCase(), [disaster]);
+  const guidanceResolved = useMemo(() => getResolvedGuidanceVideoSrc(videoPathKey), [videoPathKey]);
 
   const media = useMemo(() => {
+    const videoCandidates = getGuidanceVideoCandidates(videoPathKey);
     if (!folderName) {
       return {
         image: undefined,
-        videoCandidates: [] as string[],
+        videoCandidates,
         audio: undefined,
         subtitleEn: undefined,
         subtitleUr: undefined
@@ -97,7 +103,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
     return {
       image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: getGuidanceVideoCandidates(videoPathKey),
+      videoCandidates,
       audio: findAsset(audioModules, folderName, /\/(audio|auio)\./),
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
@@ -105,6 +111,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   }, [folderName, videoPathKey]);
 
   const currentVideo = media.videoCandidates[0];
+  const [videoSrc, setVideoSrc] = useState(guidanceResolved.primary);
 
   useEffect(() => {
     setVideoReady(false);
@@ -113,7 +120,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setVideoLoadFailed(false);
     setVideoPlaying(false);
     setImageVisible(false);
-  }, [disaster]);
+    setVideoSrc(guidanceResolved.primary);
+  }, [disaster, guidanceResolved.primary]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -224,30 +232,23 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setVideoPlaying(false);
   };
 
-  const handleVideoError = () => {
-    const videoElement = videoRef.current;
-    const mediaErr = videoElement?.error ?? undefined;
-    console.error('Video failed:', mediaErr);
-
-    setVideoPlaying(false);
-    setVideoReady(false);
-    setPlayVideoRequested(false);
-    setImageVisible(true);
-    setVideoError(null);
-    setVideoLoadFailed(true);
+  const handleGuidanceVideoError = () => {
+    const el = videoRef.current;
+    const cur = el?.currentSrc || videoSrc;
+    const mediaErr = el?.error ?? undefined;
+    console.error('Video failed:', cur, mediaErr);
+    const fallback = guidanceResolved.fallback;
+    if (cur.includes('default.mp4') || videoSrc === fallback) {
+      setVideoPlaying(false);
+      setVideoReady(false);
+      setPlayVideoRequested(false);
+      setImageVisible(true);
+      setVideoError(null);
+      setVideoLoadFailed(true);
+      return;
+    }
+    setVideoSrc(fallback);
   };
-
-  const videoSourceList = useMemo(
-    () =>
-      media.videoCandidates.map((src) => {
-        const lower = src.toLowerCase();
-        return {
-          src,
-          type: lower.endsWith('.webm') ? ('video/webm' as const) : ('video/mp4' as const)
-        };
-      }),
-    [media.videoCandidates]
-  );
 
   const openVideoFullscreen = async () => {
     if (!videoRef.current) {
@@ -325,18 +326,17 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
                   <video
                     ref={videoRef}
                     className={`dg-video-player ${!videoReady ? 'dg-video-player--under-poster' : ''}`}
+                    src={videoSrc}
                     controls
                     playsInline
                     preload="metadata"
                     poster={media.image}
+                    style={{ width: '100%' }}
                     onPlay={handleVideoPlay}
                     onPause={handleVideoPause}
                     onEnded={handleVideoPause}
-                    onError={handleVideoError}
+                    onError={handleGuidanceVideoError}
                   >
-                    {videoSourceList.map((videoSource) => (
-                      <source key={videoSource.src} src={videoSource.src} type={videoSource.type} />
-                    ))}
                     {media.subtitleEn && (
                       <track
                         kind="subtitles"

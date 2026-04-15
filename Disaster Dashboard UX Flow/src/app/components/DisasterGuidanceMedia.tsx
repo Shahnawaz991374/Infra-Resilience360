@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
+import {
+  getGuidanceVideoCandidates,
+  getResolvedGuidanceVideoSrc,
+  toWebSafeUrl
+} from '../../utils/guidanceVideoUrls';
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -60,33 +64,44 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const folderName = FOLDER_BY_DISASTER[disasterId];
   const videoPathKey = String(disasterId ?? '').trim().toLowerCase();
+  const guidanceResolved = useMemo(() => getResolvedGuidanceVideoSrc(videoPathKey), [videoPathKey]);
 
   const media = useMemo(() => {
+    const videoCandidates = getGuidanceVideoCandidates(videoPathKey);
     if (!folderName) {
-      return { image: undefined, videoCandidates: [] as string[], audio: undefined };
+      return { image: undefined, videoCandidates, audio: undefined };
     }
 
     return {
       image: pickAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: getGuidanceVideoCandidates(videoPathKey),
+      videoCandidates,
       audio: pickAsset(audioModules, folderName, /\/(audio|auio)\./)
     };
   }, [folderName, videoPathKey]);
 
   const currentVideo = media.videoCandidates[0];
+  const [videoSrc, setVideoSrc] = useState(guidanceResolved.primary);
 
   useEffect(() => {
     setVideoLoadFailed(false);
     setVideoError(null);
     setShowVideoPlayer(false);
-  }, [disasterId]);
+    setVideoSrc(guidanceResolved.primary);
+  }, [disasterId, guidanceResolved.primary]);
 
-  const handleVideoError = () => {
-    const mediaErr = videoRef.current?.error ?? undefined;
-    console.error('Video failed:', mediaErr);
-    setVideoLoadFailed(true);
-    setVideoError(null);
-    setShowVideoPlayer(false);
+  const handleGuidanceVideoError = () => {
+    const el = videoRef.current;
+    const cur = el?.currentSrc || videoSrc;
+    const mediaErr = el?.error ?? undefined;
+    console.error('Video failed:', cur, mediaErr);
+    const fallback = guidanceResolved.fallback;
+    if (cur.includes('default.mp4') || videoSrc === fallback) {
+      setVideoLoadFailed(true);
+      setVideoError(null);
+      setShowVideoPlayer(false);
+      return;
+    }
+    setVideoSrc(fallback);
   };
 
   const toggleAudio = async () => {
@@ -135,19 +150,13 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
                 ? 'relative z-10 h-full w-full object-cover'
                 : 'pointer-events-none absolute inset-0 z-0 h-full w-full object-cover opacity-0'
             }
+            src={videoSrc}
             controls
             playsInline
             preload="metadata"
-            onError={handleVideoError}
-          >
-            {media.videoCandidates.map((videoSource) => (
-              <source
-                key={videoSource}
-                src={videoSource}
-                type={videoSource.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4'}
-              />
-            ))}
-          </video>
+            style={{ width: '100%' }}
+            onError={handleGuidanceVideoError}
+          />
           {!showVideoPlayer && (
             <button
               type="button"
