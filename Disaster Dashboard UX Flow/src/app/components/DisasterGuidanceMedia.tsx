@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
 import {
@@ -80,6 +80,17 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const currentVideo = media.videoCandidates[0];
 
+  useEffect(() => {
+    if (!showVideoPlayer || !videoRef.current) {
+      return;
+    }
+    const el = videoRef.current;
+    void el.play().catch((err) => {
+      console.error('[DisasterGuidanceMedia] video.play() failed', err);
+      setVideoError(formatGuidanceVideoErrorMessage(ui, el.error?.code));
+    });
+  }, [showVideoPlayer, currentVideo]);
+
   const handleVideoError = () => {
     const activeSource = videoRef.current?.currentSrc || currentVideo || 'unknown';
     const errorCode = videoRef.current?.error?.code;
@@ -137,7 +148,6 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
               ref={videoRef}
               className="w-full h-52 sm:h-64 md:h-72 object-cover"
               controls
-              autoPlay
               playsInline
               preload="metadata"
               onError={handleVideoError}

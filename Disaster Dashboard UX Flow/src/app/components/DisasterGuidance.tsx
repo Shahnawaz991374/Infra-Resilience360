@@ -87,7 +87,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   const [videoReady, setVideoReady] = useState(false);
   const [playVideoRequested, setPlayVideoRequested] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
-  const [shouldAutoPlay, setShouldAutoPlay] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
@@ -125,10 +124,25 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setVideoReady(false);
     setPlayVideoRequested(false);
     setVideoError(null);
-    setShouldAutoPlay(false);
     setVideoPlaying(false);
     setImageVisible(false);
   }, [disaster]);
+
+  useEffect(() => {
+    if (!videoReady || !playVideoRequested || !videoRef.current) {
+      return;
+    }
+    const el = videoRef.current;
+    try {
+      el.playbackRate = playbackRate;
+    } catch {
+      // ignore invalid rate on some browsers
+    }
+    void el.play().catch((err) => {
+      console.error('[DisasterGuidance] video.play() failed', err);
+      setVideoError(ui.tapToPlay);
+    });
+  }, [videoReady, playVideoRequested, disaster, ui.tapToPlay]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -215,19 +229,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setPlayVideoRequested(true);
     setVideoError(null);
     setVideoReady(true);
-    setShouldAutoPlay(true);
-  };
-
-  const handleVideoCanPlay = () => {
-    if (!shouldAutoPlay || !videoRef.current) {
-      return;
-    }
-
-    videoRef.current.playbackRate = playbackRate;
-    void videoRef.current.play().catch(() => {
-      setVideoError(ui.tapToPlay);
-    });
-    setShouldAutoPlay(false);
   };
 
   const handleVideoPlay = () => {
@@ -254,7 +255,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setVideoPlaying(false);
     setVideoReady(false);
     setPlayVideoRequested(false);
-    setShouldAutoPlay(false);
     setImageVisible(true);
     setVideoError(formatGuidanceVideoErrorMessage(ui, errorCode));
   };
@@ -370,7 +370,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
                       playsInline
                       preload="metadata"
                       poster={media.image}
-                      onCanPlay={handleVideoCanPlay}
                       onPlay={handleVideoPlay}
                       onPause={handleVideoPause}
                       onEnded={handleVideoPause}
