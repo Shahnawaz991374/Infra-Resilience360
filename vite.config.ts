@@ -50,6 +50,7 @@ export default defineConfig({
         navigateFallbackDenylist: [
           /^\/material-hubs(?:\/|$)/,
           /^\/retrofit-calculator(?:\/|$)/,
+          /^\/smart-construction(?:\/|$)/,
         ],
         runtimeCaching: [
           {

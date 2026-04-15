@@ -111,6 +111,7 @@ type SectionKey =
   | 'applyRegion'
   | 'readiness'
   | 'retrofit'
+  | 'smartConstruction'
   | 'learn'
   | 'settings'
 
@@ -597,6 +598,7 @@ const adminFullAccessSectionKeys: SectionKey[] = [
   'retrofit',
   'infraModels',
   'designToolkit',
+  'smartConstruction',
   'materialHubs',
   'pgbc',
   'bestPractices',
@@ -611,12 +613,21 @@ const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
     'retrofit',
     'infraModels',
     'designToolkit',
+    'smartConstruction',
     'materialHubs',
     'pgbc',
     'bestPractices',
   ],
-  'Contractor / Builder': ['retrofit', 'materialHubs', 'bestPractices', 'learn'],
-  'Homeowner / Resident': ['retrofit', 'readiness', 'bestPractices', 'learn', 'riskMaps', 'disasterDashboard'],
+  'Contractor / Builder': ['retrofit', 'materialHubs', 'smartConstruction', 'bestPractices', 'learn'],
+  'Homeowner / Resident': [
+    'retrofit',
+    'readiness',
+    'smartConstruction',
+    'bestPractices',
+    'learn',
+    'riskMaps',
+    'disasterDashboard',
+  ],
   'Admin (Full Access)': adminFullAccessSectionKeys,
 }
 
@@ -633,6 +644,7 @@ const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   applyRegion: { icon: '📍', tone: 'tone-d' },
   readiness: { icon: '📊', tone: 'tone-e' },
   retrofit: { icon: '🧰', tone: 'tone-f' },
+  smartConstruction: { icon: '📐', tone: 'tone-h' },
   learn: { icon: '📚', tone: 'tone-h' },
   settings: { icon: '⚙️', tone: 'tone-e' },
 }
@@ -1535,6 +1547,7 @@ function App() {
     activeSection === 'pgbc' ||
     activeSection === 'materialHubs' ||
     activeSection === 'retrofitCalculator' ||
+    activeSection === 'smartConstruction' ||
     activeSection === 'disasterDashboard'
   const hasPreviousSection = sectionHistory.length > 0
   const infraLayoutVideoSrc = `${import.meta.env.BASE_URL}videos/layout.mp4`
@@ -1620,6 +1633,10 @@ function App() {
   )
   const retrofitCalculatorPortalSrc = useMemo(
     () => appendPortalLangParam(`${normalizedAppBase}retrofit-calculator/index.html`, language),
+    [normalizedAppBase, language],
+  )
+  const smartConstructionPortalSrc = useMemo(
+    () => appendPortalLangParam(`${normalizedAppBase}smart-construction/index.html`, language),
     [normalizedAppBase, language],
   )
   const disasterDashboardIframeSrc = useMemo(
@@ -6257,6 +6274,28 @@ function App() {
             title={t.portals.retrofitCalculatorFrameTitle}
             className="pgbc-portal-frame"
             src={retrofitCalculatorPortalSrc}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+          />
+        </div>
+      )
+    }
+
+    if (activeSection === 'smartConstruction') {
+      return (
+        <div className="panel section-panel section-pgbc">
+          <h2>{t.sections.smartConstruction}</h2>
+          <div className="inline-controls">
+            <a href={smartConstructionPortalSrc} target="_blank" rel="noreferrer">
+              {t.portals.openSmartConstruction}
+            </a>
+          </div>
+          <iframe
+            key={`smart-construction-portal-${language}`}
+            lang={isUrdu ? 'ur' : 'en'}
+            title={t.portals.smartConstructionFrameTitle}
+            className="pgbc-portal-frame"
+            src={smartConstructionPortalSrc}
             loading="lazy"
             referrerPolicy="no-referrer"
           />
