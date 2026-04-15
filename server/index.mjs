@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto'
 import fs from 'node:fs/promises'
 import multer from 'multer'
 import path from 'node:path'
+import { GoogleGenerativeAI } from '@google/generative-ai'
 import OpenAI from 'openai'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
@@ -152,6 +153,14 @@ const model = selectedAiProvider === 'huggingface' ? HUGGINGFACE_CHAT_MODEL : OP
 const hasKey = selectedAiProvider === 'huggingface' ? Boolean(HUGGINGFACE_API_KEY) : Boolean(OPENAI_API_KEY)
 const hasHuggingFaceFallback = OPENAI_FALLBACK_TO_HUGGINGFACE && Boolean(HUGGINGFACE_API_KEY)
 const AI_CHAT_TIMEOUT_MS = Math.max(15_000, Number(process.env.AI_CHAT_TIMEOUT_MS ?? 45_000) || 45_000)
+const AI_PROVIDER_REQUEST_TIMEOUT_MS = Math.min(
+  15_000,
+  Math.max(10_000, Number(process.env.AI_PROVIDER_REQUEST_TIMEOUT_MS ?? 12_000) || 12_000),
+)
+const GEMINI_API_KEY = String(process.env.GEMINI_API_KEY ?? '').trim()
+const GEMINI_MODEL = 'gemini-1.5-flash'
+const OPENROUTER_LLAMA_MODEL = 'meta-llama/llama-3.3-70b-instruct'
+const OPENROUTER_LLAMA_CHAT_COMPLETIONS_URL = 'https://openrouter.ai/api/v1/chat/completions'
 const AI_IMAGE_TIMEOUT_MS = Math.max(20_000, Number(process.env.AI_IMAGE_TIMEOUT_MS ?? 75_000) || 75_000)
 const AI_IMAGE_CONCURRENCY = Math.max(1, Math.min(4, Number(process.env.AI_IMAGE_CONCURRENCY ?? 2) || 2))
 const NDMA_ADVISORIES_URL = process.env.NDMA_ADVISORIES_URL ?? 'https://ndma.gov.pk/advisories'
@@ -394,7 +403,7 @@ const buildDefaultGreenBuildingCodes = async () => {
   return keys.map((key, index) => buildGreenCodeRecordFromKey(key, index))
 }
 
-let openai = selectedAiProvider === 'openai' && OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null
+let openai = OPENAI_API_KEY ? new OpenAI({ apiKey: OPENAI_API_KEY }) : null
 const huggingFaceRouterClient =
   HUGGINGFACE_API_KEY
     ? new OpenAI({ apiKey: HUGGINGFACE_API_KEY, baseURL: HUGGINGFACE_BASE_URL })
@@ -520,7 +529,63 @@ const runWithConcurrency = async (items, worker, concurrency = AI_IMAGE_CONCURRE
   return results
 }
 
-const createChatCompletion = async ({ messages, temperature = 0.2, openaiModel = OPENAI_MODEL, huggingFaceModel = HUGGINGFACE_CHAT_MODEL }) => {
+const buildGeminiPartsFromOpenAiContent = (content) => {
+  if (typeof content === 'string') {
+    return [{ text: content }]
+  }
+  if (Array.isArray(content)) {
+    const parts = []
+    for (const block of content) {
+      if (block?.type === 'text' && block.text) {
+        parts.push({ text: block.text })
+      } else if (block?.type === 'image_url' && block.image_url?.url) {
+        const url = String(block.image_url.url)
+        const dataMatch = url.match(/^data:([^;]+);base64,(.+)$/)
+        if (!dataMatch) {
+          throw new Error('Gemini image input requires a data: URL with base64 content')
+        }
+        const mimeType = dataMatch[1] || 'image/jpeg'
+        const data = dataMatch[2]
+        parts.push({ inlineData: { mimeType, data } })
+      }
+    }
+    if (parts.length === 0) {
+      throw new Error('No usable content parts for Gemini')
+    }
+    return parts
+  }
+  throw new Error('Unsupported message content for Gemini')
+}
+
+const messagesToGeminiParams = (messages) => {
+  const systemTexts = []
+  const contents = []
+  for (const msg of messages) {
+    if (msg.role === 'system') {
+      if (typeof msg.content === 'string') {
+        systemTexts.push(msg.content)
+      } else if (Array.isArray(msg.content)) {
+        for (const block of msg.content) {
+          if (block?.type === 'text' && block.text) {
+            systemTexts.push(block.text)
+          }
+        }
+      }
+      continue
+    }
+    const role = msg.role === 'assistant' ? 'model' : 'user'
+    const parts = buildGeminiPartsFromOpenAiContent(msg.content)
+    contents.push({ role, parts })
+  }
+  const systemInstruction = systemTexts.length > 0 ? systemTexts.join('\n\n') : undefined
+  return { systemInstruction, contents }
+}
+
+const callOpenAI = async ({ messages, temperature, openaiModel }) => {
+  if (!openai) {
+    throw new Error('OpenAI API key required. Set OPENAI_API_KEY or OPENAI_API_KEYS in environment variables.')
+  }
+
   const runWithClient = async (client, modelName, allowJsonResponseFormat) => {
     const payload = {
       model: modelName,
@@ -531,55 +596,224 @@ const createChatCompletion = async ({ messages, temperature = 0.2, openaiModel =
 
     return await withPromiseTimeout(
       client.chat.completions.create(payload),
-      AI_CHAT_TIMEOUT_MS,
-      'AI text generation',
+      AI_PROVIDER_REQUEST_TIMEOUT_MS,
+      'OpenAI text generation',
     )
   }
 
-  const tryOpenAi = async () => {
-    if (!openai) {
-      throw new Error('OpenAI API key required. Set OPENAI_API_KEY or OPENAI_API_KEYS in environment variables.')
-    }
-
-    try {
-      return await runWithClient(openai, openaiModel, true)
-    } catch (error) {
-      const status = getErrorStatus(error)
-      if ((status === 429 || isOpenAiAuthError(error)) && OPENAI_API_KEYS.length > 1) {
-        const nextKey = rotateApiKey()
-        console.log('OpenAI key failed, rotating to next API key...')
-        openai = new OpenAI({ apiKey: nextKey })
-        return await runWithClient(openai, openaiModel, true)
-      }
-      throw error
-    }
-  }
-
-  const tryHuggingFace = async () => {
-    if (!huggingFaceRouterClient) {
-      throw new Error('Hugging Face key missing. Set HUGGINGFACE_API_KEY in environment variables.')
-    }
-
-    try {
-      return await runWithClient(huggingFaceRouterClient, huggingFaceModel, true)
-    } catch {
-      return await runWithClient(huggingFaceRouterClient, huggingFaceModel, false)
-    }
-  }
-
-  if (selectedAiProvider === 'huggingface') {
-    return await tryHuggingFace()
-  }
-
   try {
-    return await tryOpenAi()
+    const completion = await runWithClient(openai, openaiModel, true)
+    const text = completion.choices[0]?.message?.content ?? ''
+    if (!String(text).trim()) {
+      throw new Error('OpenAI returned an empty response')
+    }
+    return text
   } catch (error) {
-    if (hasHuggingFaceFallback && (isOpenAiLimitError(error) || isTransientAiError(error))) {
-      console.warn('OpenAI failed; falling back to Hugging Face for chat completion')
-      return await tryHuggingFace()
+    const status = getErrorStatus(error)
+    if ((status === 429 || isOpenAiAuthError(error)) && OPENAI_API_KEYS.length > 1) {
+      const nextKey = rotateApiKey()
+      console.log('OpenAI key failed, rotating to next API key...')
+      openai = new OpenAI({ apiKey: nextKey })
+      const completion = await runWithClient(openai, openaiModel, true)
+      const text = completion.choices[0]?.message?.content ?? ''
+      if (!String(text).trim()) {
+        throw new Error('OpenAI returned an empty response')
+      }
+      return text
     }
     throw error
   }
+}
+
+const callHuggingFace = async ({ messages, temperature, huggingFaceModel }) => {
+  if (!huggingFaceRouterClient) {
+    throw new Error('Hugging Face key missing. Set HUGGINGFACE_API_KEY in environment variables.')
+  }
+
+  const runWithClient = async (client, modelName, allowJsonResponseFormat) => {
+    const payload = {
+      model: modelName,
+      temperature,
+      messages,
+      ...(allowJsonResponseFormat ? { response_format: { type: 'json_object' } } : {}),
+    }
+
+    return await withPromiseTimeout(
+      client.chat.completions.create(payload),
+      AI_PROVIDER_REQUEST_TIMEOUT_MS,
+      'Hugging Face text generation',
+    )
+  }
+
+  try {
+    const completion = await runWithClient(huggingFaceRouterClient, huggingFaceModel, true)
+    const text = completion.choices[0]?.message?.content ?? ''
+    if (!String(text).trim()) {
+      throw new Error('Hugging Face returned an empty response')
+    }
+    return text
+  } catch (firstError) {
+    try {
+      const completion = await runWithClient(huggingFaceRouterClient, huggingFaceModel, false)
+      const text = completion.choices[0]?.message?.content ?? ''
+      if (!String(text).trim()) {
+        throw new Error('Hugging Face returned an empty response')
+      }
+      return text
+    } catch (secondError) {
+      throw secondError
+    }
+  }
+}
+
+const callGemini = async ({ messages, temperature }) => {
+  if (!GEMINI_API_KEY) {
+    throw new Error('Gemini API key missing. Set GEMINI_API_KEY in environment variables.')
+  }
+
+  const { systemInstruction, contents } = messagesToGeminiParams(messages)
+  if (!contents.length) {
+    throw new Error('No Gemini contents to generate')
+  }
+
+  const genAI = new GoogleGenerativeAI(GEMINI_API_KEY)
+  const model = genAI.getGenerativeModel({
+    model: GEMINI_MODEL,
+    ...(systemInstruction ? { systemInstruction } : {}),
+    generationConfig: {
+      temperature,
+      responseMimeType: 'application/json',
+    },
+  })
+
+  try {
+    const result = await withPromiseTimeout(
+      model.generateContent({ contents }),
+      AI_PROVIDER_REQUEST_TIMEOUT_MS,
+      'Gemini text generation',
+    )
+    const text = result.response.text()
+    if (!text || !String(text).trim()) {
+      throw new Error('Gemini returned an empty response')
+    }
+    return text
+  } catch (error) {
+    try {
+      const modelPlain = genAI.getGenerativeModel({
+        model: GEMINI_MODEL,
+        ...(systemInstruction ? { systemInstruction } : {}),
+        generationConfig: { temperature },
+      })
+      const result = await withPromiseTimeout(
+        modelPlain.generateContent({ contents }),
+        AI_PROVIDER_REQUEST_TIMEOUT_MS,
+        'Gemini text generation (plain)',
+      )
+      const text = result.response.text()
+      if (!text || !String(text).trim()) {
+        throw new Error('Gemini returned an empty response')
+      }
+      return text
+    } catch (fallbackError) {
+      throw fallbackError
+    }
+  }
+}
+
+const callLlama = async ({ messages, temperature }) => {
+  if (!OPENROUTER_API_KEY) {
+    throw new Error('OpenRouter API key missing. Set OPENROUTER_API_KEY in environment variables.')
+  }
+
+  const headers = {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${OPENROUTER_API_KEY}`,
+  }
+  if (OPENROUTER_SITE_URL) {
+    headers['HTTP-Referer'] = OPENROUTER_SITE_URL
+  }
+  if (OPENROUTER_SITE_NAME) {
+    headers['X-Title'] = OPENROUTER_SITE_NAME
+  }
+
+  const run = async (useJsonFormat) => {
+    const body = {
+      model: OPENROUTER_LLAMA_MODEL,
+      messages,
+      temperature,
+      ...(useJsonFormat ? { response_format: { type: 'json_object' } } : {}),
+    }
+    const response = await withPromiseTimeout(
+      fetch(OPENROUTER_LLAMA_CHAT_COMPLETIONS_URL, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body),
+      }),
+      AI_PROVIDER_REQUEST_TIMEOUT_MS,
+      'OpenRouter Llama text generation',
+    )
+    const raw = await response.text()
+    if (!response.ok) {
+      throw new Error(raw || `OpenRouter HTTP ${response.status}`)
+    }
+    let json
+    try {
+      json = raw ? JSON.parse(raw) : null
+    } catch {
+      throw new Error('OpenRouter returned invalid JSON')
+    }
+    const text = json?.choices?.[0]?.message?.content ?? ''
+    if (!String(text).trim()) {
+      throw new Error('OpenRouter returned an empty response')
+    }
+    return text
+  }
+
+  try {
+    return await run(true)
+  } catch (firstError) {
+    return await run(false)
+  }
+}
+
+const generateAIResponse = async (prompt, options = {}) => {
+  const messages =
+    typeof prompt === 'string' ? [{ role: 'user', content: prompt }] : prompt
+  if (!Array.isArray(messages) || messages.length === 0) {
+    throw new Error('generateAIResponse requires a non-empty messages array or a prompt string')
+  }
+
+  const { temperature = 0.2, openaiModel = OPENAI_MODEL, huggingFaceModel = HUGGINGFACE_CHAT_MODEL } = options
+
+  const attempts = [
+    { label: 'OpenAI', run: () => callOpenAI({ messages, temperature, openaiModel }) },
+    { label: 'HuggingFace', run: () => callHuggingFace({ messages, temperature, huggingFaceModel }) },
+    { label: 'Gemini', run: () => callGemini({ messages, temperature }) },
+    { label: 'Llama (OpenRouter)', run: () => callLlama({ messages, temperature }) },
+  ]
+
+  const failures = []
+  for (const { label, run } of attempts) {
+    try {
+      const text = await run()
+      if (!String(text ?? '').trim()) {
+        throw new Error('empty response')
+      }
+      console.log(`[AI] Response succeeded using provider: ${label}`)
+      return text
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      console.warn(`[AI] Provider ${label} failed: ${message}`)
+      failures.push(`${label}: ${message}`)
+    }
+  }
+
+  throw new Error(`All AI providers failed. ${failures.join(' | ')}`)
+}
+
+const createChatCompletion = async ({ messages, temperature = 0.2, openaiModel = OPENAI_MODEL, huggingFaceModel = HUGGINGFACE_CHAT_MODEL }) => {
+  const content = await generateAIResponse(messages, { temperature, openaiModel, huggingFaceModel })
+  return { choices: [{ message: { content } }] }
 }
 
 const COST_ESTIMATOR_PROVIDERS = new Set(['openai', 'azure', 'openrouter'])
