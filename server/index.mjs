@@ -19,7 +19,6 @@ import {
   prepareFcmMessage,
   readRegisteredDevices,
 } from './notifications.mjs'
-import { handleNEATAnalyze, handleNEATMetadata } from './neat/neat.routes.mjs'
 
 const app = express()
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
@@ -4807,25 +4806,6 @@ Return strict JSON schema:
     res.status(getAiErrorHttpStatus(error)).json({ error: message })
   }
 })
-
-// ========== NEAT (Network Exposure and Assessment Tool) ENDPOINTS ==========
-
-app.get('/api/neat/metadata', handleNEATMetadata)
-
-app.post('/api/neat/analyze', async (req, res) => {
-  try {
-    await handleNEATAnalyze(req, res)
-  } catch (error) {
-    console.error('NEAT endpoint error:', error)
-    res.status(500).json({
-      ok: false,
-      error: 'NEAT analysis failed',
-      details: error.message
-    })
-  }
-})
-
-// ========== END NEAT ENDPOINTS ==========
 
 // ========== ADMIN APP ENDPOINTS ==========
 

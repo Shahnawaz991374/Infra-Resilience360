@@ -21,7 +21,6 @@ import RiskMap from './components/RiskMap'
 import ResponsiveQa from './components/ResponsiveQa'
 import UserLocationMiniMap from './components/UserLocationMiniMap'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
-import { fetchPmdLiveSnapshot, type PmdLiveSnapshot } from './services/pmdLive'
 import { buildApiTargets } from './services/apiBase'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
@@ -112,7 +111,6 @@ type SectionKey =
   | 'applyRegion'
   | 'readiness'
   | 'retrofit'
-  | 'warning'
   | 'learn'
   | 'settings'
 
@@ -635,7 +633,6 @@ const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   applyRegion: { icon: '📍', tone: 'tone-d' },
   readiness: { icon: '📊', tone: 'tone-e' },
   retrofit: { icon: '🧰', tone: 'tone-f' },
-  warning: { icon: '📢', tone: 'tone-g' },
   learn: { icon: '📚', tone: 'tone-h' },
   settings: { icon: '⚙️', tone: 'tone-e' },
 }
@@ -1335,16 +1332,6 @@ const resolveCityFromProvince = (province: string, rawCity?: string | null) => {
 
 const toGpsLabel = (lat: number, lng: number) => `${lat.toFixed(4)}, ${lng.toFixed(4)}`
 
-
-
-const nearestHospitalsByProvince: Record<string, string[]> = {
-  Punjab: ['Mayo Hospital Lahore', 'DHQ Hospital Rawalpindi', 'Nishtar Hospital Multan'],
-  Sindh: ['Jinnah Postgraduate Medical Centre Karachi', 'Civil Hospital Karachi', 'Liaquat University Hospital Hyderabad'],
-  Balochistan: ['Civil Hospital Quetta', 'Bolan Medical Complex', 'DHQ Hospital Khuzdar'],
-  KP: ['Lady Reading Hospital Peshawar', 'Hayatabad Medical Complex', 'Saidu Teaching Hospital Swat'],
-  GB: ['DHQ Hospital Gilgit', 'DHQ Hospital Skardu', 'RHC Astore'],
-}
-
 function App() {
   const appStateSyncHydratedRef = useRef(false)
   const appStateSyncTimerRef = useRef<number | null>(null)
@@ -1376,7 +1363,6 @@ function App() {
       return {}
     }
   })
-  const [smartDrainageStatus, setSmartDrainageStatus] = useState<string | null>(null)
   const [colorblindFriendlyMap, _setColorblindFriendlyMap] = useState(false)
   const [districtProfileSavedMsg] = useState<string | null>(null)
   const [locationAccessMsg, setLocationAccessMsg] = useState<string | null>(null)
@@ -1427,14 +1413,6 @@ function App() {
     const cached = localStorage.getItem('r360-live-alerts')
     return cached ? JSON.parse(cached) : []
   })
-  const [isLoadingAlerts, setIsLoadingAlerts] = useState(false)
-  const [alertError, setAlertError] = useState<string | null>(null)
-  const [pmdLiveSnapshot, setPmdLiveSnapshot] = useState<PmdLiveSnapshot | null>(() => {
-    const cached = localStorage.getItem('r360-pmd-live')
-    return cached ? (JSON.parse(cached) as PmdLiveSnapshot) : null
-  })
-  const [isLoadingPmdLive, setIsLoadingPmdLive] = useState(false)
-  const [pmdLiveError, setPmdLiveError] = useState<string | null>(null)
   const [globalEarthquakes, setGlobalEarthquakes] = useState<GlobalEarthquake[]>(() => {
     const cached = localStorage.getItem('r360-global-earthquakes')
     return cached ? (JSON.parse(cached) as GlobalEarthquake[]) : []
@@ -1506,9 +1484,6 @@ function App() {
     riskLocalAdvisoryChatbot: false,
     designSafeShelterCapacityPlanner: false,
     designRecommendedFoundation: false,
-    warningWhatToDoNow: false,
-    warningEmergencyToolkit: false,
-    pmdLiveWeather: false,
   })
   const [learnVideoPlaybackSrc, setLearnVideoPlaybackSrc] = useState('')
   const [infraLayoutPlaybackSrc, setInfraLayoutPlaybackSrc] = useState('')
@@ -1556,7 +1531,6 @@ function App() {
   const isBestPracticesView = activeSection === 'bestPractices' || isApplyRegionView
   const isRiskMapsView = activeSection === 'riskMaps'
   const isReadinessView = activeSection === 'readiness'
-  const isWarningView = activeSection === 'warning'
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
     activeSection === 'materialHubs' ||
@@ -3681,17 +3655,6 @@ function App() {
     }
   }, [activeSection, detectedUserLocation, hasTriedApplyAutoLocation])
 
-  const runSmartDrainageAlertCheck = () => {
-    const hasRainSignals =
-      filteredHazardAlerts.some((item) => item.type === 'Flood Warning' || item.type === 'Heavy Rain') ||
-      Boolean(pmdLiveSnapshot?.warning)
-    if (hasRainSignals && (riskValue === 'High' || riskValue === 'Very High')) {
-      setSmartDrainageStatus(t.warning.smartDrainageHeavyRain)
-      return
-    }
-    setSmartDrainageStatus(t.warning.smartDrainageClear)
-  }
-
   const submitStructureRiskReview = async () => {
     if (!structureReviewFile) {
       setStructureReviewError(t.errors.structureReviewFileRequired)
@@ -3724,30 +3687,12 @@ function App() {
   }
 
   const loadLiveAlerts = useCallback(async () => {
-    setIsLoadingAlerts(true)
-    setAlertError(null)
     try {
       const latest = await fetchLiveAlerts()
       setAlertLog(latest)
       localStorage.setItem('r360-live-alerts', JSON.stringify(latest))
     } catch {
-      setAlertError(t.errors.alertFeedFailed)
-    } finally {
-      setIsLoadingAlerts(false)
-    }
-  }, [language])
-
-  const loadPmdLive = useCallback(async () => {
-    setIsLoadingPmdLive(true)
-    setPmdLiveError(null)
-    try {
-      const latest = await fetchPmdLiveSnapshot()
-      setPmdLiveSnapshot(latest)
-      localStorage.setItem('r360-pmd-live', JSON.stringify(latest))
-    } catch {
-      setPmdLiveError(t.errors.pmdLiveFailed)
-    } finally {
-      setIsLoadingPmdLive(false)
+      /* keep cached alertLog when feed fails */
     }
   }, [language])
 
@@ -3901,24 +3846,11 @@ function App() {
   }, [language])
 
   useEffect(() => {
-    if (activeSection !== 'warning' && activeSection !== 'riskMaps') return
+    if (activeSection !== 'riskMaps') return
     if (alertLog.length === 0) {
       void loadLiveAlerts()
     }
   }, [activeSection, alertLog.length, loadLiveAlerts])
-
-  useEffect(() => {
-    if (activeSection !== 'warning') return
-    if (!pmdLiveSnapshot) {
-      void loadPmdLive()
-    }
-
-    const timer = window.setInterval(() => {
-      void loadPmdLive()
-    }, 180000)
-
-    return () => window.clearInterval(timer)
-  }, [activeSection, loadPmdLive, pmdLiveSnapshot])
 
   useEffect(() => {
     if (activeSection !== 'riskMaps') return
@@ -6203,229 +6135,6 @@ function App() {
           )
     }
 
-    if (activeSection === 'warning') {
-      const warningMapUpdatedAt = pmdLiveSnapshot ? new Date(pmdLiveSnapshot.updatedAt).toLocaleString() : t.warning.liveMapAwaiting
-
-      return (
-        <div className="panel section-panel section-warning">
-          <div className="warning-hero-card">
-            <h2>{t.sections.warning}</h2>
-              <p className="warning-hero-subtitle">{t.warning.heroSubtitle}</p>
-            <div className="warning-actions-row warning-tabs-row">
-              <button onClick={loadLiveAlerts} disabled={isLoadingAlerts}>
-                {isLoadingAlerts ? t.warning.refreshingMap : t.warning.riskAlertMapView}
-              </button>
-              <button onClick={loadPmdLive} disabled={isLoadingPmdLive}>
-                {isLoadingPmdLive ? t.warning.syncingFmc : t.warning.detailsFmcHelp}
-              </button>
-              <button type="button" className="warning-search-btn" aria-label={t.warning.searchAria}>
-                🔍
-              </button>
-            </div>
-          </div>
-
-          {alertError && <p className="warning-error-text">{alertError}</p>}
-          {pmdLiveError && <p className="warning-error-text">{pmdLiveError}</p>}
-
-          <div className="warning-map-panel">
-            <div className="warning-map-head">
-              <span className="warning-map-badge">{t.warning.fmcBadge}</span>
-              <span>{warningMapUpdatedAt}</span>
-            </div>
-            <div className="warning-map-canvas">
-              {pmdLiveSnapshot?.satellite.imageUrl ? (
-                <a href={pmdLiveSnapshot.links.satellite} target="_blank" rel="noreferrer">
-                  <img src={pmdLiveSnapshot.satellite.imageUrl} alt={t.warning.altPmdSatellite} className="warning-main-map" />
-                </a>
-              ) : (
-                <p>{t.warning.satelliteUnavailable}</p>
-              )}
-            </div>
-            {pmdLiveSnapshot && (
-              <div className="warning-map-links">
-                <a href={pmdLiveSnapshot.links.satellite} target="_blank" rel="noreferrer">
-                  {t.warning.openFullSatellite}
-                </a>
-                <a href={pmdLiveSnapshot.links.radar} target="_blank" rel="noreferrer">
-                  {t.warning.openPmdRadarLink}
-                </a>
-              </div>
-            )}
-          </div>
-
-          <div className="warning-updates-card">
-            <h3>{t.warning.pmdUpdates}</h3>
-            {alertLog.length === 0 ? (
-              <p>{t.warning.noAlertsYet}</p>
-            ) : (
-              <ul className="warning-updates-list">
-                {alertLog.slice(0, 8).map((alert) => {
-                  const published = alert.publishedAt ? ` • ${new Date(alert.publishedAt).toLocaleString()}` : ''
-                  return (
-                    <li key={alert.id}>
-                      <strong>[{alert.source}]</strong>{' '}
-                      {alert.source === 'PMD' && <span className="live-pmd-badge">{t.warning.livePmdBadge}</span>}{' '}
-                      <a href={alert.link} target="_blank" rel="noreferrer">
-                        {alert.title}
-                      </a>
-                      {published}
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </div>
-
-          <div className="warning-whatnow-card">
-            <h3>
-              <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('warningWhatToDoNow')} aria-expanded={expandedPanels.warningWhatToDoNow}>
-                <span>{t.warning.whatToDoNow}</span>
-                <span>{expandedPanels.warningWhatToDoNow ? '▾' : '▸'}</span>
-              </button>
-            </h3>
-            {expandedPanels.warningWhatToDoNow && (
-              <div className="warning-toolkit-grid">
-                <article className="warning-toolkit-column">
-                  <h4>{t.retrofit.emergencyKit}</h4>
-                  <ul className="warning-toolkit-list warning-checklist-list">
-                    {Array.from({ length: EMERGENCY_KIT_ITEM_COUNT }, (_, index) => index).map((index) => {
-                      const key = String(index)
-                      const label = t.warning.emergencyKitChecklistItems[index]
-                      return (
-                        <li key={key}>
-                          <label>
-                            <input
-                              type="checkbox"
-                              checked={Boolean(emergencyKitChecks[key])}
-                              onChange={(event) =>
-                                setEmergencyKitChecks((previous) => ({
-                                  ...previous,
-                                  [key]: event.target.checked,
-                                }))
-                              }
-                            />{' '}
-                            {label}
-                          </label>
-                        </li>
-                      )
-                    })}
-                  </ul>
-                </article>
-
-                <article className="warning-toolkit-column">
-                  <h4>
-                    <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('warningEmergencyToolkit')} aria-expanded={expandedPanels.warningEmergencyToolkit}>
-                      <span>{t.warning.emergencyResponseToolkit}</span>
-                      <span>{expandedPanels.warningEmergencyToolkit ? '▾' : '▸'}</span>
-                    </button>
-                  </h4>
-                  {expandedPanels.warningEmergencyToolkit && (
-                    <ul className="warning-toolkit-list">
-                      {t.warning.emergencyToolkitBullets.map((line) => (
-                        <li key={line}>{line}</li>
-                      ))}
-                      {(nearestHospitalsByProvince[selectedProvince] ?? nearestHospitalsByProvince.Punjab)
-                        .slice(0, 4)
-                        .map((hospital) => (
-                          <li key={hospital}>{hospital}</li>
-                        ))}
-                    </ul>
-                  )}
-                </article>
-              </div>
-            )}
-          </div>
-
-          {pmdLiveSnapshot ? (
-            <div className="pmd-live-widget">
-              <h3>
-                <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('pmdLiveWeather')} aria-expanded={expandedPanels.pmdLiveWeather}>
-                  <span>{t.warning.pmdLiveCityWeather}</span>
-                  <span>{expandedPanels.pmdLiveWeather ? '▾' : '▸'}</span>
-                </button>
-              </h3>
-              {expandedPanels.pmdLiveWeather && (
-                <>
-                  {pmdLiveSnapshot.cities.length > 0 ? (
-                    <div className="pmd-city-grid">
-                      {pmdLiveSnapshot.cities.map((cityWeather) => (
-                        <article key={cityWeather.city} className="pmd-city-card">
-                          <strong>{cityWeather.city}</strong>
-                          <span>{cityWeather.temperatureC}°C</span>
-                        </article>
-                      ))}
-                    </div>
-                  ) : (
-                    <p>{t.warning.liveCityTempUnavailable}</p>
-                  )}
-                  {pmdLiveSnapshot.mode === 'rss-fallback' && (
-                    <p className="pmd-live-meta">{t.warning.pmdRssFallback}</p>
-                  )}
-                  {pmdLiveSnapshot.warning && <p className="pmd-live-meta">{pmdLiveSnapshot.warning}</p>}
-                  {pmdLiveSnapshot.latestAlerts && pmdLiveSnapshot.latestAlerts.length > 0 && (
-                    <div className="pmd-media-card">
-                      <h4>{t.warning.latestPmdCap}</h4>
-                      <ul>
-                        {pmdLiveSnapshot.latestAlerts.slice(0, 5).map((item) => (
-                          <li key={item.id}>
-                            <a href={item.link} target="_blank" rel="noreferrer">
-                              {item.title}
-                            </a>
-                            {item.publishedAt ? ` • ${new Date(item.publishedAt).toLocaleString()}` : ''}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-                  <p className="pmd-live-meta">
-                    {t.warning.updatedLabel} {new Date(pmdLiveSnapshot.updatedAt).toLocaleString()}
-                  </p>
-
-                  <div className="pmd-media-grid">
-                    <article className="pmd-media-card">
-                      <h4>{t.warning.pmdSatelliteHeading}</h4>
-                      {pmdLiveSnapshot.satellite.imageUrl ? (
-                        <a href={pmdLiveSnapshot.links.satellite} target="_blank" rel="noreferrer">
-                          <img src={pmdLiveSnapshot.satellite.imageUrl} alt={t.warning.altPmdSatellite} className="pmd-satellite-img" />
-                        </a>
-                      ) : (
-                        <p>{t.warning.satellitePreviewShort}</p>
-                      )}
-                    </article>
-
-                    <article className="pmd-media-card">
-                      <h4>{t.warning.pmdRadarHeading}</h4>
-                      <a href={pmdLiveSnapshot.links.radar} target="_blank" rel="noreferrer">
-                        {t.warning.openLatestRadar}
-                      </a>
-                    </article>
-                  </div>
-                </>
-              )}
-            </div>
-          ) : (
-            <p className="pmd-live-meta">{t.warning.pmdLiveUnavailable}</p>
-          )}
-            <h3>{t.warning.smartDrainageTitle}</h3>
-            <p>{t.warning.referenceSource}</p>
-            <div className="inline-controls">
-              <button type="button" onClick={runSmartDrainageAlertCheck}>
-                {t.warning.checkSmartDrainage}
-              </button>
-              <button type="button" onClick={requestCurrentUserLocation} disabled={isDetectingLocation}>
-                {isDetectingLocation ? t.warning.detectingGps : t.warning.useMyLocationAlerts}
-              </button>
-            </div>
-            {smartDrainageStatus && <p>{smartDrainageStatus}</p>}
-            <ul>
-              <li>{t.warning.altRouteSuggestion}</li>
-              <li>{t.warning.floodedRoadWarning}</li>
-              <li>{t.warning.highRiskShelter}</li>
-            </ul>
-        </div>
-      )
-    }
-
     if (activeSection === 'learn') {
       return (
         <div className="panel section-panel section-learn">
@@ -6621,14 +6330,14 @@ function App() {
 
   return (
     <div
-      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''} ${isWarningView ? 'warning-view' : ''}`}
+      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
     >
-      <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''} ${isWarningView ? 'warning-navbar' : ''}`}>
+      <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
         <div className="brand">
           <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
           <div className="logo-badge">{t.logoText}</div>
-          {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isWarningView ? (
+          {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView ? (
             <div className="hero-title-wrap">
               <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'}>{t.heroTitle}</h1>
               <p className="hero-subtitle">{t.heroSubtitle}</p>
@@ -6702,7 +6411,7 @@ function App() {
           </>
         )}
         {!isHomeView && (
-          <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''} ${isWarningView ? 'warning-back-row' : ''}`}>
+          <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''}`}>
             <button className="section-back-btn" onClick={navigateBack}>
               {hasPreviousSection ? t.commonBack : t.commonBackToHome}
             </button>
