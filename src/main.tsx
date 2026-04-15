@@ -5,25 +5,47 @@ import 'leaflet/dist/leaflet.css'
 import './index.css'
 import App from './App.tsx'
 
-const updateSW = registerSW({
-  immediate: true,
-  onNeedRefresh() {
-    updateSW(true)
-  },
-})
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (sessionStorage.getItem('r360_sw_reloaded') === '1') {
-      return
+/**
+ * Full Resilience360 shell must not run embedded in a third-party iframe.
+ * Portal bundles (e.g. disaster-dashboard) use their own entry and may run in iframes.
+ */
+function shouldRenderMainAppShell(): boolean {
+  try {
+    if (window.self === window.top) {
+      return true
     }
-    sessionStorage.setItem('r360_sw_reloaded', '1')
-    window.location.reload()
-  })
+    window.top!.location.replace(window.location.href)
+    return false
+  } catch {
+    return false
+  }
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App />
-  </StrictMode>,
-)
+const root = createRoot(document.getElementById('root')!)
+
+if (!shouldRenderMainAppShell()) {
+  root.render(<StrictMode>{null}</StrictMode>)
+} else {
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh() {
+      updateSW(true)
+    },
+  })
+
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (sessionStorage.getItem('r360_sw_reloaded') === '1') {
+        return
+      }
+      sessionStorage.setItem('r360_sw_reloaded', '1')
+      window.location.reload()
+    })
+  }
+
+  root.render(
+    <StrictMode>
+      <App />
+    </StrictMode>,
+  )
+}
