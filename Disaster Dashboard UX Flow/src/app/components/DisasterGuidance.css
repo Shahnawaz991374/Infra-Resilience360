@@ -219,6 +219,12 @@
   font-weight: 600;
 }
 
+.dg-media-error--detail {
+  white-space: pre-line;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
 .dg-media-note {
   margin: 0;
   padding: 0 0.85rem 0.85rem;

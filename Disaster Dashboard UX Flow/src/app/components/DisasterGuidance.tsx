@@ -2,6 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
+import {
+  formatGuidanceVideoErrorMessage,
+  getGuidanceVideoCandidates,
+  toWebSafeUrl
+} from '../../utils/guidanceVideoUrls';
 
 type GuidanceContent = {
   before: string[];
@@ -42,50 +47,11 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
   smog: 'Smog'
 };
 
-const VIDEO_FILE_BY_DISASTER: Record<string, string> = {
-  flood: 'flood',
-  earthquake: 'earthquake',
-  'urban-fire': 'urban-fire',
-  'crop-fire': 'crop-fire',
-  heatwave: 'heatwave',
-  'load-shedding': 'load-shedding',
-  'storm-cyclone': 'storm-cyclone',
-  landslide: 'landslide',
-  'cold-wave': 'cold-wave',
-  smog: 'smog'
-};
-
 const SPEED_OPTIONS = [0.5, 1, 1.25, 1.5, 2] as const;
 const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
 type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-const buildPublicVideoUrl = (videoSlug: string, extension: 'mp4' | 'webm'): string => `/videos/${videoSlug}.${extension}`;
-
-const toWebSafeUrl = (value?: string): string | undefined => {
-  if (!value) {
-    return undefined;
-  }
-
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-
-  if (/^[a-zA-Z]:\\/.test(trimmed) || /^file:\/\//i.test(trimmed)) {
-    return undefined;
-  }
-
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
-    return trimmed;
-  }
-
-  try {
-    return new URL(trimmed, window.location.origin).toString();
-  } catch {
-    return undefined;
-  }
-};
 
 const getVideoMimeType = (videoSrc: string): string => {
   const src = videoSrc.toLowerCase();
@@ -112,13 +78,6 @@ const findAsset = (
 
   const preferred = entries.find(([path]) => preferredPattern.test(normalizePath(path)));
   return toWebSafeUrl((preferred ?? entries[0])?.[1]);
-};
-
-const findVideoCandidates = (disasterKey: string): string[] => {
-  const slug = VIDEO_FILE_BY_DISASTER[disasterKey] ?? 'earthquake';
-  return [buildPublicVideoUrl(slug, 'mp4'), buildPublicVideoUrl(slug, 'webm')]
-    .map((url) => toWebSafeUrl(url))
-    .filter((url): url is string => Boolean(url));
 };
 
 export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui }: DisasterGuidanceProps) {
@@ -153,7 +112,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
     return {
       image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: findVideoCandidates(videoPathKey),
+      videoCandidates: getGuidanceVideoCandidates(videoPathKey),
       audio: findAsset(audioModules, folderName, /\/(audio|auio)\./),
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
@@ -283,12 +242,13 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   const handleVideoError = () => {
     const videoElement = videoRef.current;
     const activeSource = videoElement?.currentSrc || currentVideo || 'unknown';
+    const errorCode = videoElement?.error?.code;
     console.error('[DisasterGuidance] Video playback error', {
       disaster,
       activeSource,
       readyState: videoElement?.readyState,
       networkState: videoElement?.networkState,
-      error: videoElement?.error?.message || videoElement?.error?.code || 'unknown'
+      error: videoElement?.error?.message || errorCode || 'unknown'
     });
 
     setVideoPlaying(false);
@@ -296,7 +256,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setPlayVideoRequested(false);
     setShouldAutoPlay(false);
     setImageVisible(true);
-    setVideoError(ui.unableToLoadVideo);
+    setVideoError(formatGuidanceVideoErrorMessage(ui, errorCode));
   };
 
   const videoSourceList = useMemo(
@@ -491,7 +451,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
                 )}
 
                 {videoError && (
-                  <p className="dg-media-error" role="status" aria-live="polite">
+                  <p className="dg-media-error dg-media-error--detail" role="status" aria-live="polite">
                     {videoError}
                   </p>
                 )}

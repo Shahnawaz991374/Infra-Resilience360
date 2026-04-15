@@ -1,5 +1,11 @@
 import { useMemo, useRef, useState } from 'react';
 import { Play, Pause, Volume2 } from 'lucide-react';
+import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
+import {
+  formatGuidanceVideoErrorMessage,
+  getGuidanceVideoCandidates,
+  toWebSafeUrl
+} from '../../utils/guidanceVideoUrls';
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -29,83 +35,9 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
   smog: 'Smog'
 };
 
-const VIDEO_FILE_BY_DISASTER: Record<string, string> = {
-  flood: 'flood',
-  earthquake: 'earthquake',
-  'urban-fire': 'urban-fire',
-  'crop-fire': 'crop-fire',
-  heatwave: 'heatwave',
-  'load-shedding': 'load-shedding',
-  'storm-cyclone': 'storm-cyclone',
-  landslide: 'landslide',
-  'cold-wave': 'cold-wave',
-  smog: 'smog'
-};
-
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
 
-/** Vite copies `public/videos/<slug>/video.webm` into `dist`; served under BASE_URL (e.g. /disaster-dashboard/). */
-const buildBundledVideoUrls = (videoSlug: string): string[] => {
-  if (typeof window === 'undefined') {
-    return [];
-  }
-  try {
-    const baseHref = new URL(import.meta.env.BASE_URL || '/', window.location.href).href;
-    return [
-      new URL(`videos/${videoSlug}/video.webm`, baseHref).href,
-      new URL(`videos/${videoSlug}/video.mp4`, baseHref).href,
-    ];
-  } catch {
-    return [];
-  }
-};
-
-/** Monorepo static host: `public/videos/<slug>.webm` at site root (optional fallback). */
-const buildRootPublicVideoUrls = (videoSlug: string): string[] => [
-  `/videos/${videoSlug}.webm`,
-  `/videos/${videoSlug}.mp4`,
-];
-
-const toWebSafeUrl = (value?: string): string | undefined => {
-  if (!value) {
-    return undefined;
-  }
-
-  const trimmed = value.trim();
-  if (!trimmed) {
-    return undefined;
-  }
-
-  if (/^[a-zA-Z]:\\/.test(trimmed) || /^file:\/\//i.test(trimmed)) {
-    return undefined;
-  }
-
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
-    return trimmed;
-  }
-
-  try {
-    return new URL(trimmed, window.location.origin).toString();
-  } catch {
-    return undefined;
-  }
-};
-
 const videoTypeFor = (src: string) => (src.toLowerCase().endsWith('.webm') ? 'video/webm' : 'video/mp4');
-
-const pickVideoCandidates = (disasterKey: string): string[] => {
-  const slug = VIDEO_FILE_BY_DISASTER[disasterKey] ?? 'earthquake';
-  const ordered = [...buildBundledVideoUrls(slug), ...buildRootPublicVideoUrls(slug)];
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const raw of ordered) {
-    const safe = toWebSafeUrl(raw);
-    if (!safe || seen.has(safe)) continue;
-    seen.add(safe);
-    out.push(safe);
-  }
-  return out;
-};
 
 const pickAsset = (
   modules: Record<string, string>,
@@ -124,6 +56,7 @@ const pickAsset = (
 };
 
 export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuidanceMediaProps) {
+  const { guidanceUi: ui } = useDisasterDashboardStrings();
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [audioPlaying, setAudioPlaying] = useState(false);
@@ -135,12 +68,12 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const media = useMemo(() => {
     if (!folderName) {
-      return { image: undefined, video: undefined, audio: undefined };
+      return { image: undefined, videoCandidates: [] as string[], audio: undefined };
     }
 
     return {
       image: pickAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates: pickVideoCandidates(videoPathKey),
+      videoCandidates: getGuidanceVideoCandidates(videoPathKey),
       audio: pickAsset(audioModules, folderName, /\/(audio|auio)\./)
     };
   }, [folderName, videoPathKey]);
@@ -149,14 +82,15 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const handleVideoError = () => {
     const activeSource = videoRef.current?.currentSrc || currentVideo || 'unknown';
+    const errorCode = videoRef.current?.error?.code;
     console.error('[DisasterGuidanceMedia] Video playback error', {
       disasterId,
       activeSource,
       readyState: videoRef.current?.readyState,
       networkState: videoRef.current?.networkState,
-      error: videoRef.current?.error?.message || videoRef.current?.error?.code || 'unknown'
+      error: videoRef.current?.error?.message || errorCode || 'unknown'
     });
-    setVideoError('Unable to load guidance video. Check console diagnostics.');
+    setVideoError(formatGuidanceVideoErrorMessage(ui, errorCode));
   };
 
   const toggleAudio = async () => {
@@ -238,7 +172,9 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
           )}
         </div>
       )}
-      {videoError && <p className="text-sm font-medium text-red-700 mb-4">{videoError}</p>}
+      {videoError && (
+        <p className="text-sm font-medium text-red-700 mb-4 whitespace-pre-line leading-relaxed">{videoError}</p>
+      )}
 
       {media.audio && (
         <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">

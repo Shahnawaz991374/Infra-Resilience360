@@ -29,6 +29,11 @@ export type DisasterDashboardStrings = {
     videoUnsupported: string;
     tapToPlay: string;
     unableToLoadVideo: string;
+    videoErrNetwork: string;
+    videoErrDecode: string;
+    videoErrFormat: string;
+    videoErrGeneric: string;
+    videoLoadErrorHint: string;
     loadingVideo: string;
     videoUnavailable: string;
     audioUnavailable: string;
@@ -88,8 +93,14 @@ const STRINGS: Record<PortalLang, DisasterDashboardStrings> = {
       fullscreen: "Fullscreen",
       videoUnsupported: "Your browser does not support HTML5 video.",
       tapToPlay: "Tap play to start the video on your device.",
-      unableToLoadVideo:
-        "Unable to load this guidance video. Check console for source and codec diagnostics.",
+      unableToLoadVideo: "We couldn't load this guidance video.",
+      videoErrNetwork: "The browser reported a network error while fetching the video.",
+      videoErrDecode: "The file could not be decoded. It may be damaged or incomplete.",
+      videoErrFormat:
+        "The file was not found, or this browser cannot play it. Prefer MP4 with H.264 video and AAC audio.",
+      videoErrGeneric: "The file may be missing on the server or blocked by your network.",
+      videoLoadErrorHint:
+        "If you manage this deployment: add the file as public/videos/<disaster>.mp4 at the site root, or as public/videos/<disaster>/video.mp4 inside the Disaster Dashboard public folder, then rebuild. In DevTools → Network, a 404 means the path does not match.",
       loadingVideo: "Loading video...",
       videoUnavailable: "Guidance video is not available for this disaster yet.",
       audioUnavailable: "Guidance audio is not available for this disaster yet.",
@@ -147,8 +158,14 @@ const STRINGS: Record<PortalLang, DisasterDashboardStrings> = {
       fullscreen: "پوری سکرین",
       videoUnsupported: "آپ کا براؤزر HTML5 ویڈیو کی حمایت نہیں کرتا۔",
       tapToPlay: "آلہ پر ویڈیو شروع کرنے کے لیے چلائیں پر تھپتھائیں۔",
-      unableToLoadVideo:
-        "یہ رہنمائی ویڈیو لوڈ نہیں ہو سکی۔ ذریعہ اور کوڈیک کے لیے کنسول دیکھیں۔",
+      unableToLoadVideo: "ہم یہ رہنمائی ویڈیو لوڈ نہیں کر سکے۔",
+      videoErrNetwork: "براؤزر نے ویڈیو لاتے وقت نیٹ ورک کی خرابی بتائی۔",
+      videoErrDecode: "فائل ڈیکوڈ نہیں ہو سکی۔ شاید نقصان دیدہ یا نامکمل ہے۔",
+      videoErrFormat:
+        "فائل نہیں ملی یا براؤزر یہ فارمیٹ نہیں چلا سکتا۔ ترجیحاً H.264 + AAC والا MP4 استعمال کریں۔",
+      videoErrGeneric: "فائل سرور پر موجود نہیں یا نیٹ ورک نے روکا ہو سکتا ہے۔",
+      videoLoadErrorHint:
+        "اگر آپ ڈپلائے کرتے ہیں: سائٹ روٹ پر public/videos/<آفت>.mp4 رکھیں، یا Disaster Dashboard کے public/videos/<آفت>/video.mp4، پھر دوبارہ بِلڈ کریں۔ DevTools → Network میں 404 کا مطلب غلط پاتھ ہے۔",
       loadingVideo: "ویڈیو لوڈ ہو رہی ہے...",
       videoUnavailable: "اس آفت کے لیے ابھی رہنمائی ویڈیو دستیاب نہیں۔",
       audioUnavailable: "اس آفت کے لیے ابھی آڈیو رہنمائی دستیاب نہیں۔",
