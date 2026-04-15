@@ -52,11 +52,7 @@ import {
   listDistrictsByProvince,
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
-import {
-  buildDisasterDashboardPortalCandidates,
-  buildSmartConstructionPortalCandidates,
-  openInSystemBrowser,
-} from './utils/portalNavigation'
+import { buildDisasterDashboardPortalCandidates, openInSystemBrowser } from './utils/portalNavigation'
 import { appendPortalLangParam } from './utils/appendPortalLangParam'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
@@ -113,7 +109,6 @@ type SectionKey =
   | 'materialHubs'
   | 'pgbc'
   | 'retrofitCalculator'
-  | 'costEstimator'
   | 'applyRegion'
   | 'readiness'
   | 'retrofit'
@@ -602,7 +597,6 @@ type RoleOption = (typeof roleOptions)[number]
 /** Admin: show every home-screen section; no intersection or role-based hiding. */
 const adminFullAccessSectionKeys: SectionKey[] = [
   'retrofit',
-  'costEstimator',
   'infraModels',
   'designToolkit',
   'materialHubs',
@@ -617,14 +611,13 @@ const adminFullAccessSectionKeys: SectionKey[] = [
 const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
   'Engineer / Planner': [
     'retrofit',
-    'costEstimator',
     'infraModels',
     'designToolkit',
     'materialHubs',
     'pgbc',
     'bestPractices',
   ],
-  'Contractor / Builder': ['retrofit', 'costEstimator', 'materialHubs', 'bestPractices', 'learn'],
+  'Contractor / Builder': ['retrofit', 'materialHubs', 'bestPractices', 'learn'],
   'Homeowner / Resident': ['retrofit', 'readiness', 'bestPractices', 'learn', 'riskMaps', 'disasterDashboard'],
   'Admin (Full Access)': adminFullAccessSectionKeys,
 }
@@ -639,7 +632,6 @@ const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   materialHubs: { icon: '🏗️', tone: 'tone-b' },
   pgbc: { icon: '🏛️', tone: 'tone-c' },
   retrofitCalculator: { icon: '🧮', tone: 'tone-f' },
-  costEstimator: { icon: '🏗️', tone: 'tone-f' },
   applyRegion: { icon: '📍', tone: 'tone-d' },
   readiness: { icon: '📊', tone: 'tone-e' },
   retrofit: { icon: '🧰', tone: 'tone-f' },
@@ -1523,7 +1515,6 @@ function App() {
   const [learnVideoSourceIndex, setLearnVideoSourceIndex] = useState(0)
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
   const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
-  const [smartConstructionPortalSourceIndex, setSmartConstructionPortalSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const t = appLocale[language]
@@ -1570,8 +1561,7 @@ function App() {
     activeSection === 'pgbc' ||
     activeSection === 'materialHubs' ||
     activeSection === 'retrofitCalculator' ||
-    activeSection === 'disasterDashboard' ||
-    activeSection === 'costEstimator'
+    activeSection === 'disasterDashboard'
   const hasPreviousSection = sectionHistory.length > 0
   const infraLayoutVideoSrc = `${import.meta.env.BASE_URL}videos/layout.mp4`
   const activeLearnVideo = useMemo(
@@ -1636,14 +1626,9 @@ function App() {
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
   const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
-  const smartConstructionPortalCandidates = useMemo(() => buildSmartConstructionPortalCandidates(), [])
   const activeDisasterDashboardPortalSrc =
     disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
     disasterDashboardPortalCandidates[0] ??
-    ''
-  const activeSmartConstructionPortalSrc =
-    smartConstructionPortalCandidates[smartConstructionPortalSourceIndex] ??
-    smartConstructionPortalCandidates[0] ??
     ''
 
   const normalizedAppBase = useMemo(() => {
@@ -1667,11 +1652,6 @@ function App() {
     () => appendPortalLangParam(activeDisasterDashboardPortalSrc, language),
     [activeDisasterDashboardPortalSrc, language],
   )
-  const smartConstructionIframeSrc = useMemo(
-    () => appendPortalLangParam(activeSmartConstructionPortalSrc, language),
-    [activeSmartConstructionPortalSrc, language],
-  )
-
   useEffect(() => {
     const iframes = document.querySelectorAll<HTMLIFrameElement>('iframe.pgbc-portal-frame')
     iframes.forEach((iframe) => {
@@ -1714,19 +1694,6 @@ function App() {
     })
   }, [disasterDashboardPortalCandidates, language])
 
-  const handleSmartConstructionPortalLoadError = useCallback(() => {
-    setSmartConstructionPortalSourceIndex((previous) => {
-      if (previous < smartConstructionPortalCandidates.length - 1) {
-        return previous + 1
-      }
-
-      void openInSystemBrowser(
-        appendPortalLangParam(smartConstructionPortalCandidates[0] ?? '', language),
-      )
-      return previous
-    })
-  }, [smartConstructionPortalCandidates, language])
-
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
       setLearnVideoPlaybackSrc('')
@@ -1752,12 +1719,6 @@ function App() {
   useEffect(() => {
     if (activeSection === 'disasterDashboard') {
       setDisasterDashboardPortalSourceIndex(0)
-    }
-  }, [activeSection])
-
-  useEffect(() => {
-    if (activeSection === 'costEstimator') {
-      setSmartConstructionPortalSourceIndex(0)
     }
   }, [activeSection])
 
@@ -6625,37 +6586,6 @@ function App() {
       )
     }
 
-    if (activeSection === 'costEstimator') {
-      return (
-        <div className="panel section-panel section-pgbc">
-          <h2>{t.portals.smartConstructionHeading}</h2>
-          <div className="inline-controls">
-            <a
-              href={smartConstructionIframeSrc}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(event) => {
-                event.preventDefault()
-                void openInSystemBrowser(smartConstructionIframeSrc)
-              }}
-            >
-              {t.portals.openSmartConstruction}
-            </a>
-          </div>
-          <iframe
-            key={`smart-construction-portal-${language}`}
-            lang={isUrdu ? 'ur' : 'en'}
-            title={t.portals.smartConstructionFrameTitle}
-            className="pgbc-portal-frame"
-            src={smartConstructionIframeSrc}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={handleSmartConstructionPortalLoadError}
-          />
-        </div>
-      )
-    }
-
     return (
       <div className="panel section-panel section-settings">
         <h2>{t.sections.settings}</h2>
@@ -6741,10 +6671,6 @@ function App() {
                   key={key}
                   className={`home-card ${homeCardMeta[key].tone}`}
                   onClick={() => {
-                    if (key === 'costEstimator') {
-                      navigateToSection('costEstimator')
-                      return
-                    }
                     if (key === 'riskMaps') {
                       const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
                       window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')

@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Bot, FileUp, Sparkles, ShieldCheck } from 'lucide-react';
 import { useLiveHubData } from '../../hooks/useLiveHubData';
-import { getCurrentSession } from '../../services/authService';
 import {
   createHub,
   createMaterialEntry,
@@ -136,15 +135,7 @@ export function AIAgent() {
     setApplyLogs([]);
 
     try {
-      const session = await getCurrentSession();
-      const accessToken = session?.access_token;
-
-      if (!accessToken) {
-        throw new Error('Admin session expired. Please log in again.');
-      }
-
       const result = await requestAiMaterialHubPlan({
-        accessToken,
         instruction,
         documentFile: file,
         hubs,

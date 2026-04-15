@@ -15,31 +15,12 @@
   <body>
     <div class="page-bg"></div>
     <main class="app-shell">
-      <section id="loginView" class="card auth-card">
-        <h1>Resilience360 Admin</h1>
-        <p>Secure operations dashboard for Green Building Codes and Material Hubs.</p>
-
-        <form id="loginForm" class="auth-form">
-          <label>
-            <span>Email</span>
-            <input id="emailInput" type="email" value="admin@ndma.gov.pk" required />
-          </label>
-          <label>
-            <span>Password</span>
-            <input id="passwordInput" type="password" value="admin123" required />
-          </label>
-          <button type="submit">Sign In</button>
-        </form>
-        <div id="loginError" class="error"></div>
-      </section>
-
-      <section id="dashboardView" class="hidden">
+      <section id="dashboardView">
         <header class="topbar card">
           <div>
             <h2>Operations Control Panel</h2>
             <p id="sessionInfo"></p>
           </div>
-          <button id="logoutBtn" class="secondary">Sign Out</button>
         </header>
 
         <section class="metrics-grid">

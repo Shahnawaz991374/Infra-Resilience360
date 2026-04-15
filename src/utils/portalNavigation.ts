@@ -15,8 +15,6 @@ declare global {
 }
 
 const DEFAULT_DISASTER_DASHBOARD_LOCAL_PATH = 'F:\\Resilience360\\Disaster Dashboard UX Flow\\index.html'
-const DEFAULT_SMART_CONSTRUCTION_LOCAL_PATH = 'F:\\Resilience360\\Smart construction\\index.html'
-
 const toFileUrl = (rawPath: string): string => {
   if (rawPath.startsWith('file://')) {
     return rawPath
@@ -46,20 +44,6 @@ export const buildDisasterDashboardPortalCandidates = (): string[] => {
   const localFileCandidates = [
     DEFAULT_DISASTER_DASHBOARD_LOCAL_PATH,
     'F:/Resilience360/Disaster Dashboard UX Flow/index.html',
-  ].map(toFileUrl)
-
-  return [...new Set([...packagedCandidates, ...localFileCandidates])]
-}
-
-export const buildSmartConstructionPortalCandidates = (): string[] => {
-  const basePath = import.meta.env.BASE_URL
-  const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-
-  const packagedCandidates = [`${normalizedBasePath}smart-construction/index.html`]
-
-  const localFileCandidates = [
-    DEFAULT_SMART_CONSTRUCTION_LOCAL_PATH,
-    'F:/Resilience360/Smart construction/index.html',
   ].map(toFileUrl)
 
   return [...new Set([...packagedCandidates, ...localFileCandidates])]

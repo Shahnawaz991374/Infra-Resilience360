@@ -54,21 +54,14 @@ export const saveSharedGeneratedInfraModels = async (models: InfraModel[]) => {
   })
 }
 
-export const syncSharedInfraModelsToGitHub = async (adminToken: string) => {
-  const token = adminToken.trim()
-  if (!token) {
-    throw new Error('Admin token is required for GitHub sync.')
-  }
-
-  return fetchJsonWithFallback<{ committed: boolean; pushed: boolean; branch?: string; message: string }>(
+export const syncSharedInfraModelsToGitHub = async () =>
+  fetchJsonWithFallback<{ committed: boolean; pushed: boolean; branch?: string; message: string }>(
     '/api/models/shared-generated/sync-github',
     {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify({}),
     },
   )
-}

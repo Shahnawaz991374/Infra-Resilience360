@@ -1,65 +1,15 @@
-import { useEffect, useState } from "react";
-import { Outlet, Link, useLocation, useNavigate } from "react-router";
-import { LayoutDashboard, Package, FileText, AlertTriangle, BarChart3, LogOut, Bot } from "lucide-react";
-import { getCurrentSession, onAuthStateChanged, signOutAdmin } from "../services/authService";
+import { Outlet, Link, useLocation } from "react-router";
+import { LayoutDashboard, Package, FileText, AlertTriangle, BarChart3, Bot } from "lucide-react";
 import { useLiveHubData } from "../hooks/useLiveHubData";
 import { MaterialHubBackground } from "../components/MaterialHubBackground";
 
 export function AdminLayout() {
   const location = useLocation();
-  const navigate = useNavigate();
-  const [isAuthLoading, setIsAuthLoading] = useState(true);
   const { hubs } = useLiveHubData();
-  
+
   const isActive = (path: string) => {
     return location.pathname === path || (path !== '/admin' && location.pathname.startsWith(path));
   };
-
-  const handleLogout = async () => {
-    await signOutAdmin();
-    navigate('/login');
-  };
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const bootstrap = async () => {
-      try {
-        const session = await getCurrentSession();
-        if (!session) {
-          navigate('/login');
-          return;
-        }
-      } finally {
-        if (isMounted) {
-          setIsAuthLoading(false);
-        }
-      }
-    };
-
-    void bootstrap();
-
-    const unsubscribe = onAuthStateChanged((hasSession) => {
-      if (!hasSession) {
-        navigate('/login');
-      }
-    });
-
-    return () => {
-      isMounted = false;
-      unsubscribe();
-    };
-  }, [navigate]);
-
-  if (isAuthLoading) {
-    return (
-      <MaterialHubBackground>
-        <div className="min-h-screen flex items-center justify-center text-gray-700">
-          Checking admin session...
-        </div>
-      </MaterialHubBackground>
-    );
-  }
 
   return (
     <MaterialHubBackground>
@@ -77,7 +27,7 @@ export function AdminLayout() {
                 <p className="text-xs text-gray-600">Material Hub Management System</p>
               </div>
             </div>
-            
+
             <div className="flex items-center space-x-4">
               <Link
                 to="/"
@@ -85,13 +35,6 @@ export function AdminLayout() {
               >
                 View Public Portal
               </Link>
-              <button
-                onClick={handleLogout}
-                className="flex items-center space-x-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 rounded-lg transition-colors"
-              >
-                <LogOut className="h-4 w-4" />
-                <span>Logout</span>
-              </button>
             </div>
           </div>
         </div>
@@ -105,55 +48,55 @@ export function AdminLayout() {
               to="/admin"
               className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                 isActive('/admin') && location.pathname === '/admin'
-                  ? 'bg-emerald-100 text-emerald-700' 
+                  ? 'bg-emerald-100 text-emerald-700'
                   : 'text-gray-700 hover:bg-gray-100'
               }`}
             >
               <LayoutDashboard className="h-5 w-5" />
               <span>Dashboard</span>
             </Link>
-            
+
             <Link
               to="/admin/inventory"
               className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                 isActive('/admin/inventory')
-                  ? 'bg-emerald-100 text-emerald-700' 
+                  ? 'bg-emerald-100 text-emerald-700'
                   : 'text-gray-700 hover:bg-gray-100'
               }`}
             >
               <Package className="h-5 w-5" />
               <span>Inventory Management</span>
             </Link>
-            
+
             <Link
               to="/admin/issuance"
               className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                 isActive('/admin/issuance')
-                  ? 'bg-emerald-100 text-emerald-700' 
+                  ? 'bg-emerald-100 text-emerald-700'
                   : 'text-gray-700 hover:bg-gray-100'
               }`}
             >
               <FileText className="h-5 w-5" />
               <span>Issuance Workflow</span>
             </Link>
-            
+
             <Link
               to="/admin/damage"
               className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                 isActive('/admin/damage')
-                  ? 'bg-emerald-100 text-emerald-700' 
+                  ? 'bg-emerald-100 text-emerald-700'
                   : 'text-gray-700 hover:bg-gray-100'
               }`}
             >
               <AlertTriangle className="h-5 w-5" />
               <span>Damage Monitoring</span>
             </Link>
-            
+
             <Link
               to="/admin/analytics"
               className={`flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors ${
                 isActive('/admin/analytics')
-                  ? 'bg-emerald-100 text-emerald-700' 
+                  ? 'bg-emerald-100 text-emerald-700'
                   : 'text-gray-700 hover:bg-gray-100'
               }`}
             >

@@ -12,23 +12,6 @@ import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { predictRetrofitMl, retrainRetrofitMlModel } from './ml/retrofitMlModel.mjs'
 import {
-  deriveCostEstimatorModules,
-  readCostEstimatorDb,
-  writeCostEstimatorState,
-} from './cost-estimator/costEstimatorDb.mjs'
-import {
-  DETERMINISTIC_INFERENCE,
-  ai_quantity_extractor,
-  boq_generator,
-  buildDocumentFingerprint,
-  buildValidation,
-  cost_calculator,
-  document_parser,
-  getCachedQuantityResult,
-  measurement_engine,
-  setCachedQuantityResult,
-} from './cost-estimator/deterministicPipeline.mjs'
-import {
   registerDevice,
   unregisterDevice,
   updateSubscriptionPreferences,
@@ -60,9 +43,6 @@ const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'open
 const OPENAI_FALLBACK_TO_HUGGINGFACE = !['false', '0', 'no', 'off'].includes(
   normalizeEnvValue(process.env.OPENAI_FALLBACK_TO_HUGGINGFACE, 'true').toLowerCase(),
 )
-const COST_ESTIMATOR_INFERENCE_SEED = Number(process.env.COST_ESTIMATOR_INFERENCE_SEED ?? DETERMINISTIC_INFERENCE.seed) || DETERMINISTIC_INFERENCE.seed
-const COST_ESTIMATOR_DEBUG_DEFAULT = envFlag(process.env.COST_ESTIMATOR_DEBUG_DEFAULT, 'false')
-
 // Support multiple API keys for quota rotation
 const normalizeApiKey = (rawKey) => String(rawKey ?? '').trim().replace(/^['\"]|['\"]$/g, '')
 
@@ -90,32 +70,17 @@ const OPENAI_API_KEYS = (() => {
 })()
 const OPENAI_API_KEY = OPENAI_API_KEYS[0] ?? ''
 const OPENAI_MODEL = String(process.env.OPENAI_VISION_MODEL ?? 'gpt-4o-mini').trim()
-const COST_ESTIMATOR_AI_PROVIDER = String(process.env.COST_ESTIMATOR_AI_PROVIDER ?? 'openai').trim().toLowerCase()
-const COST_ESTIMATOR_OPENAI_MODEL = String(process.env.COST_ESTIMATOR_OPENAI_MODEL ?? OPENAI_MODEL).trim()
-const COST_ESTIMATOR_OPENAI_API_KEYS = (() => {
-  const explicitMulti = sanitizeApiKeys(parseApiKeyList(process.env.COST_ESTIMATOR_OPENAI_API_KEYS))
-  if (explicitMulti.length > 0) {
-    return explicitMulti
-  }
-  const explicitSingle = normalizeApiKey(process.env.COST_ESTIMATOR_OPENAI_API_KEY)
-  if (explicitSingle && !isPlaceholderApiKey(explicitSingle)) {
-    return [explicitSingle]
-  }
-  return OPENAI_API_KEYS
-})()
-const COST_ESTIMATOR_OPENAI_API_KEY = COST_ESTIMATOR_OPENAI_API_KEYS[0] ?? ''
 const OPENROUTER_API_KEY = String(process.env.OPENROUTER_API_KEY ?? '').trim()
 const OPENROUTER_MODEL = String(process.env.OPENROUTER_MODEL ?? 'openai/gpt-4o-mini').trim()
 const OPENROUTER_BASE_URL = String(process.env.OPENROUTER_BASE_URL ?? 'https://openrouter.ai/api/v1').trim().replace(/\/+$/, '')
 const OPENROUTER_SITE_URL = String(process.env.OPENROUTER_SITE_URL ?? '').trim()
-const OPENROUTER_SITE_NAME = String(process.env.OPENROUTER_SITE_NAME ?? 'Resilience360 Cost Estimator').trim()
+const OPENROUTER_SITE_NAME = String(process.env.OPENROUTER_SITE_NAME ?? 'Resilience360').trim()
 const AZURE_OPENAI_ENDPOINT = String(process.env.AZURE_OPENAI_ENDPOINT ?? '').trim().replace(/\/+$/, '')
 const AZURE_OPENAI_API_KEY = String(process.env.AZURE_OPENAI_API_KEY ?? '').trim()
 const AZURE_OPENAI_DEPLOYMENT = String(process.env.AZURE_OPENAI_DEPLOYMENT ?? '').trim()
 const AZURE_OPENAI_API_VERSION = String(process.env.AZURE_OPENAI_API_VERSION ?? '2024-10-21').trim()
 
 let currentKeyIndex = 0
-let costEstimatorCurrentKeyIndex = 0
 const rotateApiKey = () => {
   if (OPENAI_API_KEYS.length > 1) {
     currentKeyIndex = (currentKeyIndex + 1) % OPENAI_API_KEYS.length
@@ -126,16 +91,6 @@ const rotateApiKey = () => {
 }
 
 const getCurrentApiKey = () => OPENAI_API_KEYS[currentKeyIndex] || OPENAI_API_KEY
-const rotateCostEstimatorApiKey = () => {
-  if (COST_ESTIMATOR_OPENAI_API_KEYS.length > 1) {
-    costEstimatorCurrentKeyIndex = (costEstimatorCurrentKeyIndex + 1) % COST_ESTIMATOR_OPENAI_API_KEYS.length
-    console.log(`Rotated cost estimator API key ${costEstimatorCurrentKeyIndex + 1}/${COST_ESTIMATOR_OPENAI_API_KEYS.length}`)
-    return COST_ESTIMATOR_OPENAI_API_KEYS[costEstimatorCurrentKeyIndex]
-  }
-  return COST_ESTIMATOR_OPENAI_API_KEY
-}
-const getCurrentCostEstimatorApiKey = () =>
-  COST_ESTIMATOR_OPENAI_API_KEYS[costEstimatorCurrentKeyIndex] || COST_ESTIMATOR_OPENAI_API_KEY
 const cleanEnvSecret = (value) => String(value ?? '').trim().replace(/^['\"]+|['\"]+$/g, '')
 
 const MATERIAL_HUBS_SUPABASE_URL = cleanEnvSecret(process.env.MATERIAL_HUBS_SUPABASE_URL ?? process.env.VITE_SUPABASE_URL ?? '')
@@ -200,19 +155,13 @@ const RECOVERY_FROM_EMAIL = String(process.env.RECOVERY_FROM_EMAIL ?? '').trim()
 const RECOVERY_FROM_NAME = String(process.env.RECOVERY_FROM_NAME ?? 'Resilience360 Recovery').trim()
 const RESEND_API_KEY = String(process.env.RESEND_API_KEY ?? '').trim()
 const BREVO_API_KEY = String(process.env.BREVO_API_KEY ?? '').trim()
-const COMMUNITY_ISSUES_ADMIN_TOKEN = String(process.env.COMMUNITY_ISSUES_ADMIN_TOKEN ?? '').trim()
-const INFRA_MODELS_ADMIN_TOKEN = String(process.env.INFRA_MODELS_ADMIN_TOKEN ?? COMMUNITY_ISSUES_ADMIN_TOKEN).trim()
 const INFRA_MODELS_GIT_SYNC_ENABLED = envFlag(process.env.INFRA_MODELS_GIT_SYNC_ENABLED, 'false')
 const INFRA_MODELS_GIT_SYNC_BRANCH = String(process.env.INFRA_MODELS_GIT_SYNC_BRANCH ?? '').trim()
 const ADMIN_SERVICE_MODE = envFlag(process.env.ADMIN_SERVICE_MODE, 'false')
-const ADMIN_LOGIN_EMAIL = String(process.env.ADMIN_LOGIN_EMAIL ?? 'admin@ndma.gov.pk').trim().toLowerCase()
-const ADMIN_LOGIN_PASSWORD = String(process.env.ADMIN_LOGIN_PASSWORD ?? 'admin123').trim()
-const ADMIN_SESSION_TTL_MS = Math.max(15 * 60 * 1000, Number(process.env.ADMIN_SESSION_TTL_MS ?? 8 * 60 * 60 * 1000) || 8 * 60 * 60 * 1000)
 const MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY = cleanEnvSecret(process.env.MATERIAL_HUBS_SUPABASE_SERVICE_ROLE_KEY ?? '')
 const RECOVERY_RATE_LIMIT_WINDOW_MS = Math.max(60_000, Number(process.env.RECOVERY_RATE_LIMIT_WINDOW_MS ?? 15 * 60 * 1000) || 15 * 60 * 1000)
 const RECOVERY_RATE_LIMIT_MAX_REQUESTS = Math.max(1, Number(process.env.RECOVERY_RATE_LIMIT_MAX_REQUESTS ?? 6) || 6)
 const recoveryRateLimitStore = new Map()
-const adminSessions = new Map()
 const retrofitTrainingDir = path.join(__dirname, 'ml', 'training')
 const retrofitTrainingImagesDir = path.join(retrofitTrainingDir, 'images')
 const retrofitTrainingDataFile = path.join(retrofitTrainingDir, 'userRetrofitTrainingData.json')
@@ -816,173 +765,6 @@ const createChatCompletion = async ({ messages, temperature = 0.2, openaiModel =
   return { choices: [{ message: { content } }] }
 }
 
-const COST_ESTIMATOR_PROVIDERS = new Set(['openai', 'azure', 'openrouter'])
-
-const resolveCostEstimatorProvider = (requestedProvider) => {
-  const candidate = String(requestedProvider ?? COST_ESTIMATOR_AI_PROVIDER).trim().toLowerCase()
-  return COST_ESTIMATOR_PROVIDERS.has(candidate) ? candidate : 'openai'
-}
-
-const hasCostEstimatorProviderConfig = (provider) => {
-  if (provider === 'azure') {
-    return Boolean(AZURE_OPENAI_ENDPOINT && AZURE_OPENAI_API_KEY && AZURE_OPENAI_DEPLOYMENT)
-  }
-  if (provider === 'openrouter') {
-    return Boolean(OPENROUTER_API_KEY && OPENROUTER_MODEL)
-  }
-  return Boolean(COST_ESTIMATOR_OPENAI_API_KEY)
-}
-
-const getCostEstimatorMissingConfigMessage = (provider) => {
-  if (provider === 'azure') {
-    return 'Azure OpenAI is not configured. Set AZURE_OPENAI_ENDPOINT, AZURE_OPENAI_API_KEY, and AZURE_OPENAI_DEPLOYMENT.'
-  }
-  if (provider === 'openrouter') {
-    return 'OpenRouter is not configured. Set OPENROUTER_API_KEY and OPENROUTER_MODEL.'
-  }
-  return 'OpenAI is not configured. Set COST_ESTIMATOR_OPENAI_API_KEY (or COST_ESTIMATOR_OPENAI_API_KEYS), or OPENAI_API_KEY(S).'
-}
-
-const createCostEstimatorChatCompletion = async ({
-  provider,
-  messages,
-  temperature = DETERMINISTIC_INFERENCE.temperature,
-  topP = DETERMINISTIC_INFERENCE.topP,
-  seed = DETERMINISTIC_INFERENCE.seed,
-}) => {
-  const normalizedProvider = resolveCostEstimatorProvider(provider)
-
-  const callProvider = async ({ endpoint, headers, payload }) => {
-    const response = await withPromiseTimeout(
-      fetch(endpoint, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(payload),
-      }),
-      AI_CHAT_TIMEOUT_MS,
-      'Cost estimator AI analysis',
-    )
-
-    const raw = await response.text()
-    let json = null
-    try {
-      json = raw ? JSON.parse(raw) : null
-    } catch {
-      json = null
-    }
-
-    if (!response.ok) {
-      const error = new Error(
-        (json && (json.error?.message || json.error)) ||
-          `Provider returned ${response.status}`,
-      )
-      error.status = response.status
-      throw error
-    }
-
-    return json
-  }
-
-  if (normalizedProvider === 'azure') {
-    const endpoint =
-      `${AZURE_OPENAI_ENDPOINT}/openai/deployments/${encodeURIComponent(AZURE_OPENAI_DEPLOYMENT)}` +
-      `/chat/completions?api-version=${encodeURIComponent(AZURE_OPENAI_API_VERSION)}`
-
-    const payload = {
-      temperature,
-      top_p: topP,
-      seed,
-      messages,
-      response_format: { type: 'json_object' },
-    }
-
-    const result = await callProvider({
-      endpoint,
-      headers: {
-        'Content-Type': 'application/json',
-        'api-key': AZURE_OPENAI_API_KEY,
-      },
-      payload,
-    })
-
-    return {
-      provider: normalizedProvider,
-      model: AZURE_OPENAI_DEPLOYMENT,
-      content: String(result?.choices?.[0]?.message?.content ?? ''),
-    }
-  }
-
-  if (normalizedProvider === 'openrouter') {
-    const payload = {
-      model: OPENROUTER_MODEL,
-      temperature,
-      top_p: topP,
-      seed,
-      messages,
-      response_format: { type: 'json_object' },
-    }
-
-    const headers = {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-      ...(OPENROUTER_SITE_URL ? { 'HTTP-Referer': OPENROUTER_SITE_URL } : {}),
-      ...(OPENROUTER_SITE_NAME ? { 'X-Title': OPENROUTER_SITE_NAME } : {}),
-    }
-
-    const result = await callProvider({
-      endpoint: `${OPENROUTER_BASE_URL}/chat/completions`,
-      headers,
-      payload,
-    })
-
-    return {
-      provider: normalizedProvider,
-      model: OPENROUTER_MODEL,
-      content: String(result?.choices?.[0]?.message?.content ?? ''),
-    }
-  }
-
-  const runOpenAi = async (apiKey) => {
-    const payload = {
-      model: COST_ESTIMATOR_OPENAI_MODEL,
-      temperature,
-      top_p: topP,
-      seed,
-      messages,
-      response_format: { type: 'json_object' },
-    }
-
-    const result = await callProvider({
-      endpoint: 'https://api.openai.com/v1/chat/completions',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      payload,
-    })
-
-    return result
-  }
-
-  let result = null
-  try {
-    result = await runOpenAi(getCurrentCostEstimatorApiKey())
-  } catch (error) {
-    if ((getErrorStatus(error) === 429 || isOpenAiAuthError(error)) && COST_ESTIMATOR_OPENAI_API_KEYS.length > 1) {
-      const rotated = rotateCostEstimatorApiKey()
-      result = await runOpenAi(rotated)
-    } else {
-      throw error
-    }
-  }
-
-  return {
-    provider: normalizedProvider,
-    model: COST_ESTIMATOR_OPENAI_MODEL,
-    content: String(result?.choices?.[0]?.message?.content ?? ''),
-  }
-}
-
 const parseImageSize = (size) => {
   if (!size || size === 'auto') {
     return { width: 1024, height: 1024 }
@@ -1398,53 +1180,6 @@ const buildCommunityIssueImageUrl = (req, imageName) => {
   return `${proto}://${host}/uploads/community-issues/${encodeURIComponent(imageName)}`
 }
 
-const readAdminTokenFromRequest = (req) => {
-  const bearer = String(req.headers.authorization ?? '').trim()
-  if (bearer.toLowerCase().startsWith('bearer ')) {
-    return bearer.slice(7).trim()
-  }
-  return String(req.headers['x-admin-token'] ?? '').trim()
-}
-
-const readAdminSessionTokenFromRequest = (req) => {
-  const bearer = String(req.headers.authorization ?? '').trim()
-  if (bearer.toLowerCase().startsWith('bearer ')) {
-    return bearer.slice(7).trim()
-  }
-  return String(req.headers['x-admin-session'] ?? '').trim()
-}
-
-const pruneExpiredAdminSessions = () => {
-  const now = Date.now()
-  for (const [token, session] of adminSessions.entries()) {
-    if (!session || session.expiresAt <= now) {
-      adminSessions.delete(token)
-    }
-  }
-}
-
-const createAdminSession = (email) => {
-  pruneExpiredAdminSessions()
-  const token = randomBytes(24).toString('hex')
-  const expiresAt = Date.now() + ADMIN_SESSION_TTL_MS
-  adminSessions.set(token, { email, expiresAt })
-  return { token, email, expiresAt }
-}
-
-const getAdminSession = (req) => {
-  pruneExpiredAdminSessions()
-  const token = readAdminSessionTokenFromRequest(req)
-  if (!token) {
-    return null
-  }
-  const session = adminSessions.get(token)
-  if (!session || session.expiresAt <= Date.now()) {
-    adminSessions.delete(token)
-    return null
-  }
-  return { token, ...session }
-}
-
 const ensureGreenBuildingCodesStorage = async () => {
   await fs.mkdir(adminDataDir, { recursive: true })
   try {
@@ -1767,14 +1502,11 @@ const refreshMaterialHubMetrics = async (hubId) => {
   })
 }
 
-const requireAdminSession = (req, res) => {
-  const session = getAdminSession(req)
-  if (!session) {
-    res.status(401).json({ error: 'Unauthorized: admin session is missing or expired.' })
-    return null
-  }
-  return session
-}
+/** No end-user or admin login: allow admin API usage without credentials. */
+const requireAdminSession = (_req, _res) => ({
+  email: 'anonymous',
+  expiresAt: Date.now() + 86400000 * 365,
+})
 
 const parseJsonBodyField = (value, fallback = null) => {
   if (typeof value !== 'string' || !value.trim()) {
@@ -1917,45 +1649,8 @@ const getUploadedDocumentText = async (file) => {
   return raw.slice(0, 120_000)
 }
 
-const getMaterialHubAuthConfigError = () => {
-  if (!MATERIAL_HUBS_SUPABASE_URL || !MATERIAL_HUBS_SUPABASE_ANON_KEY) {
-    return 'Server missing MATERIAL_HUBS_SUPABASE_URL or MATERIAL_HUBS_SUPABASE_ANON_KEY for admin token validation.'
-  }
-
-  return null
-}
-
-const verifyMaterialHubAdmin = async (req) => {
-  const token = readAdminTokenFromRequest(req)
-
-  if (!token) {
-    return { status: 401, error: 'Unauthorized: missing admin session token.' }
-  }
-
-  const configError = getMaterialHubAuthConfigError()
-  if (configError) {
-    return { status: 503, error: configError }
-  }
-
-  const response = await fetch(`${MATERIAL_HUBS_SUPABASE_URL}/auth/v1/user`, {
-    headers: {
-      apikey: MATERIAL_HUBS_SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${token}`,
-    },
-  })
-
-  if (!response.ok) {
-    return { status: 401, error: 'Unauthorized: invalid or expired admin session.' }
-  }
-
-  const user = await response.json().catch(() => null)
-  const email = String(user?.email ?? '').trim().toLowerCase()
-
-  if (MATERIAL_HUBS_ADMIN_EMAILS.length > 0 && (!email || !MATERIAL_HUBS_ADMIN_EMAILS.includes(email))) {
-    return { status: 403, error: 'Forbidden: this account is not allowed to use the Material Hubs AI agent.' }
-  }
-
-  return { status: 200, user }
+const verifyMaterialHubAdmin = async (_req) => {
+  return { status: 200, user: { email: 'anonymous@local' } }
 }
 
 const normalizeInfraText = (value) => String(value ?? '').toLowerCase().replace(/\s+/g, ' ').trim()
@@ -3745,444 +3440,6 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
   }
 })
 
-app.post('/api/cost-estimator/analyze', upload.single('file'), async (req, res) => {
-  const provider = resolveCostEstimatorProvider(req.body?.provider)
-  const providerConfigured = hasCostEstimatorProviderConfig(provider)
-
-  if (!req.file) {
-    res.status(400).json({ error: 'A file is required for analysis.' })
-    return
-  }
-
-  try {
-    const fileName = String(req.file.originalname ?? 'uploaded-file')
-    const mimeType = String(req.file.mimetype ?? 'application/octet-stream')
-    const fileSizeBytes = Number(req.file.size ?? 0)
-    const region = String(req.body?.region ?? 'Unknown')
-    const projectType = String(req.body?.projectType ?? 'General Construction')
-    const debugModeRaw = String(req.body?.debug ?? '').trim().toLowerCase()
-    const debugMode = debugModeRaw ? debugModeRaw === 'true' : COST_ESTIMATOR_DEBUG_DEFAULT
-    const deterministicInference = {
-      temperature: 0,
-      topP: 0,
-      seed: COST_ESTIMATOR_INFERENCE_SEED,
-    }
-
-    const documentFingerprint = buildDocumentFingerprint({
-      buffer: req.file.buffer,
-      fileName,
-      mimeType,
-    })
-
-    const cached = await getCachedQuantityResult(documentFingerprint.hash)
-    if (cached?.result && typeof cached.result === 'object') {
-      const cachedResult = cached.result
-      const responsePayload = {
-        ...cachedResult,
-        fromCache: true,
-        documentHash: documentFingerprint.hash,
-        deterministicInference,
-      }
-
-      if (!debugMode) {
-        delete responsePayload.debug
-      }
-
-      res.json(responsePayload)
-      return
-    }
-
-    // Step 1: Parse document
-    const parseContext = document_parser.parse({
-      buffer: req.file.buffer,
-      fileName,
-      mimeType,
-    })
-
-    const isImage = /^image\//i.test(mimeType)
-    const includeInlineImage = isImage && fileSizeBytes <= 4 * 1024 * 1024
-    const imageDataUrl = includeInlineImage
-      ? `data:${mimeType};base64,${req.file.buffer.toString('base64')}`
-      : null
-
-    const extractedTextSample = parseContext.extractedTokens.slice(0, 600).join(' ')
-
-    const userTextPrompt =
-      `Analyze the uploaded construction file and return strict JSON only with this schema:\n` +
-      `{\n` +
-      `  "summary": string,\n` +
-      `  "drawingType": "architectural"|"structural"|"civil",\n` +
-      `  "detectedScale": string,\n` +
-      `  "confidence": number,\n` +
-      `  "riskIndex": number,\n` +
-      `  "recommendations": string[],\n` +
-      `  "validation": {\n` +
-      `    "notes": string[]\n` +
-      `  },\n` +
-      `  "elements": [\n` +
-      `    {\n` +
-      `      "name": string,\n` +
-      `      "quantity": number,\n` +
-      `      "measurement": string,\n` +
-      `      "unit": string,\n` +
-      `      "confidence": number,\n` +
-      `      "sourceType": "geometry_detection"|"dimension_labels"|"schedules"|"legends"|"measurable_elements",\n` +
-      `      "evidence": string\n` +
-      `    }\n` +
-      `  ]\n` +
-      `}.\n\n` +
-      `Rules:\n` +
-      `- confidence, riskIndex, and element confidence must be 0-100 integers.\n` +
-      `- Only include quantities that can be directly justified by document evidence.\n` +
-      `- Do NOT infer, assume, or hallucinate quantities. If evidence is missing, return zero elements and explain in recommendations.\n` +
-      `- For each element provide an evidence snippet taken from detected geometry, dimensions, schedules, or legends.\n` +
-      `- Do not include markdown or any text outside JSON.\n\n` +
-      `Deep deterministic pipeline context:\n` +
-      `- step1_document_parser.drawingType: ${parseContext.drawingType}\n` +
-      `- step1_document_parser.detectedScale: ${parseContext.scale.drawingScale ?? 'unknown'}\n` +
-      `- step1_document_parser.unitHint: ${parseContext.scale.unitHint ?? 'unknown'}\n` +
-      `- step2_vision_element_detection_required: walls, slabs, columns, beams, doors, windows, stairs, foundations, parking areas, site elements\n` +
-      `- step3_measurement_extraction_required: lengths, areas, volumes, counts\n` +
-      `- step4_quantity_calculation_required: concrete volume, steel weight, wall area, paint area, excavation volume (only if evidence exists)\n\n` +
-      `Context:\n` +
-      `- projectType: ${projectType}\n` +
-      `- region: ${region}\n` +
-      `- fileName: ${fileName}\n` +
-      `- mimeType: ${mimeType}\n` +
-      `- fileSizeBytes: ${fileSizeBytes}\n` +
-      `- imageIncluded: ${includeInlineImage ? 'yes' : 'no'}\n` +
-      `- extractedTextSample: ${extractedTextSample || 'none'}\n`
-
-    const userContent = imageDataUrl
-      ? [
-          { type: 'text', text: userTextPrompt },
-          { type: 'image_url', image_url: { url: imageDataUrl } },
-        ]
-      : userTextPrompt
-
-    const completion = providerConfigured
-      ? await createCostEstimatorChatCompletion({
-          provider,
-          temperature: deterministicInference.temperature,
-          topP: deterministicInference.topP,
-          seed: deterministicInference.seed,
-          messages: [
-            {
-              role: 'system',
-              content:
-                'You are a senior construction cost estimation and quantity takeoff engineer. Return strict JSON only. ' +
-                'Be deterministic, evidence-based, and never assume missing measurements.',
-            },
-            {
-              role: 'user',
-              content: userContent,
-            },
-          ],
-        })
-      : {
-          provider: 'deterministic-fallback',
-          model: 'rule-based-no-assumptions',
-          content: JSON.stringify({
-            summary:
-              'AI provider is not configured. Deterministic fallback kept quantities empty to avoid assumptions and preserve document-only extraction rules.',
-            drawingType: parseContext.drawingType,
-            detectedScale: parseContext.scale.drawingScale ?? 'unknown',
-            confidence: 0,
-            riskIndex: 0,
-            recommendations: [getCostEstimatorMissingConfigMessage(provider)],
-            validation: {
-              notes: ['Configure AI provider to enable vision + OCR extraction.'],
-            },
-            elements: [],
-          }),
-        }
-
-    const parsed = extractJson(completion.content)
-    const confidence = Math.max(0, Math.min(100, Math.round(Number(parsed?.confidence ?? 62) || 62)))
-    const riskIndex = Math.max(0, Math.min(100, Math.round(Number(parsed?.riskIndex ?? 48) || 48)))
-
-    // Step 2 + 3: Element detection and measurement extraction (deterministic normalization)
-    const normalizedElements = ai_quantity_extractor.normalizeElements(parsed?.elements, confidence)
-    const measuredRows = measurement_engine.compute(normalizedElements)
-
-    // Verification Layer
-    const verification = buildValidation({ measuredRows, parseContext })
-
-    // Step 4: Quantity -> BOQ -> Deterministic Cost Formula
-    const boqRows = boq_generator.fromMeasurements(verification.verifiedRows)
-    const costResult = cost_calculator.calculate(boqRows)
-
-    const elements = verification.verifiedRows.map((item, index) => ({
-      id: `${documentFingerprint.hash.slice(0, 12)}-${index}`,
-      name: item.name,
-      quantity: item.quantity,
-      measurement: item.measurement,
-      unit: item.unit,
-      confidence: item.confidence,
-    }))
-
-    const recommendations = safeArray(parsed?.recommendations)
-      .map((item) => String(item ?? '').trim())
-      .filter(Boolean)
-      .slice(0, 8)
-
-    const summary = String(parsed?.summary ?? '').trim() ||
-      `Model analyzed ${fileName} and generated a construction quantity/cost signal response.`
-
-    const responsePayload = {
-      provider: completion.provider,
-      model: completion.model,
-      analyzedAt: new Date().toISOString(),
-      summary,
-      confidence,
-      riskIndex,
-      recommendations,
-      elements,
-      documentHash: documentFingerprint.hash,
-      drawingType: String(parsed?.drawingType ?? parseContext.drawingType),
-      deterministicInference,
-      quantitiesFromDocumentOnly: true,
-      formula:
-        'Total Cost = (Material Quantity × Unit Material Cost) + (Labor Hours × Labor Rate) + (Equipment Hours × Equipment Rate)',
-      costBreakdown: {
-        materialCost: Number(costResult.totals.materialCost.toFixed(2)),
-        laborCost: Number(costResult.totals.laborCost.toFixed(2)),
-        equipmentCost: Number(costResult.totals.equipmentCost.toFixed(2)),
-        totalCost: Number(costResult.totals.totalCost.toFixed(2)),
-      },
-      validation: verification.validation,
-      debug: {
-        documentFingerprint: documentFingerprint.hash,
-        pipeline: {
-          document_parser: {
-            drawingType: parseContext.drawingType,
-            detectedScale: parseContext.scale.drawingScale,
-            unitHint: parseContext.scale.unitHint,
-            tokenCount: parseContext.parseMetadata.tokenCount,
-          },
-          ai_quantity_extractor: {
-            detectedElements: normalizedElements.map((item) => ({
-              name: item.name,
-              sourceType: item.sourceType,
-              evidence: item.evidence,
-            })),
-          },
-          measurement_engine: measuredRows.map((row) => ({
-            name: row.name,
-            measurement: row.measurement,
-            numericMeasurement: row.numericMeasurement,
-            unit: row.unit,
-          })),
-          boq_generator: costResult.lineItems,
-          cost_calculator: costResult.totals,
-          suggested_accuracy_modules: {
-            documentFingerprinting: true,
-            drawingScaleDetection: true,
-            unitStandardization: true,
-            geometryValidation: true,
-            multiPassAnalysis: ['vision_object_detection', 'ocr_text_pass', 'geometry_reconciliation'],
-          },
-        },
-      },
-      fromCache: false,
-    }
-
-    await setCachedQuantityResult(documentFingerprint.hash, {
-      result: responsePayload,
-    })
-
-    if (!debugMode) {
-      delete responsePayload.debug
-    }
-
-    res.json(responsePayload)
-  } catch (error) {
-    const message = normalizeAiErrorMessage(error, 'Cost estimator analysis failed.')
-    const status = getAiErrorHttpStatus(error)
-    res.status(status).json({ error: message })
-  }
-})
-
-app.get('/api/cost-estimator/state', async (_req, res) => {
-  try {
-    const database = await readCostEstimatorDb()
-    const modules = deriveCostEstimatorModules(database.state)
-    res.json({
-      ok: true,
-      version: database.version,
-      updatedAt: database.updatedAt,
-      state: database.state,
-      modules,
-    })
-  } catch (error) {
-    res.status(500).json({ error: `Failed to load estimator state: ${error?.message || error}` })
-  }
-})
-
-app.put('/api/cost-estimator/state', async (req, res) => {
-  try {
-    const incomingState = req.body?.state ?? req.body
-    const saved = await writeCostEstimatorState(incomingState)
-    const modules = deriveCostEstimatorModules(saved.state)
-    res.json({
-      ok: true,
-      version: saved.version,
-      updatedAt: saved.updatedAt,
-      state: saved.state,
-      modules,
-    })
-  } catch (error) {
-    res.status(500).json({ error: `Failed to save estimator state: ${error?.message || error}` })
-  }
-})
-
-app.get('/api/cost-estimator/modules/:moduleName', async (req, res) => {
-  try {
-    const moduleName = String(req.params.moduleName ?? '').trim().toLowerCase()
-    const database = await readCostEstimatorDb()
-    const modules = deriveCostEstimatorModules(database.state)
-
-    if (moduleName === 'all') {
-      res.json({ ok: true, updatedAt: database.updatedAt, modules })
-      return
-    }
-
-    if (!(moduleName in modules)) {
-      res.status(404).json({ error: `Unknown module '${moduleName}'.` })
-      return
-    }
-
-    res.json({ ok: true, updatedAt: database.updatedAt, module: moduleName, data: modules[moduleName] })
-  } catch (error) {
-    res.status(500).json({ error: `Failed to read estimator module data: ${error?.message || error}` })
-  }
-})
-
-app.post('/api/cost-estimator/reports', async (req, res) => {
-  try {
-    const report = req.body?.report
-    if (!report || typeof report !== 'object') {
-      res.status(400).json({ error: 'Report payload is required.' })
-      return
-    }
-
-    const database = await readCostEstimatorDb()
-    const nextState = {
-      ...database.state,
-      reports: [report, ...safeArray(database.state.reports)].slice(0, 200),
-    }
-    const saved = await writeCostEstimatorState(nextState)
-    res.json({ ok: true, updatedAt: saved.updatedAt, reports: saved.state.reports })
-  } catch (error) {
-    res.status(500).json({ error: `Failed to save report: ${error?.message || error}` })
-  }
-})
-
-app.post('/api/cost-estimator/assistant', async (req, res) => {
-  const prompt = String(req.body?.prompt ?? '').trim()
-  const provider = resolveCostEstimatorProvider(req.body?.provider)
-
-  if (!prompt) {
-    res.status(400).json({ error: 'A prompt is required.' })
-    return
-  }
-
-  try {
-    const sourceState = req.body?.state && typeof req.body.state === 'object'
-      ? req.body.state
-      : (await readCostEstimatorDb()).state
-    const modules = deriveCostEstimatorModules(sourceState)
-    const dashboard = modules.dashboard ?? {}
-    const risk = modules.risk ?? {}
-    const materialCost = Number(dashboard.materialCost ?? 0) || 0
-    const laborCost = Number(dashboard.laborCost ?? 0) || 0
-    const equipmentCost = Number(dashboard.equipmentCost ?? 0) || 0
-    const totalCost = Number(dashboard.totalCost ?? 0) || materialCost + laborCost + equipmentCost
-    const uploadedFiles = Number(dashboard.uploadedFiles ?? 0) || 0
-    const takeoffTypes = Number(dashboard.takeoffTypes ?? 0) || 0
-    const overallRisk = Number(risk.overallRisk ?? 0) || 0
-    const topRiskCards = safeArray(risk.cards)
-      .slice(0, 4)
-      .map((item) => `${String(item?.title ?? 'Unknown Risk')}: ${Number(item?.percentage ?? 0)}%`)
-      .join('; ')
-
-    if (!hasCostEstimatorProviderConfig(provider)) {
-      const fallbackReply =
-        `Live backend summary: estimated total cost is $${Math.round(totalCost).toLocaleString()}, ` +
-        `with materials $${Math.round(materialCost).toLocaleString()}, labor $${Math.round(laborCost).toLocaleString()}, and equipment $${Math.round(equipmentCost).toLocaleString()}. ` +
-        `Current overall risk index is ${Math.round(overallRisk)}%. ` +
-        `Upload completeness is ${uploadedFiles} file(s) and ${takeoffTypes} detected element type(s).`
-
-      res.json({
-        ok: true,
-        provider: 'fallback',
-        model: 'deterministic-live-summary',
-        analyzedAt: new Date().toISOString(),
-        reply: fallbackReply,
-        suggestions: [
-          'Ask for a cost optimization plan by trade.',
-          'Ask for risk mitigation actions for top risk cards.',
-          'Ask for a report-ready executive summary.',
-        ],
-      })
-      return
-    }
-
-    const completion = await createCostEstimatorChatCompletion({
-      provider,
-      temperature: DETERMINISTIC_INFERENCE.temperature,
-      topP: DETERMINISTIC_INFERENCE.topP,
-      seed: COST_ESTIMATOR_INFERENCE_SEED,
-      messages: [
-        {
-          role: 'system',
-          content:
-            'You are an expert construction cost estimator assistant. Always return strict JSON only with schema: ' +
-            '{"reply": string, "suggestions": string[]}. Keep reply concise and grounded in provided project context.',
-        },
-        {
-          role: 'user',
-          content:
-            `User question: ${prompt}\n\n` +
-            `Live project context:\n` +
-            `- totalCost: ${totalCost}\n` +
-            `- materialCost: ${materialCost}\n` +
-            `- laborCost: ${laborCost}\n` +
-            `- equipmentCost: ${equipmentCost}\n` +
-            `- uploadedFiles: ${uploadedFiles}\n` +
-            `- takeoffTypes: ${takeoffTypes}\n` +
-            `- overallRisk: ${overallRisk}\n` +
-            `- riskCards: ${topRiskCards || 'No risk cards available'}\n\n` +
-            `Rules:\n` +
-            `- Mention concrete numbers from context when relevant.\n` +
-            `- If data is incomplete, state assumptions explicitly.\n` +
-            `- suggestions must contain up to 3 short follow-up prompts.`,
-        },
-      ],
-    })
-
-    const parsed = extractJson(completion.content)
-    const reply = String(parsed?.reply ?? '').trim() || 'I analyzed the latest estimator data, but no detailed reply text was returned.'
-    const suggestions = safeArray(parsed?.suggestions)
-      .map((item) => String(item ?? '').trim())
-      .filter(Boolean)
-      .slice(0, 3)
-
-    res.json({
-      ok: true,
-      provider: completion.provider,
-      model: completion.model,
-      analyzedAt: new Date().toISOString(),
-      reply,
-      suggestions,
-    })
-  } catch (error) {
-    const message = normalizeAiErrorMessage(error, 'Cost estimator assistant failed.')
-    const status = getAiErrorHttpStatus(error)
-    res.status(status).json({ error: message })
-  }
-})
-
 app.post('/api/material-hubs/ai-agent', upload.single('document'), async (req, res) => {
   if (!hasKey) {
     res.status(503).json({
@@ -4492,17 +3749,6 @@ app.get('/api/community/issues', async (req, res) => {
 
 app.patch('/api/community/issues/:id/status', async (req, res) => {
   try {
-    if (!COMMUNITY_ISSUES_ADMIN_TOKEN) {
-      res.status(503).json({ error: 'Admin status gate is not configured on server.' })
-      return
-    }
-
-    const providedToken = readAdminTokenFromRequest(req)
-    if (!providedToken || providedToken !== COMMUNITY_ISSUES_ADMIN_TOKEN) {
-      res.status(401).json({ error: 'Unauthorized: valid admin token is required to update issue status.' })
-      return
-    }
-
     const issueId = String(req.params.id ?? '').trim()
     const status = String(req.body.status ?? '').trim()
 
@@ -5301,17 +4547,6 @@ app.post('/api/models/shared-generated', async (req, res) => {
 
 app.post('/api/models/shared-generated/sync-github', async (req, res) => {
   try {
-    if (!INFRA_MODELS_ADMIN_TOKEN) {
-      res.status(503).json({ error: 'Infra model sync admin token is not configured on server.' })
-      return
-    }
-
-    const providedToken = readAdminTokenFromRequest(req)
-    if (!providedToken || providedToken !== INFRA_MODELS_ADMIN_TOKEN) {
-      res.status(401).json({ error: 'Unauthorized: valid admin token is required to sync infra models.' })
-      return
-    }
-
     if (!INFRA_MODELS_GIT_SYNC_ENABLED) {
       res.status(403).json({ error: 'GitHub sync is disabled. Set INFRA_MODELS_GIT_SYNC_ENABLED=true on server.' })
       return
@@ -5594,29 +4829,6 @@ app.post('/api/neat/analyze', async (req, res) => {
 
 // ========== ADMIN APP ENDPOINTS ==========
 
-app.post('/api/admin/login', (req, res) => {
-  const email = String(req.body?.email ?? '').trim().toLowerCase()
-  const password = String(req.body?.password ?? '').trim()
-
-  if (!email || !password) {
-    res.status(400).json({ error: 'Email and password are required.' })
-    return
-  }
-
-  if (email !== ADMIN_LOGIN_EMAIL || password !== ADMIN_LOGIN_PASSWORD) {
-    res.status(401).json({ error: 'Invalid admin credentials.' })
-    return
-  }
-
-  const session = createAdminSession(email)
-  res.json({
-    ok: true,
-    token: session.token,
-    email: session.email,
-    expiresAt: new Date(session.expiresAt).toISOString(),
-  })
-})
-
 app.get('/api/admin/session', (req, res) => {
   const session = requireAdminSession(req, res)
   if (!session) return
@@ -5625,14 +4837,6 @@ app.get('/api/admin/session', (req, res) => {
     email: session.email,
     expiresAt: new Date(session.expiresAt).toISOString(),
   })
-})
-
-app.post('/api/admin/logout', (req, res) => {
-  const token = readAdminSessionTokenFromRequest(req)
-  if (token) {
-    adminSessions.delete(token)
-  }
-  res.json({ ok: true })
 })
 
 app.get('/api/admin/green-codes', async (req, res) => {
@@ -6164,18 +5368,7 @@ const frontendStaticPath = ADMIN_SERVICE_MODE
   ? path.join(repoRootDir, 'public', 'admin')
   : path.join(repoRootDir, 'dist')
 
-const isRestrictedPublicPath = (urlPath) => {
-  const normalized = String(urlPath ?? '').toLowerCase().replace(/\/+/g, '/')
-  if (!normalized || normalized === '/') return false
-
-  const restrictedPrefixes = [
-    '/material-hubs/login',
-    '/material-hubs/admin',
-    '/pgbc/admin',
-  ]
-
-  return restrictedPrefixes.some((prefix) => normalized === prefix || normalized.startsWith(`${prefix}/`))
-}
+const isRestrictedPublicPath = () => false
 
 app.use((req, res, next) => {
   if (ADMIN_SERVICE_MODE) {

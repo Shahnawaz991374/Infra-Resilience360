@@ -143,14 +143,10 @@ export const fetchCommunityIssues = async (): Promise<CommunityIssueRecord[]> =>
 export const updateCommunityIssueStatus = async (
   issueId: string,
   status: CommunityIssueStatus,
-  adminToken: string,
 ): Promise<CommunityIssueRecord> =>
   sendJsonWithFallback<CommunityIssueRecord>(
     `/api/community/issues/${encodeURIComponent(issueId)}/status`,
     'PATCH',
     { status },
-    {
-      Authorization: `Bearer ${adminToken}`,
-      'x-admin-token': adminToken,
-    },
+    {},
   )

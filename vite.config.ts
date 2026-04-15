@@ -48,7 +48,6 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,mp4}'],
         maximumFileSizeToCacheInBytes: 60 * 1024 * 1024,
         navigateFallbackDenylist: [
-          /^\/cost-estimator(?:\/|$)/,
           /^\/material-hubs(?:\/|$)/,
           /^\/retrofit-calculator(?:\/|$)/,
         ],

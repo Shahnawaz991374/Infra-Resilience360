@@ -100,7 +100,6 @@ const parseErrorMessage = async (response: Response) => {
 };
 
 export async function requestAiMaterialHubPlan(params: {
-  accessToken: string;
   instruction: string;
   documentFile: File | null;
   hubs: MaterialHub[];
@@ -122,9 +121,6 @@ export async function requestAiMaterialHubPlan(params: {
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          Authorization: `Bearer ${params.accessToken}`,
-        },
         body: formData,
       });
 

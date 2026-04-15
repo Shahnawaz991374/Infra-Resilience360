@@ -12,7 +12,6 @@ import { IssuanceWorkflow } from "./pages/admin/IssuanceWorkflow";
 import { DamageMonitoring } from "./pages/admin/DamageMonitoring";
 import { Analytics } from "./pages/admin/Analytics";
 import { AIAgent } from "./pages/admin/AIAgent";
-import { LoginPage } from "./pages/LoginPage";
 import { NotFoundPage } from "./pages/NotFoundPage";
 
 const resolveRouterBasename = () => {
@@ -56,10 +55,6 @@ export const router = createBrowserRouter([
       { path: "analytics", Component: Analytics },
       { path: "ai-agent", Component: AIAgent },
     ],
-  },
-  {
-    path: "/login",
-    Component: LoginPage,
   },
 ], {
   basename: resolveRouterBasename(),

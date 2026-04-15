@@ -1,5 +1,4 @@
 const state = {
-  token: localStorage.getItem('r360_admin_token') || '',
   session: null,
   codes: [],
   discoveredCodeKeys: [],
@@ -7,10 +6,6 @@ const state = {
   entries: [],
 }
 
-const loginView = document.getElementById('loginView')
-const dashboardView = document.getElementById('dashboardView')
-const loginForm = document.getElementById('loginForm')
-const loginError = document.getElementById('loginError')
 const panelError = document.getElementById('panelError')
 const sessionInfo = document.getElementById('sessionInfo')
 const editorDialog = document.getElementById('editorDialog')
@@ -18,7 +13,6 @@ const editorForm = document.getElementById('editorForm')
 
 const jsonHeaders = () => ({
   'Content-Type': 'application/json',
-  ...(state.token ? { Authorization: `Bearer ${state.token}` } : {}),
 })
 
 const api = async (url, options = {}) => {
@@ -37,10 +31,9 @@ const api = async (url, options = {}) => {
 }
 
 const apiForm = async (url, formData, method = 'POST') => {
-  const headers = state.token ? { Authorization: `Bearer ${state.token}` } : {}
   const res = await fetch(url, {
     method,
-    headers,
+    headers: {},
     body: formData,
   })
   const payload = await res.json().catch(() => ({}))
@@ -48,11 +41,6 @@ const apiForm = async (url, formData, method = 'POST') => {
     throw new Error(payload.error || `Request failed: ${res.status}`)
   }
   return payload
-}
-
-const setAuthView = (loggedIn) => {
-  loginView.classList.toggle('hidden', loggedIn)
-  dashboardView.classList.toggle('hidden', !loggedIn)
 }
 
 const openEditor = ({ title, fields, onSubmit }) => {
@@ -426,40 +414,6 @@ const refreshData = async () => {
 }
 
 const attachEvents = () => {
-  loginForm.addEventListener('submit', async (event) => {
-    event.preventDefault()
-    loginError.textContent = ''
-
-    try {
-      const payload = await api('/api/admin/login', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: document.getElementById('emailInput').value,
-          password: document.getElementById('passwordInput').value,
-        }),
-      })
-
-      state.token = payload.token
-      localStorage.setItem('r360_admin_token', state.token)
-      sessionInfo.textContent = `${payload.email} · session valid until ${new Date(payload.expiresAt).toLocaleString()}`
-      setAuthView(true)
-      await refreshData()
-    } catch (error) {
-      loginError.textContent = error instanceof Error ? error.message : 'Login failed.'
-    }
-  })
-
-  document.getElementById('logoutBtn').onclick = async () => {
-    try {
-      await api('/api/admin/logout', { method: 'POST' })
-    } catch {
-      // ignore
-    }
-    state.token = ''
-    localStorage.removeItem('r360_admin_token')
-    setAuthView(false)
-  }
-
   document.querySelectorAll('.tab').forEach((button) => {
     button.onclick = () => {
       document.querySelectorAll('.tab').forEach((tab) => tab.classList.remove('active'))
@@ -578,20 +532,16 @@ const attachEvents = () => {
 
 const bootstrap = async () => {
   attachEvents()
-  if (!state.token) {
-    setAuthView(false)
-    return
-  }
-
   try {
     const payload = await api('/api/admin/session')
-    sessionInfo.textContent = `${payload.email} · session valid until ${new Date(payload.expiresAt).toLocaleString()}`
-    setAuthView(true)
+    if (sessionInfo) {
+      sessionInfo.textContent = `${payload.email} · session valid until ${new Date(payload.expiresAt).toLocaleString()}`
+    }
     await refreshData()
-  } catch {
-    localStorage.removeItem('r360_admin_token')
-    state.token = ''
-    setAuthView(false)
+  } catch (error) {
+    if (panelError) {
+      panelError.textContent = error instanceof Error ? error.message : 'Unable to load admin data.'
+    }
   }
 }
 
