@@ -48,9 +48,11 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,mp4}'],
         maximumFileSizeToCacheInBytes: 60 * 1024 * 1024,
         navigateFallbackDenylist: [
-          /^\/material-hubs(?:\/|$)/,
-          /^\/retrofit-calculator(?:\/|$)/,
-          /^\/smart-construction(?:\/|$)/,
+          // Match with or without Vite base (e.g. /pgbc/ and /Resilience360/pgbc/)
+          /\/material-hubs(?:\/|$)/,
+          /\/retrofit-calculator(?:\/|$)/,
+          /\/smart-construction(?:\/|$)/,
+          /\/pgbc(?:\/|$)/,
         ],
         runtimeCaching: [
           {
