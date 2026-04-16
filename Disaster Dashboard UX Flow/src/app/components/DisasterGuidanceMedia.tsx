@@ -1,7 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import { getGuidanceAudioCandidates, getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
+import {
+  getGuidanceAudioCandidates,
+  getGuidanceVideoCandidates,
+  loadDisasterDashboardMediaFromApi,
+  toWebSafeUrl
+} from '../../utils/guidanceVideoUrls';
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -52,6 +57,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
   const [guidanceVideoBust, setGuidanceVideoBust] = useState(() => Date.now());
+  const [apiMediaGen, setApiMediaGen] = useState(0);
   const [videoCandidateIndex, setVideoCandidateIndex] = useState(0);
   const s3ReloadAttemptsRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -61,12 +67,12 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const videoCandidates = useMemo(
     () => getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust),
-    [videoPathKey, guidanceVideoBust]
+    [videoPathKey, guidanceVideoBust, apiMediaGen]
   );
 
   const audioCandidates = useMemo(
     () => getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust),
-    [videoPathKey, guidanceVideoBust]
+    [videoPathKey, guidanceVideoBust, apiMediaGen]
   );
 
   const image = useMemo(() => {
@@ -79,13 +85,14 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   const [audioSrc, setAudioSrc] = useState('');
 
   useEffect(() => {
-    setVideoLoadFailed(false);
-    setVideoError(null);
-    setShowVideoPlayer(false);
-    setVideoCandidateIndex(0);
-    s3ReloadAttemptsRef.current = 0;
-    setGuidanceVideoBust(Date.now());
-  }, [disasterId]);
+    void loadDisasterDashboardMediaFromApi().then(() => setApiMediaGen((n) => n + 1))
+    setVideoLoadFailed(false)
+    setVideoError(null)
+    setShowVideoPlayer(false)
+    setVideoCandidateIndex(0)
+    s3ReloadAttemptsRef.current = 0
+    setGuidanceVideoBust(Date.now())
+  }, [disasterId])
 
   useEffect(() => {
     setVideoSrc(videoCandidates[0] ?? '');

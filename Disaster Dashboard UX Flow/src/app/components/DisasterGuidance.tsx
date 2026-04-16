@@ -2,7 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Expand, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import { getGuidanceAudioCandidates, getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
+import {
+  getGuidanceAudioCandidates,
+  getGuidanceVideoCandidates,
+  loadDisasterDashboardMediaFromApi,
+  toWebSafeUrl
+} from '../../utils/guidanceVideoUrls';
 
 type GuidanceContent = {
   before: string[];
@@ -75,6 +80,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [subtitleLang, setSubtitleLang] = useState<SubtitleOption>('en');
   const [guidanceVideoBust, setGuidanceVideoBust] = useState(() => Date.now());
+  const [apiMediaGen, setApiMediaGen] = useState(0);
   const [videoCandidateIndex, setVideoCandidateIndex] = useState(0);
   const s3ReloadAttemptsRef = useRef(0);
 
@@ -103,23 +109,24 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
     };
-  }, [folderName, videoPathKey, guidanceVideoBust]);
+  }, [folderName, videoPathKey, guidanceVideoBust, apiMediaGen]);
 
   const currentVideo = media.videoCandidates[0];
   const [videoSrc, setVideoSrc] = useState('');
   const [audioSrc, setAudioSrc] = useState('');
 
   useEffect(() => {
-    setVideoReady(false);
-    setPlayVideoRequested(false);
-    setVideoError(null);
-    setVideoLoadFailed(false);
-    setVideoPlaying(false);
-    setImageVisible(false);
-    setVideoCandidateIndex(0);
-    s3ReloadAttemptsRef.current = 0;
-    setGuidanceVideoBust(Date.now());
-  }, [disaster]);
+    void loadDisasterDashboardMediaFromApi().then(() => setApiMediaGen((n) => n + 1))
+    setVideoReady(false)
+    setPlayVideoRequested(false)
+    setVideoError(null)
+    setVideoLoadFailed(false)
+    setVideoPlaying(false)
+    setImageVisible(false)
+    setVideoCandidateIndex(0)
+    s3ReloadAttemptsRef.current = 0
+    setGuidanceVideoBust(Date.now())
+  }, [disaster])
 
   useEffect(() => {
     setVideoSrc(media.videoCandidates[0] ?? '');

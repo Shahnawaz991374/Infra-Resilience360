@@ -4742,7 +4742,7 @@ function App() {
                   preload="metadata"
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
-                    console.error('Video failed:', e.currentTarget.src)
+                    console.error('VIDEO ERROR:', e.currentTarget.src)
                     handleInfraLayoutVideoLoadError(e)
                   }}
                 >
@@ -6268,7 +6268,7 @@ function App() {
                 preload="metadata"
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 onError={(e) => {
-                  console.error('Video failed:', e.currentTarget.src)
+                  console.error('VIDEO ERROR:', e.currentTarget.src)
                   handleLearnVideoLoadError(e)
                 }}
               >

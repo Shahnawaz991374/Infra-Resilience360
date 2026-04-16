@@ -1,8 +1,8 @@
 /// <reference path="../../../src/vite-env.d.ts" />
 
-import { disasterMedia } from '../../../src/media/mediaMap'
+import { buildApiUrl } from '../../../src/services/apiBase'
 
-/** Maps normalized UI disaster keys → slugs for `getS3FolderName` / `disasterMedia`. */
+/** Maps normalized UI disaster keys → folder slugs (must match GET /api/content/disasterdashboard keys). */
 const DISASTER_TO_FOLDER: Record<string, string> = {
   flood: 'flood',
   earthquake: 'earthquake',
@@ -16,12 +16,61 @@ const DISASTER_TO_FOLDER: Record<string, string> = {
   smog: 'smog',
 }
 
-export const DEFAULT_GUIDANCE_VIDEO_PATH = disasterMedia('earthquake').video
+type FolderRow = { video?: string; audio?: string; image?: string }
 
-/** Per-disaster guidance video. Unmapped hazards reuse earthquake. */
-export const disasterVideos: Record<string, string> = Object.fromEntries(
-  Object.entries(DISASTER_TO_FOLDER).map(([k, folder]) => [k, disasterMedia(folder).video]),
-) as Record<string, string>
+let disasterFolderCache: Record<string, FolderRow> | null = null
+let disasterLoadPromise: Promise<void> | null = null
+
+export function resetDisasterDashboardMediaCache(): void {
+  disasterFolderCache = null
+  disasterLoadPromise = null
+}
+
+/**
+ * Loads folder→media URLs from MongoDB via GET /content/disasterdashboard (or /api/content alias).
+ */
+export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
+  if (disasterLoadPromise) return disasterLoadPromise
+  disasterLoadPromise = (async () => {
+    try {
+      const primary = buildApiUrl('/content/disasterdashboard')
+      let res = await fetch(primary, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
+      if (!res.ok) {
+        res = await fetch(buildApiUrl('/api/content/disasterdashboard'), {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        })
+      }
+      if (!res.ok) {
+        disasterFolderCache = {}
+        return
+      }
+      const data = (await res.json()) as Record<string, unknown>
+      const next: Record<string, FolderRow> = {}
+      for (const [k, v] of Object.entries(data)) {
+        if (k === 'section' || k === 'updatedAt' || k === 'videos' || k === 'images' || k === 'documents') {
+          continue
+        }
+        if (v && typeof v === 'object' && !Array.isArray(v)) {
+          const row = v as FolderRow
+          next[k.toLowerCase()] = {
+            video: row.video,
+            audio: row.audio,
+            image: row.image,
+          }
+        }
+      }
+      disasterFolderCache = next
+    } catch {
+      disasterFolderCache = {}
+    }
+  })()
+  return disasterLoadPromise
+}
+
+export function getDisasterFolderCache(): Record<string, FolderRow> | null {
+  return disasterFolderCache
+}
 
 export const normalizeDisasterVideoKey = (raw: string): string =>
   raw
@@ -61,13 +110,18 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
 
 export const resolveGuidanceVideoPath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
-  return disasterVideos[key] ?? DEFAULT_GUIDANCE_VIDEO_PATH
+  const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
+  const slug = folder.toLowerCase()
+  const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+  return row?.video ?? ''
 }
 
 export const resolveGuidanceAudioPath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
   const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
-  return disasterMedia(folder).audio
+  const slug = folder.toLowerCase()
+  const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+  return row?.audio ?? ''
 }
 
 export const toWebSafeUrl = (value?: string): string | undefined => {
@@ -97,16 +151,15 @@ export const toWebSafeUrl = (value?: string): string | undefined => {
 
 export const getResolvedGuidanceVideoSrc = (disasterKey: string): { primary: string; fallback: string } => {
   const primaryPath = resolveGuidanceVideoPath(disasterKey)
-  const fallbackPath = DEFAULT_GUIDANCE_VIDEO_PATH
   return {
     primary: primaryPath,
-    fallback: fallbackPath,
+    fallback: primaryPath,
   }
 }
 
 export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
   const { primary, fallback } = getResolvedGuidanceVideoSrc(disasterKey)
-  const paths = primary === fallback ? [fallback] : [primary, fallback]
+  const paths = primary === fallback ? [fallback] : [primary, fallback].filter(Boolean)
 
   const seen = new Set<string>()
   const out: string[] = []

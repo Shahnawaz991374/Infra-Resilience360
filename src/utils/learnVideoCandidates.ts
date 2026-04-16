@@ -1,4 +1,3 @@
-import { getS3FallbackUrlForInfraLayout, getS3FallbackUrlForLearnVideoId } from '../media/mediaMap'
 import type { SectionMediaItem } from '../services/sectionContent'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
 
@@ -26,7 +25,7 @@ export const buildLearnVideoFileNameVariants = (fileName: string): string[] => {
 }
 
 /**
- * Priority: admin API URLs → S3 (MP4 H.264). No bundled/local video paths.
+ * Priority: admin API URLs from MongoDB (GET /api/content/learn) only.
  */
 export function buildLearnVideoPlaybackCandidates(
   video: LearnVideoLike | null,
@@ -42,8 +41,7 @@ export function buildLearnVideoPlaybackCandidates(
     .map((item) => resolveSectionMediaUrl(item.url))
     .filter((u): u is string => Boolean(u))
 
-  const s3 = getS3FallbackUrlForLearnVideoId(video.id)
-  const raw = [...apiUrls, s3].filter((u): u is string => typeof u === 'string' && u.length > 0)
+  const raw = apiUrls.filter((u): u is string => typeof u === 'string' && u.length > 0)
   return [...new Set(raw.map((u) => finalizeRemoteMediaUrl(u, playbackTimestamp, contentUpdatedAt)))]
 }
 
@@ -54,7 +52,6 @@ export function buildInfraLayoutPlaybackCandidates(
   contentUpdatedAt?: string,
 ): string[] {
   const apiFirst = apiLayoutUrl ? [resolveSectionMediaUrl(apiLayoutUrl)].filter(Boolean) : []
-  const s3 = getS3FallbackUrlForInfraLayout()
-  const raw = [...apiFirst, s3].filter((u): u is string => typeof u === 'string' && u.length > 0)
+  const raw = apiFirst.filter((u): u is string => typeof u === 'string' && u.length > 0)
   return [...new Set(raw.map((u) => finalizeRemoteMediaUrl(u, playbackTimestamp, contentUpdatedAt)))]
 }

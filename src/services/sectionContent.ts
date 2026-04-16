@@ -11,13 +11,22 @@ export type SectionMediaItem = {
   fileName?: string
 }
 
+/** Per-folder URLs for disaster-dashboard section (from GET /api/content/disasterdashboard). */
+export type DisasterFolderMedia = {
+  video?: string
+  audio?: string
+  image?: string
+  pdf?: string
+  document?: string
+}
+
 export type SectionContentPayload = {
   section: string
   updatedAt?: string
   videos: SectionMediaItem[]
   images: SectionMediaItem[]
   documents: SectionMediaItem[]
-}
+} & Record<string, unknown>
 
 const emptyPayload = (section: string): SectionContentPayload => ({
   section,
@@ -56,8 +65,7 @@ export function buildSectionContentFetchTargets(section: string): string[] {
 }
 
 /**
- * Fetches admin-configured content for a section.
- * Priority in playback helpers: API → existing static → S3 fallback.
+ * Fetches admin-configured content for a section (MongoDB-backed; includes disaster folder map when applicable).
  */
 export async function fetchSectionContent(section: string): Promise<SectionContentPayload> {
   const safe = String(section ?? '')
@@ -77,14 +85,15 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
         },
       })
       if (!res.ok) continue
-      const data = (await res.json()) as Partial<SectionContentPayload>
+      const data = (await res.json()) as Record<string, unknown>
       return {
+        ...data,
         section: String(data.section ?? safe),
-        updatedAt: data.updatedAt,
-        videos: Array.isArray(data.videos) ? data.videos : [],
-        images: Array.isArray(data.images) ? data.images : [],
-        documents: Array.isArray(data.documents) ? data.documents : [],
-      }
+        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
+        videos: Array.isArray(data.videos) ? (data.videos as SectionMediaItem[]) : [],
+        images: Array.isArray(data.images) ? (data.images as SectionMediaItem[]) : [],
+        documents: Array.isArray(data.documents) ? (data.documents as SectionMediaItem[]) : [],
+      } as SectionContentPayload
     } catch {
       /* try next target */
     }

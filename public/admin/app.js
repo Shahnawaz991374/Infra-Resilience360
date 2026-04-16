@@ -581,7 +581,7 @@ const renderLearnSection = async (def) => {
   const grid = wrap.querySelector('#learnGrid')
   grid.innerHTML = (manifest.videos || [])
     .map((it) => mediaItem(it, 'video'))
-    .join('') || '<p class="muted">No uploaded videos — app will use built-in fallbacks.</p>'
+    .join('') || '<p class="muted">No videos in database — upload or run Sync S3.</p>'
 
   const reload = async () => renderLearnSection(def)
 
@@ -833,6 +833,19 @@ document.getElementById('backHomeBtn').onclick = () => {
   showHome()
 }
 
+const runSyncS3 = async () => {
+  setError('')
+  try {
+    const res = await fetch('/api/admin/sync-s3', { method: 'POST', cache: 'no-store' })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(payload.error || `Sync failed: ${res.status}`)
+    window.alert(`Sync complete: ${payload.upserted ?? 0} objects indexed.`)
+    if (location.hash) onHashChange()
+  } catch (e) {
+    setError(e instanceof Error ? e.message : 'Sync failed.')
+  }
+}
+
 const bootstrap = async () => {
   renderHome()
   setError('')
@@ -843,6 +856,17 @@ const bootstrap = async () => {
     }
   } catch (e) {
     setError(e instanceof Error ? e.message : 'Session error.')
+  }
+
+  const topbar = document.querySelector('.topbar')
+  const link = document.getElementById('publicPortalLink')
+  if (topbar && link) {
+    const syncBtn = document.createElement('button')
+    syncBtn.type = 'button'
+    syncBtn.className = 'secondary'
+    syncBtn.textContent = 'Sync S3'
+    syncBtn.onclick = () => void runSyncS3()
+    topbar.insertBefore(syncBtn, link)
   }
 
   window.addEventListener('hashchange', onHashChange)

@@ -18,7 +18,12 @@ export function isS3CmsConfigured() {
 let s3Client = null
 let cachedRegion = ''
 
-function getS3Client(region) {
+export function getS3Client() {
+  const cfg = getS3CmsConfig()
+  if (!isS3CmsConfigured()) {
+    throw new Error('S3 is not configured')
+  }
+  const region = cfg.region
   if (!s3Client || cachedRegion !== region) {
     cachedRegion = region
     s3Client = new S3Client({
@@ -59,7 +64,7 @@ export async function uploadBufferToS3({ key, buffer, contentType }) {
   if (!isS3CmsConfigured()) {
     throw new Error('S3 is not configured')
   }
-  const client = getS3Client(cfg.region)
+  const client = getS3Client()
   await client.send(
     new PutObjectCommand({
       Bucket: cfg.bucket,
@@ -74,7 +79,7 @@ export async function uploadBufferToS3({ key, buffer, contentType }) {
 export async function deleteS3ObjectByKey(key) {
   const cfg = getS3CmsConfig()
   if (!key || !isS3CmsConfigured()) return
-  const client = getS3Client(cfg.region)
+  const client = getS3Client()
   await client.send(
     new DeleteObjectCommand({
       Bucket: cfg.bucket,

@@ -66,6 +66,7 @@ function isValidS3Key(key) {
 }
 
 async function streamObject(req, res, key) {
+  console.log('Streaming:', key)
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
     console.error('[s3-media] Missing env:', {

@@ -3,7 +3,15 @@ import fs from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import multer from 'multer'
 import { MongoClient } from 'mongodb'
-import { deleteS3ObjectByPublicUrl, isS3CmsConfigured, uploadBufferToS3 } from './s3CmsHelpers.mjs'
+import {
+  buildContentPayloadFromMediaDocs,
+  detectMediaTypeFromFileName,
+  ensureMediaIndexes,
+  legacyManifestItemsToMediaDocs,
+  MEDIA_COLLECTION,
+  syncS3BucketToMedia,
+} from './dynamicMedia.mjs'
+import { deleteS3ObjectByPublicUrl, extractS3KeyFromPublicUrl, isS3CmsConfigured, uploadBufferToS3 } from './s3CmsHelpers.mjs'
 
 const sanitizeSection = (raw) => {
   const s = String(raw ?? '')
@@ -27,7 +35,6 @@ const defaultManifest = (section) => ({
   documents: [],
 })
 
-/** Matches `src/utils/mediaPath.ts` for S3 keys under `For disaster dashboard/`. */
 const disasterSlugToFolder = () => ({
   'cold-wave': 'Cold wave',
   'crop-fire': 'Crop Fire',
@@ -43,7 +50,7 @@ const disasterSlugToFolder = () => ({
   'urban-fire': 'Urban fire',
 })
 
-function guessContentType(fileName, kind) {
+function guessContentType(fileName) {
   const lower = String(fileName ?? '').toLowerCase()
   if (lower.endsWith('.pdf')) return 'application/pdf'
   if (lower.endsWith('.png')) return 'image/png'
@@ -52,8 +59,6 @@ function guessContentType(fileName, kind) {
   if (lower.endsWith('.mp4')) return 'video/mp4'
   if (lower.endsWith('.webm')) return 'video/webm'
   if (lower.endsWith('.m4a')) return 'audio/mp4'
-  if (kind === 'image') return 'image/jpeg'
-  if (kind === 'document') return 'application/pdf'
   return 'application/octet-stream'
 }
 
@@ -74,6 +79,20 @@ function buildDisasterS3Key(kind, targetId, originalName) {
     return `${base}/${folder}/Video.mp4`
   }
   return `${base}/${folder}/${path.basename(originalName || 'file.bin')}`
+}
+
+function sanitizeCustomS3Key(raw) {
+  const k = String(raw ?? '').trim().replace(/^\/+/, '')
+  if (!k || k.includes('..')) return null
+  return k
+}
+
+function mediaTypeToUploadKind(mediaType) {
+  if (mediaType === 'pdf') return 'document'
+  if (mediaType === 'audio') return 'audio'
+  if (mediaType === 'image') return 'image'
+  if (mediaType === 'video') return 'video'
+  return 'document'
 }
 
 function buildContentS3Key({ section, kind, targetId, originalName }) {
@@ -114,11 +133,6 @@ async function getMongoDb(uri, dbName) {
   return mongoClient.db(dbName)
 }
 
-/**
- * Dynamic section media (admin) + public manifest for client fallback chain.
- * Optional: MONGODB_URI + MONGODB_DB → manifests stored in MongoDB.
- * Optional: S3 env (same as s3MediaRoutes) → uploads go to S3; URLs stored in manifest.
- */
 export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSession }) {
   const manifestDir = path.join(repoRootDir, 'server', 'data', 'content')
   const mediaRoot = path.join(repoRootDir, 'server', 'data', 'content-media')
@@ -148,7 +162,37 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     }
   }
 
-  const readManifest = async (section) => {
+  const migrateLegacyManifestToMedia = async (db, section) => {
+    const col = db.collection(MEDIA_COLLECTION)
+    const count = await col.countDocuments({ section })
+    if (count > 0) return
+    const legacy = await readManifestFromFile(section)
+    const rows = legacyManifestItemsToMediaDocs(section, legacy)
+    for (const row of rows) {
+      await col.updateOne({ assetId: row.assetId }, { $set: row }, { upsert: true })
+    }
+  }
+
+  /**
+   * Primary: MongoDB `media` collection. Fallback: legacy JSON file (+ optional manifest collection).
+   */
+  const readSectionPayload = async (section) => {
+    if (mongoUri) {
+      try {
+        const db = await getMongoDb(mongoUri, mongoDbName)
+        if (db) {
+          await ensureMediaIndexes(db)
+          await migrateLegacyManifestToMedia(db, section)
+          const docs = await db.collection(MEDIA_COLLECTION).find({ section }).toArray()
+          if (docs.length > 0) {
+            return buildContentPayloadFromMediaDocs(section, docs)
+          }
+        }
+      } catch (e) {
+        console.error('[section-content] Mongo media read failed, falling back to file:', e?.message || e)
+      }
+    }
+
     if (mongoUri) {
       try {
         const db = await getMongoDb(mongoUri, mongoDbName)
@@ -176,7 +220,7 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
           return fallback
         }
       } catch (e) {
-        console.error('[section-content] Mongo read failed, falling back to file:', e?.message || e)
+        console.error('[section-content] Mongo manifest read failed:', e?.message || e)
       }
     }
     return readManifestFromFile(section)
@@ -218,10 +262,10 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
       return
     }
     try {
-      const manifest = await readManifest(section)
+      const payload = await readSectionPayload(section)
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
       res.setHeader('Pragma', 'no-cache')
-      res.json(manifest)
+      res.json(payload)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to load content manifest.'
       res.status(500).json({ error: message })
@@ -270,37 +314,37 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
       return
     }
 
-    const kindRaw = String(req.body?.kind ?? 'video').toLowerCase()
-    const kind =
-      kindRaw === 'image'
-        ? 'image'
-        : kindRaw === 'document'
-          ? 'document'
-          : kindRaw === 'audio'
-            ? 'audio'
-            : 'video'
-    const bucket =
-      kind === 'image' ? 'images' : kind === 'document' || kind === 'audio' ? 'documents' : 'videos'
-    const targetId = String(req.body?.targetId ?? req.body?.id ?? '').trim()
-    const title = String(req.body?.title ?? '').trim()
-
     const originalName = req.file.originalname || 'upload.bin'
     const buffer = req.file.buffer
 
+    const detectedType = detectMediaTypeFromFileName(originalName)
+    const mediaType =
+      detectedType === 'document' && String(originalName).toLowerCase().endsWith('.pdf') ? 'pdf' : detectedType
+
+    const kind = mediaTypeToUploadKind(mediaType)
+    const bucket =
+      kind === 'image' ? 'images' : kind === 'document' || kind === 'audio' ? 'documents' : 'videos'
+    const targetId = String(req.body?.targetId ?? req.body?.folder ?? req.body?.id ?? '').trim()
+    const title = String(req.body?.title ?? '').trim()
+    const customKey = sanitizeCustomS3Key(req.body?.s3Key || req.body?.key)
+
     let publicUrl = ''
     let fileName = ''
+    let actualS3Key = ''
 
     if (isS3CmsConfigured()) {
       try {
-        const s3Key = buildContentS3Key({
-          section,
-          kind: kind === 'audio' ? 'audio' : kind,
-          targetId,
-          originalName,
-        })
-        const ct = guessContentType(originalName, kind)
-        publicUrl = await uploadBufferToS3({ key: s3Key, buffer, contentType: ct })
-        fileName = path.basename(s3Key)
+        actualS3Key =
+          customKey ||
+          buildContentS3Key({
+            section,
+            kind: kind === 'audio' ? 'audio' : kind,
+            targetId,
+            originalName,
+          })
+        const ct = guessContentType(originalName)
+        publicUrl = await uploadBufferToS3({ key: actualS3Key, buffer, contentType: ct })
+        fileName = path.basename(actualS3Key)
       } catch (e) {
         const message = e instanceof Error ? e.message : 'S3 upload failed.'
         res.status(500).json({ error: message })
@@ -316,10 +360,18 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     }
 
     try {
-      const manifest = await readManifest(section)
       const assetId = randomUUID()
+      const folderSlug =
+        section === 'disasterdashboard' ? targetId.toLowerCase() : String(req.body?.folder ?? '').trim()
+
+      const playbackId =
+        section === 'learn'
+          ? String(req.body?.targetId || req.body?.id || '').trim() ||
+            path.basename(originalName, path.extname(originalName)).toLowerCase().replace(/[^a-z0-9]+/g, '-')
+          : targetId || assetId
+
       const item = {
-        id: targetId || assetId,
+        id: playbackId || assetId,
         assetId,
         url: publicUrl,
         kind:
@@ -328,10 +380,39 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
         fileName: originalName,
       }
 
-      const list = manifest[bucket]
-      const filtered = list.filter((entry) => String(entry?.id) !== String(item.id))
+      const manifest = await readManifestFromFile(section)
+      const manifestList = manifest[bucket]
+      const filtered = manifestList.filter((entry) => String(entry?.id) !== String(item.id))
       filtered.push(item)
       manifest[bucket] = filtered
+
+      if (mongoUri) {
+        try {
+          const db = await getMongoDb(mongoUri, mongoDbName)
+          if (db) {
+            await ensureMediaIndexes(db)
+            const mediaDoc = {
+              assetId,
+              section,
+              type: mediaType,
+              title: title || fileName,
+              url: publicUrl,
+              folder: folderSlug,
+              s3Key: actualS3Key || extractS3KeyFromPublicUrl(publicUrl) || null,
+              id: String(playbackId || assetId),
+              fileName: originalName,
+              updatedAt: new Date(),
+            }
+            await db.collection(MEDIA_COLLECTION).insertOne(mediaDoc)
+            const docs = await db.collection(MEDIA_COLLECTION).find({ section }).toArray()
+            const payload = buildContentPayloadFromMediaDocs(section, docs)
+            res.status(201).json({ ok: true, item, manifest: payload })
+            return
+          }
+        } catch (e) {
+          console.error('[section-content] Mongo media insert failed:', e?.message || e)
+        }
+      }
 
       await writeManifest(manifest)
       res.status(201).json({ ok: true, item, manifest })
@@ -353,6 +434,28 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     await runUpload(req, res)
   })
 
+  app.post('/api/admin/sync-s3', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!mongoUri) {
+      res.status(503).json({ error: 'MongoDB is required for S3 sync.' })
+      return
+    }
+    try {
+      const db = await getMongoDb(mongoUri, mongoDbName)
+      if (!db) {
+        res.status(503).json({ error: 'MongoDB unavailable.' })
+        return
+      }
+      await ensureMediaIndexes(db)
+      const result = await syncS3BucketToMedia(db)
+      res.json(result)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Sync failed.'
+      res.status(500).json({ error: message })
+    }
+  })
+
   const runDelete = async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
@@ -365,7 +468,39 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     }
 
     try {
-      const manifest = await readManifest(section)
+      if (mongoUri) {
+        try {
+          const db = await getMongoDb(mongoUri, mongoDbName)
+          if (db) {
+            const col = db.collection(MEDIA_COLLECTION)
+            const existing = await col.findOne({
+              section,
+              $or: [{ assetId }, { id: assetId }],
+            })
+            if (existing) {
+              const url = String(existing.url || '')
+              if (url.includes('/api/media/s3/')) {
+                await deleteS3ObjectByPublicUrl(url)
+              } else {
+                const fn = path.basename(String(url).split('?')[0])
+                if (fn) {
+                  const absolute = path.join(mediaRoot, section, fn)
+                  await fs.unlink(absolute).catch(() => {})
+                }
+              }
+              await col.deleteOne({ _id: existing._id })
+              const docs = await col.find({ section }).toArray()
+              const payload = buildContentPayloadFromMediaDocs(section, docs)
+              res.json({ ok: true, removed: existing, manifest: payload })
+              return
+            }
+          }
+        } catch (e) {
+          console.error('[section-content] Mongo delete failed:', e?.message || e)
+        }
+      }
+
+      const manifest = await readManifestFromFile(section)
       let removed = null
 
       for (const bucket of ['videos', 'images', 'documents']) {
@@ -385,11 +520,11 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
 
       const url = String(removed.url || '')
       if (url.includes('/api/media/s3/')) {
-        await deleteS3ObjectByPublicUrl(url) 
+        await deleteS3ObjectByPublicUrl(url)
       } else {
-        const fileName = removed.url ? path.basename(String(removed.url).split('?')[0]) : ''
-        if (fileName) {
-          const absolute = path.join(mediaRoot, section, fileName)
+        const fn = removed.url ? path.basename(String(removed.url).split('?')[0]) : ''
+        if (fn) {
+          const absolute = path.join(mediaRoot, section, fn)
           await fs.unlink(absolute).catch(() => {})
         }
       }
