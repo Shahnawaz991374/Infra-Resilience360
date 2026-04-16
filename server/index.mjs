@@ -48,8 +48,8 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-const resolvedPort = Number.parseInt(normalizeEnvValue(process.env.PORT ?? process.env.VISION_API_PORT ?? '8787'), 10)
-const port = Number.isFinite(resolvedPort) && resolvedPort > 0 ? resolvedPort : 8787
+const resolvedPort = Number.parseInt(normalizeEnvValue(process.env.PORT ?? process.env.VISION_API_PORT ?? '5000'), 10)
+const port = Number.isFinite(resolvedPort) && resolvedPort > 0 ? resolvedPort : 5000
 const host = normalizeEnvValue(process.env.HOST, '0.0.0.0')
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
@@ -372,6 +372,9 @@ const huggingFaceRouterClient =
     : null
 
 app.use(cors())
+app.get('/health', (_req, res) => {
+  res.status(200).send('OK')
+})
 app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
 app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
@@ -2733,35 +2736,6 @@ const translateGuidanceToUrdu = async (guidance) => {
     stepsUrdu: mapGuidanceSteps(parsedTranslation.stepsUrdu),
   }
 }
-
-app.get('/health', (_req, res) => {
-  if (!mongoUri) {
-    return res.status(503).json({
-      ok: false,
-      error: 'MONGODB_URI is not configured',
-      hint: 'Set MONGODB_URI in Railway Variables',
-    })
-  }
-  if (mongoose.connection.readyState !== 1) {
-    return res.status(503).json({
-      ok: false,
-      db: 'connecting',
-      readyState: mongoose.connection.readyState,
-    })
-  }
-  res.json({
-    ok: true,
-    mongo: 'connected',
-    hasVisionKey: hasKey,
-    provider: selectedAiProvider,
-    model,
-    openAiFallbackToHuggingFace: hasHuggingFaceFallback,
-    earthquakeAlertThreshold: EARTHQUAKE_ALERT_MAGNITUDE_THRESHOLD,
-    earthquakeAlertPollMs: EARTHQUAKE_ALERT_POLL_INTERVAL_MS,
-    earthquakeSources: ['USGS', 'EMSC'],
-    earthquakeSystem: 'HYBRID (merged + deduplicated)',
-  })
-})
 
 app.get('/api/app/state', async (_req, res) => {
   try {
@@ -5465,13 +5439,13 @@ app.use((_req, res) => {
 })
 
 app.listen(port, host, () => {
+  console.log(`Server running on port ${port}`)
   if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
     startEarthquakeAlertNotifier()
     console.log('Earthquake alert notifier: enabled')
   } else {
     console.log('Earthquake alert notifier: disabled')
   }
-  console.log(`Vision API listening on http://${host}:${port} (MongoDB: connecting…)`)
 
   if (!mongoUri) {
     console.error('FATAL: MONGODB_URI is required')
