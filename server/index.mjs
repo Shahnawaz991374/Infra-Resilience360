@@ -378,18 +378,8 @@ app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
 app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc')))
 app.use('/material-hubs', express.static(path.join(repoRootDir, 'public', 'material-hubs')))
 
+/** Set in Railway / .env. Connection happens after HTTP bind so healthchecks can reach the process. */
 const mongoUri = normalizeEnvValue(process.env.MONGODB_URI ?? '')
-if (!mongoUri) {
-  console.error('FATAL: MONGODB_URI is required')
-  process.exit(1)
-}
-try {
-  await mongoose.connect(mongoUri)
-  console.log('MongoDB connected')
-} catch (err) {
-  console.error('MongoDB connection failed:', err)
-  process.exit(1)
-}
 
 const extractJson = (rawText) => {
   if (!rawText) {
@@ -2745,8 +2735,23 @@ const translateGuidanceToUrdu = async (guidance) => {
 }
 
 app.get('/health', (_req, res) => {
+  if (!mongoUri) {
+    return res.status(503).json({
+      ok: false,
+      error: 'MONGODB_URI is not configured',
+      hint: 'Set MONGODB_URI in Railway Variables',
+    })
+  }
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      ok: false,
+      db: 'connecting',
+      readyState: mongoose.connection.readyState,
+    })
+  }
   res.json({
     ok: true,
+    mongo: 'connected',
     hasVisionKey: hasKey,
     provider: selectedAiProvider,
     model,
@@ -5466,5 +5471,21 @@ app.listen(port, host, () => {
   } else {
     console.log('Earthquake alert notifier: disabled')
   }
-  console.log(`Vision API running on http://${host}:${port}`)
+  console.log(`Vision API listening on http://${host}:${port} (MongoDB: connecting…)`)
+
+  if (!mongoUri) {
+    console.error('FATAL: MONGODB_URI is required')
+    process.exit(1)
+    return
+  }
+
+  void (async () => {
+    try {
+      await mongoose.connect(mongoUri)
+      console.log('MongoDB connected')
+    } catch (err) {
+      console.error('MongoDB connection failed:', err)
+      process.exit(1)
+    }
+  })()
 })
