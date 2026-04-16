@@ -15,146 +15,30 @@
   <body>
     <div class="page-bg"></div>
     <main class="app-shell">
-      <section id="dashboardView">
-        <header class="topbar card">
-          <div>
-            <h2>Operations Control Panel</h2>
-            <p id="sessionInfo"></p>
-          </div>
-        </header>
+      <header class="topbar card">
+        <div>
+          <h2>Resilience360 Admin</h2>
+          <p id="sessionInfo"></p>
+        </div>
+        <a class="topbar-link" href="/" id="publicPortalLink">View app</a>
+      </header>
 
-        <section class="metrics-grid">
-          <article class="metric card">
-            <h3>Green Building Codes</h3>
-            <strong id="codesCount">0</strong>
-          </article>
-          <article class="metric card">
-            <h3>Material Hubs</h3>
-            <strong id="hubsCount">0</strong>
-          </article>
-          <article class="metric card">
-            <h3>Inventory Entries</h3>
-            <strong id="entriesCount">0</strong>
-          </article>
-        </section>
+      <div id="panelError" class="error" role="status"></div>
 
-        <nav class="tabs card">
-          <button class="tab active" data-tab="codesPanel">Green Building Codes</button>
-          <button class="tab" data-tab="hubsPanel">Material Hubs Portal</button>
-          <button class="tab" data-tab="contentPanel">Section media</button>
-        </nav>
+      <section id="homeView" class="home-view">
+        <p class="home-lead">Choose a section to manage live content (MongoDB + S3 when configured).</p>
+        <div id="dashboardCards" class="dashboard-cards"></div>
+      </section>
 
-        <section id="codesPanel" class="panel card active-panel">
-          <div class="panel-header">
-            <h3>Green Building Codes Admin</h3>
-            <div class="panel-actions">
-              <button id="uploadCodeBtn" class="secondary">Upload Code</button>
-              <button id="addCodeBtn">Add Code</button>
-            </div>
+      <section id="sectionView" class="section-view hidden">
+        <div class="section-toolbar card">
+          <button type="button" id="backHomeBtn" class="secondary icon-pill">← Back</button>
+          <div class="section-toolbar-text">
+            <h2 id="sectionTitle">Section</h2>
+            <p id="sectionSubtitle" class="muted"></p>
           </div>
-          <div id="discoveredCodesBanner" class="info-banner hidden">
-            <strong>Auto-discovered code keys:</strong>
-            <span id="discoveredCodesText"></span>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Title</th>
-                  <th>Code Key</th>
-                  <th>Category</th>
-                  <th>Year</th>
-                  <th>Status</th>
-                  <th>Notes</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="codesTableBody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <section id="hubsPanel" class="panel card">
-          <div class="panel-header">
-            <h3>Material Hubs Admin</h3>
-            <div class="panel-actions">
-              <button id="addHubBtn">Add Hub</button>
-              <button id="addEntryBtn" class="secondary">Add Inventory</button>
-            </div>
-          </div>
-          <div class="split-grid">
-            <div>
-              <h4>Hubs</h4>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>District</th>
-                      <th>Status</th>
-                      <th>Stock %</th>
-                      <th>Damage %</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="hubsTableBody"></tbody>
-                </table>
-              </div>
-            </div>
-            <div>
-              <h4>Inventory Entries</h4>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Hub</th>
-                      <th>Material</th>
-                      <th>Total Qty</th>
-                      <th>Hub Qty</th>
-                      <th>Balance</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody id="entriesTableBody"></tbody>
-                </table>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section id="contentPanel" class="panel card">
-          <div class="panel-header">
-            <h3>Dynamic section media</h3>
-            <p style="margin: 0; opacity: 0.85; font-size: 0.92rem">
-              Uploads override the app when the client loads <code>GET /api/content/:section</code>; local assets and S3
-              remain fallbacks.
-            </p>
-          </div>
-          <div class="panel-actions" style="flex-wrap: wrap; gap: 12px; align-items: flex-end">
-            <label style="display: flex; flex-direction: column; gap: 6px">
-              <span>Section key</span>
-              <select id="contentSectionSelect" style="min-width: 220px"></select>
-            </label>
-            <button id="refreshContentBtn" class="secondary" type="button">Reload manifest</button>
-            <button id="uploadContentBtn" type="button">Upload file</button>
-          </div>
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Kind</th>
-                  <th>Id</th>
-                  <th>Title</th>
-                  <th>URL</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody id="contentTableBody"></tbody>
-            </table>
-          </div>
-        </section>
-
-        <div id="panelError" class="error"></div>
+        </div>
+        <div id="sectionBody" class="section-body"></div>
       </section>
     </main>
 

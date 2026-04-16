@@ -21,6 +21,7 @@ import {
 } from './notifications.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
+import { deleteS3ObjectByPublicUrl, isS3CmsConfigured, uploadBufferToS3 } from './s3CmsHelpers.mjs'
 
 const app = express()
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
@@ -4871,17 +4872,28 @@ app.post('/api/admin/green-codes/upload', upload.single('file'), async (req, res
       return
     }
 
-    await fs.mkdir(uploadedGreenCodesDir, { recursive: true })
     const safeBase = String(req.body?.title ?? req.file.originalname ?? 'uploaded-code')
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/(^-|-$)/g, '')
       .slice(0, 60) || 'uploaded-code'
     const fileName = `${Date.now()}-${safeBase}.pdf`
-    const absolutePath = path.join(uploadedGreenCodesDir, fileName)
-    await fs.writeFile(absolutePath, req.file.buffer)
 
-    const relativePdfPath = `All Codes/Uploaded/${fileName}`
+    let relativePdfPath = `All Codes/Uploaded/${fileName}`
+
+    if (isS3CmsConfigured()) {
+      const s3Key = `pgbc/All Codes/Uploaded/${fileName}`
+      const publicUrl = await uploadBufferToS3({
+        key: s3Key,
+        buffer: req.file.buffer,
+        contentType: 'application/pdf',
+      })
+      relativePdfPath = publicUrl
+    } else {
+      await fs.mkdir(uploadedGreenCodesDir, { recursive: true })
+      const absolutePath = path.join(uploadedGreenCodesDir, fileName)
+      await fs.writeFile(absolutePath, req.file.buffer)
+    }
 
     const rows = await readGreenBuildingCodes()
     const next = normalizeGreenCodeRecord({
@@ -4937,9 +4949,13 @@ app.delete('/api/admin/green-codes/:id', async (req, res) => {
       return
     }
 
-    if (existing?.pdfPath && /^All Codes\/Uploaded\//i.test(existing.pdfPath)) {
-      const absolutePath = path.join(repoRootDir, 'public', 'pgbc', existing.pdfPath)
-      await fs.unlink(absolutePath).catch(() => {})
+    if (existing?.pdfPath) {
+      if (String(existing.pdfPath).includes('/api/media/s3/')) {
+        await deleteS3ObjectByPublicUrl(String(existing.pdfPath))
+      } else if (/^All Codes\/Uploaded\//i.test(existing.pdfPath)) {
+        const absolutePath = path.join(repoRootDir, 'public', 'pgbc', existing.pdfPath)
+        await fs.unlink(absolutePath).catch(() => {})
+      }
     }
 
     await writeGreenBuildingCodes(filtered)
