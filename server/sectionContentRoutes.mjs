@@ -133,7 +133,11 @@ async function getMongoDb(uri, dbName) {
   return mongoClient.db(dbName)
 }
 
-export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSession }) {
+/**
+ * Dynamic section media (admin) + public manifest for client fallback chain.
+ * When `skipManifestGet` / `skipLegacyContentAdmin` are true, Mongo-backed CMS routes can own those paths.
+ */
+export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSession, skipManifestGet = false, skipLegacyContentAdmin = false }) {
   const manifestDir = path.join(repoRootDir, 'server', 'data', 'content')
   const mediaRoot = path.join(repoRootDir, 'server', 'data', 'content-media')
 
@@ -272,8 +276,10 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     }
   }
 
-  app.get('/api/content/:section', sendManifest)
-  app.get('/content/:section', sendManifest)
+  if (!skipManifestGet) {
+    app.get('/api/content/:section', sendManifest)
+    app.get('/content/:section', sendManifest)
+  }
 
   app.get('/api/content/media/:section/:fileName', async (req, res) => {
     const section = sanitizeSection(req.params.section)
@@ -422,6 +428,7 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     }
   }
 
+  if (!skipLegacyContentAdmin) {
   app.post('/api/admin/content/:section/upload', uploadMemory.single('file'), runUpload)
 
   app.post('/api/admin/upload', uploadMemory.single('file'), async (req, res) => {
@@ -539,4 +546,5 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
 
   app.delete('/api/admin/content/:section/asset/:assetId', runDelete)
   app.delete('/api/admin/delete/:id', runDelete)
+  }
 }

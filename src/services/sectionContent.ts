@@ -26,6 +26,8 @@ export type SectionContentPayload = {
   videos: SectionMediaItem[]
   images: SectionMediaItem[]
   documents: SectionMediaItem[]
+  /** Present for `disasterDashboard` when CMS provides folder-keyed URLs. */
+  groupedByFolder?: Record<string, DisasterFolderMedia | { video?: string; audio?: string; image?: string }>
 } & Record<string, unknown>
 
 const emptyPayload = (section: string): SectionContentPayload => ({
@@ -93,6 +95,10 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
         videos: Array.isArray(data.videos) ? (data.videos as SectionMediaItem[]) : [],
         images: Array.isArray(data.images) ? (data.images as SectionMediaItem[]) : [],
         documents: Array.isArray(data.documents) ? (data.documents as SectionMediaItem[]) : [],
+        groupedByFolder:
+          data.groupedByFolder && typeof data.groupedByFolder === 'object'
+            ? (data.groupedByFolder as SectionContentPayload['groupedByFolder'])
+            : undefined,
       } as SectionContentPayload
     } catch {
       /* try next target */

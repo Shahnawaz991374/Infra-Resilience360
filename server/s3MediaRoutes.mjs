@@ -8,7 +8,7 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import express from 'express'
 import { pipeline } from 'node:stream/promises'
-import { getS3Client } from './s3CmsHelpers.mjs'
+import { getS3Client, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 
 const router = express.Router()
 
@@ -29,6 +29,7 @@ function isConfigComplete(c) {
 const isNotFoundError = (err) =>
   err?.name === 'NoSuchKey' ||
   err?.Code === 'NoSuchKey' ||
+  err?.Code === 'NotFound' ||
   err?.$metadata?.httpStatusCode === 404
 
 function guessContentType(key) {
@@ -47,7 +48,10 @@ function isValidS3Key(key) {
 }
 
 async function streamObject(req, res, key) {
-  console.log('Streaming:', key)
+  const safeKey = normalizeS3ObjectKey(key)
+  console.log('🔑 Requested Key:', req?.params?.key ?? key)
+  console.log('🔑 Normalized Key:', safeKey)
+  console.log('Streaming:', safeKey)
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
     console.error('[s3-media] Missing env:', {
@@ -67,13 +71,13 @@ async function streamObject(req, res, key) {
 
   const command = new GetObjectCommand({
     Bucket: cfg.bucket,
-    Key: key,
+    Key: safeKey,
     ...(rangeHeader ? { Range: rangeHeader } : {}),
   })
 
   try {
     console.log('🚀 S3 REQUEST:', {
-      key,
+      key: safeKey,
       bucket: cfg.bucket,
       region: process.env.AWS_REGION,
     })
@@ -83,7 +87,7 @@ async function streamObject(req, res, key) {
     const status = out.StatusCode === 206 ? 206 : 200
     res.status(status)
 
-    const ct = out.ContentType || guessContentType(key)
+    const ct = out.ContentType || guessContentType(safeKey)
     res.setHeader('Content-Type', ct)
     res.setHeader('Accept-Ranges', 'bytes')
     if (out.ContentLength != null) {
@@ -99,8 +103,10 @@ async function streamObject(req, res, key) {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
 
     if (!out.Body) {
-      console.error('[s3-media] Empty body for key:', key)
-      res.status(502).json({ error: 'Empty response from S3' })
+      console.error('[s3-media] Empty body for key:', safeKey)
+      if (!res.headersSent) {
+        res.status(502).json({ error: 'Empty response from S3', key: safeKey })
+      }
       return
     }
 
@@ -110,7 +116,7 @@ async function streamObject(req, res, key) {
       message: err.message,
       name: err.name,
       code: err.code,
-      key: key,
+      key: safeKey,
       region: process.env.AWS_REGION,
       bucket: process.env.S3_MEDIA_BUCKET,
     })
@@ -121,15 +127,27 @@ async function streamObject(req, res, key) {
 
     if (isNotFoundError(err)) {
       if (!res.headersSent) {
-        res.status(404).json({ error: 'Media not found', key })
+        res.status(404).json({ error: 'Media not found', key: safeKey })
       }
       return
     }
 
+    const status = err?.$metadata?.httpStatusCode
+    const isClientError = status === 403 || status === 400
+
     if (!res.headersSent) {
+      if (isClientError) {
+        res.status(status).json({
+          error: 'S3 request rejected',
+          detail: String(err?.message ?? err),
+          key: safeKey,
+        })
+        return
+      }
       res.status(502).json({
         error: 'Failed to stream from S3',
         detail: String(err?.message ?? err),
+        key: safeKey,
       })
     }
   }

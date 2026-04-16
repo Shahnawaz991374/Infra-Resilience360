@@ -19,6 +19,8 @@ import {
   prepareFcmMessage,
   readRegisteredDevices,
 } from './notifications.mjs'
+import mongoose from 'mongoose'
+import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
 import {
@@ -375,6 +377,19 @@ app.use(express.json({ limit: '2mb' }))
 app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
 app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc')))
 app.use('/material-hubs', express.static(path.join(repoRootDir, 'public', 'material-hubs')))
+
+const mongoUri = normalizeEnvValue(process.env.MONGODB_URI ?? '')
+if (!mongoUri) {
+  console.error('FATAL: MONGODB_URI is required')
+  process.exit(1)
+}
+try {
+  await mongoose.connect(mongoUri)
+  console.log('MongoDB connected')
+} catch (err) {
+  console.error('MongoDB connection failed:', err)
+  process.exit(1)
+}
 
 const extractJson = (rawText) => {
   if (!rawText) {
@@ -1520,7 +1535,13 @@ const requireAdminSession = (_req, _res) => ({
   expiresAt: Date.now() + 86400000 * 365,
 })
 
-registerSectionContentRoutes(app, { repoRootDir, requireAdminSession })
+registerCmsMongoRoutes(app, { requireAdminSession })
+registerSectionContentRoutes(app, {
+  repoRootDir,
+  requireAdminSession,
+  skipManifestGet: true,
+  skipLegacyContentAdmin: true,
+})
 
 const parseJsonBodyField = (value, fallback = null) => {
   if (typeof value !== 'string' || !value.trim()) {

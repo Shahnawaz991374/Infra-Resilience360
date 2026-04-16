@@ -7,6 +7,8 @@ import {
   getS3Client,
   getS3CmsConfig,
   isS3CmsConfigured,
+  normalizeS3ObjectKey,
+  resetS3ClientCache,
 } from './s3CmsHelpers.mjs'
 
 const MEDIA_COLLECTION = 'media'
@@ -15,6 +17,7 @@ const MEDIA_COLLECTION = 'media'
 export async function ensureMediaIndexes(db) {
   const col = db.collection(MEDIA_COLLECTION)
   await col.createIndex({ s3Key: 1 }, { unique: true, sparse: true })
+  await col.createIndex({ s3KeyNormalized: 1 }, { sparse: true })
   await col.createIndex({ section: 1, folder: 1, type: 1 })
   await col.createIndex({ section: 1, id: 1 })
   await col.createIndex({ assetId: 1 })
@@ -50,16 +53,19 @@ export function learnPlaybackIdFromFileName(fileName) {
 
 /**
  * Infer section, folder slug, and human title from S3 object key.
+ * Keys may be legacy mixed-case paths or normalized lowercase + hyphen paths.
  */
 export function inferSectionFolderFromKey(key) {
-  const k = String(key ?? '').replace(/^\/+/, '')
+  const k = normalizeS3ObjectKey(String(key ?? '').replace(/^\/+/, ''))
   const parts = k.split('/').filter(Boolean)
   if (parts.length === 0) return null
 
   const fileName = parts[parts.length - 1]
   const title = fileName
 
-  if (parts[0] === 'learn') {
+  const root = parts[0]
+
+  if (root === 'learn') {
     const folder = parts.length > 2 ? folderSlugFromSegment(parts[1]) : ''
     return {
       section: 'learn',
@@ -69,17 +75,17 @@ export function inferSectionFolderFromKey(key) {
     }
   }
 
-  if (parts[0] === 'For disaster dashboard' && parts.length >= 2) {
+  if (root === 'for-disaster-dashboard' && parts.length >= 2) {
     const folder = folderSlugFromSegment(parts[1])
     return { section: 'disasterdashboard', folder, title }
   }
 
-  if (parts[0] === 'infra-models' || parts[0] === 'inframodels') {
+  if (root === 'infra-models' || root === 'inframodels') {
     const folder = parts.length > 2 ? folderSlugFromSegment(parts[1]) : 'default'
     return { section: 'inframodels', folder, title }
   }
 
-  if (parts[0] === 'pgbc') {
+  if (root === 'pgbc') {
     return { section: 'pgbc', folder: parts.slice(1, -1).join('/') || 'root', title }
   }
 
@@ -190,12 +196,30 @@ export function legacyManifestItemsToMediaDocs(sectionNorm, manifest) {
 }
 
 /**
- * Scan S3 bucket and upsert media collection.
+ * Match a media row by canonical key, raw listing key, normalized field, or legacy key that normalizes the same.
+ */
+async function findExistingMediaDoc(col, cleanKey, rawKey, inferred) {
+  const direct = await col.findOne({
+    $or: [{ s3Key: cleanKey }, { s3Key: rawKey }, { s3KeyNormalized: cleanKey }],
+  })
+  if (direct) return direct
+
+  const q = { section: inferred.section }
+  if (inferred.folder !== undefined && inferred.folder !== '') {
+    q.folder = inferred.folder
+  }
+  const candidates = await col.find(q).limit(500).toArray()
+  return candidates.find((d) => normalizeS3ObjectKey(d.s3Key) === cleanKey) ?? null
+}
+
+/**
+ * Scan S3 bucket and upsert media collection. Always lists fresh objects (no key cache).
  */
 export async function syncS3BucketToMedia(db) {
   if (!isS3CmsConfigured()) {
     throw new Error('S3 is not configured.')
   }
+  resetS3ClientCache()
   console.log('S3 CONFIG:', {
     bucket: process.env.S3_MEDIA_BUCKET,
     region: process.env.AWS_REGION,
@@ -239,14 +263,27 @@ export async function syncS3BucketToMedia(db) {
     }
     const contents = out.Contents || []
     for (const obj of contents) {
-      const key = obj.Key
-      if (!key || key.endsWith('/')) continue
-      const inferred = inferSectionFolderFromKey(key)
+      const rawKey = obj.Key
+      if (!rawKey || rawKey.endsWith('/')) continue
+
+      let decodedRaw
+      try {
+        decodedRaw = decodeURIComponent(rawKey)
+      } catch {
+        decodedRaw = rawKey
+      }
+      const cleanKey = normalizeS3ObjectKey(decodedRaw)
+
+      const inferred = inferSectionFolderFromKey(cleanKey)
       if (!inferred) continue
-      const fileName = path.basename(key)
+
+      const fileName = path.basename(cleanKey)
       const type = detectMediaTypeFromFileName(fileName)
-      const url = buildPublicS3MediaUrl(key)
-      const assetId = randomUUID()
+      const url = buildPublicS3MediaUrl(cleanKey)
+
+      const existing = await findExistingMediaDoc(col, cleanKey, rawKey, inferred)
+      const assetId = existing?.assetId ?? randomUUID()
+
       const doc = {
         assetId,
         section: inferred.section,
@@ -254,7 +291,8 @@ export async function syncS3BucketToMedia(db) {
         title: inferred.title || fileName,
         url,
         folder: inferred.folder ?? '',
-        s3Key: key,
+        s3Key: cleanKey,
+        s3KeyNormalized: cleanKey,
         fileName,
         updatedAt: new Date(),
       }
@@ -266,16 +304,29 @@ export async function syncS3BucketToMedia(db) {
         doc.id = folderSlugFromSegment(fileName.replace(/\.[^.]+$/, '')) || assetId
       }
 
-      await col.updateOne(
-        { s3Key: key },
-        {
-          $set: {
-            ...doc,
-          },
-        },
-        { upsert: true },
-      )
-      upserted += 1
+      try {
+        if (existing) {
+          await col.updateOne({ _id: existing._id }, { $set: doc })
+        } else {
+          await col.insertOne(doc)
+        }
+        upserted += 1
+      } catch (err) {
+        if (err && err.code === 11000) {
+          const again = await col.findOne({
+            $or: [{ s3Key: cleanKey }, { s3KeyNormalized: cleanKey }],
+          })
+          if (again) {
+            await col.updateOne({ _id: again._id }, { $set: { ...doc, assetId: again.assetId } })
+            upserted += 1
+          } else {
+            console.error('[syncS3BucketToMedia] duplicate key resolution failed:', cleanKey, err)
+            throw err
+          }
+        } else {
+          throw err
+        }
+      }
     }
     continuationToken = out.IsTruncated ? out.NextContinuationToken : undefined
   } while (continuationToken)

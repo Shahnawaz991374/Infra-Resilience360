@@ -45,7 +45,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,json,woff2,mp4}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
         maximumFileSizeToCacheInBytes: 60 * 1024 * 1024,
         navigateFallbackDenylist: [
           // Match with or without Vite base (e.g. /pgbc/ and /Resilience360/pgbc/)
@@ -73,16 +73,8 @@ export default defineConfig({
             },
           },
           {
-            urlPattern: /\/videos\/.*\.mp4$/i,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'iapd-videos',
-              expiration: {
-                maxEntries: 30,
-                maxAgeSeconds: 60 * 60 * 24 * 365,
-              },
-              rangeRequests: true,
-            },
+            urlPattern: /\/api\/media\/s3\//i,
+            handler: 'NetworkOnly',
           },
         ],
       },

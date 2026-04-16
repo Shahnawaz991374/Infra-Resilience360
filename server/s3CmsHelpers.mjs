@@ -26,6 +26,32 @@ export function logAwsStartupConfig() {
 let s3Client = null
 let cachedRegion = ''
 
+/** Reset cached client so each sync uses fresh config (no stale credentials/region). */
+export function resetS3ClientCache() {
+  s3Client = null
+  cachedRegion = ''
+}
+
+/**
+ * Canonical S3 key form: decode URI, lowercase, spaces → hyphens, collapse repeated hyphens.
+ * Use for DB storage, sync matching, and streaming lookups when objects were renamed to this format.
+ */
+export function normalizeS3ObjectKey(key) {
+  try {
+    const decoded = decodeURIComponent(String(key ?? '').trim())
+    return decoded
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+  } catch {
+    return String(key ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+  }
+}
+
 export function getS3Client() {
   const cfg = getS3CmsConfig()
   if (!isS3CmsConfigured()) {
@@ -48,7 +74,8 @@ export function getS3Client() {
 }
 
 export function buildPublicS3MediaUrl(key) {
-  const segments = String(key ?? '')
+  const canonical = normalizeS3ObjectKey(key)
+  const segments = canonical
     .split('/')
     .filter(Boolean)
     .map((s) => encodeURIComponent(s))
@@ -73,26 +100,28 @@ export async function uploadBufferToS3({ key, buffer, contentType }) {
   if (!isS3CmsConfigured()) {
     throw new Error('S3 is not configured')
   }
+  const canonical = normalizeS3ObjectKey(key)
   const client = getS3Client()
   await client.send(
     new PutObjectCommand({
       Bucket: cfg.bucket,
-      Key: key,
+      Key: canonical,
       Body: buffer,
       ContentType: contentType || 'application/octet-stream',
     }),
   )
-  return buildPublicS3MediaUrl(key)
+  return buildPublicS3MediaUrl(canonical)
 }
 
 export async function deleteS3ObjectByKey(key) {
   const cfg = getS3CmsConfig()
   if (!key || !isS3CmsConfigured()) return
+  const canonical = normalizeS3ObjectKey(key)
   const client = getS3Client()
   await client.send(
     new DeleteObjectCommand({
       Bucket: cfg.bucket,
-      Key: key,
+      Key: canonical,
     }),
   )
 }
