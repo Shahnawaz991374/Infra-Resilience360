@@ -54,7 +54,6 @@ export function getS3Client() {
       region,
       endpoint: `https://s3.${region}.amazonaws.com`,
       credentials,
-      forcePathStyle: true,
       requestHandler: s3RequestHandler,
     })
   }
