@@ -208,13 +208,35 @@ export async function syncS3BucketToMedia(db) {
   const col = db.collection(MEDIA_COLLECTION)
 
   do {
-    const out = await client.send(
-      new ListObjectsV2Command({
-        Bucket: cfg.bucket,
-        Prefix: prefix || undefined,
-        ContinuationToken: continuationToken,
-      }),
-    )
+    let out
+    try {
+      out = await client.send(
+        new ListObjectsV2Command({
+          Bucket: cfg.bucket,
+          Prefix: prefix || undefined,
+          ContinuationToken: continuationToken,
+        }),
+      )
+    } catch (error) {
+      console.error('❌ S3 SYNC ERROR FULL:', {
+        message: error.message,
+        name: error.name,
+        code: error.code,
+        stack: error.stack,
+        region: process.env.AWS_REGION,
+        bucket: process.env.S3_MEDIA_BUCKET,
+      })
+
+      if (error.$metadata) {
+        console.error('📦 AWS METADATA:', error.$metadata)
+      }
+
+      if (error.Code || error.code) {
+        console.error('⚠️ AWS ERROR CODE:', error.Code || error.code)
+      }
+
+      throw error
+    }
     const contents = out.Contents || []
     for (const obj of contents) {
       const key = obj.Key

@@ -72,6 +72,11 @@ async function streamObject(req, res, key) {
   })
 
   try {
+    console.log('🚀 S3 REQUEST:', {
+      key,
+      bucket: cfg.bucket,
+      region: process.env.AWS_REGION,
+    })
     const s3 = getS3Client()
     const out = await s3.send(command)
 
@@ -101,7 +106,18 @@ async function streamObject(req, res, key) {
 
     await pipeline(out.Body, res)
   } catch (err) {
-    console.error('[s3-media] GetObject failed:', key, err?.name || err?.Code, err?.message || err)
+    console.error('❌ S3 STREAM ERROR FULL:', {
+      message: err.message,
+      name: err.name,
+      code: err.code,
+      key: key,
+      region: process.env.AWS_REGION,
+      bucket: process.env.S3_MEDIA_BUCKET,
+    })
+
+    if (err.$metadata) {
+      console.error('📦 AWS METADATA:', err.$metadata)
+    }
 
     if (isNotFoundError(err)) {
       if (!res.headersSent) {
