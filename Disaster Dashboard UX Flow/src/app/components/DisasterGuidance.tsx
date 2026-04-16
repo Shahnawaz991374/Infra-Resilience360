@@ -1,12 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronDown, ChevronUp, Expand, Pause, Volume2, X } from 'lucide-react';
+import { BookOpen, ChevronDown, ChevronUp, Expand, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import {
-  getGuidanceVideoCandidates,
-  getResolvedGuidanceVideoSrc,
-  toWebSafeUrl
-} from '../../utils/guidanceVideoUrls';
+import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
 
 type GuidanceContent = {
   before: string[];
@@ -22,10 +18,6 @@ type DisasterGuidanceProps = {
 };
 
 const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>;
-const audioModules = import.meta.glob('../../../view guidance/*/*.{mp3,m4a,wav,ogg}', {
   eager: true,
   import: 'default'
 }) as Record<string, string>;
@@ -50,6 +42,8 @@ const FOLDER_BY_DISASTER: Record<string, string> = {
 const SPEED_OPTIONS = [0.5, 1, 1.25, 1.5, 2] as const;
 const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
 type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
+
+const MAX_S3_RELOAD_ATTEMPTS = 2;
 
 const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
 
@@ -78,24 +72,23 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
   const [videoPlaying, setVideoPlaying] = useState(false);
-  const [audioPlaying, setAudioPlaying] = useState(false);
   const [playbackRate, setPlaybackRate] = useState<number>(1);
   const [subtitleLang, setSubtitleLang] = useState<SubtitleOption>('en');
+  const [guidanceVideoBust, setGuidanceVideoBust] = useState(() => Date.now());
+  const [videoCandidateIndex, setVideoCandidateIndex] = useState(0);
+  const s3ReloadAttemptsRef = useRef(0);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const folderName = useMemo(() => FOLDER_BY_DISASTER[disaster], [disaster]);
   const videoPathKey = useMemo(() => String(disaster ?? '').trim().toLowerCase(), [disaster]);
-  const guidanceResolved = useMemo(() => getResolvedGuidanceVideoSrc(videoPathKey), [videoPathKey]);
 
   const media = useMemo(() => {
-    const videoCandidates = getGuidanceVideoCandidates(videoPathKey);
+    const videoCandidates = getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust);
     if (!folderName) {
       return {
         image: undefined,
         videoCandidates,
-        audio: undefined,
         subtitleEn: undefined,
         subtitleUr: undefined
       };
@@ -104,14 +97,13 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     return {
       image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
       videoCandidates,
-      audio: findAsset(audioModules, folderName, /\/(audio|auio)\./),
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
     };
-  }, [folderName, videoPathKey]);
+  }, [folderName, videoPathKey, guidanceVideoBust]);
 
   const currentVideo = media.videoCandidates[0];
-  const [videoSrc, setVideoSrc] = useState(guidanceResolved.primary);
+  const [videoSrc, setVideoSrc] = useState('');
 
   useEffect(() => {
     setVideoReady(false);
@@ -120,15 +112,18 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setVideoLoadFailed(false);
     setVideoPlaying(false);
     setImageVisible(false);
-    setVideoSrc(guidanceResolved.primary);
-  }, [disaster, guidanceResolved.primary]);
+    setVideoCandidateIndex(0);
+    s3ReloadAttemptsRef.current = 0;
+    setGuidanceVideoBust(Date.now());
+  }, [disaster]);
+
+  useEffect(() => {
+    setVideoSrc(media.videoCandidates[0] ?? '');
+  }, [media.videoCandidates]);
 
   useEffect(() => {
     if (videoRef.current) {
       videoRef.current.playbackRate = playbackRate;
-    }
-    if (audioRef.current) {
-      audioRef.current.playbackRate = playbackRate;
     }
   }, [playbackRate, videoReady]);
 
@@ -184,26 +179,6 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [imageModalOpen]);
 
-  const toggleAudio = async () => {
-    if (!audioRef.current) {
-      return;
-    }
-
-    if (audioPlaying) {
-      audioRef.current.pause();
-      setAudioPlaying(false);
-      return;
-    }
-
-    try {
-      audioRef.current.playbackRate = playbackRate;
-      await audioRef.current.play();
-      setAudioPlaying(true);
-    } catch {
-      setAudioPlaying(false);
-    }
-  };
-
   const openVideo = () => {
     setVideoError(null);
     setPlayVideoRequested(true);
@@ -237,8 +212,16 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     const cur = el?.currentSrc || videoSrc;
     const mediaErr = el?.error ?? undefined;
     console.error('Video failed:', cur, mediaErr);
-    const fallback = guidanceResolved.fallback;
-    if (cur.includes('default.mp4') || videoSrc === fallback) {
+
+    const nextIndex = videoCandidateIndex + 1;
+    if (nextIndex < media.videoCandidates.length) {
+      const nextSrc = media.videoCandidates[nextIndex];
+      setVideoCandidateIndex(nextIndex);
+      setVideoSrc(nextSrc);
+      return;
+    }
+
+    if (s3ReloadAttemptsRef.current >= MAX_S3_RELOAD_ATTEMPTS) {
       setVideoPlaying(false);
       setVideoReady(false);
       setPlayVideoRequested(false);
@@ -247,7 +230,10 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
       setVideoLoadFailed(true);
       return;
     }
-    setVideoSrc(fallback);
+
+    s3ReloadAttemptsRef.current += 1;
+    setVideoCandidateIndex(0);
+    setGuidanceVideoBust(Date.now());
   };
 
   const openVideoFullscreen = async () => {
@@ -324,6 +310,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
               <div className="dg-media-video-shell">
                 <div className="dg-video-player-wrap">
                   <video
+                    key={`${videoSrc}-${videoCandidateIndex}-${guidanceVideoBust}`}
                     ref={videoRef}
                     className={`dg-video-player ${!videoReady ? 'dg-video-player--under-poster' : ''}`}
                     src={videoSrc}
@@ -446,51 +433,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
               <p className="dg-media-note">{ui.videoUnavailable}</p>
             )}
 
-            {media.audio && (
-              <div className="dg-media-audio-shell">
-                <audio
-                  ref={audioRef}
-                  src={media.audio}
-                  preload="none"
-                  onEnded={() => setAudioPlaying(false)}
-                />
-                <div className="dg-controls-row">
-                  <button
-                    type="button"
-                    className="dg-audio-btn"
-                    onClick={toggleAudio}
-                    aria-label={ui.ariaListenAudio}
-                  >
-                    {audioPlaying ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-                    {ui.listenGuidance}
-                  </button>
-
-                  <label className="dg-speed-label" htmlFor="dg-audio-speed">
-                    {ui.speed}
-                  </label>
-                  <select
-                    id="dg-audio-speed"
-                    className="dg-speed-select"
-                    value={playbackRate}
-                    onChange={(event) => setPlaybackRate(Number(event.target.value))}
-                    aria-label={ui.speed}
-                  >
-                    {SPEED_OPTIONS.map((speed) => (
-                      <option key={`audio-${speed}`} value={speed}>
-                        {speed}x
-                      </option>
-                    ))}
-                  </select>
-                  <span className="dg-speed-current" aria-live="polite">
-                    {playbackRate}x
-                  </span>
-                </div>
-              </div>
-            )}
-
-            {!media.audio && (
-              <p className="dg-media-note">{ui.audioUnavailable}</p>
-            )}
+            <p className="dg-media-note">{ui.audioUnavailable}</p>
           </div>
 
           <div className="dg-guidance-section">

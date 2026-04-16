@@ -57,6 +57,7 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
+import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -79,19 +80,13 @@ const modelPDFMap: Record<string, string> = {
   'Timber Frame with Lath and Plaster': '/assets/models/timber-frame-lath-plaster.pdf',
 }
 
-const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ selectedModelName }: { selectedModelName: string }) {
-  const pdfPath = selectedModelName ? modelPDFMap[selectedModelName] : undefined
-
-  useEffect(() => {
-    console.log(selectedModelName, pdfPath)
-  }, [selectedModelName, pdfPath])
-
-  if (!pdfPath) return null
+const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ pdfSrc }: { pdfSrc: string | undefined }) {
+  if (!pdfSrc) return null
 
   return (
     <embed
-      key={pdfPath}
-      src={pdfPath}
+      key={pdfSrc}
+      src={pdfSrc}
       type="application/pdf"
       width="100%"
       height="500px"
@@ -1489,6 +1484,8 @@ function App() {
   const [infraLayoutPlaybackSrc, setInfraLayoutPlaybackSrc] = useState('')
   const [learnVideoSourceIndex, setLearnVideoSourceIndex] = useState(0)
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
+  const [learnVideoMediaRetry, setLearnVideoMediaRetry] = useState(0)
+  const [infraLayoutMediaRetry, setInfraLayoutMediaRetry] = useState(0)
   const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
 
@@ -1538,24 +1535,74 @@ function App() {
     activeSection === 'smartConstruction' ||
     activeSection === 'disasterDashboard'
   const hasPreviousSection = sectionHistory.length > 0
-  const infraLayoutVideoSrc = `${import.meta.env.BASE_URL}videos/layout.mp4`
   const activeLearnVideo = useMemo(
     () => learnTrainingVideos.find((video) => video.fileName === activeLearnVideoFile) ?? null,
     [activeLearnVideoFile],
   )
   const filteredInfraModels = useMemo(
-    () => infraModels.filter((model) => Boolean(modelPDFMap[model.title])),
-    [infraModels],
+    () =>
+      infraModels.filter((model) => {
+        if (modelPDFMap[model.title]) return true
+        const docs = sectionContentBySection.infraModels?.documents ?? []
+        return docs.some(
+          (d) =>
+            d.id === model.id || (typeof d.title === 'string' && d.title === model.title),
+        )
+      }),
+    [infraModels, sectionContentBySection.infraModels?.documents],
   )
   const selectedInfraModel = useMemo(
     () => filteredInfraModels.find((model) => model.id === selectedInfraModelId) ?? null,
     [filteredInfraModels, selectedInfraModelId],
   )
+
+  const infraDocCacheTs = useMemo(
+    () => Date.now(),
+    [selectedInfraModel?.id, sectionContentBySection.infraModels?.updatedAt, activeSection],
+  )
+
+  const selectedInfraModelPdfSrc = useMemo(() => {
+    if (!selectedInfraModel) return undefined
+    const docs = sectionContentBySection.infraModels?.documents ?? []
+    const match = docs.find(
+      (d) =>
+        d.id === selectedInfraModel.id ||
+        (typeof d.title === 'string' && d.title === selectedInfraModel.title),
+    )
+    if (match?.url) {
+      return finalizeRemoteMediaUrl(
+        resolveSectionMediaUrl(match.url),
+        infraDocCacheTs,
+        sectionContentBySection.infraModels?.updatedAt,
+      )
+    }
+    const staticPath = modelPDFMap[selectedInfraModel.title]
+    if (!staticPath) return undefined
+    const base = import.meta.env.BASE_URL
+    const normalized = `${base.replace(/\/$/, '')}${staticPath.startsWith('/') ? staticPath : `/${staticPath}`}`
+    return finalizeRemoteMediaUrl(normalized, infraDocCacheTs, undefined)
+  }, [selectedInfraModel, sectionContentBySection.infraModels, infraDocCacheTs])
   const openLearnVideoPlayer = useCallback((fileName: string) => {
     setActiveLearnVideoFile(fileName)
     setLearnVideoSourceIndex(0)
     setIsLearnVideoVisible(true)
   }, [])
+
+  const learnPlaybackTimestamp = useMemo(
+    () => Date.now(),
+    [
+      activeLearnVideoFile,
+      sectionContentBySection.learn?.updatedAt,
+      activeSection,
+      isLearnVideoVisible,
+      learnVideoMediaRetry,
+    ],
+  )
+
+  const infraPlaybackTimestamp = useMemo(
+    () => Date.now(),
+    [sectionContentBySection.infraModels?.updatedAt, activeSection, showInfraLayoutVideo, infraLayoutMediaRetry],
+  )
 
   const activeLearnVideoSourceCandidates = useMemo(() => {
     if (!activeLearnVideo) return []
@@ -1566,9 +1613,10 @@ function App() {
       activeLearnVideo,
       normalizedBasePath,
       sectionContentBySection.learn?.videos,
+      learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
     )
-  }, [activeLearnVideo, sectionContentBySection.learn])
+  }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
 
@@ -1579,9 +1627,10 @@ function App() {
     return buildInfraLayoutPlaybackCandidates(
       normalizedBasePath,
       layoutOverride,
+      infraPlaybackTimestamp,
       sectionContentBySection.infraModels?.updatedAt,
     )
-  }, [sectionContentBySection.infraModels])
+  }, [sectionContentBySection.infraModels, infraPlaybackTimestamp])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
   const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
@@ -1628,8 +1677,12 @@ function App() {
 
   const handleLearnVideoLoadError = useCallback(() => {
     setLearnVideoSourceIndex((previous) => {
+      if (activeLearnVideoSourceCandidates.length === 0) {
+        return 0
+      }
       if (previous >= activeLearnVideoSourceCandidates.length - 1) {
-        return previous
+        setLearnVideoMediaRetry((r) => r + 1)
+        return 0
       }
       return previous + 1
     })
@@ -1637,8 +1690,12 @@ function App() {
 
   const handleInfraLayoutVideoLoadError = useCallback(() => {
     setInfraLayoutVideoSourceIndex((previous) => {
+      if (infraLayoutVideoSourceCandidates.length === 0) {
+        return 0
+      }
       if (previous >= infraLayoutVideoSourceCandidates.length - 1) {
-        return previous
+        setInfraLayoutMediaRetry((r) => r + 1)
+        return 0
       }
       return previous + 1
     })
@@ -4659,15 +4716,14 @@ function App() {
             ) : (
               <>
                 <video
-                  key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || infraLayoutVideoSrc}
+                  key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc}
                   className="infra-layout-video"
                   controls
-                  autoPlay
                   playsInline
                   onError={handleInfraLayoutVideoLoadError}
                   preload="metadata"
                 >
-                  <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || infraLayoutVideoSrc} type="video/mp4" />
+                  <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc} type="video/mp4" />
                   {t.videoUnsupported}
                 </video>
                 <p>{t.infraModels.videoPurpose}</p>
@@ -4988,7 +5044,7 @@ function App() {
                       <div className="infra-model-board-wrap infra-model-right-pane">
                         <p className="infra-model-board-label">{t.infraModels.modelBoardPdf}</p>
                         <p className="infra-model-board-note">{t.infraModels.modelBoardNote}</p>
-                        <ModelBoardPdfViewer selectedModelName={selectedInfraModel.title} />
+                        <ModelBoardPdfViewer pdfSrc={selectedInfraModelPdfSrc} />
                       </div>
                     </div>
                   </div>
@@ -6178,11 +6234,10 @@ function App() {
                 {t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}
               </h3>
               <video
-                key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}`}
+                key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
                 ref={learnVideoRef}
                 className="infra-layout-video learn-training-video"
                 controls
-                autoPlay
                 playsInline
                 controlsList="nodownload noplaybackrate noremoteplayback"
                 disablePictureInPicture

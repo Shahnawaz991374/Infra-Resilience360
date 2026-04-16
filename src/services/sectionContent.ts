@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core'
+
 import { buildApiTargets } from './apiBase'
 
 export type SectionMediaItem = {
@@ -36,7 +38,10 @@ export function buildSectionContentFetchTargets(section: string): string[] {
   if (!safe) return []
 
   const enc = encodeURIComponent(safe)
-  const paths = [`/content/${enc}`, `/api/content/${enc}`]
+  /** Native builds: canonical manifest only (live backend); dev web may try `/api/content` alias. */
+  const paths = Capacitor.isNativePlatform()
+    ? [`/content/${enc}`]
+    : [`/content/${enc}`, `/api/content/${enc}`]
   const seen = new Set<string>()
   const out: string[] = []
   for (const p of paths) {
@@ -64,7 +69,13 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
   const targets = buildSectionContentFetchTargets(safe)
   for (const url of targets) {
     try {
-      const res = await fetch(url, { cache: 'no-store' })
+      const res = await fetch(url, {
+        cache: 'no-store',
+        headers: {
+          'Cache-Control': 'no-cache',
+          Pragma: 'no-cache',
+        },
+      })
       if (!res.ok) continue
       const data = (await res.json()) as Partial<SectionContentPayload>
       return {

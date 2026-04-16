@@ -1,22 +1,30 @@
-/** Root-relative paths under `public/assets/for-disaster-dashboard/` (flat filenames). */
-export const DEFAULT_GUIDANCE_VIDEO_PATH = '/assets/for-disaster-dashboard/default.mp4'
+/**
+ * Centralized S3 MP4 (H.264) URLs — same buckets as main Resilience360 app.
+ */
+export const mediaMap = {
+  earthquake: 'https://pak-population-data.s3.amazonaws.com/videos/earthquake/earthquake.mp4',
+  flood: 'https://pak-population-data.s3.amazonaws.com/videos/flood/flood.mp4',
+  cyclone: 'https://pak-population-data.s3.amazonaws.com/videos/cyclone/cyclone.mp4',
+  smog: 'https://pak-population-data.s3.amazonaws.com/videos/smog/smog.mp4',
+  urbanfire: 'https://pak-population-data.s3.amazonaws.com/videos/urban-fire/video.mp4',
+} as const
 
+export const DEFAULT_GUIDANCE_VIDEO_PATH = mediaMap.earthquake
+
+/** Per-disaster guidance video (S3). Unmapped hazards reuse earthquake. */
 export const disasterVideos: Record<string, string> = {
-  flood: '/assets/for-disaster-dashboard/flood.mp4',
-  earthquake: '/assets/for-disaster-dashboard/earthquake.mp4',
-  'urban-fire': '/assets/for-disaster-dashboard/urban-fire.mp4',
-  'crop-fire': '/assets/for-disaster-dashboard/crop-fire.mp4',
-  heatwave: '/assets/for-disaster-dashboard/heatwave.mp4',
-  'load-shedding': '/assets/for-disaster-dashboard/load-shedding.mp4',
-  'storm-cyclone': '/assets/for-disaster-dashboard/storm-cyclone.mp4',
-  landslide: '/assets/for-disaster-dashboard/landslide.mp4',
-  'cold-wave': '/assets/for-disaster-dashboard/cold-wave.mp4',
-  smog: '/assets/for-disaster-dashboard/smog.mp4'
+  flood: mediaMap.flood,
+  earthquake: mediaMap.earthquake,
+  'urban-fire': mediaMap.urbanfire,
+  'crop-fire': mediaMap.urbanfire,
+  heatwave: mediaMap.earthquake,
+  'load-shedding': mediaMap.earthquake,
+  'storm-cyclone': mediaMap.cyclone,
+  landslide: mediaMap.earthquake,
+  'cold-wave': mediaMap.earthquake,
+  smog: mediaMap.smog,
 }
 
-/**
- * Normalize disaster id or label for lookup: lowercase, trim, spaces/slashes → hyphen.
- */
 export const normalizeDisasterVideoKey = (raw: string): string =>
   raw
     .toLowerCase()
@@ -27,13 +35,21 @@ export const normalizeDisasterVideoKey = (raw: string): string =>
 
 const pathToPublicRoot = (rootRelative: string): string => rootRelative.replace(/^\/+/, '')
 
+const appendCacheBust = (url: string, t: number): string => {
+  const sep = url.includes('?') ? '&' : '?'
+  return `${url}${sep}t=${t}`
+}
+
 /**
  * Map a path under the site `public/` root (no leading slash) to a full URL.
- * Repo static files live at `<deploy-root>/assets/...` (e.g. `public/assets/`).
- * Derive deploy root as the pathname before `/disaster-dashboard`, or the origin when absent.
+ * Absolute `https://` URLs are returned unchanged (then cache-busted separately).
  */
 export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
   const normalized = pathFromPublicRoot.replace(/^\/+/, '')
+
+  if (/^https?:\/\//i.test(normalized)) {
+    return normalized
+  }
 
   if (typeof window === 'undefined') {
     return `/${normalized}`
@@ -47,7 +63,6 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
   return `${root}/${normalized}`
 }
 
-/** Primary video path for a disaster id (falls back to default). */
 export const resolveGuidanceVideoPath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
   return disasterVideos[key] ?? DEFAULT_GUIDANCE_VIDEO_PATH
@@ -78,20 +93,16 @@ export const toWebSafeUrl = (value?: string): string | undefined => {
   }
 }
 
-/** Resolved absolute URLs for the HTML video `src` (deploy-root aware). */
 export const getResolvedGuidanceVideoSrc = (disasterKey: string): { primary: string; fallback: string } => {
   const primaryPath = resolveGuidanceVideoPath(disasterKey)
   const fallbackPath = DEFAULT_GUIDANCE_VIDEO_PATH
   return {
     primary: resolvePublicAssetUrl(pathToPublicRoot(primaryPath)),
-    fallback: resolvePublicAssetUrl(pathToPublicRoot(fallbackPath))
+    fallback: resolvePublicAssetUrl(pathToPublicRoot(fallbackPath)),
   }
 }
 
-/**
- * Ordered URLs for legacy callers: primary + default when different (deduped).
- */
-export const getGuidanceVideoCandidates = (disasterKey: string): string[] => {
+export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
   const { primary, fallback } = getResolvedGuidanceVideoSrc(disasterKey)
   const paths = primary === fallback ? [fallback] : [primary, fallback]
 
@@ -101,7 +112,7 @@ export const getGuidanceVideoCandidates = (disasterKey: string): string[] => {
     const safe = toWebSafeUrl(raw)
     if (!safe || seen.has(safe)) continue
     seen.add(safe)
-    out.push(safe)
+    out.push(appendCacheBust(safe, cacheBustMs))
   }
   return out
 }
@@ -117,7 +128,7 @@ export type GuidanceVideoErrorUi = {
 
 export const formatGuidanceVideoErrorMessage = (
   ui: GuidanceVideoErrorUi,
-  mediaErrorCode: number | undefined
+  mediaErrorCode: number | undefined,
 ): string => {
   let detail = ui.videoErrGeneric
   if (mediaErrorCode === 2) {

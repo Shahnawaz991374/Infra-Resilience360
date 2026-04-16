@@ -1,11 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Pause, Volume2 } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import {
-  getGuidanceVideoCandidates,
-  getResolvedGuidanceVideoSrc,
-  toWebSafeUrl
-} from '../../utils/guidanceVideoUrls';
+import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -13,11 +9,6 @@ type DisasterGuidanceMediaProps = {
 };
 
 const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>;
-
-const audioModules = import.meta.glob('../../../view guidance/*/*.{mp3,m4a,wav,ogg}', {
   eager: true,
   import: 'default'
 }) as Record<string, string>;
@@ -53,86 +44,83 @@ const pickAsset = (
   return toWebSafeUrl((preferred ?? entries[0])?.[1]);
 };
 
+const MAX_S3_RELOAD_ATTEMPTS = 2;
+
 export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuidanceMediaProps) {
   const { guidanceUi: ui } = useDisasterDashboardStrings();
   const [showVideoPlayer, setShowVideoPlayer] = useState(false);
   const [videoError, setVideoError] = useState<string | null>(null);
   const [videoLoadFailed, setVideoLoadFailed] = useState(false);
-  const [audioPlaying, setAudioPlaying] = useState(false);
+  const [guidanceVideoBust, setGuidanceVideoBust] = useState(() => Date.now());
+  const [videoCandidateIndex, setVideoCandidateIndex] = useState(0);
+  const s3ReloadAttemptsRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const folderName = FOLDER_BY_DISASTER[disasterId];
   const videoPathKey = String(disasterId ?? '').trim().toLowerCase();
-  const guidanceResolved = useMemo(() => getResolvedGuidanceVideoSrc(videoPathKey), [videoPathKey]);
 
-  const media = useMemo(() => {
-    const videoCandidates = getGuidanceVideoCandidates(videoPathKey);
-    if (!folderName) {
-      return { image: undefined, videoCandidates, audio: undefined };
-    }
+  const videoCandidates = useMemo(
+    () => getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust),
+    [videoPathKey, guidanceVideoBust]
+  );
 
-    return {
-      image: pickAsset(imageModules, folderName, /\/(image|thumbnail)\./),
-      videoCandidates,
-      audio: pickAsset(audioModules, folderName, /\/(audio|auio)\./)
-    };
-  }, [folderName, videoPathKey]);
+  const image = useMemo(() => {
+    if (!folderName) return undefined;
+    return pickAsset(imageModules, folderName, /\/(image|thumbnail)\./);
+  }, [folderName]);
 
-  const currentVideo = media.videoCandidates[0];
-  const [videoSrc, setVideoSrc] = useState(guidanceResolved.primary);
+  const currentVideo = videoCandidates[0];
+  const [videoSrc, setVideoSrc] = useState('');
 
   useEffect(() => {
     setVideoLoadFailed(false);
     setVideoError(null);
     setShowVideoPlayer(false);
-    setVideoSrc(guidanceResolved.primary);
-  }, [disasterId, guidanceResolved.primary]);
+    setVideoCandidateIndex(0);
+    s3ReloadAttemptsRef.current = 0;
+    setGuidanceVideoBust(Date.now());
+  }, [disasterId]);
+
+  useEffect(() => {
+    setVideoSrc(videoCandidates[0] ?? '');
+  }, [videoCandidates]);
 
   const handleGuidanceVideoError = () => {
     const el = videoRef.current;
     const cur = el?.currentSrc || videoSrc;
     const mediaErr = el?.error ?? undefined;
     console.error('Video failed:', cur, mediaErr);
-    const fallback = guidanceResolved.fallback;
-    if (cur.includes('default.mp4') || videoSrc === fallback) {
+
+    const nextIndex = videoCandidateIndex + 1;
+    if (nextIndex < videoCandidates.length) {
+      const nextSrc = videoCandidates[nextIndex];
+      setVideoCandidateIndex(nextIndex);
+      setVideoSrc(nextSrc);
+      return;
+    }
+
+    if (s3ReloadAttemptsRef.current >= MAX_S3_RELOAD_ATTEMPTS) {
       setVideoLoadFailed(true);
       setVideoError(null);
       setShowVideoPlayer(false);
       return;
     }
-    setVideoSrc(fallback);
+
+    s3ReloadAttemptsRef.current += 1;
+    setVideoCandidateIndex(0);
+    setGuidanceVideoBust(Date.now());
   };
 
-  const toggleAudio = async () => {
-    if (!audioRef.current) {
-      return;
-    }
-
-    if (audioPlaying) {
-      audioRef.current.pause();
-      setAudioPlaying(false);
-      return;
-    }
-
-    try {
-      await audioRef.current.play();
-      setAudioPlaying(true);
-    } catch {
-      setAudioPlaying(false);
-    }
-  };
-
-  if (!media.image && !currentVideo && !media.audio) {
+  if (!image && !currentVideo) {
     return null;
   }
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white/75 backdrop-blur-sm p-4 sm:p-6 mb-6">
-      {media.image && (
+      {image && (
         <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
           <img
-            src={media.image}
+            src={image}
             alt={`${disasterName} guidance`}
             className="w-full h-52 sm:h-64 md:h-72 object-cover"
             loading="lazy"
@@ -144,6 +132,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
       {currentVideo && !videoLoadFailed && (
         <div className="relative mb-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-950/90 h-52 sm:h-64 md:h-72">
           <video
+            key={`${videoSrc}-${videoCandidateIndex}-${guidanceVideoBust}`}
             ref={videoRef}
             className={
               showVideoPlayer
@@ -154,7 +143,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
             controls
             playsInline
             preload="metadata"
-            style={{ width: '100%' }}
+            style={{ width: '100%', height: 'auto' }}
             onError={handleGuidanceVideoError}
           />
           {!showVideoPlayer && (
@@ -175,8 +164,8 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
               className="absolute inset-0 z-20 w-full"
               aria-label={`Play ${disasterName} guidance video`}
             >
-              {media.image ? (
-                <img src={media.image} alt={`${disasterName} video thumbnail`} className="h-full w-full object-cover opacity-90" />
+              {image ? (
+                <img src={image} alt={`${disasterName} video thumbnail`} className="h-full w-full object-cover opacity-90" />
               ) : (
                 <div className="h-full w-full bg-slate-900" />
               )}
@@ -197,26 +186,6 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
       {currentVideo && videoLoadFailed && (
         <p className="text-sm font-medium text-slate-600 mb-4">{ui.videoUnavailable}</p>
-      )}
-
-      {media.audio && (
-        <div className="rounded-xl border border-slate-200 bg-white px-4 py-3">
-          <audio
-            ref={audioRef}
-            src={media.audio}
-            preload="none"
-            onEnded={() => setAudioPlaying(false)}
-          />
-          <button
-            type="button"
-            onClick={toggleAudio}
-            className="inline-flex items-center gap-2 rounded-lg px-4 py-2 bg-gradient-to-br from-emerald-500 to-teal-600 text-white font-medium shadow-md hover:brightness-105 transition"
-            aria-label="Listen guidance"
-          >
-            {audioPlaying ? <Pause className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            Listen Guidance
-          </button>
-        </div>
       )}
     </div>
   );
