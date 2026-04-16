@@ -117,32 +117,12 @@ export default defineConfig({
         secure: true,
         rewrite: () => '/pk-pmd-en/rss.xml',
       },
-      '/api/vision': {
-        target: 'http://localhost:8787',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/api/ml': {
-        target: 'http://localhost:8787',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/api/guidance': {
-        target: 'http://localhost:8787',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/api/models': {
-        target: 'http://localhost:8787',
-        changeOrigin: true,
-        secure: false,
-      },
-      '/api/content': {
-        target: 'http://localhost:8787',
-        changeOrigin: true,
-        secure: false,
-      },
       '/content': {
+        target: 'http://localhost:8787',
+        changeOrigin: true,
+        secure: false,
+      },
+      '/api': {
         target: 'http://localhost:8787',
         changeOrigin: true,
         secure: false,

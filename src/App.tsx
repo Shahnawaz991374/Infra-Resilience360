@@ -1,4 +1,14 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type SyntheticEvent,
+} from 'react'
 import { jsPDF } from 'jspdf'
 import { ensureUrduPdfFont, pdfTx, setPdfBodyFont, setPdfBoldFont } from './utils/urduPdfSupport'
 import {
@@ -1675,20 +1685,35 @@ function App() {
     })
   }, [language])
 
-  const handleLearnVideoLoadError = useCallback(() => {
-    setLearnVideoSourceIndex((previous) => {
-      if (activeLearnVideoSourceCandidates.length === 0) {
-        return 0
-      }
-      if (previous >= activeLearnVideoSourceCandidates.length - 1) {
-        setLearnVideoMediaRetry((r) => r + 1)
-        return 0
-      }
-      return previous + 1
-    })
-  }, [activeLearnVideoSourceCandidates])
+  const handleLearnVideoLoadError = useCallback(
+    (event: SyntheticEvent<HTMLVideoElement>) => {
+      const el = event.currentTarget
+      console.error('[learn-video] playback error', {
+        currentSrc: el?.currentSrc,
+        errorCode: el?.error?.code,
+        errorMessage: el?.error?.message,
+      })
+      setLearnVideoSourceIndex((previous) => {
+        if (activeLearnVideoSourceCandidates.length === 0) {
+          return 0
+        }
+        if (previous >= activeLearnVideoSourceCandidates.length - 1) {
+          setLearnVideoMediaRetry((r) => r + 1)
+          return 0
+        }
+        return previous + 1
+      })
+    },
+    [activeLearnVideoSourceCandidates],
+  )
 
-  const handleInfraLayoutVideoLoadError = useCallback(() => {
+  const handleInfraLayoutVideoLoadError = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const el = event.currentTarget
+    console.error('[infra-layout-video] playback error', {
+      currentSrc: el?.currentSrc,
+      errorCode: el?.error?.code,
+      errorMessage: el?.error?.message,
+    })
     setInfraLayoutVideoSourceIndex((previous) => {
       if (infraLayoutVideoSourceCandidates.length === 0) {
         return 0

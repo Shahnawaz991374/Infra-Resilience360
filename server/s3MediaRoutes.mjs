@@ -1,0 +1,139 @@
+/**
+ * S3 media streaming for /api/media/s3/videos/:folder/:file
+ * Requires: S3_MEDIA_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+ */
+import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import express from 'express'
+import { pipeline } from 'node:stream/promises'
+
+const router = express.Router()
+
+const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
+
+function getRequiredConfig() {
+  const bucket = normalize(process.env.S3_MEDIA_BUCKET)
+  const region = normalize(process.env.AWS_REGION)
+  const accessKeyId = normalize(process.env.AWS_ACCESS_KEY_ID)
+  const secretAccessKey = normalize(process.env.AWS_SECRET_ACCESS_KEY)
+  return { bucket, region, accessKeyId, secretAccessKey }
+}
+
+function isConfigComplete(c) {
+  return Boolean(c.bucket && c.region && c.accessKeyId && c.secretAccessKey)
+}
+
+let s3Client = null
+let cachedRegion = ''
+
+function getS3Client(region) {
+  if (!s3Client || cachedRegion !== region) {
+    cachedRegion = region
+    s3Client = new S3Client({
+      region,
+      credentials: {
+        accessKeyId: normalize(process.env.AWS_ACCESS_KEY_ID),
+        secretAccessKey: normalize(process.env.AWS_SECRET_ACCESS_KEY),
+        ...(normalize(process.env.AWS_SESSION_TOKEN)
+          ? { sessionToken: normalize(process.env.AWS_SESSION_TOKEN) }
+          : {}),
+      },
+    })
+  }
+  return s3Client
+}
+
+const buildObjectKey = (folder, file) => {
+  const f = String(folder ?? '').replace(/\.\./g, '')
+  const n = String(file ?? '').replace(/\.\./g, '')
+  if (!f || !n || f.includes('/') || n.includes('/')) {
+    return null
+  }
+  return `videos/${f}/${n}`
+}
+
+const isNotFoundError = (err) =>
+  err?.name === 'NoSuchKey' ||
+  err?.Code === 'NoSuchKey' ||
+  err?.$metadata?.httpStatusCode === 404
+
+router.get('/videos/:folder/:file', async (req, res) => {
+  const cfg = getRequiredConfig()
+  if (!isConfigComplete(cfg)) {
+    console.error('[s3-media] Missing env:', {
+      S3_MEDIA_BUCKET: !cfg.bucket,
+      AWS_REGION: !cfg.region,
+      AWS_ACCESS_KEY_ID: !cfg.accessKeyId,
+      AWS_SECRET_ACCESS_KEY: !cfg.secretAccessKey,
+    })
+    res.status(503).json({
+      error: 'S3 media is not configured on the server',
+      hint: 'Set S3_MEDIA_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY',
+    })
+    return
+  }
+
+  const folder = decodeURIComponent(req.params.folder)
+  const file = decodeURIComponent(req.params.file)
+  const key = buildObjectKey(folder, file)
+
+  if (!key || !key.startsWith('videos/')) {
+    res.status(400).json({ error: 'Invalid media path' })
+    return
+  }
+
+  const rangeHeader = req.headers.range ? String(req.headers.range) : undefined
+
+  const command = new GetObjectCommand({
+    Bucket: cfg.bucket,
+    Key: key,
+    ...(rangeHeader ? { Range: rangeHeader } : {}),
+  })
+
+  try {
+    const client = getS3Client(cfg.region)
+    const out = await client.send(command)
+
+    const status = out.StatusCode === 206 ? 206 : 200
+    res.status(status)
+
+    res.setHeader('Content-Type', out.ContentType || 'video/mp4')
+    res.setHeader('Accept-Ranges', 'bytes')
+    if (out.ContentLength != null) {
+      res.setHeader('Content-Length', String(out.ContentLength))
+    }
+    if (out.ContentRange) {
+      res.setHeader('Content-Range', out.ContentRange)
+    }
+    if (out.ETag) {
+      res.setHeader('ETag', out.ETag)
+    }
+    res.setHeader('Cache-Control', 'public, max-age=300')
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+
+    if (!out.Body) {
+      console.error('[s3-media] Empty body for key:', key)
+      res.status(502).json({ error: 'Empty response from S3' })
+      return
+    }
+
+    await pipeline(out.Body, res)
+  } catch (err) {
+    console.error('[s3-media] GetObject failed:', key, err?.name || err?.Code, err?.message || err)
+
+    if (isNotFoundError(err)) {
+      if (!res.headersSent) {
+        res.status(404).json({ error: 'Video not found', key })
+      }
+      return
+    }
+
+    if (!res.headersSent) {
+      res.status(502).json({
+        error: 'Failed to stream from S3',
+        detail: String(err?.message ?? err),
+      })
+    }
+  }
+})
+
+export default router

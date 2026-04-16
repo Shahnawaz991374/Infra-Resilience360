@@ -20,6 +20,7 @@ import {
   readRegisteredDevices,
 } from './notifications.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
+import s3MediaRoutes from './s3MediaRoutes.mjs'
 
 const app = express()
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
@@ -359,6 +360,7 @@ const huggingFaceRouterClient =
     : null
 
 app.use(cors())
+app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
 app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
 app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc')))

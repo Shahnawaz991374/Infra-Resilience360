@@ -27,6 +27,7 @@
     "disaster-subtitles": "node scripts/generate-disaster-subtitles.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1030.0",
     "@capacitor/android": "^6.1.0",
     "@capacitor/core": "^6.1.0",
     "@capacitor/ios": "^6.1.0",

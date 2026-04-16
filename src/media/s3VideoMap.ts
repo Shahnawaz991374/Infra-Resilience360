@@ -1,12 +1,23 @@
+import { buildApiUrl } from '../services/apiBase'
+
+/** API-relative paths; resolved to absolute URLs on web and native (see buildApiUrl). */
+export const mediaApiPaths = {
+  earthquake: '/api/media/s3/videos/earthquake/earthquake.mp4',
+  flood: '/api/media/s3/videos/flood/flood.mp4',
+  cyclone: '/api/media/s3/videos/cyclone/cyclone.mp4',
+  smog: '/api/media/s3/videos/smog/smog.mp4',
+  urbanfire: '/api/media/s3/videos/urban-fire/video.mp4',
+} as const
+
 /**
- * Centralized S3 object URLs (HTTPS) for hazard-themed video. No bundled media.
+ * Absolute playback URLs via the backend S3 proxy (works for private buckets when the API has AWS credentials).
  */
 export const mediaMap = {
-  earthquake: 'https://pak-population-data.s3.amazonaws.com/videos/earthquake/earthquake.mp4',
-  flood: 'https://pak-population-data.s3.amazonaws.com/videos/flood/flood.mp4',
-  cyclone: 'https://pak-population-data.s3.amazonaws.com/videos/cyclone/cyclone.mp4',
-  smog: 'https://pak-population-data.s3.amazonaws.com/videos/smog/smog.mp4',
-  urbanfire: 'https://pak-population-data.s3.amazonaws.com/videos/urban-fire/video.mp4',
+  earthquake: buildApiUrl(mediaApiPaths.earthquake),
+  flood: buildApiUrl(mediaApiPaths.flood),
+  cyclone: buildApiUrl(mediaApiPaths.cyclone),
+  smog: buildApiUrl(mediaApiPaths.smog),
+  urbanfire: buildApiUrl(mediaApiPaths.urbanfire),
 } as const
 
 /** @deprecated Use `mediaMap` */
@@ -33,10 +44,11 @@ export const learnVideoIdToS3Hazard: Record<string, S3VideoHazardKey> = {
 
 export function getS3FallbackUrlForLearnVideoId(videoId: string): string | undefined {
   const hazard = learnVideoIdToS3Hazard[videoId]
-  return hazard ? mediaMap[hazard] : mediaMap.earthquake
+  const path = hazard ? mediaApiPaths[hazard] : mediaApiPaths.earthquake
+  return buildApiUrl(path)
 }
 
 /** Infra Models layout / generic intro video. */
 export function getS3FallbackUrlForInfraLayout(): string {
-  return mediaMap.earthquake
+  return buildApiUrl(mediaApiPaths.earthquake)
 }

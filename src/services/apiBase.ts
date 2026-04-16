@@ -5,26 +5,43 @@ const stripTrailingSlash = (value: string): string => value.replace(/\/+$/, '')
 const configuredApiBase = String(import.meta.env.VITE_API_BASE_URL ?? '').trim()
 const normalizedApiBase = configuredApiBase ? stripTrailingSlash(configuredApiBase) : ''
 const localBackendFallback = 'http://localhost:8787'
-const productionBackendFallback = 'https://resilience360-backend.onrender.com'
+
+/** Used when VITE_API_BASE_URL is not set (e.g. local builds); override via VITE_PRODUCTION_API_FALLBACK. */
+const productionBackendFallback = stripTrailingSlash(
+  String(import.meta.env.VITE_PRODUCTION_API_FALLBACK ?? '').trim(),
+) || 'https://resilience360-backend.onrender.com'
+
+const isLocalDevHost = (): boolean => {
+  if (typeof window === 'undefined') return false
+  const h = window.location.hostname
+  return h === 'localhost' || h === '127.0.0.1'
+}
 
 // Check if running in a native mobile environment
 const isNativePlatform = (): boolean => {
   return Capacitor.isNativePlatform()
 }
 
+/**
+ * Build absolute API URLs. Local dev uses relative `/api/...` so Vite can proxy to localhost:8787.
+ * Non-localhost uses VITE_API_BASE_URL when set, otherwise productionBackendFallback (deployed backend).
+ */
 export const buildApiUrl = (path: string): string => {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
 
-  // On native mobile, always use absolute URLs
+  const baseForProduction = normalizedApiBase || productionBackendFallback
+
   if (isNativePlatform()) {
-    const baseUrl = normalizedApiBase || productionBackendFallback
-    return `${baseUrl}${path}`
+    return `${baseForProduction}${path}`
   }
 
-  if (!normalizedApiBase) return path
-  return `${normalizedApiBase}${path}`
+  if (isLocalDevHost()) {
+    return path
+  }
+
+  return `${baseForProduction}${path}`
 }
 
 export const buildApiTargets = (path: string): string[] => {
@@ -33,7 +50,6 @@ export const buildApiTargets = (path: string): string[] => {
   const hostname = window.location.hostname
   const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1'
 
-  // On native mobile, only use the production backend
   if (isNativePlatform()) {
     const baseUrl = normalizedApiBase || productionBackendFallback
     return [`${baseUrl}${path}`]

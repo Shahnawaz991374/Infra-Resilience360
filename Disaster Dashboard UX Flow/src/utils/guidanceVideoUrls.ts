@@ -1,17 +1,48 @@
+/// <reference path="../../../src/vite-env.d.ts" />
+
 /**
- * Centralized S3 MP4 (H.264) URLs — same buckets as main Resilience360 app.
+ * Hazard videos are streamed via the Resilience360 API (`/api/media/s3/...`) so private S3
+ * objects work when the server has AWS credentials. Override base with VITE_API_BASE_URL.
  */
+const FALLBACK_API_BASE = 'https://resilience360-backend.onrender.com'
+
+export function getBackendApiBase(): string {
+  const primary =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL
+      ? String(import.meta.env.VITE_API_BASE_URL).trim().replace(/\/$/, '')
+      : ''
+  const secondary =
+    typeof import.meta !== 'undefined' && import.meta.env?.VITE_PRODUCTION_API_FALLBACK
+      ? String(import.meta.env.VITE_PRODUCTION_API_FALLBACK).trim().replace(/\/$/, '')
+      : ''
+  return primary || secondary || FALLBACK_API_BASE
+}
+
+const objectKeys = {
+  earthquake: 'videos/earthquake/earthquake.mp4',
+  flood: 'videos/flood/flood.mp4',
+  cyclone: 'videos/cyclone/cyclone.mp4',
+  smog: 'videos/smog/smog.mp4',
+  urbanfire: 'videos/urban-fire/video.mp4',
+} as const
+
+function mediaProxyUrl(key: string): string {
+  const base = getBackendApiBase()
+  const segments = key.split('/').map((p) => encodeURIComponent(p))
+  return `${base}/api/media/s3/${segments.join('/')}`
+}
+
 export const mediaMap = {
-  earthquake: 'https://pak-population-data.s3.amazonaws.com/videos/earthquake/earthquake.mp4',
-  flood: 'https://pak-population-data.s3.amazonaws.com/videos/flood/flood.mp4',
-  cyclone: 'https://pak-population-data.s3.amazonaws.com/videos/cyclone/cyclone.mp4',
-  smog: 'https://pak-population-data.s3.amazonaws.com/videos/smog/smog.mp4',
-  urbanfire: 'https://pak-population-data.s3.amazonaws.com/videos/urban-fire/video.mp4',
+  earthquake: mediaProxyUrl(objectKeys.earthquake),
+  flood: mediaProxyUrl(objectKeys.flood),
+  cyclone: mediaProxyUrl(objectKeys.cyclone),
+  smog: mediaProxyUrl(objectKeys.smog),
+  urbanfire: mediaProxyUrl(objectKeys.urbanfire),
 } as const
 
 export const DEFAULT_GUIDANCE_VIDEO_PATH = mediaMap.earthquake
 
-/** Per-disaster guidance video (S3). Unmapped hazards reuse earthquake. */
+/** Per-disaster guidance video. Unmapped hazards reuse earthquake. */
 export const disasterVideos: Record<string, string> = {
   flood: mediaMap.flood,
   earthquake: mediaMap.earthquake,
