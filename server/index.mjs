@@ -21,7 +21,12 @@ import {
 } from './notifications.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
-import { deleteS3ObjectByPublicUrl, isS3CmsConfigured, uploadBufferToS3 } from './s3CmsHelpers.mjs'
+import {
+  deleteS3ObjectByPublicUrl,
+  isS3CmsConfigured,
+  logAwsStartupConfig,
+  uploadBufferToS3,
+} from './s3CmsHelpers.mjs'
 
 const app = express()
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
@@ -29,6 +34,10 @@ const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
 dotenv.config()
+
+console.log('🚀 Server restarted - S3 + Mongo config reloaded', new Date().toISOString())
+logAwsStartupConfig()
+
 const normalizeEnvValue = (rawValue, fallback = '') =>
   String(rawValue ?? fallback)
     .trim()

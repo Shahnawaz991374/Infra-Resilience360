@@ -26,6 +26,14 @@ export function isS3CmsConfigured() {
   return Boolean(c.bucket && c.region && c.accessKeyId && c.secretAccessKey)
 }
 
+/** Call after `dotenv.config()` in the process entry so logs reflect loaded env. */
+export function logAwsStartupConfig() {
+  console.log('AWS CONFIG LOADED:', {
+    region: process.env.AWS_REGION,
+    bucket: process.env.S3_MEDIA_BUCKET,
+  })
+}
+
 let s3Client = null
 let cachedRegion = ''
 
