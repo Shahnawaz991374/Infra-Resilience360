@@ -1819,13 +1819,6 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (activeSection === 'learn' && !activeLearnVideoFile && learnTrainingVideos.length > 0) {
-      setActiveLearnVideoFile(learnTrainingVideos[0]?.fileName ?? null)
-      setIsLearnVideoVisible(false)
-    }
-  }, [activeSection, activeLearnVideoFile])
-
-  useEffect(() => {
     let active = true
 
     const hydrateSharedAppState = async () => {
@@ -4743,12 +4736,16 @@ function App() {
                 <video
                   key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc}
                   className="infra-layout-video"
+                  src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc}
                   controls
                   playsInline
-                  onError={handleInfraLayoutVideoLoadError}
                   preload="metadata"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => {
+                    console.error('Video failed:', e.currentTarget.src)
+                    handleInfraLayoutVideoLoadError(e)
+                  }}
                 >
-                  <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc} type="video/mp4" />
                   {t.videoUnsupported}
                 </video>
                 <p>{t.infraModels.videoPurpose}</p>
@@ -6262,15 +6259,19 @@ function App() {
                 key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
                 ref={learnVideoRef}
                 className="infra-layout-video learn-training-video"
+                src={activeLearnVideoSrc || learnVideoPlaybackSrc}
                 controls
                 playsInline
                 controlsList="nodownload noplaybackrate noremoteplayback"
                 disablePictureInPicture
                 onContextMenu={(event) => event.preventDefault()}
-                onError={handleLearnVideoLoadError}
                 preload="metadata"
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                onError={(e) => {
+                  console.error('Video failed:', e.currentTarget.src)
+                  handleLearnVideoLoadError(e)
+                }}
               >
-                <source src={activeLearnVideoSrc || learnVideoPlaybackSrc} type="video/mp4" />
                 {t.videoUnsupported}
               </video>
               <div className="learn-video-player-actions">

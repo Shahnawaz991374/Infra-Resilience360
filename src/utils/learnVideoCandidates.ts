@@ -1,4 +1,4 @@
-import { getS3FallbackUrlForInfraLayout, getS3FallbackUrlForLearnVideoId } from '../media/s3VideoMap'
+import { getS3FallbackUrlForInfraLayout, getS3FallbackUrlForLearnVideoId } from '../media/mediaMap'
 import type { SectionMediaItem } from '../services/sectionContent'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
 

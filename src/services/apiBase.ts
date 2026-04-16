@@ -12,8 +12,6 @@ export const buildApiUrl = (path: string): string => {
     throw new Error(`API path must start with '/': ${path}`)
   }
 
-  console.log('API BASE:', API_BASE)
-
   return `${API_BASE}${path}`
 }
 

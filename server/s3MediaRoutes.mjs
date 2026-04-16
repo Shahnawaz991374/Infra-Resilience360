@@ -1,5 +1,8 @@
 /**
- * S3 media streaming for /api/media/s3/videos/:folder/:file
+ * S3 media streaming: GET /api/media/s3/* → object key = decoded path after /api/media/s3/
+ * Examples:
+ * - For disaster dashboard/Cold wave/Video.mp4
+ * - learn/flood-protection.mp4
  * Requires: S3_MEDIA_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
  */
 import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3'
@@ -42,21 +45,27 @@ function getS3Client(region) {
   return s3Client
 }
 
-const buildObjectKey = (folder, file) => {
-  const f = String(folder ?? '').replace(/\.\./g, '')
-  const n = String(file ?? '').replace(/\.\./g, '')
-  if (!f || !n || f.includes('/') || n.includes('/')) {
-    return null
-  }
-  return `videos/${f}/${n}`
-}
-
 const isNotFoundError = (err) =>
   err?.name === 'NoSuchKey' ||
   err?.Code === 'NoSuchKey' ||
   err?.$metadata?.httpStatusCode === 404
 
-router.get('/videos/:folder/:file', async (req, res) => {
+function guessContentType(key) {
+  const lower = String(key).toLowerCase()
+  if (lower.endsWith('.mp4')) return 'video/mp4'
+  if (lower.endsWith('.m4a')) return 'audio/mp4'
+  if (lower.endsWith('.webm')) return 'video/webm'
+  return 'application/octet-stream'
+}
+
+function isValidS3Key(key) {
+  if (!key || typeof key !== 'string') return false
+  if (key.includes('..')) return false
+  if (key.startsWith('/')) return false
+  return true
+}
+
+async function streamObject(req, res, key) {
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
     console.error('[s3-media] Missing env:', {
@@ -69,15 +78,6 @@ router.get('/videos/:folder/:file', async (req, res) => {
       error: 'S3 media is not configured on the server',
       hint: 'Set S3_MEDIA_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, and AWS_SECRET_ACCESS_KEY',
     })
-    return
-  }
-
-  const folder = decodeURIComponent(req.params.folder)
-  const file = decodeURIComponent(req.params.file)
-  const key = buildObjectKey(folder, file)
-
-  if (!key || !key.startsWith('videos/')) {
-    res.status(400).json({ error: 'Invalid media path' })
     return
   }
 
@@ -96,7 +96,8 @@ router.get('/videos/:folder/:file', async (req, res) => {
     const status = out.StatusCode === 206 ? 206 : 200
     res.status(status)
 
-    res.setHeader('Content-Type', out.ContentType || 'video/mp4')
+    const ct = out.ContentType || guessContentType(key)
+    res.setHeader('Content-Type', ct)
     res.setHeader('Accept-Ranges', 'bytes')
     if (out.ContentLength != null) {
       res.setHeader('Content-Length', String(out.ContentLength))
@@ -107,7 +108,7 @@ router.get('/videos/:folder/:file', async (req, res) => {
     if (out.ETag) {
       res.setHeader('ETag', out.ETag)
     }
-    res.setHeader('Cache-Control', 'public, max-age=300')
+    res.setHeader('Cache-Control', 'public, max-age=120')
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
 
     if (!out.Body) {
@@ -122,7 +123,7 @@ router.get('/videos/:folder/:file', async (req, res) => {
 
     if (isNotFoundError(err)) {
       if (!res.headersSent) {
-        res.status(404).json({ error: 'Video not found', key })
+        res.status(404).json({ error: 'Media not found', key })
       }
       return
     }
@@ -134,6 +135,22 @@ router.get('/videos/:folder/:file', async (req, res) => {
       })
     }
   }
+}
+
+router.get(/.*/, async (req, res) => {
+  const raw = String(req.path ?? '').replace(/^\/+/, '')
+  let key
+  try {
+    key = decodeURIComponent(raw)
+  } catch {
+    res.status(400).json({ error: 'Invalid media path' })
+    return
+  }
+  if (!isValidS3Key(key)) {
+    res.status(400).json({ error: 'Invalid media path' })
+    return
+  }
+  await streamObject(req, res, key)
 })
 
 export default router

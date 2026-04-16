@@ -13,6 +13,8 @@ const config: CapacitorConfig = {
       'https://*.amazonaws.com',
       'https://*.s3.amazonaws.com',
       'https://pak-population-data.s3.amazonaws.com',
+      'https://*.railway.app',
+      'https://*.up.railway.app',
       'https://ndma.gov.pk',
       'https://earthquake.usgs.gov',
       'https://tile.openstreetmap.org',

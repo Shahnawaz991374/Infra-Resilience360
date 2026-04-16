@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
+import { getGuidanceAudioCandidates, getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -64,6 +64,11 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
     [videoPathKey, guidanceVideoBust]
   );
 
+  const audioCandidates = useMemo(
+    () => getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust),
+    [videoPathKey, guidanceVideoBust]
+  );
+
   const image = useMemo(() => {
     if (!folderName) return undefined;
     return pickAsset(imageModules, folderName, /\/(image|thumbnail)\./);
@@ -71,6 +76,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const currentVideo = videoCandidates[0];
   const [videoSrc, setVideoSrc] = useState('');
+  const [audioSrc, setAudioSrc] = useState('');
 
   useEffect(() => {
     setVideoLoadFailed(false);
@@ -83,7 +89,8 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   useEffect(() => {
     setVideoSrc(videoCandidates[0] ?? '');
-  }, [videoCandidates]);
+    setAudioSrc(audioCandidates[0] ?? '');
+  }, [videoCandidates, audioCandidates]);
 
   const handleGuidanceVideoError = () => {
     const el = videoRef.current;
@@ -111,7 +118,8 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
     setGuidanceVideoBust(Date.now());
   };
 
-  if (!image && !currentVideo) {
+  const hasAudio = audioCandidates.length > 0;
+  if (!image && !currentVideo && !hasAudio) {
     return null;
   }
 
@@ -143,7 +151,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
             controls
             playsInline
             preload="metadata"
-            style={{ width: '100%', height: 'auto' }}
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             onError={handleGuidanceVideoError}
           />
           {!showVideoPlayer && (
@@ -187,6 +195,12 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
       {currentVideo && videoLoadFailed && (
         <p className="text-sm font-medium text-slate-600 mb-4">{ui.videoUnavailable}</p>
       )}
+
+      {(audioSrc || audioCandidates[0]) ? (
+        <audio controls preload="none" className="w-full mt-4">
+          <source src={audioSrc || audioCandidates[0]} type="audio/mp4" />
+        </audio>
+      ) : null}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Expand, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import { getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
+import { getGuidanceAudioCandidates, getGuidanceVideoCandidates, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
 
 type GuidanceContent = {
   before: string[];
@@ -85,10 +85,12 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
   const media = useMemo(() => {
     const videoCandidates = getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust);
+    const audioCandidates = getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust);
     if (!folderName) {
       return {
         image: undefined,
         videoCandidates,
+        audioCandidates,
         subtitleEn: undefined,
         subtitleUr: undefined
       };
@@ -97,6 +99,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     return {
       image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
       videoCandidates,
+      audioCandidates,
       subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
       subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
     };
@@ -104,6 +107,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
   const currentVideo = media.videoCandidates[0];
   const [videoSrc, setVideoSrc] = useState('');
+  const [audioSrc, setAudioSrc] = useState('');
 
   useEffect(() => {
     setVideoReady(false);
@@ -119,7 +123,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
   useEffect(() => {
     setVideoSrc(media.videoCandidates[0] ?? '');
-  }, [media.videoCandidates]);
+    setAudioSrc(media.audioCandidates[0] ?? '');
+  }, [media.videoCandidates, media.audioCandidates]);
 
   useEffect(() => {
     if (videoRef.current) {
@@ -318,7 +323,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
                     playsInline
                     preload="metadata"
                     poster={media.image}
-                    style={{ width: '100%' }}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     onPlay={handleVideoPlay}
                     onPause={handleVideoPause}
                     onEnded={handleVideoPause}
@@ -433,7 +438,13 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
               <p className="dg-media-note">{ui.videoUnavailable}</p>
             )}
 
-            <p className="dg-media-note">{ui.audioUnavailable}</p>
+            {audioSrc ? (
+              <audio controls preload="none" className="w-full max-w-3xl">
+                <source src={audioSrc} type="audio/mp4" />
+              </audio>
+            ) : (
+              <p className="dg-media-note">{ui.audioUnavailable}</p>
+            )}
           </div>
 
           <div className="dg-guidance-section">

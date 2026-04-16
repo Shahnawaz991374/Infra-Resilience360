@@ -1,56 +1,27 @@
 /// <reference path="../../../src/vite-env.d.ts" />
 
-/**
- * Hazard videos are streamed via the Resilience360 API (`/api/media/s3/...`).
- * Set `VITE_API_BASE_URL` in `.env` (same as main app; e.g. Railway URL).
- */
-const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+import { disasterMedia } from '../../../src/media/mediaMap'
 
-if (!API_BASE) {
-  console.error('VITE_API_BASE_URL is not defined')
+/** Maps normalized UI disaster keys → slugs for `getS3FolderName` / `disasterMedia`. */
+const DISASTER_TO_FOLDER: Record<string, string> = {
+  flood: 'flood',
+  earthquake: 'earthquake',
+  'urban-fire': 'urban-fire',
+  'crop-fire': 'crop-fire',
+  heatwave: 'heatwave',
+  'load-shedding': 'load-shedding',
+  'storm-cyclone': 'storm-cyclone',
+  landslide: 'landslide',
+  'cold-wave': 'cold-wave',
+  smog: 'smog',
 }
 
-export function getBackendApiBase(): string {
-  return API_BASE
-}
-
-const objectKeys = {
-  earthquake: 'videos/earthquake/earthquake.mp4',
-  flood: 'videos/flood/flood.mp4',
-  cyclone: 'videos/cyclone/cyclone.mp4',
-  smog: 'videos/smog/smog.mp4',
-  urbanfire: 'videos/urban-fire/video.mp4',
-} as const
-
-function mediaProxyUrl(key: string): string {
-  const base = getBackendApiBase()
-  const segments = key.split('/').map((p) => encodeURIComponent(p))
-  return `${base}/api/media/s3/${segments.join('/')}`
-}
-
-export const mediaMap = {
-  earthquake: mediaProxyUrl(objectKeys.earthquake),
-  flood: mediaProxyUrl(objectKeys.flood),
-  cyclone: mediaProxyUrl(objectKeys.cyclone),
-  smog: mediaProxyUrl(objectKeys.smog),
-  urbanfire: mediaProxyUrl(objectKeys.urbanfire),
-} as const
-
-export const DEFAULT_GUIDANCE_VIDEO_PATH = mediaMap.earthquake
+export const DEFAULT_GUIDANCE_VIDEO_PATH = disasterMedia('earthquake').video
 
 /** Per-disaster guidance video. Unmapped hazards reuse earthquake. */
-export const disasterVideos: Record<string, string> = {
-  flood: mediaMap.flood,
-  earthquake: mediaMap.earthquake,
-  'urban-fire': mediaMap.urbanfire,
-  'crop-fire': mediaMap.urbanfire,
-  heatwave: mediaMap.earthquake,
-  'load-shedding': mediaMap.earthquake,
-  'storm-cyclone': mediaMap.cyclone,
-  landslide: mediaMap.earthquake,
-  'cold-wave': mediaMap.earthquake,
-  smog: mediaMap.smog,
-}
+export const disasterVideos: Record<string, string> = Object.fromEntries(
+  Object.entries(DISASTER_TO_FOLDER).map(([k, folder]) => [k, disasterMedia(folder).video]),
+) as Record<string, string>
 
 export const normalizeDisasterVideoKey = (raw: string): string =>
   raw
@@ -59,8 +30,6 @@ export const normalizeDisasterVideoKey = (raw: string): string =>
     .replace(/\s*\/\s*/g, '-')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
-
-const pathToPublicRoot = (rootRelative: string): string => rootRelative.replace(/^\/+/, '')
 
 const appendCacheBust = (url: string, t: number): string => {
   const sep = url.includes('?') ? '&' : '?'
@@ -95,6 +64,12 @@ export const resolveGuidanceVideoPath = (disasterKey: string): string => {
   return disasterVideos[key] ?? DEFAULT_GUIDANCE_VIDEO_PATH
 }
 
+export const resolveGuidanceAudioPath = (disasterKey: string): string => {
+  const key = normalizeDisasterVideoKey(disasterKey)
+  const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
+  return disasterMedia(folder).audio
+}
+
 export const toWebSafeUrl = (value?: string): string | undefined => {
   if (!value) {
     return undefined
@@ -124,8 +99,8 @@ export const getResolvedGuidanceVideoSrc = (disasterKey: string): { primary: str
   const primaryPath = resolveGuidanceVideoPath(disasterKey)
   const fallbackPath = DEFAULT_GUIDANCE_VIDEO_PATH
   return {
-    primary: resolvePublicAssetUrl(pathToPublicRoot(primaryPath)),
-    fallback: resolvePublicAssetUrl(pathToPublicRoot(fallbackPath)),
+    primary: primaryPath,
+    fallback: fallbackPath,
   }
 }
 
@@ -142,6 +117,13 @@ export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: num
     out.push(appendCacheBust(safe, cacheBustMs))
   }
   return out
+}
+
+export const getGuidanceAudioCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
+  const raw = resolveGuidanceAudioPath(disasterKey)
+  const safe = toWebSafeUrl(raw)
+  if (!safe) return []
+  return [appendCacheBust(safe, cacheBustMs)]
 }
 
 export type GuidanceVideoErrorUi = {
