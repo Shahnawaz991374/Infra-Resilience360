@@ -1,21 +1,17 @@
 /// <reference path="../../../src/vite-env.d.ts" />
 
 /**
- * Hazard videos are streamed via the Resilience360 API (`/api/media/s3/...`) so private S3
- * objects work when the server has AWS credentials. Override base with VITE_API_BASE_URL.
+ * Hazard videos are streamed via the Resilience360 API (`/api/media/s3/...`).
+ * Set `VITE_API_BASE_URL` in `.env` (same as main app; e.g. Railway URL).
  */
-const FALLBACK_API_BASE = 'https://resilience360-backend.onrender.com'
+const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
+
+if (!API_BASE) {
+  console.error('VITE_API_BASE_URL is not defined')
+}
 
 export function getBackendApiBase(): string {
-  const primary =
-    typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL
-      ? String(import.meta.env.VITE_API_BASE_URL).trim().replace(/\/$/, '')
-      : ''
-  const secondary =
-    typeof import.meta !== 'undefined' && import.meta.env?.VITE_PRODUCTION_API_FALLBACK
-      ? String(import.meta.env.VITE_PRODUCTION_API_FALLBACK).trim().replace(/\/$/, '')
-      : ''
-  return primary || secondary || FALLBACK_API_BASE
+  return API_BASE
 }
 
 const objectKeys = {

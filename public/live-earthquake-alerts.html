@@ -1441,8 +1441,6 @@
 
         if (isLocalhost) {
           targets.add(`http://localhost:8787${path}`);
-        } else {
-          targets.add(`https://resilience360-backend.onrender.com${path}`);
         }
 
         return Array.from(targets).map((item) => {

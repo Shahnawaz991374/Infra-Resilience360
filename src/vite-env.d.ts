@@ -1,5 +1,7 @@
 interface ImportMetaEnv {
   readonly BASE_URL: string
+  /** Deployed API origin (no trailing slash), e.g. https://your-app.up.railway.app */
+  readonly VITE_API_BASE_URL?: string
   readonly [key: string]: string | undefined
 }
 
