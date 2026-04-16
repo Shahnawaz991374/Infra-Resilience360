@@ -45,13 +45,16 @@ export function getS3Client() {
   const region = cfg.region
   if (!s3Client || cachedRegion !== region) {
     cachedRegion = region
+    const credentials = {
+      accessKeyId: cfg.accessKeyId,
+      secretAccessKey: cfg.secretAccessKey,
+      ...(normalize(process.env.AWS_SESSION_TOKEN) ? { sessionToken: normalize(process.env.AWS_SESSION_TOKEN) } : {}),
+    }
     s3Client = new S3Client({
       region,
-      credentials: {
-        accessKeyId: normalize(process.env.AWS_ACCESS_KEY_ID),
-        secretAccessKey: normalize(process.env.AWS_SECRET_ACCESS_KEY),
-        ...(normalize(process.env.AWS_SESSION_TOKEN) ? { sessionToken: normalize(process.env.AWS_SESSION_TOKEN) } : {}),
-      },
+      endpoint: `https://s3.${region}.amazonaws.com`,
+      credentials,
+      forcePathStyle: true,
       requestHandler: s3RequestHandler,
     })
   }

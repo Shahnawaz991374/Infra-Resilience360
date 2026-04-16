@@ -5,9 +5,10 @@
  * - learn/flood-protection.mp4
  * Requires: S3_MEDIA_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
  */
-import { GetObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { GetObjectCommand } from '@aws-sdk/client-s3'
 import express from 'express'
 import { pipeline } from 'node:stream/promises'
+import { getS3Client } from './s3CmsHelpers.mjs'
 
 const router = express.Router()
 
@@ -23,26 +24,6 @@ function getRequiredConfig() {
 
 function isConfigComplete(c) {
   return Boolean(c.bucket && c.region && c.accessKeyId && c.secretAccessKey)
-}
-
-let s3Client = null
-let cachedRegion = ''
-
-function getS3Client(region) {
-  if (!s3Client || cachedRegion !== region) {
-    cachedRegion = region
-    s3Client = new S3Client({
-      region,
-      credentials: {
-        accessKeyId: normalize(process.env.AWS_ACCESS_KEY_ID),
-        secretAccessKey: normalize(process.env.AWS_SECRET_ACCESS_KEY),
-        ...(normalize(process.env.AWS_SESSION_TOKEN)
-          ? { sessionToken: normalize(process.env.AWS_SESSION_TOKEN) }
-          : {}),
-      },
-    })
-  }
-  return s3Client
 }
 
 const isNotFoundError = (err) =>
@@ -91,8 +72,8 @@ async function streamObject(req, res, key) {
   })
 
   try {
-    const client = getS3Client(cfg.region)
-    const out = await client.send(command)
+    const s3 = getS3Client()
+    const out = await s3.send(command)
 
     const status = out.StatusCode === 206 ? 206 : 200
     res.status(status)
