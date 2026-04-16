@@ -196,6 +196,10 @@ export async function syncS3BucketToMedia(db) {
   if (!isS3CmsConfigured()) {
     throw new Error('S3 is not configured.')
   }
+  console.log('S3 CONFIG:', {
+    bucket: process.env.S3_MEDIA_BUCKET,
+    region: process.env.AWS_REGION,
+  })
   const cfg = getS3CmsConfig()
   const client = getS3Client()
   const prefix = String(process.env.S3_SYNC_PREFIX ?? '').trim()

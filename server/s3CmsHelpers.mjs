@@ -1,6 +1,17 @@
+import https from 'node:https'
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { NodeHttpHandler } from '@smithy/node-http-handler'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
+
+/** Shared agent + handler for stable TLS/HTTPS in constrained hosts (e.g. Railway). */
+const httpsAgent = new https.Agent({
+  keepAlive: true,
+})
+
+const s3RequestHandler = new NodeHttpHandler({
+  httpsAgent,
+})
 
 export function getS3CmsConfig() {
   const bucket = normalize(process.env.S3_MEDIA_BUCKET)
@@ -33,6 +44,7 @@ export function getS3Client() {
         secretAccessKey: normalize(process.env.AWS_SECRET_ACCESS_KEY),
         ...(normalize(process.env.AWS_SESSION_TOKEN) ? { sessionToken: normalize(process.env.AWS_SESSION_TOKEN) } : {}),
       },
+      requestHandler: s3RequestHandler,
     })
   }
   return s3Client
