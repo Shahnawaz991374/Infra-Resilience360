@@ -3,8 +3,8 @@
  */
 import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import multer from 'multer'
-
 import { Content } from './models/Content.js'
+import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 
@@ -148,10 +148,16 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     limits: { fileSize: 280 * 1024 * 1024 },
   })
 
-  const sendSectionManifest = async (req, res) => {
-    const section = sanitizeSection(req.params.section)
+  const sendSectionManifest = async (req, res, sectionOverride) => {
+    const section = sanitizeSection(sectionOverride ?? req.params.section)
     if (!section) {
       res.status(400).json({ error: 'Invalid section.' })
+      return
+    }
+    if (!isMongoConnected()) {
+      const st = getMongoConnectionState()
+      console.error('[cms] MongoDB not available:', st)
+      res.status(503).json({ error: 'Service unavailable' })
       return
     }
     try {
@@ -161,13 +167,14 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       res.setHeader('Pragma', 'no-cache')
       res.json(manifest)
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Failed to load content.'
-      res.status(500).json({ error: message })
+      console.error('[cms] sendSectionManifest failed:', error)
+      res.status(500).json({ error: 'Internal server error' })
     }
   }
 
-  app.get('/api/content/:section', sendSectionManifest)
-  app.get('/content/:section', sendSectionManifest)
+  app.get('/api/content/:section', (req, res) => sendSectionManifest(req, res))
+  app.get('/content/:section', (req, res) => sendSectionManifest(req, res))
+  app.get('/api/disaster-dashboard', (req, res) => sendSectionManifest(req, res, 'disasterdashboard'))
 
   app.post('/api/admin/upload', upload.single('file'), async (req, res) => {
     const session = requireAdminSession(req, res)
@@ -244,7 +251,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       })
     } catch (err) {
       console.error('[cms] Mongo save failed:', err)
-      res.status(500).json({ error: 'Failed to save metadata', detail: String(err?.message ?? err) })
+      res.status(500).json({ error: 'Internal server error' })
     }
   })
 
@@ -285,7 +292,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       res.json({ success: true })
     } catch (err) {
       console.error('[cms] delete failed:', err)
-      res.status(500).json({ error: String(err?.message ?? err) })
+      res.status(500).json({ error: 'Internal server error' })
     }
   })
 }

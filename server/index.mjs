@@ -19,7 +19,7 @@ import {
   prepareFcmMessage,
   readRegisteredDevices,
 } from './notifications.mjs'
-import mongoose from 'mongoose'
+import { initMongoConnection } from './mongoConnection.mjs'
 import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
@@ -4975,32 +4975,47 @@ app.delete('/api/admin/green-codes/:id', async (req, res) => {
   }
 })
 
+async function loadMaterialHubsAdminPayload() {
+  let hubs = []
+  let entries = []
+
+  try {
+    ;[hubs, entries] = await Promise.all([
+      callMaterialHubSupabase('material_hubs?select=*&order=name.asc'),
+      callMaterialHubSupabase('hub_material_entries?select=*&order=name.asc'),
+    ])
+  } catch (supabaseError) {
+    if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
+      throw supabaseError
+    }
+
+    const store = await readMaterialHubsAdminStore()
+    hubs = store.hubs
+    entries = store.entries
+  }
+
+  return {
+    hubs: Array.isArray(hubs) ? hubs : [],
+    entries: Array.isArray(entries) ? entries : [],
+  }
+}
+
+app.get('/api/material-hubs', async (_req, res) => {
+  try {
+    const payload = await loadMaterialHubsAdminPayload()
+    res.json(payload)
+  } catch (error) {
+    console.error('[api/material-hubs] GET failed:', error)
+    res.status(500).json({ error: 'Internal server error' })
+  }
+})
+
 app.get('/api/admin/material-hubs', async (req, res) => {
   const session = requireAdminSession(req, res)
   if (!session) return
   try {
-    let hubs = []
-    let entries = []
-
-    try {
-      ;[hubs, entries] = await Promise.all([
-        callMaterialHubSupabase('material_hubs?select=*&order=name.asc'),
-        callMaterialHubSupabase('hub_material_entries?select=*&order=name.asc'),
-      ])
-    } catch (supabaseError) {
-      if (!shouldFallbackMaterialHubsToLocalStore(supabaseError)) {
-        throw supabaseError
-      }
-
-      const store = await readMaterialHubsAdminStore()
-      hubs = store.hubs
-      entries = store.entries
-    }
-
-    res.json({
-      hubs: Array.isArray(hubs) ? hubs : [],
-      entries: Array.isArray(entries) ? entries : [],
-    })
+    const payload = await loadMaterialHubsAdminPayload()
+    res.json(payload)
   } catch (error) {
     const status = typeof error === 'object' && error !== null && 'status' in error ? Number(error.status) : 500
     const message = error instanceof Error ? error.message : 'Failed to load Material Hubs data.'
@@ -5405,8 +5420,16 @@ app.use(
 )
 
 app.use((error, req, res, next) => {
-  if (error instanceof SyntaxError && 'body' in error && req.path.startsWith('/api/')) {
+  const apiPath = String(req.path ?? '')
+  if (error instanceof SyntaxError && 'body' in error && apiPath.startsWith('/api/')) {
     res.status(400).json({ error: 'Invalid JSON payload.' })
+    return
+  }
+  if (apiPath.startsWith('/api')) {
+    console.error('[api] Unhandled error:', error)
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Internal server error' })
+    }
     return
   }
   next(error)
@@ -5438,28 +5461,21 @@ app.use((_req, res) => {
   })
 })
 
-app.listen(port, host, () => {
-  console.log(`Server running on port ${port}`)
-  if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
-    startEarthquakeAlertNotifier()
-    console.log('Earthquake alert notifier: enabled')
-  } else {
-    console.log('Earthquake alert notifier: disabled')
-  }
+async function startServer() {
+  initMongoConnection(mongoUri)
 
-  if (!mongoUri) {
-    console.error('FATAL: MONGODB_URI is required')
-    process.exit(1)
-    return
-  }
-
-  void (async () => {
-    try {
-      await mongoose.connect(mongoUri)
-      console.log('MongoDB connected')
-    } catch (err) {
-      console.error('MongoDB connection failed:', err)
-      process.exit(1)
+  app.listen(port, host, () => {
+    console.log(`Server running on port ${port}`)
+    if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
+      startEarthquakeAlertNotifier()
+      console.log('Earthquake alert notifier: enabled')
+    } else {
+      console.log('Earthquake alert notifier: disabled')
     }
-  })()
+  })
+}
+
+startServer().catch((err) => {
+  console.error('Fatal: failed to start server:', err)
+  process.exit(1)
 })

@@ -1,8 +1,9 @@
-const API_BASE = String(import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '')
-
-if (!API_BASE) {
-  console.error('VITE_API_BASE_URL is not defined')
-}
+/** Same-origin relative paths when unset (works when API and static app share one Railway service). */
+const API_BASE = String(
+  import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '',
+)
+  .trim()
+  .replace(/\/+$/, '')
 
 /**
  * Build absolute API URLs. Set `VITE_API_BASE_URL` in `.env` (e.g. Railway or `http://localhost:8787` for local dev).
