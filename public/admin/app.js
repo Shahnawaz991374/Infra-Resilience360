@@ -1,5 +1,6 @@
 import { showToast, setButtonLoading, runWithFeedback } from './ui.js'
 import { renderHomepageConfigSection } from './homepageConfigSection.js'
+import { renderRetrofitCmsSection } from './retrofitCmsSection.js'
 
 const state = {
   session: null,
@@ -66,6 +67,13 @@ const SECTION_DEFS = [
     icon: '🏠',
     mode: 'homepage',
   },
+  {
+    id: 'retrofit-cms',
+    title: 'Retrofit Guide',
+    subtitle: 'Visual CMS · copy & styles · live preview',
+    icon: '🧰',
+    mode: 'retrofit-cms',
+  },
 ]
 
 /** Routes must match `SectionKey` values in the main app home grid. */
@@ -99,6 +107,16 @@ const renderHomepageSection = async () =>
     setButtonLoading,
     setError,
     HOMEPAGE_CARD_ROUTE_OPTIONS,
+  })
+
+const renderRetrofitCms = async () =>
+  renderRetrofitCmsSection({
+    sectionBody,
+    api,
+    apiForm,
+    showToast,
+    setButtonLoading,
+    setError,
   })
 
 const DISASTER_TYPES = [
@@ -1063,6 +1081,7 @@ const renderSection = async (def) => {
     else if (def.mode === 'infra') await renderInfraSection(def)
     else if (def.mode === 'disaster') await renderDisasterSection(def)
     else if (def.mode === 'homepage') await renderHomepageSection()
+    else if (def.mode === 'retrofit-cms') await renderRetrofitCms()
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Failed to load section.'
     setError(msg)

@@ -711,3 +711,79 @@ td.cell-actions {
     grid-column: 1 / -1;
   }
 }
+
+/* Retrofit Guide CMS */
+.retrofit-cms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin-top: 10px;
+}
+
+.retrofit-cms-global-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.retrofit-cms-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 1100px) {
+  .retrofit-cms-split {
+    grid-template-columns: 1fr;
+  }
+}
+
+.retrofit-cms-iframe {
+  width: 100%;
+  min-height: 480px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.retrofit-cms-fields {
+  max-height: min(70vh, 900px);
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.retrofit-cms-field span {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin-bottom: 4px;
+}
+
+.retrofit-cms-field textarea {
+  width: 100%;
+  font-family: inherit;
+  font-size: 0.88rem;
+}
+
+.retrofit-cms-lang-tabs {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.retrofit-cms-lang-tabs button.primary {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.retrofit-cms-filter {
+  display: block;
+  margin-bottom: 10px;
+}

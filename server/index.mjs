@@ -32,6 +32,7 @@ import {
 } from './materialHubsMongo.mjs'
 import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
 import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
+import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
 import {
@@ -1285,6 +1286,7 @@ const requireAdminSession = (_req, _res) => ({
 
 registerCmsMongoRoutes(app, { requireAdminSession })
 registerHomepageConfigRoutes(app, { requireAdminSession })
+registerRetrofitCmsRoutes(app, { requireAdminSession })
 registerSectionContentRoutes(app, {
   repoRootDir,
   requireAdminSession,

@@ -69,6 +69,7 @@ import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
+import { useRetrofitCms } from './hooks/useRetrofitCms'
 import { hexToRgba } from './utils/colorMix'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
@@ -1516,7 +1517,25 @@ function App() {
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
 
   const t = appLocale[language]
+  const retrofitLocaleBase = t.retrofit
+  const { mergedRetrofit, retrofitCmsGlobalStyles } = useRetrofitCms(language, retrofitLocaleBase)
   const isUrdu = language === 'ur'
+
+  const retrofitCmsSectionStyle = useMemo((): CSSProperties | undefined => {
+    const g = retrofitCmsGlobalStyles
+    if (!g) return undefined
+    const st: CSSProperties = {}
+    if (g.backgroundColor) st.backgroundColor = g.backgroundColor
+    if (g.textColor) st.color = g.textColor
+    if (g.backgroundImage?.trim()) {
+      st.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,0.1), rgba(0,0,0,0.05)), url("${g.backgroundImage}")`
+      st.backgroundSize = 'cover'
+      st.backgroundPosition = 'center'
+    }
+    const tr = typeof g.transparency === 'number' ? g.transparency : 1
+    if (tr < 1) st.opacity = tr
+    return Object.keys(st).length > 0 ? st : undefined
+  }, [retrofitCmsGlobalStyles])
 
   useEffect(() => {
     document.documentElement.lang = language === 'ur' ? 'ur-PK' : 'en-GB'
@@ -1925,6 +1944,17 @@ function App() {
     },
     [activeSection],
   )
+
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search)
+      if (q.get('cms') === 'retrofit') {
+        navigateToSection('retrofit')
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [navigateToSection])
 
   const navigateBack = useCallback(() => {
     setSectionHistory((previous) => {
@@ -3430,41 +3460,41 @@ function App() {
       const provinceProfile = provinceRisk[retrofitFinalEstimate.province] ?? provinceRisk.Punjab
       const defectCount = retrofitImageSeriesResults.reduce((sum, item) => sum + item.defectCount, 0)
       const summary =
-        retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? t.retrofit.pdfNoModelSummary
+        retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? mergedRetrofit.pdfNoModelSummary
       const clippedSummary = summary.length > 110 ? `${summary.slice(0, 107)}...` : summary
 
       const bodyLines = [
-        `${t.retrofit.pdfDate} ${new Date().toLocaleString()}`,
-        `${t.retrofit.pdfProvince} ${retrofitFinalEstimate.province}`,
-        `${t.retrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`,
-        `${t.retrofit.pdfStructureType} ${structureType}`,
-        `${t.retrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`,
-        `${t.retrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`,
-        `${t.retrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`,
-        `${t.retrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`,
-        `${t.retrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${t.retrofit.sqFt}`,
-        `${t.retrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${t.retrofit.pdfWeeks}`,
-        `${t.retrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`,
-        `${t.retrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`,
-        `${t.retrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
-        `${t.retrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${t.retrofit.sqFt}`,
-        `${t.retrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`,
-        `${t.retrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`,
+        `${mergedRetrofit.pdfDate} ${new Date().toLocaleString()}`,
+        `${mergedRetrofit.pdfProvince} ${retrofitFinalEstimate.province}`,
+        `${mergedRetrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`,
+        `${mergedRetrofit.pdfStructureType} ${structureType}`,
+        `${mergedRetrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`,
+        `${mergedRetrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`,
+        `${mergedRetrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`,
+        `${mergedRetrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`,
+        `${mergedRetrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${mergedRetrofit.sqFt}`,
+        `${mergedRetrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${mergedRetrofit.pdfWeeks}`,
+        `${mergedRetrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`,
+        `${mergedRetrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`,
+        `${mergedRetrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
+        `${mergedRetrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${mergedRetrofit.sqFt}`,
+        `${mergedRetrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`,
+        `${mergedRetrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`,
       ]
 
       const hazardBullets = [
-        `- ${t.retrofit.pdfEarthquake}: ${provinceProfile.earthquake}`,
-        `- ${t.retrofit.pdfFlood}: ${provinceProfile.flood}`,
-        `- ${t.retrofit.pdfLandslide}: ${provinceProfile.landslide}`,
+        `- ${mergedRetrofit.pdfEarthquake}: ${provinceProfile.earthquake}`,
+        `- ${mergedRetrofit.pdfFlood}: ${provinceProfile.flood}`,
+        `- ${mergedRetrofit.pdfLandslide}: ${provinceProfile.landslide}`,
       ]
 
       const el = buildUrduRetrofitEstimateElement({
-        mainTitle: t.retrofit.pdfMainTitle,
+        mainTitle: mergedRetrofit.pdfMainTitle,
         bodyLines,
-        hazardHeading: t.retrofit.pdfHazardProfile,
+        hazardHeading: mergedRetrofit.pdfHazardProfile,
         hazardBullets,
-        summaryLine: `${t.retrofit.pdfModelSummary} ${clippedSummary}`,
-        defectsLine: `${t.retrofit.pdfDetectedDefects} ${defectCount}`,
+        summaryLine: `${mergedRetrofit.pdfModelSummary} ${clippedSummary}`,
+        defectsLine: `${mergedRetrofit.pdfDetectedDefects} ${defectCount}`,
       })
       const host = createUrduPdfHost()
       appendUrduPdfRoot(host, el)
@@ -3504,52 +3534,52 @@ function App() {
 
     setPdfBoldFont(doc, isUrdu)
     doc.setFontSize(16)
-    line(t.retrofit.pdfMainTitle, 10)
+    line(mergedRetrofit.pdfMainTitle, 10)
     setPdfBodyFont(doc, isUrdu)
     doc.setFontSize(11)
-    line(`${t.retrofit.pdfDate} ${new Date().toLocaleString()}`)
-    line(`${t.retrofit.pdfProvince} ${retrofitFinalEstimate.province}`)
-    line(`${t.retrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`)
-    line(`${t.retrofit.pdfStructureType} ${structureType}`)
-    line(`${t.retrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`)
-    line(`${t.retrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`)
-    line(`${t.retrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`)
-    line(`${t.retrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`)
+    line(`${mergedRetrofit.pdfDate} ${new Date().toLocaleString()}`)
+    line(`${mergedRetrofit.pdfProvince} ${retrofitFinalEstimate.province}`)
+    line(`${mergedRetrofit.pdfCityDistrict} ${retrofitFinalEstimate.city}`)
+    line(`${mergedRetrofit.pdfStructureType} ${structureType}`)
+    line(`${mergedRetrofit.pdfEstimateSource} ${retrofitFinalEstimate.estimateSource}`)
+    line(`${mergedRetrofit.pdfRetrofitScope} ${retrofitFinalEstimate.scope}`)
+    line(`${mergedRetrofit.pdfDefectSeverity} ${retrofitFinalEstimate.damageLevel}`)
+    line(`${mergedRetrofit.pdfAnalyzedPhotos} ${retrofitFinalEstimate.imageCount}`)
     line(
-      `${t.retrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${t.retrofit.sqFt}`,
+      `${mergedRetrofit.pdfInferredArea} ${retrofitFinalEstimate.totalAreaSqft.toLocaleString()} ${mergedRetrofit.sqFt}`,
     )
-    line(`${t.retrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${t.retrofit.pdfWeeks}`)
-    line(`${t.retrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`)
-    line(`${t.retrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`)
+    line(`${mergedRetrofit.pdfEstimatedDuration} ${retrofitFinalEstimate.durationWeeks} ${mergedRetrofit.pdfWeeks}`)
+    line(`${mergedRetrofit.pdfLocationCostFactor} ${retrofitFinalEstimate.locationFactor.toFixed(2)}x`)
+    line(`${mergedRetrofit.pdfEstimatedTotal} PKR ${Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}`)
     line(
-      `${t.retrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
+      `${mergedRetrofit.pdfEstimatedRange} PKR ${Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR ${Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}`,
     )
     line(
-      `${t.retrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${t.retrofit.sqFt}`,
+      `${mergedRetrofit.pdfEffectiveRate} PKR ${Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/${mergedRetrofit.sqFt}`,
     )
-    line(`${t.retrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`)
-    line(`${t.retrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`)
+    line(`${mergedRetrofit.pdfAffectedAreaAvg} ${Math.round(retrofitFinalEstimate.affectedAreaPercent)}%`)
+    line(`${mergedRetrofit.pdfUrgency} ${retrofitFinalEstimate.urgencyLevel}`)
 
-    line(t.retrofit.pdfHazardProfile, 8)
+    line(mergedRetrofit.pdfHazardProfile, 8)
     const bulletX = isUrdu ? pw - margin - 4 : margin + 4
-    doc.text(tx(`- ${t.retrofit.pdfEarthquake}: ${provinceProfile.earthquake}`), bulletX, y, { align })
+    doc.text(tx(`- ${mergedRetrofit.pdfEarthquake}: ${provinceProfile.earthquake}`), bulletX, y, { align })
     y += 8
-    doc.text(tx(`- ${t.retrofit.pdfFlood}: ${provinceProfile.flood}`), bulletX, y, { align })
+    doc.text(tx(`- ${mergedRetrofit.pdfFlood}: ${provinceProfile.flood}`), bulletX, y, { align })
     y += 8
-    doc.text(tx(`- ${t.retrofit.pdfLandslide}: ${provinceProfile.landslide}`), bulletX, y, { align })
+    doc.text(tx(`- ${mergedRetrofit.pdfLandslide}: ${provinceProfile.landslide}`), bulletX, y, { align })
     y += 12
 
     const summary =
-      retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? t.retrofit.pdfNoModelSummary
+      retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? mergedRetrofit.pdfNoModelSummary
     const clippedSummary = summary.length > 110 ? `${summary.slice(0, 107)}...` : summary
-    const summaryLine = `${t.retrofit.pdfModelSummary} ${clippedSummary}`
+    const summaryLine = `${mergedRetrofit.pdfModelSummary} ${clippedSummary}`
     const maxW = pw - margin * 2
     const summaryLines = doc.splitTextToSize(tx(summaryLine), maxW)
     summaryLines.forEach((sl: string) => {
       doc.text(sl, edgeX, y, { align })
       y += 6
     })
-    line(`${t.retrofit.pdfDetectedDefects} ${defectCount}`)
+    line(`${mergedRetrofit.pdfDetectedDefects} ${defectCount}`)
 
     const filename = `resilience360-retrofit-estimate-${Date.now()}.pdf`
     doc.save(filename)
@@ -5789,15 +5819,15 @@ function App() {
 
     if (activeSection === 'retrofit') {
       return (
-        <div className="panel section-panel section-retrofit">
+        <div className="panel section-panel section-retrofit" style={retrofitCmsSectionStyle}>
           <div className="retrofit-title-row">
-            <h2>{t.retrofit.title}</h2>
+            <h2>{mergedRetrofit.title}</h2>
           </div>
 
           <div className="retrofit-main-card">
             <div className="retrofit-model-output retrofit-location-card">
-              <h3>{t.retrofit.locationRates}</h3>
-              <div className="retrofit-action-row retrofit-location-actions" role="group" aria-label={t.retrofit.ariaLocationMode}>
+              <h3>{mergedRetrofit.locationRates}</h3>
+              <div className="retrofit-action-row retrofit-location-actions" role="group" aria-label={mergedRetrofit.ariaLocationMode}>
                 <button
                   type="button"
                   className="retrofit-btn retrofit-btn-primary"
@@ -5807,16 +5837,16 @@ function App() {
                   }}
                   disabled={isDetectingLocation}
                 >
-                  {isDetectingLocation ? t.retrofit.detecting : t.retrofit.useMyLocation}
+                  {isDetectingLocation ? mergedRetrofit.detecting : mergedRetrofit.useMyLocation}
                 </button>
                 <button type="button" className="retrofit-btn retrofit-btn-secondary" onClick={() => setRetrofitLocationMode('manual')}>
-                  {t.retrofit.enterManually}
+                  {mergedRetrofit.enterManually}
                 </button>
               </div>
               {retrofitLocationMode === 'manual' ? (
                 <div className="inline-controls retrofit-manual-controls">
                   <label>
-                    {t.retrofit.provincePakistan}
+                    {mergedRetrofit.provincePakistan}
                     <select
                       value={retrofitManualProvince}
                       onChange={(event) => {
@@ -5831,7 +5861,7 @@ function App() {
                     </select>
                   </label>
                   <label>
-                    {t.retrofit.cityDistrictPakistan}
+                    {mergedRetrofit.cityDistrictPakistan}
                     <select value={retrofitManualCity} onChange={(event) => setRetrofitManualCity(event.target.value)}>
                       {availableRetrofitManualCities.map((city) => (
                         <option key={city}>{city}</option>
@@ -5839,20 +5869,20 @@ function App() {
                     </select>
                   </label>
                   <p className="retrofit-location-target">
-                    <strong>{t.retrofit.manualLocation}</strong> {retrofitManualCity}, {retrofitManualProvince}
+                    <strong>{mergedRetrofit.manualLocation}</strong> {retrofitManualCity}, {retrofitManualProvince}
                   </p>
                 </div>
               ) : (
                 <p className="retrofit-location-target">
                   <strong>{effectiveRetrofitLocation.label}</strong>
-                  {effectiveRetrofitLocation.source === 'manual' && <> {t.retrofit.autoFallback}</>}
+                  {effectiveRetrofitLocation.source === 'manual' && <> {mergedRetrofit.autoFallback}</>}
                 </p>
               )}
               {locationAccessMsg && <p className="retrofit-location-msg">{locationAccessMsg}</p>}
             </div>
 
             <label className="retrofit-upload-label">
-              {t.retrofit.uploadSeries}
+              {mergedRetrofit.uploadSeries}
               <input
                 ref={retrofitUploadInputRef}
                 className="retrofit-upload-input"
@@ -5868,28 +5898,28 @@ function App() {
 
             {retrofitImageSeriesFiles.length > 0 && (
               <p className="retrofit-selected-photos">
-                {t.retrofit.selectedPhotos} <strong>{retrofitImageSeriesFiles.length}</strong>
+                {mergedRetrofit.selectedPhotos} <strong>{retrofitImageSeriesFiles.length}</strong>
               </p>
             )}
 
-            <div className="retrofit-action-row retrofit-action-row-main" role="group" aria-label={t.retrofit.ariaEstimateActions}>
+            <div className="retrofit-action-row retrofit-action-row-main" role="group" aria-label={mergedRetrofit.ariaEstimateActions}>
               <button
                 className="retrofit-btn retrofit-btn-primary"
                 onClick={() => void generateRetrofitGuidanceFromSeries()}
                 disabled={isGeneratingRetrofitGuidance}
               >
-                {isGeneratingRetrofitGuidance ? t.retrofit.analyzing : t.retrofit.guidance}
+                {isGeneratingRetrofitGuidance ? mergedRetrofit.analyzing : mergedRetrofit.guidance}
               </button>
               <button
                 className="retrofit-btn retrofit-btn-secondary"
                 onClick={openRetrofitCalculatorPage}
               >
-                {t.retrofit.calculateCost}
+                {mergedRetrofit.calculateCost}
               </button>
             </div>
           </div>
 
-          {isCalculatingRetrofitEstimate && <p>{t.retrofit.deepAnalysis}</p>}
+          {isCalculatingRetrofitEstimate && <p>{mergedRetrofit.deepAnalysis}</p>}
           {retrofitError && <p>{retrofitError}</p>}
 
           {retrofitImageSeriesPreviewUrls.length > 0 && (
@@ -5901,13 +5931,13 @@ function App() {
                   onClick={() => retrofitUploadInputRef.current?.click()}
                 >
                   <h4>
-                    {t.retrofit.imageN} {index + 1}
+                    {mergedRetrofit.imageN} {index + 1}
                   </h4>
                   <div className="retrofit-preview-wrap">
-                    <img src={preview} alt={`${t.retrofit.imageN} ${index + 1}`} className="retrofit-preview" />
+                    <img src={preview} alt={`${mergedRetrofit.imageN} ${index + 1}`} className="retrofit-preview" />
                   </div>
                   <p>
-                    <strong>{t.retrofit.clickForMore}</strong>
+                    <strong>{mergedRetrofit.clickForMore}</strong>
                   </p>
                 </article>
               ))}
@@ -5916,24 +5946,24 @@ function App() {
 
           {retrofitImageSeriesResults.length > 0 && (
             <div className="retrofit-model-output">
-              <h3>{t.retrofit.perImageAnalysis}</h3>
+              <h3>{mergedRetrofit.perImageAnalysis}</h3>
               <div className="retrofit-defect-list">
                 {retrofitImageSeriesResults.map((item, index) => (
                   <article key={item.id} className="retrofit-defect-card">
                     <h4>
-                      {t.retrofit.imageN} {index + 1}: {item.fileName}
+                      {mergedRetrofit.imageN} {index + 1}: {item.fileName}
                     </h4>
                     <p>
-                      <strong>{t.retrofit.summary}</strong> {item.summary}
+                      <strong>{mergedRetrofit.summary}</strong> {item.summary}
                     </p>
                     <p>
-                      <strong>{t.retrofit.defects}</strong> {item.defectCount} | <strong>{t.retrofit.severityScore}</strong> {item.severityScore}/100
+                      <strong>{mergedRetrofit.defects}</strong> {item.defectCount} | <strong>{mergedRetrofit.severityScore}</strong> {item.severityScore}/100
                     </p>
                     <p>
-                      <strong>{t.retrofit.affectedArea}</strong> {item.affectedAreaPercent}% | <strong>{t.retrofit.visibility}</strong> {item.visibility}
+                      <strong>{mergedRetrofit.affectedArea}</strong> {item.affectedAreaPercent}% | <strong>{mergedRetrofit.visibility}</strong> {item.visibility}
                     </p>
                     <p>
-                      <strong>{t.retrofit.estimatedCostImage}</strong> PKR {Math.round(item.estimatedCost).toLocaleString()}
+                      <strong>{mergedRetrofit.estimatedCostImage}</strong> PKR {Math.round(item.estimatedCost).toLocaleString()}
                     </p>
                   </article>
                 ))}
@@ -5943,23 +5973,23 @@ function App() {
 
           {retrofitGuidanceResults.length > 0 && (
             <div className="retrofit-model-output">
-              <h3>{t.retrofit.guidanceImageBased}</h3>
+              <h3>{mergedRetrofit.guidanceImageBased}</h3>
               <div className="retrofit-defect-list">
                 {retrofitGuidanceResults.map((item, index) => (
                   <article key={item.id} className="retrofit-defect-card">
                     <h4>
-                      {t.retrofit.imageN} {index + 1}: {item.fileName}
+                      {mergedRetrofit.imageN} {index + 1}: {item.fileName}
                     </h4>
                     <p>
-                      <strong>{t.retrofit.summary}</strong> {item.summary}
+                      <strong>{mergedRetrofit.summary}</strong> {item.summary}
                     </p>
                     <p>
-                      <strong>{t.retrofit.imageVisibility}</strong> {item.visibility}
+                      <strong>{mergedRetrofit.imageVisibility}</strong> {item.visibility}
                     </p>
                     <p>
-                      <strong>{t.retrofit.safetyNote}</strong> {item.safetyNote}
+                      <strong>{mergedRetrofit.safetyNote}</strong> {item.safetyNote}
                     </p>
-                    <h4>{t.retrofit.recommendedGuidance}</h4>
+                    <h4>{mergedRetrofit.recommendedGuidance}</h4>
                     <ul>
                       {item.recommendations.map((recommendation) => (
                         <li key={`${item.id}-${recommendation}`}>{recommendation}</li>
@@ -5967,14 +5997,14 @@ function App() {
                     </ul>
                     {item.defectFeatures && item.defectFeatures.length > 0 && (
                       <>
-                        <h4>{t.retrofit.detectedDamage}</h4>
+                        <h4>{mergedRetrofit.detectedDamage}</h4>
                         <ul>
                           {item.defectFeatures.map((feature, featureIndex) => (
                             <li key={`${item.id}-feature-${featureIndex}`}>
-                              {feature.damageType} {t.retrofit.atWord} {feature.component} ({feature.locationDetail}) - {t.retrofit.patternLabel}:{' '}
+                              {feature.damageType} {mergedRetrofit.atWord} {feature.component} ({feature.locationDetail}) - {mergedRetrofit.patternLabel}:{' '}
                               {feature.pattern};
-                              {t.retrofit.crackWidth} {feature.crackWidthMinMm.toFixed(1)}-{feature.crackWidthMaxMm.toFixed(1)} mm;
-                              {t.retrofit.extentWord} {feature.estimatedExtentM.toFixed(2)} m
+                              {mergedRetrofit.crackWidth} {feature.crackWidthMinMm.toFixed(1)}-{feature.crackWidthMaxMm.toFixed(1)} mm;
+                              {mergedRetrofit.extentWord} {feature.estimatedExtentM.toFixed(2)} m
                             </li>
                           ))}
                         </ul>
@@ -5982,9 +6012,9 @@ function App() {
                     )}
                     {item.structuredGuidance && (
                       <>
-                        <h4>{t.retrofit.damageClassTitle}</h4>
+                        <h4>{mergedRetrofit.damageClassTitle}</h4>
                         <p>
-                          <strong>{t.retrofit.primary}</strong> {item.structuredGuidance.damageClassification.primary}
+                          <strong>{mergedRetrofit.primary}</strong> {item.structuredGuidance.damageClassification.primary}
                         </p>
                         <ul>
                           {item.structuredGuidance.damageClassification.detected.map((detected) => (
@@ -5992,48 +6022,48 @@ function App() {
                           ))}
                         </ul>
 
-                        <h4>{t.retrofit.severityShortTitle}</h4>
+                        <h4>{mergedRetrofit.severityShortTitle}</h4>
                         <p>
-                          <strong>{t.retrofit.level}</strong> {item.structuredGuidance.severity.level}
+                          <strong>{mergedRetrofit.level}</strong> {item.structuredGuidance.severity.level}
                         </p>
                         <p>
-                          <strong>{t.retrofit.rationale}</strong> {item.structuredGuidance.severity.rationale}
+                          <strong>{mergedRetrofit.rationale}</strong> {item.structuredGuidance.severity.rationale}
                         </p>
 
-                        <h4>{t.retrofit.probableCausesTitle}</h4>
+                        <h4>{mergedRetrofit.probableCausesTitle}</h4>
                         <ul>
                           {item.structuredGuidance.probableCauses.map((cause) => (
                             <li key={`${item.id}-cause-${cause}`}>{cause}</li>
                           ))}
                         </ul>
 
-                        <h4>{t.retrofit.riskAssessmentTitle}</h4>
+                        <h4>{mergedRetrofit.riskAssessmentTitle}</h4>
                         <p>
-                          <strong>{t.retrofit.lifeSafety}</strong> {item.structuredGuidance.risk.lifeSafety}
+                          <strong>{mergedRetrofit.lifeSafety}</strong> {item.structuredGuidance.risk.lifeSafety}
                         </p>
                         <p>
-                          <strong>{t.retrofit.serviceability}</strong> {item.structuredGuidance.risk.serviceability}
+                          <strong>{mergedRetrofit.serviceability}</strong> {item.structuredGuidance.risk.serviceability}
                         </p>
                         <p>
-                          <strong>{t.retrofit.progressionRisk}</strong> {item.structuredGuidance.risk.progressionRisk}
+                          <strong>{mergedRetrofit.progressionRisk}</strong> {item.structuredGuidance.risk.progressionRisk}
                         </p>
 
-                        <h4>{t.retrofit.stepByStepMethods}</h4>
+                        <h4>{mergedRetrofit.stepByStepMethods}</h4>
                         {item.structuredGuidance.retrofitMethods.map((method) => (
                           <div key={`${item.id}-method-${method.step}`} style={{ marginBottom: 10 }}>
                             <p>
                               <strong>
-                                {t.retrofit.stepWord} {method.step}: {method.technique}
+                                {mergedRetrofit.stepWord} {method.step}: {method.technique}
                               </strong>
                             </p>
                             <p>
-                              <strong>{t.retrofit.targetCondition}</strong> {method.targetCondition}
+                              <strong>{mergedRetrofit.targetCondition}</strong> {method.targetCondition}
                             </p>
                             <p>
-                              <strong>{t.retrofit.procedure}</strong> {method.procedure}
+                              <strong>{mergedRetrofit.procedure}</strong> {method.procedure}
                             </p>
                             <p>
-                              <strong>{t.retrofit.materialsLabel}</strong>
+                              <strong>{mergedRetrofit.materialsLabel}</strong>
                             </p>
                             <ul>
                               {method.materials.map((material, materialIndex) => (
@@ -6043,7 +6073,7 @@ function App() {
                               ))}
                             </ul>
                             <p>
-                              <strong>{t.retrofit.toolsLabel}</strong>
+                              <strong>{mergedRetrofit.toolsLabel}</strong>
                             </p>
                             <ul>
                               {method.tools.map((tool) => (
@@ -6051,7 +6081,7 @@ function App() {
                               ))}
                             </ul>
                             <p>
-                              <strong>{t.retrofit.qaChecksLabel}</strong>
+                              <strong>{mergedRetrofit.qaChecksLabel}</strong>
                             </p>
                             <ul>
                               {method.qaChecks.map((qa) => (
@@ -6061,19 +6091,19 @@ function App() {
                           </div>
                         ))}
 
-                        <h4>{t.retrofit.safetyPrecautionsTitle}</h4>
+                        <h4>{mergedRetrofit.safetyPrecautionsTitle}</h4>
                         <ul>
                           {item.structuredGuidance.safetyPrecautions.map((safety) => (
                             <li key={`${item.id}-safety-${safety}`}>{safety}</li>
                           ))}
                         </ul>
 
-                        <h4>{t.retrofit.localizedCostTitle}</h4>
+                        <h4>{mergedRetrofit.localizedCostTitle}</h4>
                         <p>
                           <strong>{t.designToolkit.province}:</strong> {item.structuredGuidance.localizedCostEstimation.province}
                         </p>
                         <p>
-                          <strong>{t.retrofit.totalEstimatedCostLabel}</strong> {item.structuredGuidance.localizedCostEstimation.currency}{' '}
+                          <strong>{mergedRetrofit.totalEstimatedCostLabel}</strong> {item.structuredGuidance.localizedCostEstimation.currency}{' '}
                           {Math.round(item.structuredGuidance.localizedCostEstimation.totalEstimatedCostPkr).toLocaleString()}
                         </p>
                         <ul>
@@ -6094,65 +6124,65 @@ function App() {
 
           {retrofitFinalEstimate && (
             <div className="retrofit-model-output">
-              <h3>{t.retrofit.finalEstimate}</h3>
+              <h3>{mergedRetrofit.finalEstimate}</h3>
               <p>
-                {t.retrofit.estimateSource} <strong>{retrofitFinalEstimate.estimateSource}</strong>
-                {retrofitFinalEstimate.estimateSource === 'ML Model' && t.retrofit.aiMlFromImages}
+                {mergedRetrofit.estimateSource} <strong>{retrofitFinalEstimate.estimateSource}</strong>
+                {retrofitFinalEstimate.estimateSource === 'ML Model' && mergedRetrofit.aiMlFromImages}
               </p>
               {retrofitFinalEstimate.mlModel && (
                 <p>
-                  {t.retrofit.mlModel} <strong>{retrofitFinalEstimate.mlModel}</strong>
+                  {mergedRetrofit.mlModel} <strong>{retrofitFinalEstimate.mlModel}</strong>
                   {typeof retrofitFinalEstimate.mlConfidence === 'number' && (
                     <>
                       {' '}
-                      | {t.retrofit.confidence} <strong>{(retrofitFinalEstimate.mlConfidence * 100).toFixed(0)}%</strong>
+                      | {mergedRetrofit.confidence} <strong>{(retrofitFinalEstimate.mlConfidence * 100).toFixed(0)}%</strong>
                     </>
                   )}
                 </p>
               )}
               <div className="retrofit-insights-grid">
                 <p>
-                  {t.retrofit.photosAnalyzed} <strong>{retrofitFinalEstimate.imageCount}</strong>
+                  {mergedRetrofit.photosAnalyzed} <strong>{retrofitFinalEstimate.imageCount}</strong>
                 </p>
                 <p>
-                  {t.retrofit.inferredArea}{' '}
+                  {mergedRetrofit.inferredArea}{' '}
                   <strong>
-                    {retrofitFinalEstimate.totalAreaSqft.toLocaleString()} {t.retrofit.sqFt}
+                    {retrofitFinalEstimate.totalAreaSqft.toLocaleString()} {mergedRetrofit.sqFt}
                   </strong>
                 </p>
                 <p>
-                  {t.retrofit.finalCost} <strong>PKR {Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}</strong>
+                  {mergedRetrofit.finalCost} <strong>PKR {Math.round(retrofitFinalEstimate.totalCost).toLocaleString()}</strong>
                 </p>
                 <p>
-                  {t.retrofit.estimatedRange}{' '}
+                  {mergedRetrofit.estimatedRange}{' '}
                   <strong>
                     PKR {Math.round(retrofitFinalEstimate.minTotalCost).toLocaleString()} - PKR{' '}
                     {Math.round(retrofitFinalEstimate.maxTotalCost).toLocaleString()}
                   </strong>
                 </p>
                 <p>
-                  {t.retrofit.effectiveRate}{' '}
+                  {mergedRetrofit.effectiveRate}{' '}
                   <strong>
-                    PKR {Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/{t.retrofit.sqFt}
+                    PKR {Math.round(retrofitFinalEstimate.sqftRate).toLocaleString()}/{mergedRetrofit.sqFt}
                   </strong>
                 </p>
                 <p>
-                  {t.retrofit.scope} <strong>{retrofitFinalEstimate.scope}</strong>
+                  {mergedRetrofit.scope} <strong>{retrofitFinalEstimate.scope}</strong>
                 </p>
                 <p>
-                  {t.retrofit.damageLevel} <strong>{retrofitFinalEstimate.damageLevel}</strong>
+                  {mergedRetrofit.damageLevel} <strong>{retrofitFinalEstimate.damageLevel}</strong>
                 </p>
                 <p>
-                  {t.retrofit.urgency} <strong>{retrofitFinalEstimate.urgencyLevel}</strong>
+                  {mergedRetrofit.urgency} <strong>{retrofitFinalEstimate.urgencyLevel}</strong>
                 </p>
                 <p>
-                  {t.retrofit.avgAffected} <strong>{retrofitFinalEstimate.affectedAreaPercent}%</strong>
+                  {mergedRetrofit.avgAffected} <strong>{retrofitFinalEstimate.affectedAreaPercent}%</strong>
                 </p>
                 <p>
-                  {t.retrofit.locationFactor} <strong>{retrofitFinalEstimate.locationFactor.toFixed(2)}x</strong>
+                  {mergedRetrofit.locationFactor} <strong>{retrofitFinalEstimate.locationFactor.toFixed(2)}x</strong>
                 </p>
                 <p>
-                  {t.retrofit.duration} <strong>{retrofitFinalEstimate.durationWeeks} {t.retrofit.weeks}</strong>
+                  {mergedRetrofit.duration} <strong>{retrofitFinalEstimate.durationWeeks} {mergedRetrofit.weeks}</strong>
                 </p>
               </div>
               {mlEstimate?.guidanceDetailed && mlEstimate.guidanceDetailed.length > 0 && (
@@ -6163,10 +6193,10 @@ function App() {
                         {item.priority} | {item.action}
                       </h4>
                       <p>
-                        <strong>{t.retrofit.rationale}</strong> {item.rationale}
+                        <strong>{mergedRetrofit.rationale}</strong> {item.rationale}
                       </p>
                       <p>
-                        <strong>{t.retrofit.expectedImpact}</strong> {item.estimatedImpact}
+                        <strong>{mergedRetrofit.expectedImpact}</strong> {item.estimatedImpact}
                       </p>
                     </article>
                   ))}
@@ -6175,12 +6205,12 @@ function App() {
               {mlEstimate?.engineeringGuidance && (
                 <div className="retrofit-defect-list">
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.damageClassTitle}</h4>
+                    <h4>{mergedRetrofit.damageClassTitle}</h4>
                     <p>
-                      <strong>{t.retrofit.primary}</strong> {mlEstimate.engineeringGuidance.damageClassification.primary}
+                      <strong>{mergedRetrofit.primary}</strong> {mlEstimate.engineeringGuidance.damageClassification.primary}
                     </p>
                     <p>
-                      <strong>{t.retrofit.detectedTypes}</strong>
+                      <strong>{mergedRetrofit.detectedTypes}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.damageClassification.detected.map((item) => (
@@ -6188,7 +6218,7 @@ function App() {
                       ))}
                     </ul>
                     <p>
-                      <strong>{t.retrofit.basis}</strong>
+                      <strong>{mergedRetrofit.basis}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.damageClassification.basis.map((item) => (
@@ -6198,20 +6228,20 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.severityLevelTitle}</h4>
+                    <h4>{mergedRetrofit.severityLevelTitle}</h4>
                     <p>
-                      <strong>{t.retrofit.level}</strong> {mlEstimate.engineeringGuidance.severityLevel.level}
+                      <strong>{mergedRetrofit.level}</strong> {mlEstimate.engineeringGuidance.severityLevel.level}
                     </p>
                     <p>
-                      <strong>{t.retrofit.score}</strong> {mlEstimate.engineeringGuidance.severityLevel.score}/100
+                      <strong>{mergedRetrofit.score}</strong> {mlEstimate.engineeringGuidance.severityLevel.score}/100
                     </p>
                     <p>
-                      <strong>{t.retrofit.rationale}</strong> {mlEstimate.engineeringGuidance.severityLevel.rationale}
+                      <strong>{mergedRetrofit.rationale}</strong> {mlEstimate.engineeringGuidance.severityLevel.rationale}
                     </p>
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.probableCausesTitle}</h4>
+                    <h4>{mergedRetrofit.probableCausesTitle}</h4>
                     <ul>
                       {mlEstimate.engineeringGuidance.probableCauses.map((item) => (
                         <li key={`cause-${item}`}>{item}</li>
@@ -6220,42 +6250,42 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.riskAssessmentTitle}</h4>
+                    <h4>{mergedRetrofit.riskAssessmentTitle}</h4>
                     <p>
-                      <strong>{t.retrofit.lifeSafety}</strong> {mlEstimate.engineeringGuidance.riskAssessment.lifeSafety}
+                      <strong>{mergedRetrofit.lifeSafety}</strong> {mlEstimate.engineeringGuidance.riskAssessment.lifeSafety}
                     </p>
                     <p>
-                      <strong>{t.retrofit.serviceability}</strong> {mlEstimate.engineeringGuidance.riskAssessment.serviceability}
+                      <strong>{mergedRetrofit.serviceability}</strong> {mlEstimate.engineeringGuidance.riskAssessment.serviceability}
                     </p>
                     <p>
-                      <strong>{t.retrofit.progressionRisk}</strong> {mlEstimate.engineeringGuidance.riskAssessment.progressionRisk}
+                      <strong>{mergedRetrofit.progressionRisk}</strong> {mlEstimate.engineeringGuidance.riskAssessment.progressionRisk}
                     </p>
                     <p>
-                      <strong>{t.retrofit.occupancyRecommendation}</strong>{' '}
+                      <strong>{mergedRetrofit.occupancyRecommendation}</strong>{' '}
                       {mlEstimate.engineeringGuidance.riskAssessment.occupancyRecommendation}
                     </p>
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.stepByStepMeasures}</h4>
+                    <h4>{mergedRetrofit.stepByStepMeasures}</h4>
                     {mlEstimate.engineeringGuidance.retrofitMeasures.map((measure) => (
                       <div key={`measure-${measure.step}-${measure.title}`} style={{ marginBottom: 12 }}>
                         <p>
                           <strong>
-                            {t.retrofit.stepWord} {measure.step}: {measure.title}
+                            {mergedRetrofit.stepWord} {measure.step}: {measure.title}
                           </strong>
                         </p>
                         <p>
-                          <strong>{t.retrofit.objective}</strong> {measure.objective}
+                          <strong>{mergedRetrofit.objective}</strong> {measure.objective}
                         </p>
                         <p>
-                          <strong>{t.retrofit.method}</strong> {measure.method}
+                          <strong>{mergedRetrofit.method}</strong> {measure.method}
                         </p>
                         <p>
-                          <strong>{t.retrofit.applicability}</strong> {measure.applicability}
+                          <strong>{mergedRetrofit.applicability}</strong> {measure.applicability}
                         </p>
                         <p>
-                          <strong>{t.retrofit.materialsAndQuantities}</strong>
+                          <strong>{mergedRetrofit.materialsAndQuantities}</strong>
                         </p>
                         <ul>
                           {measure.materials.map((mat) => (
@@ -6265,7 +6295,7 @@ function App() {
                           ))}
                         </ul>
                         <p>
-                          <strong>{t.retrofit.toolsLabel}</strong>
+                          <strong>{mergedRetrofit.toolsLabel}</strong>
                         </p>
                         <ul>
                           {measure.tools.map((tool) => (
@@ -6273,7 +6303,7 @@ function App() {
                           ))}
                         </ul>
                         <p>
-                          <strong>{t.retrofit.executionSequence}</strong>
+                          <strong>{mergedRetrofit.executionSequence}</strong>
                         </p>
                         <ul>
                           {measure.execution.map((item) => (
@@ -6281,7 +6311,7 @@ function App() {
                           ))}
                         </ul>
                         <p>
-                          <strong>{t.retrofit.qualityChecksLabel2}</strong>
+                          <strong>{mergedRetrofit.qualityChecksLabel2}</strong>
                         </p>
                         <ul>
                           {measure.qualityChecks.map((item) => (
@@ -6293,7 +6323,7 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.safetyPrecautionsTitle}</h4>
+                    <h4>{mergedRetrofit.safetyPrecautionsTitle}</h4>
                     <ul>
                       {mlEstimate.engineeringGuidance.safetyPrecautions.map((item) => (
                         <li key={`safety-${item}`}>{item}</li>
@@ -6302,55 +6332,55 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.locationCostTitle}</h4>
+                    <h4>{mergedRetrofit.locationCostTitle}</h4>
                     <p>
-                      <strong>{t.retrofit.region}</strong> {mlEstimate.engineeringGuidance.locationBasedCostEstimation.city},{' '}
+                      <strong>{mergedRetrofit.region}</strong> {mlEstimate.engineeringGuidance.locationBasedCostEstimation.city},{' '}
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.region}
                     </p>
                     <p>
-                      <strong>{t.retrofit.structureTypeLabel}</strong>{' '}
+                      <strong>{mergedRetrofit.structureTypeLabel}</strong>{' '}
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.structureType}
                     </p>
                     <p>
-                      <strong>{t.retrofit.totalEstimatedCostLabel}</strong> PKR{' '}
+                      <strong>{mergedRetrofit.totalEstimatedCostLabel}</strong> PKR{' '}
                       {Math.round(mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.total).toLocaleString()}
                     </p>
                     <p>
-                      <strong>{t.retrofit.rateLabel}</strong> PKR{' '}
+                      <strong>{mergedRetrofit.rateLabel}</strong> PKR{' '}
                       {Math.round(
                         mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.ratePerSqft,
                       ).toLocaleString()}
-                      /{t.retrofit.sqFt}
+                      /{mergedRetrofit.sqFt}
                     </p>
                     <p>
-                      <strong>{t.retrofit.breakdown}</strong>
+                      <strong>{mergedRetrofit.breakdown}</strong>
                     </p>
                     <ul>
                       <li>
-                        {t.retrofit.labor} PKR{' '}
+                        {mergedRetrofit.labor} PKR{' '}
                         {Math.round(mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.labor).toLocaleString()}
                       </li>
                       <li>
-                        {t.retrofit.materialsBreakdown} PKR{' '}
+                        {mergedRetrofit.materialsBreakdown} PKR{' '}
                         {Math.round(
                           mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.materials,
                         ).toLocaleString()}
                       </li>
                       <li>
-                        {t.retrofit.equipment} PKR{' '}
+                        {mergedRetrofit.equipment} PKR{' '}
                         {Math.round(
                           mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.equipment,
                         ).toLocaleString()}
                       </li>
                       <li>
-                        {t.retrofit.contingency} PKR{' '}
+                        {mergedRetrofit.contingency} PKR{' '}
                         {Math.round(
                           mlEstimate.engineeringGuidance.locationBasedCostEstimation.breakdown.contingency,
                         ).toLocaleString()}
                       </li>
                     </ul>
                     <p>
-                      <strong>{t.retrofit.lineItems}</strong>
+                      <strong>{mergedRetrofit.lineItems}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.lineItems.map((item) => (
@@ -6361,7 +6391,7 @@ function App() {
                       ))}
                     </ul>
                     <p>
-                      <strong>{t.retrofit.assumptions}</strong>
+                      <strong>{mergedRetrofit.assumptions}</strong>
                     </p>
                     <ul>
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.assumptions.map((item) => (
@@ -6371,7 +6401,7 @@ function App() {
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{t.retrofit.fieldImplementationNotes}</h4>
+                    <h4>{mergedRetrofit.fieldImplementationNotes}</h4>
                     <ul>
                       {mlEstimate.engineeringGuidance.fieldImplementationNotes.map((item) => (
                         <li key={`field-note-${item}`}>{item}</li>
@@ -6380,7 +6410,7 @@ function App() {
                   </article>
                 </div>
               )}
-              <button onClick={() => void downloadRetrofitEstimate()}>{t.retrofit.downloadEstimatePdf}</button>
+              <button onClick={() => void downloadRetrofitEstimate()}>{mergedRetrofit.downloadEstimatePdf}</button>
             </div>
           )}
 
