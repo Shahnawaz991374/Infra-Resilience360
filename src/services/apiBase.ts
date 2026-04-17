@@ -6,7 +6,7 @@ const API_BASE = String(
   .replace(/\/+$/, '')
 
 /**
- * Build absolute API URLs. Set `VITE_API_BASE_URL` in `.env` (e.g. Railway or `http://localhost:8787` for local dev).
+ * Build absolute API URLs. Set `VITE_API_BASE_URL` or `VITE_API_URL` in `.env` (e.g. Railway or `http://localhost:8787` for local dev).
  */
 export const buildApiUrl = (path: string): string => {
   if (!path.startsWith('/')) {
@@ -16,7 +16,20 @@ export const buildApiUrl = (path: string): string => {
   return `${API_BASE}${path}`
 }
 
-/** Single target list for fetch retry helpers (same base as `buildApiUrl`). */
+/**
+ * Ordered URL candidates: configured origin first, then same-origin relative `path` when a base URL is set
+ * (recovers misconfigured deploys where the API is actually served with the static app).
+ */
 export const buildApiTargets = (path: string): string[] => {
-  return [buildApiUrl(path)]
+  if (!path.startsWith('/')) {
+    throw new Error(`API path must start with '/': ${path}`)
+  }
+  const primary = buildApiUrl(path)
+  if (!API_BASE) {
+    return [primary]
+  }
+  if (primary === path) {
+    return [path]
+  }
+  return [primary, path]
 }

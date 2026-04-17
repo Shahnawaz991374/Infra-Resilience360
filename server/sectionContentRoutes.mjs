@@ -428,19 +428,6 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     }
   }
 
-  if (!skipLegacyContentAdmin) {
-  app.post('/api/admin/content/:section/upload', uploadMemory.single('file'), runUpload)
-
-  app.post('/api/admin/upload', uploadMemory.single('file'), async (req, res) => {
-    const section = sanitizeSection(req.body?.section)
-    if (!section) {
-      res.status(400).json({ error: 'section is required in multipart body.' })
-      return
-    }
-    req.params = { ...req.params, section }
-    await runUpload(req, res)
-  })
-
   app.post('/api/admin/sync-s3', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
@@ -461,6 +448,19 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
       const message = error instanceof Error ? error.message : 'Sync failed.'
       res.status(500).json({ error: message })
     }
+  })
+
+  if (!skipLegacyContentAdmin) {
+  app.post('/api/admin/content/:section/upload', uploadMemory.single('file'), runUpload)
+
+  app.post('/api/admin/upload', uploadMemory.single('file'), async (req, res) => {
+    const section = sanitizeSection(req.body?.section)
+    if (!section) {
+      res.status(400).json({ error: 'section is required in multipart body.' })
+      return
+    }
+    req.params = { ...req.params, section }
+    await runUpload(req, res)
   })
 
   const runDelete = async (req, res) => {

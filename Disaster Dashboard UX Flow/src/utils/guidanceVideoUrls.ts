@@ -1,6 +1,6 @@
 /// <reference path="../../../src/vite-env.d.ts" />
 
-import { buildApiUrl } from '../../../src/services/apiBase'
+import { buildApiTargets } from '../../../src/services/apiBase'
 
 /** Maps normalized UI disaster keys → folder slugs (must match GET /api/content/disasterdashboard keys). */
 const DISASTER_TO_FOLDER: Record<string, string> = {
@@ -33,15 +33,23 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
   if (disasterLoadPromise) return disasterLoadPromise
   disasterLoadPromise = (async () => {
     try {
-      const primary = buildApiUrl('/content/disasterdashboard')
-      let res = await fetch(primary, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
-      if (!res.ok) {
-        res = await fetch(buildApiUrl('/api/content/disasterdashboard'), {
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
-        })
+      const candidateUrls = [
+        ...buildApiTargets('/api/disaster-dashboard'),
+        ...buildApiTargets('/content/disasterdashboard'),
+        ...buildApiTargets('/api/content/disasterdashboard'),
+      ]
+      const seen = new Set<string>()
+      let res: Response | null = null
+      for (const url of candidateUrls) {
+        if (seen.has(url)) continue
+        seen.add(url)
+        const attempt = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
+        if (attempt.ok) {
+          res = attempt
+          break
+        }
       }
-      if (!res.ok) {
+      if (!res || !res.ok) {
         disasterFolderCache = {}
         return
       }

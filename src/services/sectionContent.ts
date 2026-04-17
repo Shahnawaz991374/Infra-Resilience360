@@ -49,10 +49,12 @@ export function buildSectionContentFetchTargets(section: string): string[] {
   if (!safe) return []
 
   const enc = encodeURIComponent(safe)
-  /** Native builds: canonical manifest only (live backend); dev web may try `/api/content` alias. */
+  /** Native builds: canonical manifest only (live backend); web tries CMS aliases including disaster-dashboard shortcut. */
   const paths = Capacitor.isNativePlatform()
     ? [`/content/${enc}`]
-    : [`/content/${enc}`, `/api/content/${enc}`]
+    : safe === 'disasterdashboard'
+      ? [`/api/disaster-dashboard`, `/content/${enc}`, `/api/content/${enc}`]
+      : [`/content/${enc}`, `/api/content/${enc}`]
   const seen = new Set<string>()
   const out: string[] = []
   for (const p of paths) {

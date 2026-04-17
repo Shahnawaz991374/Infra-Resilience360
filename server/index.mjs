@@ -372,6 +372,12 @@ const huggingFaceRouterClient =
     : null
 
 app.use(cors())
+
+app.use((req, _res, next) => {
+  console.log(`[http] ${req.method} ${req.originalUrl ?? req.url}`)
+  next()
+})
+
 app.get('/health', (_req, res) => {
   res.status(200).send('OK')
 })
@@ -5435,8 +5441,9 @@ app.use((error, req, res, next) => {
   next(error)
 })
 
-app.use('/api', (_req, res) => {
-  res.status(404).json({ error: 'API route not found.' })
+app.use('/api', (req, res) => {
+  console.error(`[api] no route matched: ${req.method} ${req.originalUrl ?? req.url}`)
+  res.status(404).json({ error: 'API route not found' })
 })
 
 // Never serve SPA HTML for direct PDF requests.
