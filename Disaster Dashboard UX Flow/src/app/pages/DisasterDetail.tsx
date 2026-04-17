@@ -1,3 +1,4 @@
+import type { ComponentType } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { getDisasters } from '../data/disasters';
 import * as LucideIcons from 'lucide-react';
@@ -217,16 +218,18 @@ export default function DisasterDetail() {
     );
   }
 
-  // Get the icon component dynamically
-  const IconComponent = (LucideIcons as any)[
-    disaster.icon.split('-').map((word, index) => 
-      index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) : 
+  const iconSlug = String(disaster.icon ?? 'alert-triangle').trim() || 'alert-triangle';
+  const IconComponent = (LucideIcons as Record<string, ComponentType<{ className?: string }>>)[
+    iconSlug.split('-').map((word, index) =>
+      index === 0 ? word.charAt(0).toUpperCase() + word.slice(1) :
       word.charAt(0).toUpperCase() + word.slice(1)
     ).join('')
   ] || LucideIcons.AlertTriangle;
 
   const monthNames = t.monthsShort;
   const theme = DETAIL_THEMES[disaster.id] ?? DETAIL_THEMES.flood;
+  const timeline = Array.isArray(disaster.timeline) ? disaster.timeline : [];
+  const seasonalMonths = Array.isArray(disaster.seasonalMonths) ? disaster.seasonalMonths : [];
 
   return (
     <PortalBackground>
@@ -263,7 +266,7 @@ export default function DisasterDetail() {
             <h2 className="text-slate-900">{t.detail.pakistanHistory}</h2>
           </div>
           <div className="space-y-4">
-            {disaster.timeline.map((event, index) => (
+            {timeline.map((event, index) => (
               <div key={index} className={`flex items-center gap-4 pl-4 border-l-2 ${theme.timelineLine}`}>
                 <div className={`w-3 h-3 ${theme.timelineDot} rounded-full shadow-sm -ml-[25px]`}></div>
                 <div className="flex-1 py-2">
@@ -289,7 +292,7 @@ export default function DisasterDetail() {
           {/* Month Calendar Strip */}
           <div className="grid grid-cols-12 gap-2">
             {monthNames.map((month, index) => {
-              const isActive = disaster.seasonalMonths.includes(index);
+              const isActive = seasonalMonths.includes(index);
               return (
                 <div
                   key={month}

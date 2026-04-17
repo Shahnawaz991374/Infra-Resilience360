@@ -50,26 +50,61 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
         }
       }
       if (!res || !res.ok) {
+        console.warn(
+          '[disaster-dashboard] manifest request failed:',
+          res?.status ?? 'no response',
+          res?.url ?? '(unknown URL)',
+        )
         disasterFolderCache = {}
         return
       }
-      const data = (await res.json()) as Record<string, unknown>
+
+      let data: Record<string, unknown>
+      try {
+        data = (await res.json()) as Record<string, unknown>
+      } catch (parseErr) {
+        console.error('[disaster-dashboard] manifest JSON parse failed:', parseErr)
+        disasterFolderCache = {}
+        return
+      }
+
       const next: Record<string, FolderRow> = {}
-      for (const [k, v] of Object.entries(data)) {
-        if (k === 'section' || k === 'updatedAt' || k === 'videos' || k === 'images' || k === 'documents') {
-          continue
-        }
-        if (v && typeof v === 'object' && !Array.isArray(v)) {
-          const row = v as FolderRow
-          next[k.toLowerCase()] = {
-            video: row.video,
-            audio: row.audio,
-            image: row.image,
-          }
+      const skipTop = new Set(['section', 'updatedAt', 'videos', 'images', 'documents', 'flood', 'earthquake', 'cyclone'])
+
+      const ingestFolderRow = (folderKey: string, row: unknown) => {
+        if (!row || typeof row !== 'object' || Array.isArray(row)) return
+        const r = row as FolderRow
+        next[folderKey.toLowerCase()] = {
+          video: r.video,
+          audio: r.audio,
+          image: r.image,
         }
       }
+
+      for (const [k, v] of Object.entries(data)) {
+        if (skipTop.has(k)) continue
+
+        if (k === 'groupedByFolder' && v && typeof v === 'object' && !Array.isArray(v)) {
+          for (const [folderKey, row] of Object.entries(v as Record<string, unknown>)) {
+            ingestFolderRow(folderKey, row)
+          }
+          continue
+        }
+
+        if (Array.isArray(v)) continue
+
+        if (v && typeof v === 'object') {
+          ingestFolderRow(k, v)
+        }
+      }
+
+      if (Object.keys(next).length === 0) {
+        console.info('[disaster-dashboard] manifest contained no folder media rows (empty or missing groupedByFolder)')
+      }
+
       disasterFolderCache = next
-    } catch {
+    } catch (err) {
+      console.error('[disaster-dashboard] loadDisasterDashboardMediaFromApi failed:', err)
       disasterFolderCache = {}
     }
   })()

@@ -69,6 +69,12 @@ const findAsset = (
 };
 
 export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui }: DisasterGuidanceProps) {
+  const safeGuidance = {
+    before: Array.isArray(guidance?.before) ? guidance.before : [],
+    during: Array.isArray(guidance?.during) ? guidance.during : [],
+    after: Array.isArray(guidance?.after) ? guidance.after : [],
+  }
+
   const [isOpen, setIsOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [imageVisible, setImageVisible] = useState(false);
@@ -148,8 +154,8 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     for (let index = 0; index < video.textTracks.length; index += 1) {
       const track = video.textTracks[index];
       const language = track.language?.toLowerCase();
-      const showEnglish = subtitleLang === 'en' && language.startsWith('en');
-      const showUrdu = subtitleLang === 'ur' && language.startsWith('ur');
+      const showEnglish = subtitleLang === 'en' && Boolean(language?.startsWith('en'));
+      const showUrdu = subtitleLang === 'ur' && Boolean(language?.startsWith('ur'));
       track.mode = showEnglish || showUrdu ? 'showing' : 'disabled';
     }
   }, [subtitleLang, videoReady]);
@@ -457,7 +463,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
           <div className="dg-guidance-section">
             <h3>{ui.beforeTitle}</h3>
             <ul>
-              {guidance.before.map((item, index) => (
+              {safeGuidance.before.map((item, index) => (
                 <li key={`before-${index}`}>{item}</li>
               ))}
             </ul>
@@ -466,7 +472,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
           <div className="dg-guidance-section">
             <h3>{ui.duringTitle}</h3>
             <ul>
-              {guidance.during.map((item, index) => (
+              {safeGuidance.during.map((item, index) => (
                 <li key={`during-${index}`}>{item}</li>
               ))}
             </ul>
@@ -475,7 +481,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
           <div className="dg-guidance-section">
             <h3>{ui.afterTitle}</h3>
             <ul>
-              {guidance.after.map((item, index) => (
+              {safeGuidance.after.map((item, index) => (
                 <li key={`after-${index}`}>{item}</li>
               ))}
             </ul>

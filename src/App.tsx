@@ -1727,17 +1727,15 @@ function App() {
   }, [infraLayoutVideoSourceCandidates])
 
   const handleDisasterDashboardPortalLoadError = useCallback(() => {
+    console.error('[disaster-dashboard] iframe load error — trying next URL candidate; page stays open (no redirect)')
     setDisasterDashboardPortalSourceIndex((previous) => {
       if (previous < disasterDashboardPortalCandidates.length - 1) {
         return previous + 1
       }
-
-      void openInSystemBrowser(
-        appendPortalLangParam(disasterDashboardPortalCandidates[0] ?? '', language),
-      )
+      console.error('[disaster-dashboard] all iframe URL candidates failed; staying on section (use Open link if needed)')
       return previous
     })
-  }, [disasterDashboardPortalCandidates, language])
+  }, [disasterDashboardPortalCandidates])
 
   useEffect(() => {
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {

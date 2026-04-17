@@ -138,10 +138,30 @@ function buildManifestFromDocs(section, docs) {
     images,
     documents,
   }
-  if (sectionLower === 'disasterdashboard' && Object.keys(groupedByFolder).length > 0) {
+  if (sectionLower === 'disasterdashboard') {
     payload.groupedByFolder = groupedByFolder
   }
   return payload
+}
+
+/** Stable JSON for GET /api/disaster-dashboard when Mongo is down, empty, or on read errors. */
+function mergeDisasterDashboardManifest(base) {
+  const updatedAt =
+    typeof base?.updatedAt === 'string' && base.updatedAt ? base.updatedAt : new Date().toISOString()
+  const gbf = base?.groupedByFolder
+  const groupedByFolder =
+    gbf && typeof gbf === 'object' && !Array.isArray(gbf) ? gbf : {}
+  return {
+    section: 'disasterdashboard',
+    updatedAt,
+    videos: Array.isArray(base?.videos) ? base.videos : [],
+    images: Array.isArray(base?.images) ? base.images : [],
+    documents: Array.isArray(base?.documents) ? base.documents : [],
+    groupedByFolder,
+    flood: [],
+    earthquake: [],
+    cyclone: [],
+  }
 }
 
 export function registerCmsMongoRoutes(app, { requireAdminSession }) {
@@ -159,16 +179,30 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     if (!isMongoConnected()) {
       const st = getMongoConnectionState()
       console.error('[cms] MongoDB not available — returning empty manifest:', st)
-      const section = sanitizeSection(sectionOverride ?? req.params.section)
+      const resolvedSection = sanitizeSection(sectionOverride ?? req.params.section)
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Pragma', 'no-cache')
-      res.json({
-        section: section || 'unknown',
-        updatedAt: new Date().toISOString(),
-        videos: [],
-        images: [],
-        documents: [],
-      })
+      if (resolvedSection === 'disasterdashboard') {
+        console.error('[cms] GET disaster-dashboard: Mongo disconnected — safe empty JSON (flood/earthquake/cyclone [])')
+        res.json(
+          mergeDisasterDashboardManifest({
+            section: 'disasterdashboard',
+            updatedAt: new Date().toISOString(),
+            videos: [],
+            images: [],
+            documents: [],
+            groupedByFolder: {},
+          }),
+        )
+      } else {
+        res.json({
+          section: resolvedSection || 'unknown',
+          updatedAt: new Date().toISOString(),
+          videos: [],
+          images: [],
+          documents: [],
+        })
+      }
       return
     }
     try {
@@ -176,9 +210,32 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       const manifest = buildManifestFromDocs(section, docs)
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Pragma', 'no-cache')
-      res.json(manifest)
+      if (section === 'disasterdashboard') {
+        if (!docs.length) {
+          console.info('[cms] GET disaster-dashboard: no Content rows for section — safe manifest with empty groupedByFolder')
+        }
+        res.json(mergeDisasterDashboardManifest(manifest))
+      } else {
+        res.json(manifest)
+      }
     } catch (error) {
       console.error('[cms] sendSectionManifest failed:', error)
+      if (section === 'disasterdashboard') {
+        console.error('[cms] GET disaster-dashboard: manifest query failed — returning 200 safe JSON (no 500)')
+        res.setHeader('Cache-Control', 'no-store')
+        res.setHeader('Pragma', 'no-cache')
+        res.status(200).json(
+          mergeDisasterDashboardManifest({
+            section: 'disasterdashboard',
+            updatedAt: new Date().toISOString(),
+            videos: [],
+            images: [],
+            documents: [],
+            groupedByFolder: {},
+          }),
+        )
+        return
+      }
       res.status(500).json({ error: 'Internal server error' })
     }
   }
