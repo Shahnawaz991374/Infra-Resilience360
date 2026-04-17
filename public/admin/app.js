@@ -1,3 +1,5 @@
+import { showToast, setButtonLoading, runWithFeedback } from './ui.js'
+
 const state = {
   session: null,
   hubs: [],
@@ -188,12 +190,22 @@ const openEditor = ({ title, fields, onSubmit }) => {
   actions.innerHTML = '<button type="button" class="secondary" data-close="1">Cancel</button><button type="submit">Save</button>'
   editorForm.appendChild(actions)
 
+  const submitBtn = actions.querySelector('button[type="submit"]')
+
   editorForm.onsubmit = async (event) => {
     event.preventDefault()
-    const formData = new FormData(editorForm)
-    const values = Object.fromEntries(formData.entries())
-    await onSubmit(values)
-    editorDialog.close()
+    try {
+      setButtonLoading(submitBtn, true)
+      const formData = new FormData(editorForm)
+      const values = Object.fromEntries(formData.entries())
+      await onSubmit(values)
+      showToast('Action completed successfully', 'success')
+      editorDialog.close()
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Something went wrong', 'error')
+    } finally {
+      setButtonLoading(submitBtn, false)
+    }
   }
 
   actions.querySelector('[data-close="1"]').onclick = () => editorDialog.close()
@@ -349,8 +361,14 @@ const renderInventorySection = async () => {
     btn.onclick = async () => {
       const id = btn.getAttribute('data-del')
       if (!id || !window.confirm('Delete this inventory row?')) return
-      await api(`/api/admin/material-hubs/entries/${id}`, { method: 'DELETE' })
-      await renderInventorySection()
+      await runWithFeedback(
+        btn,
+        async () => {
+          await api(`/api/admin/material-hubs/entries/${id}`, { method: 'DELETE' })
+          await renderInventorySection()
+        },
+        { successMessage: 'Inventory item deleted successfully' },
+      )
     }
   })
 }
@@ -451,8 +469,14 @@ const renderCodesSection = async () => {
     btn.onclick = async () => {
       const id = btn.getAttribute('data-del')
       if (!id || !window.confirm('Delete this PDF record?')) return
-      await api(`/api/admin/green-codes/${id}`, { method: 'DELETE' })
-      await renderCodesSection()
+      await runWithFeedback(
+        btn,
+        async () => {
+          await api(`/api/admin/green-codes/${id}`, { method: 'DELETE' })
+          await renderCodesSection()
+        },
+        { successMessage: 'Building code deleted successfully' },
+      )
     }
   })
 }
@@ -485,8 +509,14 @@ const attachDeleteHandlers = (root, sectionKey, reload) => {
     btn.onclick = async () => {
       const id = btn.getAttribute('data-del')
       if (!id || !window.confirm('Delete this asset?')) return
-      await deleteManifestAsset(sectionKey, id)
-      await reload()
+      await runWithFeedback(
+        btn,
+        async () => {
+          await deleteManifestAsset(sectionKey, id)
+          await reload()
+        },
+        { successMessage: 'Asset deleted successfully' },
+      )
     }
   })
 }
@@ -775,8 +805,14 @@ const renderDisasterSection = async (def) => {
     btn.onclick = async () => {
       const id = btn.getAttribute('data-del')
       if (!id || !window.confirm('Delete this asset?')) return
-      await deleteManifestAsset(def.contentKey, id)
-      await reload()
+      await runWithFeedback(
+        btn,
+        async () => {
+          await deleteManifestAsset(def.contentKey, id)
+          await reload()
+        },
+        { successMessage: 'Asset deleted successfully' },
+      )
     }
   })
 }
@@ -792,7 +828,9 @@ const renderSection = async (def) => {
     else if (def.mode === 'infra') await renderInfraSection(def)
     else if (def.mode === 'disaster') await renderDisasterSection(def)
   } catch (e) {
-    setError(e instanceof Error ? e.message : 'Failed to load section.')
+    const msg = e instanceof Error ? e.message : 'Failed to load section.'
+    setError(msg)
+    showToast(msg, 'error')
     sectionBody.innerHTML = '<div class="card panel-block"><p class="muted">Could not load this section.</p></div>'
   }
 }
@@ -833,17 +871,22 @@ document.getElementById('backHomeBtn').onclick = () => {
   showHome()
 }
 
-const runSyncS3 = async () => {
+const runSyncS3 = async (syncBtn) => {
   setError('')
-  try {
-    const res = await fetch('/api/admin/sync-s3', { method: 'POST', cache: 'no-store' })
-    const payload = await res.json().catch(() => ({}))
-    if (!res.ok) throw new Error(payload.error || `Sync failed: ${res.status}`)
-    window.alert(`Sync complete: ${payload.upserted ?? 0} objects indexed.`)
-    if (location.hash) onHashChange()
-  } catch (e) {
+  await runWithFeedback(
+    syncBtn,
+    async () => {
+      const res = await fetch('/api/admin/sync-s3', { method: 'POST', cache: 'no-store' })
+      const payload = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(payload.error || `Sync failed: ${res.status}`)
+      const n = Number(payload.upserted ?? 0) || 0
+      showToast(`Sync complete: ${n} objects indexed.`, 'success')
+      if (location.hash) onHashChange()
+    },
+    { showSuccess: false },
+  ).catch((e) => {
     setError(e instanceof Error ? e.message : 'Sync failed.')
-  }
+  })
 }
 
 const bootstrap = async () => {
@@ -855,7 +898,9 @@ const bootstrap = async () => {
       sessionInfo.textContent = `${payload.email} · session valid until ${new Date(payload.expiresAt).toLocaleString()}`
     }
   } catch (e) {
-    setError(e instanceof Error ? e.message : 'Session error.')
+    const msg = e instanceof Error ? e.message : 'Session error.'
+    setError(msg)
+    showToast(msg, 'error')
   }
 
   const topbar = document.querySelector('.topbar')
@@ -865,7 +910,7 @@ const bootstrap = async () => {
     syncBtn.type = 'button'
     syncBtn.className = 'secondary'
     syncBtn.textContent = 'Sync S3'
-    syncBtn.onclick = () => void runSyncS3()
+    syncBtn.onclick = () => void runSyncS3(syncBtn)
     topbar.insertBefore(syncBtn, link)
   }
 
