@@ -10,16 +10,27 @@ import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './home
 
 const safeString = (v) => String(v ?? '').trim()
 
+function clamp01(v) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return 1
+  return Math.min(1, Math.max(0, n))
+}
+
 function sanitizeCards(incoming) {
   if (!Array.isArray(incoming)) return []
   return incoming
-    .map((c) => ({
-      title: safeString(c?.title),
-      color: safeString(c?.color),
-      icon: safeString(c?.icon),
-      route: safeString(c?.route),
-      enabled: c?.enabled !== false,
-    }))
+    .map((c) => {
+      const route = safeString(c?.route)
+      return {
+        id: safeString(c?.id) || route,
+        title: safeString(c?.title),
+        color: safeString(c?.color),
+        icon: safeString(c?.icon),
+        route,
+        transparency: clamp01(c?.transparency),
+        enabled: c?.enabled !== false,
+      }
+    })
     .filter((c) => c.route.length > 0)
 }
 
@@ -32,6 +43,16 @@ function mergePublicPayload(raw) {
   const o = raw && typeof raw === 'object' ? raw : {}
   const cards =
     Array.isArray(o.cards) && o.cards.length > 0 ? sanitizeCards(o.cards) : sanitizeCards(d.cards)
+
+  const titleDb = o.text && o.text.title !== undefined ? safeString(o.text.title) : ''
+  const subtitleDb = o.text && o.text.subtitle !== undefined ? safeString(o.text.subtitle) : ''
+  const snap = d.staticSnapshot || {}
+
+  /** Resolved hero for display when DB omits copy (EN uses snapshot; Ur handled in app via i18n when text empty). */
+  const hero = {
+    title: titleDb || safeString(snap.heroTitle) || '',
+    subtitle: subtitleDb || safeString(snap.heroSubtitle) || '',
+  }
 
   return {
     type: 'homepage_config',
@@ -47,9 +68,10 @@ function mergePublicPayload(raw) {
           : d.colors.text,
     },
     text: {
-      title: o.text && o.text.title !== undefined ? safeString(o.text.title) : '',
-      subtitle: o.text && o.text.subtitle !== undefined ? safeString(o.text.subtitle) : '',
+      title: titleDb,
+      subtitle: subtitleDb,
     },
+    hero,
     cards,
     updatedAt: o.updatedAt ? new Date(o.updatedAt).toISOString() : new Date().toISOString(),
     staticSnapshot: d.staticSnapshot,
@@ -76,9 +98,20 @@ function mergeColors(base, incoming) {
 function mergeText(base, incoming) {
   const b = base?.text || {}
   const i = incoming?.text || {}
+  const h = incoming?.hero && typeof incoming.hero === 'object' ? incoming.hero : {}
   return {
-    title: i.title !== undefined ? safeString(i.title) : safeString(b.title),
-    subtitle: i.subtitle !== undefined ? safeString(i.subtitle) : safeString(b.subtitle),
+    title:
+      h.title !== undefined
+        ? safeString(h.title)
+        : i.title !== undefined
+          ? safeString(i.title)
+          : safeString(b.title),
+    subtitle:
+      h.subtitle !== undefined
+        ? safeString(h.subtitle)
+        : i.subtitle !== undefined
+          ? safeString(i.subtitle)
+          : safeString(b.subtitle),
   }
 }
 
@@ -197,6 +230,8 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
         const cardsSource = body.cards !== undefined ? body.cards : base.cards
         let cards = sanitizeCards(cardsSource)
 
+        const rawBodyCards = Array.isArray(body.cards) ? body.cards : []
+
         for (let i = 0; i < cards.length; i += 1) {
           const f = byField(`cardIcon_${i}`)
           if (f?.buffer?.length) {
@@ -210,6 +245,8 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
               buffer: f.buffer,
               contentType: f.mimetype || 'image/png',
             })
+          } else if (rawBodyCards[i] && Object.prototype.hasOwnProperty.call(rawBodyCards[i], 'icon')) {
+            cards[i].icon = safeString(rawBodyCards[i].icon)
           }
         }
 

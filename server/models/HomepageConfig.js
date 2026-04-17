@@ -2,10 +2,13 @@ import mongoose from 'mongoose'
 
 const cardSchema = new mongoose.Schema(
   {
+    id: { type: String, default: '' },
     title: { type: String, default: '' },
     color: { type: String, default: '' },
     icon: { type: String, default: '' },
     route: { type: String, default: '' },
+    /** 0–1 opacity applied to solid card background when `color` is set. */
+    transparency: { type: Number, default: 1, min: 0, max: 1 },
     enabled: { type: Boolean, default: true },
   },
   { _id: false },

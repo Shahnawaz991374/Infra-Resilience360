@@ -100,36 +100,62 @@ const renderHomepageSection = async () => {
     return
   }
 
-  let cardRows = Array.isArray(cfg.cards) ? cfg.cards.map((c) => ({ ...c })) : []
+  const normalizeCard = (c) => ({
+    id: String(c?.id ?? c?.route ?? '').trim(),
+    title: String(c?.title ?? ''),
+    route: String(c?.route ?? ''),
+    color: String(c?.color ?? ''),
+    icon: String(c?.icon ?? ''),
+    transparency:
+      typeof c?.transparency === 'number' && Number.isFinite(c.transparency) ? c.transparency : 1,
+    enabled: c?.enabled !== false,
+  })
+
+  let cardRows = Array.isArray(cfg.cards) ? cfg.cards.map((c) => normalizeCard(c)) : []
 
   const wrap = document.createElement('div')
-  wrap.className = 'card panel-block homepage-config-block'
+  wrap.className = 'homepage-config-wrap'
   wrap.innerHTML = `
+    <div class="card panel-block homepage-config-block">
+      <h3>Live preview</h3>
+      <p class="muted">Updates as you edit (unsaved changes).</p>
+      <div id="hpLivePreview" class="hp-live-preview" style="border:1px solid var(--border,#ccc);border-radius:12px;overflow:hidden;min-height:180px;position:relative;background:#0f172a">
+        <div id="hpPrevBg" style="position:absolute;inset:0;background-size:cover;background-position:center;opacity:0.9"></div>
+        <div style="position:relative;z-index:1;padding:16px;color:#fff">
+          <h4 id="hpPrevHeroTitle" style="margin:0 0 8px;font-size:1.25rem"></h4>
+          <p id="hpPrevHeroSub" style="margin:0 0 12px;font-size:0.9rem;opacity:0.95"></p>
+          <div id="hpPrevCards" style="display:flex;flex-wrap:wrap;gap:8px"></div>
+        </div>
+      </div>
+    </div>
+    <div class="card panel-block homepage-config-block">
     <form id="homepageConfigForm" class="homepage-config-form">
-      <h3>Homepage appearance</h3>
-      <p class="muted">Uploads use the same S3 integration as other admin content. Hero title/subtitle placeholders show the migrated static defaults; leave fields empty to use live i18n copy in the app (EN/UR).</p>
+      <h3>Homepage CMS</h3>
+      <p class="muted">All values are stored in MongoDB. Uploads go to S3. Clear hero fields to use Urdu/English i18n in the app for that slot (when empty).</p>
       <fieldset>
         <legend>Background</legend>
         <label><span>Background image</span><input type="file" name="fileBackgroundImage" accept="image/*" /></label>
         <p class="muted" id="hpCurrentImage"></p>
+        <div id="hpBgImgPreview" style="margin:8px 0"></div>
         <label><span>Background video</span><input type="file" name="fileBackgroundVideo" accept="video/*" /></label>
         <p class="muted" id="hpCurrentVideo"></p>
+        <div id="hpBgVidPreview" style="margin:8px 0;max-width:480px"></div>
         <label class="switch-row"><span>Use video background when a video URL is available</span><input type="checkbox" name="isVideoEnabled" /></label>
       </fieldset>
       <fieldset>
         <legend>Colors</legend>
-        <label><span>Primary</span><input type="color" name="colorPrimary" /></label>
-        <label><span>Secondary</span><input type="color" name="colorSecondary" /></label>
-        <label><span>Text</span><input type="color" name="colorText" /></label>
+        <label><span>Primary</span><input type="color" name="colorPrimary" data-hp-preview /></label>
+        <label><span>Secondary</span><input type="color" name="colorSecondary" data-hp-preview /></label>
+        <label><span>Text</span><input type="color" name="colorText" data-hp-preview /></label>
       </fieldset>
       <fieldset>
-        <legend>Hero text</legend>
-        <label><span>Title (optional)</span><input type="text" name="textTitle" autocomplete="off" /></label>
-        <label><span>Subtitle (optional)</span><input type="text" name="textSubtitle" autocomplete="off" /></label>
+        <legend>Hero</legend>
+        <label><span>Title</span><input type="text" name="textTitle" autocomplete="off" data-hp-preview /></label>
+        <label><span>Subtitle</span><input type="text" name="textSubtitle" autocomplete="off" data-hp-preview /></label>
       </fieldset>
       <fieldset>
         <legend>Home cards</legend>
-        <p class="muted">Cards are stored in MongoDB; the app shows the enabled routes that match each user role (same visibility rules as before).</p>
+        <p class="muted">Route controls navigation; transparency applies to solid hex card colors in the app.</p>
         <div id="homepageCardsList" class="homepage-cards-list"></div>
         <button type="button" id="homepageAddCard" class="secondary">Add card</button>
       </fieldset>
@@ -137,6 +163,7 @@ const renderHomepageSection = async () => {
         <button type="submit">Save homepage</button>
       </div>
     </form>
+    </div>
   `
   sectionBody.innerHTML = ''
   sectionBody.appendChild(wrap)
@@ -150,8 +177,8 @@ const renderHomepageSection = async () => {
   form.querySelector('[name="colorPrimary"]').value = cfg.colors?.primary || '#005f73'
   form.querySelector('[name="colorSecondary"]').value = cfg.colors?.secondary || '#0a9396'
   form.querySelector('[name="colorText"]').value = cfg.colors?.text || '#0b1a2b'
-  form.querySelector('[name="textTitle"]').value = cfg.text?.title || ''
-  form.querySelector('[name="textSubtitle"]').value = cfg.text?.subtitle || ''
+  form.querySelector('[name="textTitle"]').value = cfg.text?.title ?? ''
+  form.querySelector('[name="textSubtitle"]').value = cfg.text?.subtitle ?? ''
   const snap = cfg.staticSnapshot || {}
   const titleEl = form.querySelector('[name="textTitle"]')
   const subEl = form.querySelector('[name="textSubtitle"]')
@@ -163,20 +190,36 @@ const renderHomepageSection = async () => {
     a.href = cfg.backgroundImage
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
-    a.textContent = 'View current image'
+    a.textContent = 'Open current image URL'
     imgLink.appendChild(document.createTextNode('Current image: '))
     imgLink.appendChild(a)
   } else {
     imgLink.textContent = 'No background image set.'
+  }
+  const bgImgPrev = wrap.querySelector('#hpBgImgPreview')
+  if (cfg.backgroundImage && !String(cfg.backgroundImage).startsWith('blob:')) {
+    const im = document.createElement('img')
+    im.src = cfg.backgroundImage
+    im.alt = ''
+    im.style.maxHeight = '120px'
+    im.style.borderRadius = '8px'
+    bgImgPrev.appendChild(im)
   }
   if (cfg.backgroundVideo) {
     const a = document.createElement('a')
     a.href = cfg.backgroundVideo
     a.target = '_blank'
     a.rel = 'noopener noreferrer'
-    a.textContent = 'View current video'
+    a.textContent = 'Open current video URL'
     vidLink.appendChild(document.createTextNode('Current video: '))
     vidLink.appendChild(a)
+    const vd = document.createElement('video')
+    vd.src = cfg.backgroundVideo
+    vd.muted = true
+    vd.controls = true
+    vd.style.width = '100%'
+    vd.style.borderRadius = '8px'
+    wrap.querySelector('#hpBgVidPreview').appendChild(vd)
   } else {
     vidLink.textContent = 'No background video set.'
   }
@@ -185,55 +228,138 @@ const renderHomepageSection = async () => {
     ([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`,
   ).join('')
 
+  const updateLivePreview = () => {
+    const heroT =
+      form.querySelector('[name="textTitle"]')?.value?.trim() ||
+      cfg.hero?.title?.trim() ||
+      snap.heroTitle ||
+      'Hero title'
+    const heroS =
+      form.querySelector('[name="textSubtitle"]')?.value?.trim() ||
+      cfg.hero?.subtitle?.trim() ||
+      snap.heroSubtitle ||
+      'Hero subtitle'
+    const cp = form.querySelector('[name="colorPrimary"]')?.value || '#005f73'
+    const cs = form.querySelector('[name="colorSecondary"]')?.value || '#0a9396'
+    const ct = form.querySelector('[name="colorText"]')?.value || '#ffffff'
+    wrap.querySelector('#hpPrevHeroTitle').textContent = heroT
+    wrap.querySelector('#hpPrevHeroSub').textContent = heroS
+    wrap.querySelector('#hpPrevHeroTitle').style.color = ct
+    wrap.querySelector('#hpPrevHeroSub').style.color = ct
+    const bgEl = wrap.querySelector('#hpPrevBg')
+    bgEl.style.backgroundImage = `linear-gradient(135deg, ${cp}55, ${cs}88), linear-gradient(180deg, rgba(0,0,0,0.5), rgba(0,0,0,0.3))`
+
+    const cardHost = wrap.querySelector('#hpPrevCards')
+    cardHost.innerHTML = ''
+    const rows = cardsList.querySelectorAll('.homepage-card-row')
+    rows.forEach((row) => {
+      if (row.querySelector('[data-field="enabled"]') && !row.querySelector('[data-field="enabled"]').checked)
+        return
+      const t = row.querySelector('[data-field="title"]')?.value?.trim() || 'Card'
+      const col = row.querySelector('[data-field="color"]')?.value || '#005f73'
+      const tr = (Number(row.querySelector('[data-field="transparency"]')?.value) || 100) / 100
+      const chip = document.createElement('span')
+      chip.textContent = t
+      chip.style.padding = '6px 10px'
+      chip.style.borderRadius = '8px'
+      chip.style.fontSize = '12px'
+      chip.style.background = col
+      chip.style.opacity = String(Math.max(0.35, tr))
+      chip.style.color = '#fff'
+      cardHost.appendChild(chip)
+    })
+  }
+
   const renderCardRows = () => {
     cardsList.innerHTML = ''
     cardRows.forEach((card, index) => {
       const row = document.createElement('div')
       row.className = 'homepage-card-row'
+      const pct = Math.round((card.transparency ?? 1) * 100)
       row.innerHTML = `
-        <label><span>Title</span><input type="text" data-field="title" value="${escapeHtml(card.title)}" /></label>
-        <label><span>Route</span><select data-field="route">${routeOptionsHtml}</select></label>
-        <label><span>Card color</span><input type="color" data-field="color" value="${escapeHtml(card.color || '#005f73')}" /></label>
-        <label class="switch-row"><span>Enabled</span><input type="checkbox" data-field="enabled" /></label>
-        <label><span>Icon image (optional)</span><input type="file" data-field="iconFile" accept="image/*" /></label>
+        <label><span>Id</span><input type="text" data-field="id" value="${escapeHtml(card.id)}" placeholder="stable key" /></label>
+        <label><span>Title</span><input type="text" data-field="title" value="${escapeHtml(card.title)}" data-hp-preview /></label>
+        <label><span>Route</span><select data-field="route" data-hp-preview>${routeOptionsHtml}</select></label>
+        <label><span>Card color (hex)</span><input type="color" data-field="color" value="${escapeHtml(/^#/.test(card.color) ? card.color : '#005f73')}" data-hp-preview /></label>
+        <label><span>Transparency</span><input type="range" min="0" max="100" data-field="transparency" value="${pct}" /> <span class="muted" data-transparency-label>${pct}%</span></label>
+        <label class="switch-row"><span>Enabled</span><input type="checkbox" data-field="enabled" data-hp-preview /></label>
+        <label><span>Replace icon (upload)</span><input type="file" data-field="iconFile" accept="image/*" /></label>
         <p class="muted hp-card-icon-note" data-icon-note="${index}"></p>
-        <button type="button" class="secondary danger" data-remove="${index}">Remove</button>
+        <div class="media-actions" style="gap:8px">
+          <button type="button" class="secondary" data-clear-icon="${index}">Remove custom icon</button>
+          <button type="button" class="secondary danger" data-remove="${index}">Remove card</button>
+        </div>
       `
       row.querySelector('[data-field="route"]').value = card.route || HOMEPAGE_CARD_ROUTE_OPTIONS[0][0]
       row.querySelector('[data-field="enabled"]').checked = card.enabled !== false
+      const trInput = row.querySelector('[data-field="transparency"]')
+      const trLabel = row.querySelector('[data-transparency-label]')
+      trInput.addEventListener('input', () => {
+        trLabel.textContent = `${trInput.value}%`
+        updateLivePreview()
+      })
       const note = row.querySelector('[data-icon-note]')
       const icon = String(card.icon || '').trim()
-      if (/^https?:\/\//i.test(icon)) {
+      if (/^https?:\/\//i.test(icon) || icon.startsWith('/') || icon.startsWith('/api/')) {
+        note.innerHTML = ''
+        note.appendChild(document.createTextNode('Custom icon: '))
+        const im = document.createElement('img')
+        im.src = icon
+        im.alt = ''
+        im.style.height = '36px'
+        im.style.verticalAlign = 'middle'
+        im.style.borderRadius = '6px'
+        note.appendChild(im)
         const a = document.createElement('a')
         a.href = icon
         a.target = '_blank'
-        a.rel = 'noopener noreferrer'
-        a.textContent = 'Current icon'
-        note.appendChild(document.createTextNode('Icon: '))
+        a.rel = 'noreferrer'
+        a.textContent = ' Open'
         note.appendChild(a)
       } else if (icon) {
-        note.textContent = `Icon (emoji/text): ${icon}`
+        note.textContent = `Default-style icon (emoji/text): ${icon}`
       } else {
-        note.textContent = 'Icon: default from app'
+        note.textContent = 'Default icon from app route'
       }
+      row.querySelectorAll('[data-hp-preview]').forEach((el) => el.addEventListener('input', updateLivePreview))
+      row.querySelectorAll('[data-hp-preview]').forEach((el) => el.addEventListener('change', updateLivePreview))
       cardsList.appendChild(row)
     })
+    updateLivePreview()
   }
 
   renderCardRows()
 
+  form.querySelectorAll('[data-hp-preview]').forEach((el) => {
+    el.addEventListener('input', updateLivePreview)
+    el.addEventListener('change', updateLivePreview)
+  })
+  updateLivePreview()
+
   wrap.querySelector('#homepageAddCard').onclick = () => {
+    const r0 = HOMEPAGE_CARD_ROUTE_OPTIONS[0][0]
     cardRows.push({
+      id: r0,
       title: '',
-      route: HOMEPAGE_CARD_ROUTE_OPTIONS[0][0],
+      route: r0,
       color: '#005f73',
       icon: '',
+      transparency: 1,
       enabled: true,
     })
     renderCardRows()
   }
 
   cardsList.addEventListener('click', (ev) => {
+    const clearBtn = ev.target.closest('[data-clear-icon]')
+    if (clearBtn) {
+      const i = Number(clearBtn.getAttribute('data-clear-icon'))
+      if (!Number.isNaN(i) && cardRows[i]) {
+        cardRows[i].icon = ''
+        renderCardRows()
+      }
+      return
+    }
     const btn = ev.target.closest('[data-remove]')
     if (!btn) return
     const i = Number(btn.getAttribute('data-remove'))
@@ -248,14 +374,27 @@ const renderHomepageSection = async () => {
     const rows = cardsList.querySelectorAll('.homepage-card-row')
     const nextCards = []
     rows.forEach((row, index) => {
+      const id = row.querySelector('[data-field="id"]')?.value?.trim() ?? ''
       const title = row.querySelector('[data-field="title"]')?.value?.trim() ?? ''
       const route = row.querySelector('[data-field="route"]')?.value ?? ''
       const color = row.querySelector('[data-field="color"]')?.value ?? ''
       const enabled = row.querySelector('[data-field="enabled"]')?.checked ?? true
-      const iconFile = row.querySelector('[data-field="iconFile"]')?.files?.[0]
+      const trRaw = Number(row.querySelector('[data-field="transparency"]')?.value)
+      const transparency = Number.isFinite(trRaw) ? Math.min(1, Math.max(0, trRaw / 100)) : 1
       const prevIcon = cardRows[index]?.icon ?? ''
-      nextCards.push({ title, route, color, icon: prevIcon, enabled })
+      nextCards.push({
+        id: id || route,
+        title,
+        route,
+        color,
+        icon: prevIcon,
+        transparency,
+        enabled,
+      })
     })
+
+    const titleVal = form.querySelector('[name="textTitle"]')?.value ?? ''
+    const subVal = form.querySelector('[name="textSubtitle"]')?.value ?? ''
 
     const config = {
       backgroundImage: cfg.backgroundImage || '',
@@ -267,10 +406,14 @@ const renderHomepageSection = async () => {
         text: form.querySelector('[name="colorText"]')?.value,
       },
       text: {
-        title: form.querySelector('[name="textTitle"]')?.value ?? '',
-        subtitle: form.querySelector('[name="textSubtitle"]')?.value ?? '',
+        title: titleVal,
+        subtitle: subVal,
       },
-      cards: nextCards,
+      hero: {
+        title: titleVal,
+        subtitle: subVal,
+      },
+      cards: nextCards.map((c) => ({ ...c, icon: c.icon })),
     }
 
     const fd = new FormData()

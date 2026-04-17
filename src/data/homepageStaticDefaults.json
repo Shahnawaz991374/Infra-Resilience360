@@ -6,27 +6,27 @@
   "colors": {
     "primary": "#005f73",
     "secondary": "#0a9396",
-    "text": ""
+    "text": "#0b1a2b"
   },
   "text": {
-    "title": "",
-    "subtitle": ""
+    "title": "Infra Resilience360°",
+    "subtitle": "Infrastructure Safety & Disaster Engineering Toolkit"
   },
   "staticSnapshot": {
     "heroTitle": "Infra Resilience360°",
     "heroSubtitle": "Infrastructure Safety & Disaster Engineering Toolkit"
   },
   "cards": [
-    { "title": "Retrofit Guide", "route": "retrofit", "color": "", "icon": "🧰", "enabled": true },
-    { "title": "Resilience Infra Models", "route": "infraModels", "color": "", "icon": "🧱", "enabled": true },
-    { "title": "Design Toolkit", "route": "designToolkit", "color": "", "icon": "🏗️", "enabled": true },
-    { "title": "Smart Construction", "route": "smartConstruction", "color": "", "icon": "📐", "enabled": true },
-    { "title": "Material Hubs", "route": "materialHubs", "color": "", "icon": "🏗️", "enabled": true },
-    { "title": "Building Codes", "route": "pgbc", "color": "", "icon": "🏛️", "enabled": true },
-    { "title": "Best Practices", "route": "bestPractices", "color": "", "icon": "📘", "enabled": true },
-    { "title": "Readiness Calculator", "route": "readiness", "color": "", "icon": "📊", "enabled": true },
-    { "title": "Learn & Train", "route": "learn", "color": "", "icon": "📚", "enabled": true },
-    { "title": "Live Earthquake Alerts", "route": "riskMaps", "color": "", "icon": "🌍", "enabled": true },
-    { "title": "Disaster Dashboard", "route": "disasterDashboard", "color": "", "icon": "🚨", "enabled": true }
+    { "id": "retrofit", "title": "Retrofit Guide", "route": "retrofit", "color": "", "icon": "🧰", "transparency": 1, "enabled": true },
+    { "id": "infraModels", "title": "Resilience Infra Models", "route": "infraModels", "color": "", "icon": "🧱", "transparency": 1, "enabled": true },
+    { "id": "designToolkit", "title": "Design Toolkit", "route": "designToolkit", "color": "", "icon": "🏗️", "transparency": 1, "enabled": true },
+    { "id": "smartConstruction", "title": "Smart Construction", "route": "smartConstruction", "color": "", "icon": "📐", "transparency": 1, "enabled": true },
+    { "id": "materialHubs", "title": "Material Hubs", "route": "materialHubs", "color": "", "icon": "🏗️", "transparency": 1, "enabled": true },
+    { "id": "pgbc", "title": "Building Codes", "route": "pgbc", "color": "", "icon": "🏛️", "transparency": 1, "enabled": true },
+    { "id": "bestPractices", "title": "Best Practices", "route": "bestPractices", "color": "", "icon": "📘", "transparency": 1, "enabled": true },
+    { "id": "readiness", "title": "Readiness Calculator", "route": "readiness", "color": "", "icon": "📊", "transparency": 1, "enabled": true },
+    { "id": "learn", "title": "Learn & Train", "route": "learn", "color": "", "icon": "📚", "transparency": 1, "enabled": true },
+    { "id": "riskMaps", "title": "Live Earthquake Alerts", "route": "riskMaps", "color": "", "icon": "🌍", "transparency": 1, "enabled": true },
+    { "id": "disasterDashboard", "title": "Disaster Dashboard", "route": "disasterDashboard", "color": "", "icon": "🚨", "transparency": 1, "enabled": true }
   ]
 }

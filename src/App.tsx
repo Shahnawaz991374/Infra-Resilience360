@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type SyntheticEvent,
 } from 'react'
 import { jsPDF } from 'jspdf'
@@ -68,6 +69,7 @@ import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
+import { hexToRgba } from './utils/colorMix'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
 
@@ -1358,7 +1360,7 @@ function App() {
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() => {
     try {
       const c = localStorage.getItem('r360-homepage-config')
-      if (c) return JSON.parse(c) as HomepageConfigPayload
+      if (c) return mergeHomepagePublicPayload(JSON.parse(c) as Record<string, unknown>)
     } catch {
       /* ignore */
     }
@@ -1562,16 +1564,20 @@ function App() {
 
   const homeCardRows = useMemo((): Array<{
     key: SectionKey
+    cardId?: string
     customTitle?: string
     customColor?: string
     customIcon?: string
+    transparency?: number
   }> => {
     if (homeDynamicCards) {
       return homeDynamicCards.map((c) => ({
         key: c.route as SectionKey,
+        cardId: c.id?.trim() || undefined,
         customTitle: c.title?.trim() || undefined,
         customColor: c.color?.trim() || undefined,
         customIcon: c.icon?.trim() || undefined,
+        transparency: typeof c.transparency === 'number' ? c.transparency : 1,
       }))
     }
     return homeSectionKeysByRole[selectedRole].map((key) => ({ key }))
@@ -1612,6 +1618,31 @@ function App() {
     isHomeView && homepageConfig?.colors?.text
       ? { color: homepageConfig.colors.text }
       : undefined
+
+  const homeHeroTitleDisplay = useMemo(() => {
+    if (!isHomeView) return ''
+    const cms = homepageConfig.text?.title?.trim()
+    if (cms) return cms
+    return language === 'ur' ? t.heroTitle : homepageConfig.hero?.title?.trim() || t.heroTitle
+  }, [isHomeView, homepageConfig.text?.title, homepageConfig.hero?.title, language, t.heroTitle])
+
+  const homeHeroSubtitleDisplay = useMemo(() => {
+    if (!isHomeView) return ''
+    const cms = homepageConfig.text?.subtitle?.trim()
+    if (cms) return cms
+    return language === 'ur' ? t.heroSubtitle : homepageConfig.hero?.subtitle?.trim() || t.heroSubtitle
+  }, [isHomeView, homepageConfig.text?.subtitle, homepageConfig.hero?.subtitle, language, t.heroSubtitle])
+
+  const homeShellThemeVars = useMemo((): CSSProperties | undefined => {
+    if (!isHomeView) return undefined
+    const p = homepageConfig.colors?.primary?.trim()
+    const s = homepageConfig.colors?.secondary?.trim()
+    if (!p && !s) return undefined
+    return {
+      ['--home-primary' as string]: p || '#005f73',
+      ['--home-secondary' as string]: s || '#0a9396',
+    }
+  }, [isHomeView, homepageConfig.colors?.primary, homepageConfig.colors?.secondary])
 
   const isApplyRegionView = activeSection === 'applyRegion'
   const isLearnView = activeSection === 'learn'
@@ -6548,7 +6579,7 @@ function App() {
     <div
       className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
-      style={homeShellMediaStyle}
+      style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
     >
       {isHomeView && homeVideoSrc ? (
         <video
@@ -6569,14 +6600,10 @@ function App() {
           {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView ? (
             <div className="hero-title-wrap">
               <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
-                {isHomeView && homepageConfig?.text?.title?.trim()
-                  ? homepageConfig.text.title.trim()
-                  : t.heroTitle}
+                {isHomeView ? homeHeroTitleDisplay : t.heroTitle}
               </h1>
               <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
-                {isHomeView && homepageConfig?.text?.subtitle?.trim()
-                  ? homepageConfig.text.subtitle.trim()
-                  : t.heroSubtitle}
+                {isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
               </p>
             </div>
           ) : (
@@ -6616,14 +6643,20 @@ function App() {
                 const key = row.key
                 const title = row.customTitle ?? t.homeCards[key].title
                 const toneClass = row.customColor ? '' : homeCardMeta[key].tone
-                const cardStyle = row.customColor ? { background: row.customColor } : undefined
+                const tr = typeof row.transparency === 'number' ? row.transparency : 1
+                const cardStyle =
+                  row.customColor && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(row.customColor.trim())
+                    ? { background: hexToRgba(row.customColor.trim(), tr) }
+                    : row.customColor
+                      ? { background: row.customColor, opacity: tr < 1 ? tr : undefined }
+                      : undefined
                 const rawIcon = row.customIcon
                 const iconIsUrl =
                   rawIcon &&
                   (/^https?:\/\//i.test(rawIcon) || rawIcon.startsWith('/') || rawIcon.startsWith('data:'))
                 return (
                   <button
-                    key={key}
+                    key={row.cardId || key}
                     className={`home-card ${toneClass}`}
                     style={cardStyle}
                     onClick={() => {

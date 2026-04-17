@@ -5,16 +5,27 @@ type StaticFile = typeof staticDefaults
 
 const safeString = (v: unknown) => String(v ?? '').trim()
 
+function clamp01(v: unknown): number {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return 1
+  return Math.min(1, Math.max(0, n))
+}
+
 function sanitizeCards(incoming: unknown) {
   if (!Array.isArray(incoming)) return []
   return incoming
-    .map((c: Record<string, unknown>) => ({
-      title: safeString(c?.title),
-      color: safeString(c?.color),
-      icon: safeString(c?.icon),
-      route: safeString(c?.route),
-      enabled: c?.enabled !== false,
-    }))
+    .map((c: Record<string, unknown>) => {
+      const route = safeString(c?.route)
+      return {
+        id: safeString(c?.id) || route,
+        title: safeString(c?.title),
+        color: safeString(c?.color),
+        icon: safeString(c?.icon),
+        route,
+        transparency: clamp01(c?.transparency),
+        enabled: c?.enabled !== false,
+      }
+    })
     .filter((c: { route: string }) => c.route.length > 0)
 }
 
@@ -31,6 +42,15 @@ export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null |
 
   const colors = (o.colors && typeof o.colors === 'object' ? o.colors : {}) as Record<string, unknown>
   const text = (o.text && typeof o.text === 'object' ? o.text : {}) as Record<string, unknown>
+  const snap = base.staticSnapshot || { heroTitle: '', heroSubtitle: '' }
+
+  const titleDb = text.title !== undefined ? safeString(text.title) : ''
+  const subtitleDb = text.subtitle !== undefined ? safeString(text.subtitle) : ''
+
+  const hero = {
+    title: titleDb || safeString(snap.heroTitle) || '',
+    subtitle: subtitleDb || safeString(snap.heroSubtitle) || '',
+  }
 
   return {
     type: 'homepage_config',
@@ -43,9 +63,10 @@ export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null |
       text: colors.text !== undefined && colors.text !== null ? safeString(colors.text) : base.colors.text,
     },
     text: {
-      title: text.title !== undefined ? safeString(text.title) : '',
-      subtitle: text.subtitle !== undefined ? safeString(text.subtitle) : '',
+      title: titleDb,
+      subtitle: subtitleDb,
     },
+    hero,
     cards,
     updatedAt:
       typeof o.updatedAt === 'string' && o.updatedAt
