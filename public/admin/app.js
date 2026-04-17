@@ -58,7 +58,239 @@ const SECTION_DEFS = [
     contentKey: 'disasterdashboard',
     mode: 'disaster',
   },
+  {
+    id: 'homepage-config',
+    title: 'Homepage Configuration',
+    subtitle: 'Background, colors, hero text, home cards',
+    icon: '🏠',
+    mode: 'homepage',
+  },
 ]
+
+/** Routes must match `SectionKey` values in the main app home grid. */
+const HOMEPAGE_CARD_ROUTE_OPTIONS = [
+  ['bestPractices', 'Best Practices'],
+  ['riskMaps', 'Risk Maps'],
+  ['designToolkit', 'Design Toolkit'],
+  ['infraModels', 'Infra Models'],
+  ['disasterDashboard', 'Disaster Dashboard'],
+  ['materialHubs', 'Material Hubs'],
+  ['pgbc', 'Building Codes (PGBC)'],
+  ['readiness', 'Readiness'],
+  ['retrofit', 'Retrofit'],
+  ['smartConstruction', 'Smart Construction'],
+  ['learn', 'Learn & Train'],
+]
+
+const escapeHtml = (s) =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/"/g, '&quot;')
+
+const renderHomepageSection = async () => {
+  sectionBody.innerHTML = '<div class="loading-inline">Loading homepage configuration…</div>'
+  let cfg = {}
+  try {
+    cfg = await api('/api/homepage-config')
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'Could not load homepage configuration.'
+    setError(msg)
+    sectionBody.innerHTML = `<div class="card panel-block"><p class="muted">${escapeHtml(msg)}</p></div>`
+    return
+  }
+
+  let cardRows = Array.isArray(cfg.cards) ? cfg.cards.map((c) => ({ ...c })) : []
+
+  const wrap = document.createElement('div')
+  wrap.className = 'card panel-block homepage-config-block'
+  wrap.innerHTML = `
+    <form id="homepageConfigForm" class="homepage-config-form">
+      <h3>Homepage appearance</h3>
+      <p class="muted">Uploads use the same S3 integration as other admin content. Leave hero text empty to use the app default copy.</p>
+      <fieldset>
+        <legend>Background</legend>
+        <label><span>Background image</span><input type="file" name="fileBackgroundImage" accept="image/*" /></label>
+        <p class="muted" id="hpCurrentImage"></p>
+        <label><span>Background video</span><input type="file" name="fileBackgroundVideo" accept="video/*" /></label>
+        <p class="muted" id="hpCurrentVideo"></p>
+        <label class="switch-row"><span>Use video background when a video URL is available</span><input type="checkbox" name="isVideoEnabled" /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Colors</legend>
+        <label><span>Primary</span><input type="color" name="colorPrimary" /></label>
+        <label><span>Secondary</span><input type="color" name="colorSecondary" /></label>
+        <label><span>Text</span><input type="color" name="colorText" /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Hero text</legend>
+        <label><span>Title (optional)</span><input type="text" name="textTitle" autocomplete="off" /></label>
+        <label><span>Subtitle (optional)</span><input type="text" name="textSubtitle" autocomplete="off" /></label>
+      </fieldset>
+      <fieldset>
+        <legend>Home cards</legend>
+        <p class="muted">When at least one enabled card is configured, the home grid uses this list instead of role-based defaults.</p>
+        <div id="homepageCardsList" class="homepage-cards-list"></div>
+        <button type="button" id="homepageAddCard" class="secondary">Add card</button>
+      </fieldset>
+      <div class="actions">
+        <button type="submit">Save homepage</button>
+      </div>
+    </form>
+  `
+  sectionBody.innerHTML = ''
+  sectionBody.appendChild(wrap)
+
+  const form = wrap.querySelector('#homepageConfigForm')
+  const cardsList = wrap.querySelector('#homepageCardsList')
+  const imgLink = wrap.querySelector('#hpCurrentImage')
+  const vidLink = wrap.querySelector('#hpCurrentVideo')
+
+  form.querySelector('[name="isVideoEnabled"]').checked = Boolean(cfg.isVideoEnabled)
+  form.querySelector('[name="colorPrimary"]').value = cfg.colors?.primary || '#005f73'
+  form.querySelector('[name="colorSecondary"]').value = cfg.colors?.secondary || '#0a9396'
+  form.querySelector('[name="colorText"]').value = cfg.colors?.text || '#0b1a2b'
+  form.querySelector('[name="textTitle"]').value = cfg.text?.title || ''
+  form.querySelector('[name="textSubtitle"]').value = cfg.text?.subtitle || ''
+
+  if (cfg.backgroundImage) {
+    const a = document.createElement('a')
+    a.href = cfg.backgroundImage
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.textContent = 'View current image'
+    imgLink.appendChild(document.createTextNode('Current image: '))
+    imgLink.appendChild(a)
+  } else {
+    imgLink.textContent = 'No background image set.'
+  }
+  if (cfg.backgroundVideo) {
+    const a = document.createElement('a')
+    a.href = cfg.backgroundVideo
+    a.target = '_blank'
+    a.rel = 'noopener noreferrer'
+    a.textContent = 'View current video'
+    vidLink.appendChild(document.createTextNode('Current video: '))
+    vidLink.appendChild(a)
+  } else {
+    vidLink.textContent = 'No background video set.'
+  }
+
+  const routeOptionsHtml = HOMEPAGE_CARD_ROUTE_OPTIONS.map(
+    ([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`,
+  ).join('')
+
+  const renderCardRows = () => {
+    cardsList.innerHTML = ''
+    cardRows.forEach((card, index) => {
+      const row = document.createElement('div')
+      row.className = 'homepage-card-row'
+      row.innerHTML = `
+        <label><span>Title</span><input type="text" data-field="title" value="${escapeHtml(card.title)}" /></label>
+        <label><span>Route</span><select data-field="route">${routeOptionsHtml}</select></label>
+        <label><span>Card color</span><input type="color" data-field="color" value="${escapeHtml(card.color || '#005f73')}" /></label>
+        <label class="switch-row"><span>Enabled</span><input type="checkbox" data-field="enabled" /></label>
+        <label><span>Icon image (optional)</span><input type="file" data-field="iconFile" accept="image/*" /></label>
+        <p class="muted hp-card-icon-note" data-icon-note="${index}"></p>
+        <button type="button" class="secondary danger" data-remove="${index}">Remove</button>
+      `
+      row.querySelector('[data-field="route"]').value = card.route || HOMEPAGE_CARD_ROUTE_OPTIONS[0][0]
+      row.querySelector('[data-field="enabled"]').checked = card.enabled !== false
+      const note = row.querySelector('[data-icon-note]')
+      const icon = String(card.icon || '').trim()
+      if (/^https?:\/\//i.test(icon)) {
+        const a = document.createElement('a')
+        a.href = icon
+        a.target = '_blank'
+        a.rel = 'noopener noreferrer'
+        a.textContent = 'Current icon'
+        note.appendChild(document.createTextNode('Icon: '))
+        note.appendChild(a)
+      } else if (icon) {
+        note.textContent = `Icon (emoji/text): ${icon}`
+      } else {
+        note.textContent = 'Icon: default from app'
+      }
+      cardsList.appendChild(row)
+    })
+  }
+
+  renderCardRows()
+
+  wrap.querySelector('#homepageAddCard').onclick = () => {
+    cardRows.push({
+      title: '',
+      route: HOMEPAGE_CARD_ROUTE_OPTIONS[0][0],
+      color: '#005f73',
+      icon: '',
+      enabled: true,
+    })
+    renderCardRows()
+  }
+
+  cardsList.addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-remove]')
+    if (!btn) return
+    const i = Number(btn.getAttribute('data-remove'))
+    if (Number.isNaN(i)) return
+    cardRows.splice(i, 1)
+    renderCardRows()
+  })
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault()
+    const submitBtn = form.querySelector('button[type="submit"]')
+    const rows = cardsList.querySelectorAll('.homepage-card-row')
+    const nextCards = []
+    rows.forEach((row, index) => {
+      const title = row.querySelector('[data-field="title"]')?.value?.trim() ?? ''
+      const route = row.querySelector('[data-field="route"]')?.value ?? ''
+      const color = row.querySelector('[data-field="color"]')?.value ?? ''
+      const enabled = row.querySelector('[data-field="enabled"]')?.checked ?? true
+      const iconFile = row.querySelector('[data-field="iconFile"]')?.files?.[0]
+      const prevIcon = cardRows[index]?.icon ?? ''
+      nextCards.push({ title, route, color, icon: prevIcon, enabled })
+    })
+
+    const config = {
+      backgroundImage: cfg.backgroundImage || '',
+      backgroundVideo: cfg.backgroundVideo || '',
+      isVideoEnabled: form.querySelector('[name="isVideoEnabled"]')?.checked ?? false,
+      colors: {
+        primary: form.querySelector('[name="colorPrimary"]')?.value,
+        secondary: form.querySelector('[name="colorSecondary"]')?.value,
+        text: form.querySelector('[name="colorText"]')?.value,
+      },
+      text: {
+        title: form.querySelector('[name="textTitle"]')?.value ?? '',
+        subtitle: form.querySelector('[name="textSubtitle"]')?.value ?? '',
+      },
+      cards: nextCards,
+    }
+
+    const fd = new FormData()
+    fd.append('config', JSON.stringify(config))
+    const fileBg = form.querySelector('[name="fileBackgroundImage"]')?.files?.[0]
+    const fileVid = form.querySelector('[name="fileBackgroundVideo"]')?.files?.[0]
+    if (fileBg) fd.append('backgroundImage', fileBg)
+    if (fileVid) fd.append('backgroundVideo', fileVid)
+    rows.forEach((row, index) => {
+      const iconFile = row.querySelector('[data-field="iconFile"]')?.files?.[0]
+      if (iconFile) fd.append(`cardIcon_${index}`, iconFile)
+    })
+
+    try {
+      setButtonLoading(submitBtn, true)
+      await apiForm('/api/admin/homepage-config', fd, 'POST')
+      showToast('Homepage configuration saved.', 'success')
+      await renderHomepageSection()
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Save failed', 'error')
+    } finally {
+      setButtonLoading(submitBtn, false)
+    }
+  })
+}
 
 const DISASTER_TYPES = [
   { id: 'flood', label: 'Flood' },
@@ -827,6 +1059,7 @@ const renderSection = async (def) => {
     else if (def.mode === 'learn') await renderLearnSection(def)
     else if (def.mode === 'infra') await renderInfraSection(def)
     else if (def.mode === 'disaster') await renderDisasterSection(def)
+    else if (def.mode === 'homepage') await renderHomepageSection()
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Failed to load section.'
     setError(msg)

@@ -66,6 +66,7 @@ import { appendPortalLangParam } from './utils/appendPortalLangParam'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
+import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
 
@@ -640,6 +641,9 @@ const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   learn: { icon: '📚', tone: 'tone-h' },
   settings: { icon: '⚙️', tone: 'tone-e' },
 }
+
+const isHomeSectionKey = (s: string): s is SectionKey =>
+  Object.prototype.hasOwnProperty.call(homeCardMeta, s)
 
 const globalPracticeLibrary: Record<
   'flood' | 'earthquake',
@@ -1350,6 +1354,7 @@ function App() {
   )
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('Engineer / Planner')
   const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
+  const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload | null>(null)
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
@@ -1533,6 +1538,67 @@ function App() {
     [t.riskMap],
   )
   const isHomeView = !activeSection
+  const homeDynamicCards = useMemo(() => {
+    if (!homepageConfig?.cards?.length) return null
+    const rows = homepageConfig.cards.filter(
+      (c) => c.enabled !== false && c.route && isHomeSectionKey(c.route),
+    )
+    return rows.length ? rows : null
+  }, [homepageConfig])
+
+  const homeCardRows = useMemo((): Array<{
+    key: SectionKey
+    customTitle?: string
+    customColor?: string
+    customIcon?: string
+  }> => {
+    if (homeDynamicCards) {
+      return homeDynamicCards.map((c) => ({
+        key: c.route as SectionKey,
+        customTitle: c.title?.trim() || undefined,
+        customColor: c.color?.trim() || undefined,
+        customIcon: c.icon?.trim() || undefined,
+      }))
+    }
+    return homeSectionKeysByRole[selectedRole].map((key) => ({ key }))
+  }, [homeDynamicCards, selectedRole])
+
+  const homeShellMediaStyle = useMemo(() => {
+    if (!isHomeView || !homepageConfig) return undefined
+    const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
+    if (isVideoEnabled && String(backgroundVideo || '').trim()) {
+      return { backgroundImage: 'none' }
+    }
+    const img = String(backgroundImage || '').trim()
+    if (!img) return undefined
+    const url = resolveSectionMediaUrl(img)
+    const sep = url.includes('?') ? '&' : '?'
+    const cv = homepageConfig.updatedAt
+      ? `${sep}cv=${encodeURIComponent(homepageConfig.updatedAt)}`
+      : ''
+    const full = `${url}${cv}`
+    return {
+      backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.12)), url("${full}")`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundAttachment: 'fixed',
+      backgroundRepeat: 'no-repeat',
+    }
+  }, [isHomeView, homepageConfig])
+
+  const homeVideoSrc = useMemo(() => {
+    if (!isHomeView || !homepageConfig?.isVideoEnabled) return ''
+    const v = String(homepageConfig.backgroundVideo || '').trim()
+    if (!v) return ''
+    const ts = Date.parse(homepageConfig.updatedAt || '') || Date.now()
+    return finalizeRemoteMediaUrl(resolveSectionMediaUrl(v), ts, homepageConfig.updatedAt)
+  }, [isHomeView, homepageConfig])
+
+  const homeHeroColorStyle =
+    isHomeView && homepageConfig?.colors?.text
+      ? { color: homepageConfig.colors.text }
+      : undefined
+
   const isApplyRegionView = activeSection === 'applyRegion'
   const isLearnView = activeSection === 'learn'
   const isBestPracticesView = activeSection === 'bestPractices' || isApplyRegionView
@@ -1836,6 +1902,21 @@ function App() {
 
     return () => {
       active = false
+    }
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    void (async () => {
+      try {
+        const cfg = await fetchHomepageConfig()
+        if (!cancelled) setHomepageConfig(cfg)
+      } catch {
+        if (!cancelled) setHomepageConfig(null)
+      }
+    })()
+    return () => {
+      cancelled = true
     }
   }, [])
 
@@ -6437,17 +6518,38 @@ function App() {
 
   return (
     <div
-      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
+      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
+      style={homeShellMediaStyle}
     >
+      {isHomeView && homeVideoSrc ? (
+        <video
+          className="home-bg-video"
+          src={homeVideoSrc}
+          preload="metadata"
+          muted
+          playsInline
+          loop
+          autoPlay
+          aria-hidden
+        />
+      ) : null}
       <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
         <div className="brand">
           <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
           <div className="logo-badge">{t.logoText}</div>
           {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView ? (
             <div className="hero-title-wrap">
-              <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'}>{t.heroTitle}</h1>
-              <p className="hero-subtitle">{t.heroSubtitle}</p>
+              <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
+                {isHomeView && homepageConfig?.text?.title?.trim()
+                  ? homepageConfig.text.title.trim()
+                  : t.heroTitle}
+              </h1>
+              <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
+                {isHomeView && homepageConfig?.text?.subtitle?.trim()
+                  ? homepageConfig.text.subtitle.trim()
+                  : t.heroSubtitle}
+              </p>
             </div>
           ) : (
             <h1 dir={isUrdu ? 'rtl' : 'ltr'}>{t.appTitle}</h1>
@@ -6482,28 +6584,49 @@ function App() {
         {!activeSection && (
           <>
             <section className="home-card-grid">
-              {homeSectionKeysByRole[selectedRole].map((key) => (
-                <button
-                  key={key}
-                  className={`home-card ${homeCardMeta[key].tone}`}
-                  onClick={() => {
-                    if (key === 'riskMaps') {
-                      const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
-                      window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
-                      return
-                    }
-                    navigateToSection(key)
-                  }}
-                >
-                  <>
-                    <span className="home-card-icon">{homeCardMeta[key].icon}</span>
-                    <span className="home-card-copy">
-                      <strong>{t.homeCards[key].title}</strong>
-                      <small>{t.homeCards[key].subtitle}</small>
-                    </span>
-                  </>
-                </button>
-              ))}
+              {homeCardRows.map((row) => {
+                const key = row.key
+                const title = row.customTitle ?? t.homeCards[key].title
+                const toneClass = row.customColor ? '' : homeCardMeta[key].tone
+                const cardStyle = row.customColor ? { background: row.customColor } : undefined
+                const rawIcon = row.customIcon
+                const iconIsUrl =
+                  rawIcon &&
+                  (/^https?:\/\//i.test(rawIcon) || rawIcon.startsWith('/') || rawIcon.startsWith('data:'))
+                return (
+                  <button
+                    key={key}
+                    className={`home-card ${toneClass}`}
+                    style={cardStyle}
+                    onClick={() => {
+                      if (key === 'riskMaps') {
+                        const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
+                        window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
+                        return
+                      }
+                      navigateToSection(key)
+                    }}
+                  >
+                    <>
+                      <span className="home-card-icon">
+                        {iconIsUrl ? (
+                          <img
+                            src={resolveSectionMediaUrl(rawIcon)}
+                            alt=""
+                            className="home-card-icon-img"
+                          />
+                        ) : (
+                          (rawIcon || homeCardMeta[key].icon)
+                        )}
+                      </span>
+                      <span className="home-card-copy">
+                        <strong>{title}</strong>
+                        <small>{t.homeCards[key].subtitle}</small>
+                      </span>
+                    </>
+                  </button>
+                )
+              })}
             </section>
 
             <section className="home-bottom-strip">

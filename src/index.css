@@ -4122,3 +4122,31 @@ video.learn-training-video {
     touch-action: manipulation;
   }
 }
+
+/* Homepage config: full-bleed background video behind the shell */
+.app-shell.home-over-video {
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell.home-over-video > :not(.home-bg-video) {
+  position: relative;
+  z-index: 1;
+}
+
+video.home-bg-video {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.home-card-icon-img {
+  width: 1.75em;
+  height: 1.75em;
+  object-fit: contain;
+  vertical-align: middle;
+}
