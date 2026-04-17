@@ -207,7 +207,49 @@ export function registerRetrofitCmsRoutes(app, { requireAdminSession }) {
           transparency: clamp01(gsIn.transparency !== undefined ? gsIn.transparency : base.globalStyles?.transparency),
         }
 
-        const pages = body.pages !== undefined ? sanitizePages(body.pages) : sanitizePages(base.pages)
+        let pages = body.pages !== undefined ? sanitizePages(body.pages) : sanitizePages(base.pages)
+        pages = JSON.parse(JSON.stringify(pages))
+
+        for (const f of files) {
+          const field = String(f.fieldname || '')
+          const mImg = /^elementImage__(.+)__(.+)$/.exec(field)
+          const mVid = /^elementVideo__(.+)__(.+)$/.exec(field)
+          const mAud = /^elementAudio__(.+)__(.+)$/.exec(field)
+          if (!f.buffer?.length) continue
+          if (!isS3CmsConfigured()) {
+            return res.status(503).json({ error: 'S3 is not configured; cannot upload element media.' })
+          }
+          const applyUrl = async (pageId, elKey, kind) => {
+            const pg = pages.find((p) => p.pageId === pageId)
+            if (!pg) return
+            if (!pg.content || typeof pg.content !== 'object') pg.content = {}
+            const ext = guessExt(f.originalname, f.mimetype, kind === 'image' ? 'png' : kind === 'video' ? 'mp4' : 'mp3')
+            const safeKey = `${pageId}-${elKey}`.replace(/[^a-z0-9_-]/gi, '_')
+            const key = normalizeS3ObjectKey(`retrofit-cms/el-${kind}-${safeKey}-${Date.now()}.${ext}`)
+            const url = await uploadBufferToS3({
+              key,
+              buffer: f.buffer,
+              contentType: f.mimetype || (kind === 'image' ? 'image/png' : kind === 'video' ? 'video/mp4' : 'audio/mpeg'),
+            })
+            if (kind === 'image') {
+              if (!pg.content.images || typeof pg.content.images !== 'object') pg.content.images = {}
+              pg.content.images[elKey] = url
+            } else if (kind === 'video') {
+              if (!pg.content.videos || typeof pg.content.videos !== 'object') pg.content.videos = {}
+              pg.content.videos[elKey] = url
+            } else {
+              if (!pg.content.audios || typeof pg.content.audios !== 'object') pg.content.audios = {}
+              pg.content.audios[elKey] = url
+            }
+          }
+          if (mImg) {
+            await applyUrl(mImg[1], mImg[2], 'image')
+          } else if (mVid) {
+            await applyUrl(mVid[1], mVid[2], 'video')
+          } else if (mAud) {
+            await applyUrl(mAud[1], mAud[2], 'audio')
+          }
+        }
 
         const textOverrides = {
           en:

@@ -787,3 +787,30 @@ td.cell-actions {
   display: block;
   margin-bottom: 10px;
 }
+
+.retrofit-admin-visual-root {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.retrofit-admin-visual-intro {
+  margin-bottom: 0;
+}
+
+.retrofit-admin-visual-frame-wrap {
+  flex: 1;
+  min-height: min(85vh, 920px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0b1a2b;
+}
+
+.retrofit-admin-visual-iframe {
+  display: block;
+  width: 100%;
+  height: min(85vh, 920px);
+  border: none;
+  background: #fff;
+}

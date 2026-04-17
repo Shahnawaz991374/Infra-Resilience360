@@ -14,6 +14,14 @@ function shouldRenderMainAppShell(): boolean {
     if (window.self === window.top) {
       return true
     }
+    // Same-origin admin iframe: visual CMS editor for Retrofit Guide (?adminEdit=1).
+    try {
+      if (new URLSearchParams(window.location.search).get('adminEdit') === '1') {
+        return true
+      }
+    } catch {
+      /* ignore */
+    }
     window.top!.location.replace(window.location.href)
     return false
   } catch {

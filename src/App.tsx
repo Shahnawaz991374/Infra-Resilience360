@@ -70,6 +70,10 @@ import { fetchSectionContent, type SectionContentPayload } from './services/sect
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
+import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdminLayer'
+import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
+import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
+import { mergeRetrofitCopy } from './utils/retrofitCmsMerge'
 import { hexToRgba } from './utils/colorMix'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
@@ -1515,14 +1519,55 @@ function App() {
   const [infraLayoutMediaRetry, setInfraLayoutMediaRetry] = useState(0)
   const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
+  const retrofitSectionRef = useRef<HTMLDivElement | null>(null)
 
   const t = appLocale[language]
   const retrofitLocaleBase = t.retrofit
-  const { mergedRetrofit, retrofitCmsGlobalStyles } = useRetrofitCms(language, retrofitLocaleBase)
+  const {
+    mergedRetrofit: cmsMergedRetrofit,
+    retrofitCmsGlobalStyles,
+    payload: retrofitCmsPayload,
+    refetch: refetchRetrofitCms,
+  } = useRetrofitCms(language, retrofitLocaleBase)
+  const [retrofitAdminEdit, setRetrofitAdminEdit] = useState(false)
+  const [retrofitDraftEn, setRetrofitDraftEn] = useState<Record<string, string>>({})
+  const [retrofitDraftUr, setRetrofitDraftUr] = useState<Record<string, string>>({})
+  const [retrofitDraftGlobal, setRetrofitDraftGlobal] = useState<RetrofitCmsPayload['globalStyles'] | null>(null)
+  const [retrofitDraftPages, setRetrofitDraftPages] = useState<RetrofitCmsPageRecord[] | null>(null)
+
+  useEffect(() => {
+    const sync = () => {
+      try {
+        setRetrofitAdminEdit(new URLSearchParams(window.location.search).get('adminEdit') === '1')
+      } catch {
+        setRetrofitAdminEdit(false)
+      }
+    }
+    sync()
+    window.addEventListener('popstate', sync)
+    return () => window.removeEventListener('popstate', sync)
+  }, [])
+
+  useEffect(() => {
+    if (!retrofitCmsPayload) return
+    setRetrofitDraftEn({ ...retrofitCmsPayload.textOverrides.en })
+    setRetrofitDraftUr({ ...retrofitCmsPayload.textOverrides.ur })
+    setRetrofitDraftGlobal({ ...retrofitCmsPayload.globalStyles })
+    setRetrofitDraftPages(JSON.parse(JSON.stringify(retrofitCmsPayload.pages)) as RetrofitCmsPageRecord[])
+  }, [retrofitCmsPayload?.updatedAt])
+
+  const mergedRetrofit = useMemo(() => {
+    if (!retrofitAdminEdit) return cmsMergedRetrofit
+    return mergeRetrofitCopy(
+      retrofitLocaleBase,
+      language === 'ur' ? retrofitDraftUr : retrofitDraftEn,
+    )
+  }, [retrofitAdminEdit, cmsMergedRetrofit, language, retrofitDraftEn, retrofitDraftUr, retrofitLocaleBase])
+
   const isUrdu = language === 'ur'
 
   const retrofitCmsSectionStyle = useMemo((): CSSProperties | undefined => {
-    const g = retrofitCmsGlobalStyles
+    const g = retrofitAdminEdit && retrofitDraftGlobal ? retrofitDraftGlobal : retrofitCmsGlobalStyles
     if (!g) return undefined
     const st: CSSProperties = {}
     if (g.backgroundColor) st.backgroundColor = g.backgroundColor
@@ -1535,7 +1580,7 @@ function App() {
     const tr = typeof g.transparency === 'number' ? g.transparency : 1
     if (tr < 1) st.opacity = tr
     return Object.keys(st).length > 0 ? st : undefined
-  }, [retrofitCmsGlobalStyles])
+  }, [retrofitCmsGlobalStyles, retrofitAdminEdit, retrofitDraftGlobal])
 
   useEffect(() => {
     document.documentElement.lang = language === 'ur' ? 'ur-PK' : 'en-GB'
@@ -4160,6 +4205,14 @@ function App() {
   const renderSection = () => {
     if (!activeSection) return null
 
+    const rf = (pageId: 'main' | 'analysis' | 'estimate', key: string) =>
+      retrofitCmsAttrs(
+        pageId,
+        key,
+        retrofitAdminEdit && retrofitDraftPages ? retrofitDraftPages : retrofitCmsPayload?.pages ?? null,
+        retrofitAdminEdit,
+      )
+
     if (activeSection === 'bestPractices') {
       return (
         <div className="panel section-panel section-best-practices">
@@ -5819,18 +5872,43 @@ function App() {
 
     if (activeSection === 'retrofit') {
       return (
-        <div className="panel section-panel section-retrofit" style={retrofitCmsSectionStyle}>
-          <div className="retrofit-title-row">
-            <h2>{mergedRetrofit.title}</h2>
-          </div>
+        <div
+          ref={retrofitSectionRef}
+          className={`panel section-panel section-retrofit${retrofitAdminEdit ? ' r360-retrofit-admin r360-retrofit-cms-body-offset' : ''}`}
+          style={retrofitCmsSectionStyle}
+        >
+          {retrofitAdminEdit && retrofitCmsPayload && retrofitDraftPages && (
+            <RetrofitCmsAdminLayer
+              rootRef={retrofitSectionRef}
+              language={language}
+              setLanguage={setLanguage}
+              draftEn={retrofitDraftEn}
+              draftUr={retrofitDraftUr}
+              setDraftEn={setRetrofitDraftEn}
+              setDraftUr={setRetrofitDraftUr}
+              draftGlobal={retrofitDraftGlobal ?? retrofitCmsPayload.globalStyles}
+              setDraftGlobal={setRetrofitDraftGlobal}
+              draftPages={retrofitDraftPages}
+              setDraftPages={setRetrofitDraftPages}
+              onReload={async () => {
+                await refetchRetrofitCms()
+              }}
+              openRetrofitCalculatorPage={openRetrofitCalculatorPage}
+            />
+          )}
+          <div id="retrofit-page-main" className="retrofit-cms-page" data-r360-cms-page="main">
+            <div className="retrofit-title-row">
+              <h2 {...rf('main', 'title')}>{mergedRetrofit.title}</h2>
+            </div>
 
-          <div className="retrofit-main-card">
-            <div className="retrofit-model-output retrofit-location-card">
-              <h3>{mergedRetrofit.locationRates}</h3>
+            <div className="retrofit-main-card">
+              <div className="retrofit-model-output retrofit-location-card">
+                <h3 {...rf('main', 'locationRates')}>{mergedRetrofit.locationRates}</h3>
               <div className="retrofit-action-row retrofit-location-actions" role="group" aria-label={mergedRetrofit.ariaLocationMode}>
                 <button
                   type="button"
                   className="retrofit-btn retrofit-btn-primary"
+                  {...rf('main', 'useMyLocation')}
                   onClick={() => {
                     setRetrofitLocationMode('auto')
                     requestCurrentUserLocation()
@@ -5839,7 +5917,12 @@ function App() {
                 >
                   {isDetectingLocation ? mergedRetrofit.detecting : mergedRetrofit.useMyLocation}
                 </button>
-                <button type="button" className="retrofit-btn retrofit-btn-secondary" onClick={() => setRetrofitLocationMode('manual')}>
+                <button
+                  type="button"
+                  className="retrofit-btn retrofit-btn-secondary"
+                  {...rf('main', 'enterManually')}
+                  onClick={() => setRetrofitLocationMode('manual')}
+                >
                   {mergedRetrofit.enterManually}
                 </button>
               </div>
@@ -5881,7 +5964,7 @@ function App() {
               {locationAccessMsg && <p className="retrofit-location-msg">{locationAccessMsg}</p>}
             </div>
 
-            <label className="retrofit-upload-label">
+            <label className="retrofit-upload-label" {...rf('main', 'uploadSeries')}>
               {mergedRetrofit.uploadSeries}
               <input
                 ref={retrofitUploadInputRef}
@@ -5897,7 +5980,7 @@ function App() {
             </label>
 
             {retrofitImageSeriesFiles.length > 0 && (
-              <p className="retrofit-selected-photos">
+              <p className="retrofit-selected-photos" {...rf('main', 'selectedPhotos')}>
                 {mergedRetrofit.selectedPhotos} <strong>{retrofitImageSeriesFiles.length}</strong>
               </p>
             )}
@@ -5905,6 +5988,7 @@ function App() {
             <div className="retrofit-action-row retrofit-action-row-main" role="group" aria-label={mergedRetrofit.ariaEstimateActions}>
               <button
                 className="retrofit-btn retrofit-btn-primary"
+                {...rf('main', 'guidance')}
                 onClick={() => void generateRetrofitGuidanceFromSeries()}
                 disabled={isGeneratingRetrofitGuidance}
               >
@@ -5912,13 +5996,16 @@ function App() {
               </button>
               <button
                 className="retrofit-btn retrofit-btn-secondary"
+                {...rf('main', 'calculateCost')}
                 onClick={openRetrofitCalculatorPage}
               >
                 {mergedRetrofit.calculateCost}
               </button>
             </div>
           </div>
+          </div>
 
+          <div id="retrofit-page-analysis" className="retrofit-cms-page" data-r360-cms-page="analysis">
           {isCalculatingRetrofitEstimate && <p>{mergedRetrofit.deepAnalysis}</p>}
           {retrofitError && <p>{retrofitError}</p>}
 
@@ -5946,7 +6033,7 @@ function App() {
 
           {retrofitImageSeriesResults.length > 0 && (
             <div className="retrofit-model-output">
-              <h3>{mergedRetrofit.perImageAnalysis}</h3>
+              <h3 {...rf('analysis', 'perImageAnalysis')}>{mergedRetrofit.perImageAnalysis}</h3>
               <div className="retrofit-defect-list">
                 {retrofitImageSeriesResults.map((item, index) => (
                   <article key={item.id} className="retrofit-defect-card">
@@ -5973,7 +6060,7 @@ function App() {
 
           {retrofitGuidanceResults.length > 0 && (
             <div className="retrofit-model-output">
-              <h3>{mergedRetrofit.guidanceImageBased}</h3>
+              <h3 {...rf('analysis', 'guidanceImageBased')}>{mergedRetrofit.guidanceImageBased}</h3>
               <div className="retrofit-defect-list">
                 {retrofitGuidanceResults.map((item, index) => (
                   <article key={item.id} className="retrofit-defect-card">
@@ -6122,9 +6209,12 @@ function App() {
             </div>
           )}
 
+          </div>
+
           {retrofitFinalEstimate && (
+            <div id="retrofit-page-estimate" className="retrofit-cms-page" data-r360-cms-page="estimate">
             <div className="retrofit-model-output">
-              <h3>{mergedRetrofit.finalEstimate}</h3>
+              <h3 {...rf('estimate', 'finalEstimate')}>{mergedRetrofit.finalEstimate}</h3>
               <p>
                 {mergedRetrofit.estimateSource} <strong>{retrofitFinalEstimate.estimateSource}</strong>
                 {retrofitFinalEstimate.estimateSource === 'ML Model' && mergedRetrofit.aiMlFromImages}
@@ -6411,6 +6501,7 @@ function App() {
                 </div>
               )}
               <button onClick={() => void downloadRetrofitEstimate()}>{mergedRetrofit.downloadEstimatePdf}</button>
+            </div>
             </div>
           )}
 
