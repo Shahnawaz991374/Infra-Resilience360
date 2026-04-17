@@ -1,14 +1,66 @@
+import { useEffect, useMemo, useState } from 'react';
 import { getDisasters } from '../data/disasters';
 import { DisasterCard } from '../components/DisasterCard';
 import { ShieldAlert } from 'lucide-react';
 import PortalBackground from '../components/PortalBackground';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
 import { usePortalLanguage } from '../../i18n/portalLanguage';
+import {
+  fetchDisasterDashboardPages,
+  type DisasterPageSummary,
+} from '../../services/disasterDashboardApi';
+import { resetDisasterDashboardMediaCache, loadDisasterDashboardMediaFromApi } from '../../utils/guidanceVideoUrls';
 
 export default function Dashboard() {
   const t = useDisasterDashboardStrings();
   const lang = usePortalLanguage();
-  const disasters = getDisasters(lang);
+  const staticDisasters = getDisasters(lang);
+  const [apiPages, setApiPages] = useState<DisasterPageSummary[] | undefined>(undefined);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const list = await fetchDisasterDashboardPages();
+        if (!cancelled) setApiPages(list);
+      } catch {
+        if (!cancelled) setApiPages(undefined);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshKey]);
+
+  useEffect(() => {
+    const onFocus = () => {
+      resetDisasterDashboardMediaCache();
+      void loadDisasterDashboardMediaFromApi();
+      setRefreshKey((k) => k + 1);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  const displayRows = useMemo(() => {
+    if (apiPages !== undefined) {
+      if (apiPages.length === 0) return [];
+      return apiPages.map((p) => ({
+        id: p.hazardId,
+        name: p.title,
+        icon: String(p.icon ?? 'alert-triangle'),
+        color: String(p.cardColorClass ?? 'bg-slate-500'),
+      }));
+    }
+    return staticDisasters.map((d) => ({
+      id: d.id,
+      name: d.name,
+      icon: d.icon,
+      color: d.color,
+    }));
+  }, [apiPages, staticDisasters]);
+
   return (
     <PortalBackground>
     <div className="min-h-screen">
@@ -28,15 +80,21 @@ export default function Dashboard() {
 
         {/* Disaster Grid */}
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {disasters.map((disaster) => (
-            <DisasterCard
-              key={disaster.id}
-              id={disaster.id}
-              name={disaster.name}
-              icon={disaster.icon}
-              color={disaster.color}
-            />
-          ))}
+          {displayRows.length === 0 ? (
+            <div className="col-span-full rounded-2xl border border-white/30 bg-white/10 p-8 text-center text-slate-100 backdrop-blur-sm">
+              <p className="text-sm">{t.footer}</p>
+            </div>
+          ) : (
+            displayRows.map((disaster) => (
+              <DisasterCard
+                key={disaster.id}
+                id={disaster.id}
+                name={disaster.name}
+                icon={disaster.icon}
+                color={disaster.color}
+              />
+            ))
+          )}
         </div>
 
         {/* Footer Note */}

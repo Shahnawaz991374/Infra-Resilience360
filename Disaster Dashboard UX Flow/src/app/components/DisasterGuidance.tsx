@@ -16,10 +16,27 @@ type GuidanceContent = {
   after: string[];
 };
 
+export type GuidancePhaseItem = {
+  text: string;
+  image?: string;
+  video?: string;
+  audio?: string;
+};
+
+export type DisasterGuidanceStructured = {
+  before: GuidancePhaseItem[];
+  during: GuidancePhaseItem[];
+  after: GuidancePhaseItem[];
+};
+
 type DisasterGuidanceProps = {
   disaster: string;
   disasterName: string;
   guidance: GuidanceContent;
+  /** CMS rich guidance (per-bullet media). When set for EN, overrides list rendering. */
+  guidanceStructured?: DisasterGuidanceStructured;
+  /** CMS main guidance strip URLs (overrides manifest folder resolution). */
+  mediaOverride?: { image?: string; video?: string; audio?: string };
   strings: DisasterDashboardStrings['guidanceUi'];
 };
 
@@ -42,12 +59,37 @@ type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const MAX_S3_RELOAD_ATTEMPTS = 2;
 
-export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui }: DisasterGuidanceProps) {
+function toStructuredFromStrings(g: GuidanceContent): DisasterGuidanceStructured {
+  const mapPhase = (arr: string[]) =>
+    arr.map((text) => ({ text, image: '', video: '', audio: '' }));
+  return {
+    before: mapPhase(Array.isArray(g?.before) ? g.before : []),
+    during: mapPhase(Array.isArray(g?.during) ? g.during : []),
+    after: mapPhase(Array.isArray(g?.after) ? g.after : []),
+  };
+}
+
+export function DisasterGuidance({
+  disaster,
+  disasterName,
+  guidance,
+  guidanceStructured,
+  mediaOverride,
+  strings: ui,
+}: DisasterGuidanceProps) {
   const safeGuidance = {
     before: Array.isArray(guidance?.before) ? guidance.before : [],
     during: Array.isArray(guidance?.during) ? guidance.during : [],
     after: Array.isArray(guidance?.after) ? guidance.after : [],
-  }
+  };
+
+  const structured: DisasterGuidanceStructured =
+    guidanceStructured &&
+    (guidanceStructured.before?.length ||
+      guidanceStructured.during?.length ||
+      guidanceStructured.after?.length)
+      ? guidanceStructured
+      : toStructuredFromStrings(safeGuidance);
 
   const [isOpen, setIsOpen] = useState(false);
   const [imageModalOpen, setImageModalOpen] = useState(false);
@@ -70,6 +112,21 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   const videoPathKey = useMemo(() => String(disaster ?? '').trim().toLowerCase(), [disaster]);
 
   const media = useMemo(() => {
+    const o = mediaOverride;
+    if (o && (o.image || o.video || o.audio)) {
+      const img = o.image ? toWebSafeUrl(o.image) : undefined;
+      const vid = o.video ? toWebSafeUrl(o.video) : undefined;
+      const aud = o.audio ? toWebSafeUrl(o.audio) : undefined;
+      const sep = (u: string) => (u.includes('?') ? '&' : '?');
+      const bust = (u: string) => `${u}${sep(u)}t=${guidanceVideoBust}`;
+      return {
+        image: img,
+        videoCandidates: vid ? [bust(vid)] : [],
+        audioCandidates: aud ? [bust(aud)] : [],
+        subtitleEn: undefined,
+        subtitleUr: undefined,
+      };
+    }
     const videoCandidates = getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust);
     const audioCandidates = getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust);
     const imageFromApi = toWebSafeUrl(resolveGuidanceImagePath(videoPathKey));
@@ -90,7 +147,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
       subtitleEn: undefined,
       subtitleUr: undefined
     };
-  }, [folderName, videoPathKey, guidanceVideoBust, apiMediaGen]);
+  }, [folderName, videoPathKey, guidanceVideoBust, apiMediaGen, mediaOverride]);
 
   const currentVideo = media.videoCandidates[0];
   const [videoSrc, setVideoSrc] = useState('');
@@ -107,7 +164,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     setVideoCandidateIndex(0)
     s3ReloadAttemptsRef.current = 0
     setGuidanceVideoBust(Date.now())
-  }, [disaster])
+  }, [disaster, mediaOverride])
 
   useEffect(() => {
     setVideoSrc(media.videoCandidates[0] ?? '');
@@ -438,8 +495,29 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
           <div className="dg-guidance-section">
             <h3>{ui.beforeTitle}</h3>
             <ul>
-              {safeGuidance.before.map((item, index) => (
-                <li key={`before-${index}`}>{item}</li>
+              {structured.before.map((item, index) => (
+                <li key={`before-${index}`} className="dg-guidance-li">
+                  <div>{item.text}</div>
+                  {item.image ? (
+                    <img
+                      src={toWebSafeUrl(item.image)}
+                      alt=""
+                      className="mt-2 max-h-48 w-full max-w-lg rounded-lg object-cover"
+                      loading="lazy"
+                    />
+                  ) : null}
+                  {item.video ? (
+                    <video
+                      src={toWebSafeUrl(item.video)}
+                      className="mt-2 w-full max-w-lg rounded-lg"
+                      controls
+                      playsInline
+                    />
+                  ) : null}
+                  {item.audio ? (
+                    <audio src={toWebSafeUrl(item.audio)} controls preload="none" className="mt-2 w-full max-w-lg" />
+                  ) : null}
+                </li>
               ))}
             </ul>
           </div>
@@ -447,8 +525,29 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
           <div className="dg-guidance-section">
             <h3>{ui.duringTitle}</h3>
             <ul>
-              {safeGuidance.during.map((item, index) => (
-                <li key={`during-${index}`}>{item}</li>
+              {structured.during.map((item, index) => (
+                <li key={`during-${index}`} className="dg-guidance-li">
+                  <div>{item.text}</div>
+                  {item.image ? (
+                    <img
+                      src={toWebSafeUrl(item.image)}
+                      alt=""
+                      className="mt-2 max-h-48 w-full max-w-lg rounded-lg object-cover"
+                      loading="lazy"
+                    />
+                  ) : null}
+                  {item.video ? (
+                    <video
+                      src={toWebSafeUrl(item.video)}
+                      className="mt-2 w-full max-w-lg rounded-lg"
+                      controls
+                      playsInline
+                    />
+                  ) : null}
+                  {item.audio ? (
+                    <audio src={toWebSafeUrl(item.audio)} controls preload="none" className="mt-2 w-full max-w-lg" />
+                  ) : null}
+                </li>
               ))}
             </ul>
           </div>
@@ -456,8 +555,29 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
           <div className="dg-guidance-section">
             <h3>{ui.afterTitle}</h3>
             <ul>
-              {safeGuidance.after.map((item, index) => (
-                <li key={`after-${index}`}>{item}</li>
+              {structured.after.map((item, index) => (
+                <li key={`after-${index}`} className="dg-guidance-li">
+                  <div>{item.text}</div>
+                  {item.image ? (
+                    <img
+                      src={toWebSafeUrl(item.image)}
+                      alt=""
+                      className="mt-2 max-h-48 w-full max-w-lg rounded-lg object-cover"
+                      loading="lazy"
+                    />
+                  ) : null}
+                  {item.video ? (
+                    <video
+                      src={toWebSafeUrl(item.video)}
+                      className="mt-2 w-full max-w-lg rounded-lg"
+                      controls
+                      playsInline
+                    />
+                  ) : null}
+                  {item.audio ? (
+                    <audio src={toWebSafeUrl(item.audio)} controls preload="none" className="mt-2 w-full max-w-lg" />
+                  ) : null}
+                </li>
               ))}
             </ul>
           </div>

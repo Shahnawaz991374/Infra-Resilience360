@@ -24,6 +24,7 @@
     "material-hubs:rebuild": "npm run material-hubs:sync",
     "disaster-dashboard:sync": "node scripts/sync-disaster-dashboard.mjs",
     "disaster-dashboard:rebuild": "npm run disaster-dashboard:sync",
+    "disaster-dashboard:seed": "node scripts/seed-disaster-dashboard-pages.mjs",
     "disaster-subtitles": "node scripts/generate-disaster-subtitles.mjs"
   },
   "dependencies": {

@@ -1,12 +1,20 @@
 import type { ComponentType } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { getDisasters } from '../data/disasters';
+import type { Disaster, Guidance } from '../data/disasters';
 import * as LucideIcons from 'lucide-react';
 import { ArrowLeft, Calendar, Clock } from 'lucide-react';
 import PortalBackground from '../components/PortalBackground';
-import { DisasterGuidance } from '../components/DisasterGuidance';
+import { DisasterGuidance, type DisasterGuidanceStructured } from '../components/DisasterGuidance';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
-import { usePortalLanguage } from '../../i18n/portalLanguage';
+import { usePortalLanguage, type PortalLang } from '../../i18n/portalLanguage';
+import {
+  defaultPageIdForHazard,
+  fetchDisasterDashboardPage,
+  type DisasterDashboardPageDoc,
+} from '../../services/disasterDashboardApi';
+import { loadDisasterDashboardMediaFromApi, resetDisasterDashboardMediaCache } from '../../utils/guidanceVideoUrls';
 
 type DisasterDetailTheme = {
   iconGradient: string;
@@ -191,16 +199,106 @@ const DETAIL_THEMES: Record<string, DisasterDetailTheme> = {
 const DASHBOARD_BACK_BUTTON_CLASS =
   'inline-flex items-center gap-2 rounded-xl px-4 py-2 font-semibold text-white bg-gradient-to-b from-indigo-400 via-blue-500 to-cyan-600 border border-cyan-300/75 transition-all duration-300 shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_4px_0_rgb(8,98,146),0_10px_20px_rgba(8,98,146,0.35)] hover:-translate-y-[2px] hover:from-indigo-300 hover:via-blue-400 hover:to-cyan-500 hover:shadow-[inset_0_1px_0_rgba(255,255,255,0.45),0_5px_0_rgb(8,98,146),0_14px_24px_rgba(8,98,146,0.42)] active:translate-y-[1px] active:scale-[0.99]';
 
+function normalizeGuidanceFromContent(raw: unknown): Guidance | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const o = raw as Record<string, unknown>;
+  const phase = (arr: unknown): string[] => {
+    if (!Array.isArray(arr)) return [];
+    return arr.map((item) => {
+      if (typeof item === 'string') return item;
+      if (item && typeof item === 'object' && 'text' in item) {
+        return String((item as { text?: string }).text ?? '');
+      }
+      return '';
+    });
+  };
+  return {
+    before: phase(o.before),
+    during: phase(o.during),
+    after: phase(o.after),
+  };
+}
+
+function mergeDisasterWithPage(staticD: Disaster, page: DisasterDashboardPageDoc | null, lang: PortalLang): Disaster {
+  if (!page) return staticD;
+  const c = (page.content || {}) as Record<string, unknown>;
+  const isUr = lang === 'ur';
+  const cmsGuidance = normalizeGuidanceFromContent(c.guidance);
+  const guidance: Guidance =
+    !isUr && cmsGuidance && (cmsGuidance.before.length || cmsGuidance.during.length || cmsGuidance.after.length)
+      ? cmsGuidance
+      : staticD.guidance;
+
+  const pickStr = (v: unknown, fallback: string) => {
+    if (typeof v !== 'string') return fallback;
+    const t = v.trim();
+    return t.length > 0 ? v : fallback;
+  };
+
+  return {
+    ...staticD,
+    name: isUr ? staticD.name : pickStr(page.title, staticD.name),
+    description: isUr ? staticD.description : pickStr(c.description, staticD.description),
+    icon: pickStr(c.icon, staticD.icon),
+    timeline: Array.isArray(c.timeline) && (c.timeline as unknown[]).length > 0 ? (c.timeline as Disaster['timeline']) : staticD.timeline,
+    seasonalPeriod: isUr ? staticD.seasonalPeriod : pickStr(c.seasonalPeriod, staticD.seasonalPeriod),
+    seasonalMonths:
+      Array.isArray(c.seasonalMonths) && (c.seasonalMonths as unknown[]).length > 0
+        ? (c.seasonalMonths as number[])
+        : staticD.seasonalMonths,
+    guidance,
+    color: pickStr(c.cardColorClass, staticD.color),
+  };
+}
+
 export default function DisasterDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
   const t = useDisasterDashboardStrings();
   const lang = usePortalLanguage();
   const disasters = getDisasters(lang);
+  const [cmsPage, setCmsPage] = useState<DisasterDashboardPageDoc | null | undefined>(undefined);
+  const [detailRefresh, setDetailRefresh] = useState(0);
 
-  const disaster = disasters.find(d => d.id === id);
+  useEffect(() => {
+    let cancelled = false;
+    const pageId = id ? defaultPageIdForHazard(id) : '';
+    if (!pageId) {
+      setCmsPage(null);
+      return;
+    }
+    void (async () => {
+      try {
+        const doc = await fetchDisasterDashboardPage(pageId);
+        if (!cancelled) setCmsPage(doc);
+      } catch {
+        if (!cancelled) setCmsPage(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [id, detailRefresh]);
 
-  if (!disaster) {
+  useEffect(() => {
+    const onFocus = () => {
+      resetDisasterDashboardMediaCache();
+      void loadDisasterDashboardMediaFromApi();
+      setDetailRefresh((k) => k + 1);
+    };
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
+
+  const staticDisaster = disasters.find(d => d.id === id);
+
+  const disaster = useMemo(() => {
+    if (!staticDisaster) return undefined;
+    if (cmsPage === undefined) return staticDisaster;
+    return mergeDisasterWithPage(staticDisaster, cmsPage, lang);
+  }, [staticDisaster, cmsPage, lang]);
+
+  if (!staticDisaster) {
     return (
       <PortalBackground>
       <div className="min-h-screen flex items-center justify-center">
@@ -231,8 +329,19 @@ export default function DisasterDetail() {
   const timeline = Array.isArray(disaster.timeline) ? disaster.timeline : [];
   const seasonalMonths = Array.isArray(disaster.seasonalMonths) ? disaster.seasonalMonths : [];
 
+  const pageContent = cmsPage && cmsPage.content && typeof cmsPage.content === 'object' ? cmsPage.content : null;
+  const gm =
+    pageContent && typeof pageContent.guidanceMedia === 'object' && pageContent.guidanceMedia
+      ? (pageContent.guidanceMedia as Record<string, string>)
+      : null;
+  const styles = cmsPage?.styles && typeof cmsPage.styles === 'object' ? (cmsPage.styles as Record<string, string>) : null;
+  const textTone = styles?.textColor ? { color: styles.textColor } : undefined;
+
   return (
-    <PortalBackground>
+    <PortalBackground
+      backgroundImage={pageContent ? String(pageContent.backgroundImage ?? '') : ''}
+      backgroundVideo={pageContent ? String(pageContent.backgroundVideo ?? '') : ''}
+    >
     <div className="min-h-screen">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
         {/* Back Button */}
@@ -245,14 +354,26 @@ export default function DisasterDetail() {
         </button>
 
         {/* Header */}
-        <div className={`rounded-2xl border ${theme.cardBorder} bg-gradient-to-br ${theme.cardTint} shadow-lg ${theme.cardShadow} backdrop-blur-md p-8 mb-6 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}>
+        <div
+          className={`rounded-2xl border ${theme.cardBorder} bg-gradient-to-br ${theme.cardTint} shadow-lg ${theme.cardShadow} backdrop-blur-md p-8 mb-6 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl`}
+          style={styles?.primaryColor ? { borderColor: styles.primaryColor } : undefined}
+        >
           <div className="flex items-start gap-6">
-            <div className={`bg-gradient-to-br ${theme.iconGradient} ring-4 ${theme.iconRing} w-20 h-20 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md`}>
+            <div
+              className={`bg-gradient-to-br ${theme.iconGradient} ring-4 ${theme.iconRing} w-20 h-20 rounded-2xl flex items-center justify-center flex-shrink-0 shadow-md`}
+              style={
+                styles?.primaryColor
+                  ? { backgroundImage: `linear-gradient(135deg, ${styles.primaryColor}, ${styles.secondaryColor || styles.primaryColor})` }
+                  : undefined
+              }
+            >
               <IconComponent className="w-10 h-10 text-white" />
             </div>
             <div className="flex-1">
-              <h1 className="text-slate-900 mb-3 font-bold">{disaster.name}</h1>
-              <p className="text-slate-700 leading-relaxed">
+              <h1 className="text-slate-900 mb-3 font-bold" style={textTone}>
+                {disaster.name}
+              </h1>
+              <p className="text-slate-700 leading-relaxed" style={textTone}>
                 {disaster.description}
               </p>
             </div>
@@ -314,6 +435,16 @@ export default function DisasterDetail() {
           disaster={disaster.id}
           disasterName={disaster.name}
           guidance={disaster.guidance}
+          guidanceStructured={
+            lang === 'en' && pageContent?.guidance && typeof pageContent.guidance === 'object'
+              ? (pageContent.guidance as DisasterGuidanceStructured)
+              : undefined
+          }
+          mediaOverride={
+            gm && (gm.image || gm.video || gm.audio)
+              ? { image: gm.image, video: gm.video, audio: gm.audio }
+              : undefined
+          }
           strings={t.guidanceUi}
         />
 

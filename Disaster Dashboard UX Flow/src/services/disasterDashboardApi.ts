@@ -1,0 +1,55 @@
+import { buildApiTargets } from '../../../src/services/apiBase'
+
+export type DisasterPageSummary = {
+  pageId: string
+  hazardId: string
+  title: string
+  order: number
+  updatedAt: string
+  icon?: string
+  cardColorClass?: string
+}
+
+export type DisasterDashboardPageDoc = {
+  _id?: string
+  section: string
+  pageId: string
+  hazardId: string
+  title: string
+  order: number
+  content: Record<string, unknown>
+  styles: Record<string, unknown>
+  updatedAt?: string
+}
+
+async function fetchJsonFirstOk(urls: string[]): Promise<Response | null> {
+  const seen = new Set<string>()
+  for (const url of urls) {
+    if (seen.has(url)) continue
+    seen.add(url)
+    const attempt = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
+    if (attempt.ok) return attempt
+  }
+  return null
+}
+
+/** List pages (excludes portal row used only for global background). */
+export async function fetchDisasterDashboardPages(): Promise<DisasterPageSummary[]> {
+  const res = await fetchJsonFirstOk(buildApiTargets('/api/disaster-dashboard'))
+  if (!res) return []
+  const data = (await res.json()) as { pages?: DisasterPageSummary[] }
+  const pages = Array.isArray(data.pages) ? data.pages : []
+  return pages.filter((p) => String(p.hazardId).toLowerCase() !== 'portal')
+}
+
+export async function fetchDisasterDashboardPage(pageId: string): Promise<DisasterDashboardPageDoc | null> {
+  const enc = encodeURIComponent(pageId)
+  const res = await fetchJsonFirstOk(buildApiTargets(`/api/disaster-dashboard/${enc}`))
+  if (!res) return null
+  if (res.status === 404) return null
+  return (await res.json()) as DisasterDashboardPageDoc
+}
+
+export function defaultPageIdForHazard(hazardId: string): string {
+  return `${String(hazardId).trim()}-1`
+}

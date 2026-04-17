@@ -5,6 +5,7 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import { deleteS3ObjectByKey, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 import multer from 'multer'
 import { Content } from './models/Content.js'
+import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
@@ -311,6 +312,68 @@ function mergeDisasterDashboardManifest(base) {
   return merged
 }
 
+function firstNonEmptyMediaUrl(...candidates) {
+  for (const c of candidates) {
+    if (typeof c === 'string' && c.trim()) return c.trim()
+    if (Array.isArray(c)) {
+      for (const x of c) {
+        if (typeof x === 'string' && x.trim()) return x.trim()
+      }
+    }
+  }
+  return ''
+}
+
+/**
+ * Merges DisasterDashboardPage docs into the legacy manifest shape and exposes `pages` for the portal UI.
+ * Non-empty CMS URLs override folder rows in `groupedByFolder` (same keys as hazard / portal).
+ */
+function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
+  const merged = mergeDisasterDashboardManifest(baseManifest)
+  const docs = Array.isArray(pageDocs) ? pageDocs : []
+  merged.pages = docs
+    .map((p) => ({
+      pageId: p.pageId,
+      hazardId: p.hazardId,
+      title: p.title,
+      order: p.order,
+      updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : new Date().toISOString(),
+      icon: p.content?.icon,
+      cardColorClass: p.content?.cardColorClass,
+    }))
+    .sort((a, b) => Number(a.order) - Number(b.order))
+
+  if (docs.length === 0) return merged
+
+  const gf =
+    merged.groupedByFolder && typeof merged.groupedByFolder === 'object' ? { ...merged.groupedByFolder } : {}
+
+  for (const p of docs) {
+    const hid = String(p.hazardId ?? '').trim().toLowerCase()
+    if (!hid) continue
+    const c = p.content && typeof p.content === 'object' ? p.content : {}
+    const gm = c.guidanceMedia && typeof c.guidanceMedia === 'object' ? c.guidanceMedia : {}
+    const image = firstNonEmptyMediaUrl(gm.image, c.images, c.backgroundImage)
+    const video = firstNonEmptyMediaUrl(gm.video, c.videos, c.backgroundVideo)
+    const audio = firstNonEmptyMediaUrl(gm.audio, c.audios)
+    if (!image && !video && !audio) continue
+    const row = { ...(gf[hid] || {}) }
+    if (image) row.image = image
+    if (video) row.video = video
+    if (audio) row.audio = audio
+    gf[hid] = row
+  }
+  merged.groupedByFolder = gf
+  return merged
+}
+
+const sanitizePageId = (raw) => {
+  const s = String(raw ?? '')
+    .trim()
+    .replace(/[^a-zA-Z0-9-_]/g, '')
+  return s.length > 0 && s.length <= 128 ? s : null
+}
+
 export function registerCmsMongoRoutes(app, { requireAdminSession }) {
   const upload = multer({
     storage: multer.memoryStorage(),
@@ -332,14 +395,17 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       if (resolvedSection === 'disasterdashboard') {
         console.error('[cms] GET disaster-dashboard: Mongo disconnected — safe empty JSON (flood/earthquake/cyclone [])')
         res.json(
-          mergeDisasterDashboardManifest({
-            section: 'disasterdashboard',
-            updatedAt: new Date().toISOString(),
-            videos: [],
-            images: [],
-            documents: [],
-            groupedByFolder: {},
-          }),
+          overlayDisasterPagesOntoManifest(
+            mergeDisasterDashboardManifest({
+              section: 'disasterdashboard',
+              updatedAt: new Date().toISOString(),
+              videos: [],
+              images: [],
+              documents: [],
+              groupedByFolder: {},
+            }),
+            [],
+          ),
         )
       } else {
         res.json({
@@ -361,7 +427,16 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         if (!docs.length) {
           console.info('[cms] GET disaster-dashboard: no Content rows for section — safe manifest with empty groupedByFolder')
         }
-        res.json(mergeDisasterDashboardManifest(manifest))
+        let pageDocs = []
+        try {
+          pageDocs = await DisasterDashboardPage.find({ section: 'disasterdashboard' })
+            .sort({ order: 1 })
+            .lean()
+            .exec()
+        } catch (pageErr) {
+          console.error('[cms] DisasterDashboardPage list failed:', pageErr)
+        }
+        res.json(overlayDisasterPagesOntoManifest(manifest, pageDocs))
       } else {
         res.json(manifest)
       }
@@ -372,14 +447,17 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         res.setHeader('Cache-Control', 'no-store')
         res.setHeader('Pragma', 'no-cache')
         res.status(200).json(
-          mergeDisasterDashboardManifest({
-            section: 'disasterdashboard',
-            updatedAt: new Date().toISOString(),
-            videos: [],
-            images: [],
-            documents: [],
-            groupedByFolder: {},
-          }),
+          overlayDisasterPagesOntoManifest(
+            mergeDisasterDashboardManifest({
+              section: 'disasterdashboard',
+              updatedAt: new Date().toISOString(),
+              videos: [],
+              images: [],
+              documents: [],
+              groupedByFolder: {},
+            }),
+            [],
+          ),
         )
         return
       }
@@ -390,6 +468,96 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
   app.get('/api/content/:section', (req, res) => sendSectionManifest(req, res))
   app.get('/content/:section', (req, res) => sendSectionManifest(req, res))
   app.get('/api/disaster-dashboard', (req, res) => sendSectionManifest(req, res, 'disasterdashboard'))
+
+  app.get('/api/disaster-dashboard/:pageId', async (req, res) => {
+    const pageId = sanitizePageId(req.params.pageId)
+    if (!pageId) {
+      res.status(400).json({ error: 'Invalid pageId.' })
+      return
+    }
+    if (!isMongoConnected()) {
+      res.status(503).json({ error: 'Database unavailable.' })
+      return
+    }
+    try {
+      const doc = await DisasterDashboardPage.findOne({ section: 'disasterdashboard', pageId }).lean().exec()
+      if (!doc) {
+        res.status(404).json({ error: 'Not found.' })
+        return
+      }
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Pragma', 'no-cache')
+      res.json(doc)
+    } catch (err) {
+      console.error('[cms] GET disaster-dashboard page failed:', err)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
+
+  app.post('/api/admin/disaster-dashboard', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      res.status(503).json({ error: 'Database unavailable.' })
+      return
+    }
+    const body = req.body && typeof req.body === 'object' ? req.body : {}
+    const pageId = sanitizePageId(body.pageId)
+    const hazardId = sanitizeFolderSegment(body.hazardId ?? '')
+    if (!pageId || !hazardId) {
+      res.status(400).json({ error: 'pageId and hazardId are required.' })
+      return
+    }
+    const title = String(body.title ?? '').trim()
+    const order = Number.isFinite(Number(body.order)) ? Number(body.order) : 0
+    const content = body.content && typeof body.content === 'object' ? body.content : {}
+    const styles = body.styles && typeof body.styles === 'object' ? body.styles : {}
+
+    try {
+      const doc = await DisasterDashboardPage.findOneAndUpdate(
+        { section: 'disasterdashboard', pageId },
+        {
+          $set: {
+            section: 'disasterdashboard',
+            pageId,
+            hazardId,
+            title,
+            order,
+            content,
+            styles,
+          },
+        },
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+      )
+        .lean()
+        .exec()
+      res.json({ success: true, page: doc })
+    } catch (err) {
+      console.error('[cms] POST disaster-dashboard failed:', err)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
+
+  app.delete('/api/admin/disaster-dashboard/:pageId', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    const pageId = sanitizePageId(req.params.pageId)
+    if (!pageId) {
+      res.status(400).json({ error: 'Invalid pageId.' })
+      return
+    }
+    try {
+      const result = await DisasterDashboardPage.deleteOne({ section: 'disasterdashboard', pageId }).exec()
+      if (result.deletedCount === 0) {
+        res.status(404).json({ error: 'Not found.' })
+        return
+      }
+      res.json({ success: true })
+    } catch (err) {
+      console.error('[cms] DELETE disaster-dashboard failed:', err)
+      res.status(500).json({ error: 'Internal server error' })
+    }
+  })
 
   app.post('/api/admin/upload', upload.single('file'), async (req, res) => {
     const session = requireAdminSession(req, res)

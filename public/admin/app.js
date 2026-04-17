@@ -972,41 +972,137 @@ const renderInfraSection = async (def) => {
 }
 
 const renderDisasterSection = async (def) => {
-  sectionBody.innerHTML = '<div class="loading-inline">Loading disaster assets…</div>'
+  sectionBody.innerHTML = '<div class="loading-inline">Loading Disaster Dashboard CMS…</div>'
   const manifest = await fetchContentManifest(def.contentKey)
-
-  const byTarget = (slug) => {
-    const s = String(slug || '').toLowerCase()
-    const match = (item) => String(item.folder || '').toLowerCase() === s
-    return {
-      images: (manifest.images || []).filter(match),
-      videos: (manifest.videos || []).filter(match),
-      audio: (manifest.audio || []).filter(match),
-      docs: (manifest.documents || []).filter(match),
-    }
-  }
+  const pages = Array.isArray(manifest.pages)
+    ? [...manifest.pages].sort((a, b) => Number(a.order) - Number(b.order))
+    : []
 
   const wrap = document.createElement('div')
-  wrap.innerHTML = DISASTER_TYPES.map((dt) => {
-    const { images, videos } = byTarget(dt.id)
+  wrap.innerHTML = `
+    <div class="card panel-block">
+      <h3>Disaster Dashboard pages (MongoDB)</h3>
+      <p class="muted">Each row is a CMS page (<code>pageId</code> usually <code>&lt;hazardId&gt;-1</code>). Upload media with <strong>Quick S3 upload</strong> below, copy the returned URL into guidance media or content fields.</p>
+      <div id="ddPageList" class="dd-page-list" style="display:flex;flex-wrap:wrap;gap:8px;margin:12px 0"></div>
+      <button type="button" class="secondary" id="ddReload">Reload list</button>
+    </div>
+    <div class="card panel-block" id="ddEditorPane">
+      <h3>Edit selected page</h3>
+      <label><span>pageId</span><input type="text" id="ddPageId" readonly /></label>
+      <label><span>hazardId</span><input type="text" id="ddHazardId" required /></label>
+      <label><span>title</span><input type="text" id="ddTitle" /></label>
+      <label><span>order</span><input type="number" id="ddOrder" step="1" /></label>
+      <label><span>description</span><textarea id="ddDesc" rows="4"></textarea></label>
+      <label><span>icon (lucide slug)</span><input type="text" id="ddIcon" placeholder="e.g. waves" /></label>
+      <label><span>cardColorClass</span><input type="text" id="ddCardColor" placeholder="e.g. bg-blue-500" /></label>
+      <label><span>timeline JSON</span><textarea id="ddTimeline" rows="5" placeholder='[{"year":2010,"duration":"3 months"}]'></textarea></label>
+      <label><span>seasonalPeriod</span><input type="text" id="ddSeasonal" /></label>
+      <label><span>seasonalMonths JSON</span><textarea id="ddMonths" rows="2" placeholder="[5,6,7,8]"></textarea></label>
+      <label><span>guidance JSON (before/during/after items)</span><textarea id="ddGuidance" rows="10"></textarea></label>
+      <fieldset>
+        <legend>guidanceMedia (main strip)</legend>
+        <label><span>image URL</span><input type="text" id="ddGmImg" /></label>
+        <label><span>video URL</span><input type="text" id="ddGmVid" /></label>
+        <label><span>audio URL</span><input type="text" id="ddGmAud" /></label>
+      </fieldset>
+      <label><span>backgroundImage URL</span><input type="text" id="ddBgImg" /></label>
+      <label><span>backgroundVideo URL</span><input type="text" id="ddBgVid" /></label>
+      <fieldset>
+        <legend>styles</legend>
+        <label><span>primaryColor</span><input type="text" id="ddStP" /></label>
+        <label><span>secondaryColor</span><input type="text" id="ddStS" /></label>
+        <label><span>textColor</span><input type="text" id="ddStT" /></label>
+      </fieldset>
+      <p class="muted">Preview (guidance strip)</p>
+      <div id="ddPreview" style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;margin-bottom:12px"></div>
+      <div class="actions">
+        <button type="button" id="ddSave">Save to MongoDB</button>
+        <button type="button" class="danger secondary" id="ddDelete">Delete page</button>
+      </div>
+    </div>
+    <div class="card panel-block">
+      <h3>Quick S3 upload (disasterdashboard / folder)</h3>
+      <p class="muted">Uploads create <code>Content</code> rows and appear in the manifest; you can also paste URLs into the form above.</p>
+      <div id="ddLegacyBuckets"></div>
+    </div>
+  `
+
+  sectionBody.innerHTML = ''
+  sectionBody.appendChild(wrap)
+
+  const el = (id) => wrap.querySelector(`#${id}`)
+  let selectedPageId = pages[0]?.pageId || ''
+
+  const fillPreview = (content) => {
+    const pv = el('ddPreview')
+    if (!pv) return
+    const gm = content?.guidanceMedia || {}
+    const bits = []
+    if (gm.image) bits.push(`<div><div class="muted">guidance image</div><img src="${escapeHtml(gm.image)}" alt="" style="max-height:120px;border-radius:8px" loading="lazy" /></div>`)
+    if (gm.video) bits.push(`<div><div class="muted">guidance video</div><video src="${escapeHtml(gm.video)}" muted controls style="max-height:120px;border-radius:8px;width:240px"></video></div>`)
+    if (gm.audio) bits.push(`<div><div class="muted">guidance audio</div><audio src="${escapeHtml(gm.audio)}" controls></audio></div>`)
+    if (content?.backgroundImage) bits.push(`<div><div class="muted">page bg image</div><img src="${escapeHtml(content.backgroundImage)}" alt="" style="max-height:120px;border-radius:8px" loading="lazy" /></div>`)
+    pv.innerHTML = bits.length ? bits.join('') : '<span class="muted">No media URLs yet</span>'
+  }
+
+  const loadPageIntoForm = async (pageId) => {
+    if (!pageId) return
+    selectedPageId = pageId
+    let doc
+    try {
+      doc = await api('/api/disaster-dashboard/' + encodeURIComponent(pageId))
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Load failed', 'error')
+      return
+    }
+    const c = doc.content && typeof doc.content === 'object' ? doc.content : {}
+    const st = doc.styles && typeof doc.styles === 'object' ? doc.styles : {}
+    el('ddPageId').value = doc.pageId || ''
+    el('ddHazardId').value = doc.hazardId || ''
+    el('ddTitle').value = doc.title || ''
+    el('ddOrder').value = String(doc.order ?? 0)
+    el('ddDesc').value = c.description || ''
+    el('ddIcon').value = c.icon || ''
+    el('ddCardColor').value = c.cardColorClass || ''
+    el('ddTimeline').value = JSON.stringify(c.timeline || [], null, 2)
+    el('ddSeasonal').value = c.seasonalPeriod || ''
+    el('ddMonths').value = JSON.stringify(c.seasonalMonths || [], null, 2)
+    el('ddGuidance').value = JSON.stringify(c.guidance || { before: [], during: [], after: [] }, null, 2)
+    const gm = c.guidanceMedia || {}
+    el('ddGmImg').value = gm.image || ''
+    el('ddGmVid').value = gm.video || ''
+    el('ddGmAud').value = gm.audio || ''
+    el('ddBgImg').value = c.backgroundImage || ''
+    el('ddBgVid').value = c.backgroundVideo || ''
+    el('ddStP').value = st.primaryColor || ''
+    el('ddStS').value = st.secondaryColor || ''
+    el('ddStT').value = st.textColor || ''
+    fillPreview(c)
+  }
+
+  const renderPageButtons = () => {
+    const host = el('ddPageList')
+    if (!host) return
+    host.innerHTML = pages
+      .map(
+        (p) =>
+          `<button type="button" class="secondary" data-pid="${escapeHtml(p.pageId)}">${escapeHtml(p.title || p.pageId)} <span class="muted">(${escapeHtml(p.hazardId)})</span></button>`,
+      )
+      .join('')
+    host.querySelectorAll('button[data-pid]').forEach((btn) => {
+      btn.onclick = () => {
+        const pid = btn.getAttribute('data-pid')
+        void loadPageIntoForm(pid)
+      }
+    })
+  }
+
+  const legacyHost = el('ddLegacyBuckets')
+  legacyHost.innerHTML = DISASTER_TYPES.map((dt) => {
     return `
-      <div class="disaster-block card" data-disaster="${dt.id}">
+      <div class="disaster-block" data-disaster="${dt.id}" style="margin-bottom:16px;padding:12px;border:1px solid var(--border, #ddd);border-radius:8px">
         <h4>${dt.label}</h4>
-        <div class="disaster-row">
-          <div>
-            <div class="slot-label">Image</div>
-            <div class="media-grid" id="img-${dt.id}"></div>
-          </div>
-          <div>
-            <div class="slot-label">Video</div>
-            <div class="media-grid" id="vid-${dt.id}"></div>
-          </div>
-          <div>
-            <div class="slot-label">Audio</div>
-            <div class="media-grid" id="aud-${dt.id}"></div>
-          </div>
-        </div>
-        <div class="media-actions" style="margin-top:10px">
+        <div class="media-actions">
           <button type="button" class="secondary" data-upload="${dt.id}" data-kind="image">image</button>
           <button type="button" data-upload="${dt.id}" data-kind="video">video</button>
           <button type="button" class="secondary" data-upload="${dt.id}" data-kind="audio">audio</button>
@@ -1015,24 +1111,114 @@ const renderDisasterSection = async (def) => {
     `
   }).join('')
 
-  sectionBody.innerHTML = ''
-  sectionBody.appendChild(wrap)
-
-  const renderBucket = (container, items, label) => {
-    container.innerHTML = items.map((it) => mediaItem(it, label)).join('') || '<p class="muted">—</p>'
-  }
-
-  DISASTER_TYPES.forEach((dt) => {
-    const { images, videos, audio, docs } = byTarget(dt.id)
-    const audioItems = audio.length ? audio : docs
-    renderBucket(wrap.querySelector(`#img-${dt.id}`), images, 'image')
-    renderBucket(wrap.querySelector(`#vid-${dt.id}`), videos, 'video')
-    renderBucket(wrap.querySelector(`#aud-${dt.id}`), audioItems, 'audio')
-  })
-
   const reload = async () => renderDisasterSection(def)
 
-  wrap.querySelectorAll('[data-upload]').forEach((btn) => {
+  el('ddReload').onclick = () => void reload()
+  el('ddSave').onclick = async () => {
+    const pageId = el('ddPageId').value.trim()
+    const hazardId = el('ddHazardId').value.trim()
+    if (!pageId || !hazardId) {
+      showToast('pageId and hazardId required', 'error')
+      return
+    }
+    let timeline
+    let seasonalMonths
+    let guidance
+    try {
+      timeline = JSON.parse(el('ddTimeline').value || '[]')
+    } catch {
+      showToast('timeline JSON invalid', 'error')
+      return
+    }
+    try {
+      seasonalMonths = JSON.parse(el('ddMonths').value || '[]')
+    } catch {
+      showToast('seasonalMonths JSON invalid', 'error')
+      return
+    }
+    try {
+      guidance = JSON.parse(el('ddGuidance').value || '{}')
+    } catch {
+      showToast('guidance JSON invalid', 'error')
+      return
+    }
+    const content = {
+      textBlocks: [],
+      images: [],
+      videos: [],
+      audios: [],
+      icons: [],
+      description: el('ddDesc').value,
+      icon: el('ddIcon').value,
+      cardColorClass: el('ddCardColor').value,
+      timeline,
+      seasonalPeriod: el('ddSeasonal').value,
+      seasonalMonths,
+      guidance,
+      guidanceMedia: {
+        image: el('ddGmImg').value.trim(),
+        video: el('ddGmVid').value.trim(),
+        audio: el('ddGmAud').value.trim(),
+      },
+      backgroundImage: el('ddBgImg').value.trim(),
+      backgroundVideo: el('ddBgVid').value.trim(),
+    }
+    const styles = {
+      primaryColor: el('ddStP').value.trim(),
+      secondaryColor: el('ddStS').value.trim(),
+      textColor: el('ddStT').value.trim(),
+    }
+    try {
+      await api('/api/admin/disaster-dashboard', {
+        method: 'POST',
+        body: JSON.stringify({
+          pageId,
+          hazardId,
+          title: el('ddTitle').value,
+          order: Number(el('ddOrder').value) || 0,
+          content,
+          styles,
+        }),
+      })
+      showToast('Page saved.', 'success')
+      fillPreview(content)
+      await reload()
+      await loadPageIntoForm(pageId)
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Save failed', 'error')
+    }
+  }
+
+  el('ddDelete').onclick = async () => {
+    const pageId = el('ddPageId').value.trim()
+    if (!pageId || !window.confirm(`Delete page ${pageId}?`)) return
+    try {
+      await api('/api/admin/disaster-dashboard/' + encodeURIComponent(pageId), { method: 'DELETE' })
+      showToast('Deleted.', 'success')
+      await reload()
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Delete failed', 'error')
+    }
+  }
+
+  ;['ddGmImg', 'ddGmVid', 'ddGmAud', 'ddBgImg', 'ddBgVid'].forEach((fid) => {
+    const node = el(fid)
+    if (node)
+      node.addEventListener('input', () => {
+        fillPreview({
+          guidanceMedia: {
+            image: el('ddGmImg').value,
+            video: el('ddGmVid').value,
+            audio: el('ddGmAud').value,
+          },
+          backgroundImage: el('ddBgImg').value,
+          backgroundVideo: el('ddBgVid').value,
+        })
+      })
+  })
+
+  renderPageButtons()
+  legacyHost.querySelectorAll('[data-upload]').forEach((btn) => {
     btn.onclick = () => {
       const disaster = btn.getAttribute('data-upload')
       const kind = btn.getAttribute('data-kind')
@@ -1058,20 +1244,8 @@ const renderDisasterSection = async (def) => {
     }
   })
 
-  wrap.querySelectorAll('[data-del]').forEach((btn) => {
-    btn.onclick = async () => {
-      const id = btn.getAttribute('data-del')
-      if (!id || !window.confirm('Delete this asset?')) return
-      await runWithFeedback(
-        btn,
-        async () => {
-          await deleteManifestAsset(def.contentKey, id)
-          await reload()
-        },
-        { successMessage: 'Asset deleted successfully' },
-      )
-    }
-  })
+  if (selectedPageId) await loadPageIntoForm(selectedPageId)
+  else if (pages[0]?.pageId) await loadPageIntoForm(pages[0].pageId)
 }
 
 const renderSection = async (def) => {
