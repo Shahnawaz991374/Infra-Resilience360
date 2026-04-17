@@ -67,6 +67,7 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
+import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
 
@@ -1354,7 +1355,15 @@ function App() {
   )
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('Engineer / Planner')
   const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
-  const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload | null>(null)
+  const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() => {
+    try {
+      const c = localStorage.getItem('r360-homepage-config')
+      if (c) return JSON.parse(c) as HomepageConfigPayload
+    } catch {
+      /* ignore */
+    }
+    return mergeHomepagePublicPayload(null)
+  })
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
@@ -1540,11 +1549,16 @@ function App() {
   const isHomeView = !activeSection
   const homeDynamicCards = useMemo(() => {
     if (!homepageConfig?.cards?.length) return null
+    const allowed = new Set(homeSectionKeysByRole[selectedRole])
     const rows = homepageConfig.cards.filter(
-      (c) => c.enabled !== false && c.route && isHomeSectionKey(c.route),
+      (c) =>
+        c.enabled !== false &&
+        c.route &&
+        isHomeSectionKey(c.route) &&
+        allowed.has(c.route as SectionKey),
     )
     return rows.length ? rows : null
-  }, [homepageConfig])
+  }, [homepageConfig, selectedRole])
 
   const homeCardRows = useMemo((): Array<{
     key: SectionKey
@@ -1564,7 +1578,7 @@ function App() {
   }, [homeDynamicCards, selectedRole])
 
   const homeShellMediaStyle = useMemo(() => {
-    if (!isHomeView || !homepageConfig) return undefined
+    if (!isHomeView) return undefined
     const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
     if (isVideoEnabled && String(backgroundVideo || '').trim()) {
       return { backgroundImage: 'none' }
@@ -1912,13 +1926,27 @@ function App() {
         const cfg = await fetchHomepageConfig()
         if (!cancelled) setHomepageConfig(cfg)
       } catch {
-        if (!cancelled) setHomepageConfig(null)
+        if (!cancelled) setHomepageConfig(mergeHomepagePublicPayload(null))
       }
     })()
     return () => {
       cancelled = true
     }
   }, [])
+
+  useEffect(() => {
+    if (activeSection !== null) return
+    const onVisibility = () => {
+      if (document.visibilityState !== 'visible') return
+      void fetchHomepageConfig()
+        .then(setHomepageConfig)
+        .catch(() => {
+          setHomepageConfig(mergeHomepagePublicPayload(null))
+        })
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [activeSection])
 
   useEffect(() => {
     if (!activeSection) return

@@ -1,0 +1,32 @@
+{
+  "type": "homepage_config",
+  "backgroundImage": "/app-background.png",
+  "backgroundVideo": "",
+  "isVideoEnabled": false,
+  "colors": {
+    "primary": "#005f73",
+    "secondary": "#0a9396",
+    "text": ""
+  },
+  "text": {
+    "title": "",
+    "subtitle": ""
+  },
+  "staticSnapshot": {
+    "heroTitle": "Infra Resilience360°",
+    "heroSubtitle": "Infrastructure Safety & Disaster Engineering Toolkit"
+  },
+  "cards": [
+    { "title": "Retrofit Guide", "route": "retrofit", "color": "", "icon": "🧰", "enabled": true },
+    { "title": "Resilience Infra Models", "route": "infraModels", "color": "", "icon": "🧱", "enabled": true },
+    { "title": "Design Toolkit", "route": "designToolkit", "color": "", "icon": "🏗️", "enabled": true },
+    { "title": "Smart Construction", "route": "smartConstruction", "color": "", "icon": "📐", "enabled": true },
+    { "title": "Material Hubs", "route": "materialHubs", "color": "", "icon": "🏗️", "enabled": true },
+    { "title": "Building Codes", "route": "pgbc", "color": "", "icon": "🏛️", "enabled": true },
+    { "title": "Best Practices", "route": "bestPractices", "color": "", "icon": "📘", "enabled": true },
+    { "title": "Readiness Calculator", "route": "readiness", "color": "", "icon": "📊", "enabled": true },
+    { "title": "Learn & Train", "route": "learn", "color": "", "icon": "📚", "enabled": true },
+    { "title": "Live Earthquake Alerts", "route": "riskMaps", "color": "", "icon": "🌍", "enabled": true },
+    { "title": "Disaster Dashboard", "route": "disasterDashboard", "color": "", "icon": "🚨", "enabled": true }
+  ]
+}

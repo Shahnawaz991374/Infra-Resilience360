@@ -107,7 +107,7 @@ const renderHomepageSection = async () => {
   wrap.innerHTML = `
     <form id="homepageConfigForm" class="homepage-config-form">
       <h3>Homepage appearance</h3>
-      <p class="muted">Uploads use the same S3 integration as other admin content. Leave hero text empty to use the app default copy.</p>
+      <p class="muted">Uploads use the same S3 integration as other admin content. Hero title/subtitle placeholders show the migrated static defaults; leave fields empty to use live i18n copy in the app (EN/UR).</p>
       <fieldset>
         <legend>Background</legend>
         <label><span>Background image</span><input type="file" name="fileBackgroundImage" accept="image/*" /></label>
@@ -129,7 +129,7 @@ const renderHomepageSection = async () => {
       </fieldset>
       <fieldset>
         <legend>Home cards</legend>
-        <p class="muted">When at least one enabled card is configured, the home grid uses this list instead of role-based defaults.</p>
+        <p class="muted">Cards are stored in MongoDB; the app shows the enabled routes that match each user role (same visibility rules as before).</p>
         <div id="homepageCardsList" class="homepage-cards-list"></div>
         <button type="button" id="homepageAddCard" class="secondary">Add card</button>
       </fieldset>
@@ -152,6 +152,11 @@ const renderHomepageSection = async () => {
   form.querySelector('[name="colorText"]').value = cfg.colors?.text || '#0b1a2b'
   form.querySelector('[name="textTitle"]').value = cfg.text?.title || ''
   form.querySelector('[name="textSubtitle"]').value = cfg.text?.subtitle || ''
+  const snap = cfg.staticSnapshot || {}
+  const titleEl = form.querySelector('[name="textTitle"]')
+  const subEl = form.querySelector('[name="textSubtitle"]')
+  if (titleEl) titleEl.placeholder = snap.heroTitle || ''
+  if (subEl) subEl.placeholder = snap.heroSubtitle || ''
 
   if (cfg.backgroundImage) {
     const a = document.createElement('a')

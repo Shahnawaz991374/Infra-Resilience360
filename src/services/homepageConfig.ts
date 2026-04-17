@@ -1,36 +1,37 @@
 import { buildApiTargets } from './apiBase'
+import { mergeHomepagePublicPayload } from '../utils/homepageConfigMerge'
+import type { HomepageConfigPayload } from '../types/homepageConfig'
 
-export type HomepageConfigCard = {
-  title: string
-  color: string
-  icon: string
-  route: string
-  enabled: boolean
-}
+export type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 
-export type HomepageConfigPayload = {
-  type: string
-  backgroundImage: string
-  backgroundVideo: string
-  isVideoEnabled: boolean
-  colors: { primary: string; secondary: string; text: string }
-  text: { title: string; subtitle: string }
-  cards: HomepageConfigCard[]
-  updatedAt: string
-}
+const LS_KEY = 'r360-homepage-config'
 
-export async function fetchHomepageConfig(): Promise<HomepageConfigPayload | null> {
+export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
   for (const url of buildApiTargets('/api/homepage-config')) {
     try {
       const res = await fetch(url, { cache: 'no-store' })
       if (!res.ok) continue
-      const data = (await res.json()) as HomepageConfigPayload
+      const data = (await res.json()) as Record<string, unknown>
       if (data && typeof data === 'object') {
+        try {
+          localStorage.setItem(LS_KEY, JSON.stringify(data))
+        } catch {
+          /* ignore quota / private mode */
+        }
         return data as HomepageConfigPayload
       }
     } catch {
       /* try next candidate */
     }
   }
-  return null
+  try {
+    const cached = localStorage.getItem(LS_KEY)
+    if (cached) {
+      const parsed = JSON.parse(cached) as Record<string, unknown>
+      return mergeHomepagePublicPayload(parsed)
+    }
+  } catch {
+    /* ignore */
+  }
+  return mergeHomepagePublicPayload(null)
 }

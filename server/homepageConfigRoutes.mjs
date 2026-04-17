@@ -1,52 +1,14 @@
 /**
  * Homepage configuration (MongoDB homepage_config + optional S3 media).
+ * Static migration baseline: `src/data/homepageStaticDefaults.json`
  */
 import multer from 'multer'
 import { HomepageConfig } from './models/HomepageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import { isS3CmsConfigured, normalizeS3ObjectKey, uploadBufferToS3 } from './s3CmsHelpers.mjs'
+import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './homepageStaticDefaults.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
-
-export function getDefaultHomepageConfig() {
-  const now = new Date().toISOString()
-  return {
-    type: 'homepage_config',
-    backgroundImage: '',
-    backgroundVideo: '',
-    isVideoEnabled: false,
-    colors: {
-      primary: '#005f73',
-      secondary: '#0a9396',
-      text: '#0b1a2b',
-    },
-    text: {
-      title: '',
-      subtitle: '',
-    },
-    cards: [],
-    updatedAt: now,
-  }
-}
-
-function mergeColors(base, incoming) {
-  const b = base?.colors || {}
-  const i = incoming?.colors || {}
-  return {
-    primary: safeString(i.primary) || safeString(b.primary) || '#005f73',
-    secondary: safeString(i.secondary) || safeString(b.secondary) || '#0a9396',
-    text: safeString(i.text) || safeString(b.text) || '#0b1a2b',
-  }
-}
-
-function mergeText(base, incoming) {
-  const b = base?.text || {}
-  const i = incoming?.text || {}
-  return {
-    title: i.title !== undefined ? safeString(i.title) : safeString(b.title),
-    subtitle: i.subtitle !== undefined ? safeString(i.subtitle) : safeString(b.subtitle),
-  }
-}
 
 function sanitizeCards(incoming) {
   if (!Array.isArray(incoming)) return []
@@ -61,18 +23,62 @@ function sanitizeCards(incoming) {
     .filter((c) => c.route.length > 0)
 }
 
-function docToClient(doc) {
-  if (!doc) return getDefaultHomepageConfig()
-  const o = doc.toObject ? doc.toObject() : doc
+/**
+ * Public GET payload: merges DB with static defaults so the homepage never lacks cards/background.
+ * Includes `staticSnapshot` for admin placeholders (hero defaults when DB text is empty).
+ */
+function mergePublicPayload(raw) {
+  const d = loadHomepageStaticDefaults()
+  const o = raw && typeof raw === 'object' ? raw : {}
+  const cards =
+    Array.isArray(o.cards) && o.cards.length > 0 ? sanitizeCards(o.cards) : sanitizeCards(d.cards)
+
   return {
     type: 'homepage_config',
-    backgroundImage: safeString(o.backgroundImage),
+    backgroundImage: safeString(o.backgroundImage) || d.backgroundImage,
     backgroundVideo: safeString(o.backgroundVideo),
     isVideoEnabled: Boolean(o.isVideoEnabled),
-    colors: mergeColors(o, {}),
-    text: mergeText(o, {}),
-    cards: Array.isArray(o.cards) ? o.cards.map((c) => ({ ...c, enabled: c.enabled !== false })) : [],
+    colors: {
+      primary: safeString(o.colors?.primary) || d.colors.primary,
+      secondary: safeString(o.colors?.secondary) || d.colors.secondary,
+      text:
+        o.colors && o.colors.text !== undefined && o.colors.text !== null
+          ? safeString(o.colors.text)
+          : d.colors.text,
+    },
+    text: {
+      title: o.text && o.text.title !== undefined ? safeString(o.text.title) : '',
+      subtitle: o.text && o.text.subtitle !== undefined ? safeString(o.text.subtitle) : '',
+    },
+    cards,
     updatedAt: o.updatedAt ? new Date(o.updatedAt).toISOString() : new Date().toISOString(),
+    staticSnapshot: d.staticSnapshot,
+  }
+}
+
+/** Back-compat alias for callers expecting the old name. */
+export function getDefaultHomepageConfig() {
+  return mergePublicPayload(null)
+}
+
+function mergeColors(base, incoming) {
+  const d = loadHomepageStaticDefaults()
+  const b = base?.colors || {}
+  const i = incoming?.colors || {}
+  return {
+    primary: safeString(i.primary) || safeString(b.primary) || d.colors.primary,
+    secondary: safeString(i.secondary) || safeString(b.secondary) || d.colors.secondary,
+    text:
+      i.text !== undefined && i.text !== null ? safeString(i.text) : safeString(b.text) || '',
+  }
+}
+
+function mergeText(base, incoming) {
+  const b = base?.text || {}
+  const i = incoming?.text || {}
+  return {
+    title: i.title !== undefined ? safeString(i.title) : safeString(b.title),
+    subtitle: i.subtitle !== undefined ? safeString(i.subtitle) : safeString(b.subtitle),
   }
 }
 
@@ -80,6 +86,23 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 120 * 1024 * 1024 },
 })
+
+async function ensureHomepageSingletonSeeded() {
+  const existing = await HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
+  if (existing) return existing
+  try {
+    const insert = getHomepageDefaultsForInsert()
+    await HomepageConfig.create({
+      docKey: 'singleton',
+      ...insert,
+    })
+  } catch (e) {
+    if (e?.code !== 11000) {
+      console.error('[homepage-config] seed create failed:', e)
+    }
+  }
+  return HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
+}
 
 export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
   const maybeMultipart = (req, res, next) => {
@@ -94,17 +117,15 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
     res.setHeader('Cache-Control', 'no-store')
     try {
       if (!isMongoConnected()) {
-        console.info('[homepage-config] GET: Mongo unavailable — default payload')
-        return res.json(getDefaultHomepageConfig())
+        console.info('[homepage-config] GET: Mongo unavailable — merged static defaults')
+        return res.json(mergePublicPayload(null))
       }
+      await ensureHomepageSingletonSeeded()
       const doc = await HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
-      if (!doc) {
-        return res.json(getDefaultHomepageConfig())
-      }
-      return res.json(docToClient(doc))
+      return res.json(mergePublicPayload(doc))
     } catch (e) {
       console.error('[homepage-config] GET failed:', e)
-      return res.json(getDefaultHomepageConfig())
+      return res.json(mergePublicPayload(null))
     }
   })
 
@@ -137,7 +158,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
 
       try {
         const existing = await HomepageConfig.findOne({ docKey: 'singleton' }).exec()
-        const base = existing ? existing.toObject() : getDefaultHomepageConfig()
+        const base = existing ? existing.toObject() : getHomepageDefaultsForInsert()
 
         let backgroundImage =
           body.backgroundImage !== undefined ? safeString(body.backgroundImage) : safeString(base.backgroundImage)
@@ -209,7 +230,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           { upsert: true, new: true, runValidators: true },
         ).exec()
 
-        return res.json(docToClient(saved))
+        return res.json(mergePublicPayload(saved.toObject ? saved.toObject() : saved))
       } catch (e) {
         console.error('[homepage-config] POST failed:', e)
         return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save homepage config.' })
