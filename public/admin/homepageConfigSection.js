@@ -1,6 +1,6 @@
 /**
- * Visual homepage CMS: mirrors main app home grid + hero for live editing.
- * Depends on ./homepage-mirror.css (linked from index.html).
+ * Homepage CMS: mirror matches public app; all editing via inline popovers (no bottom forms).
+ * Depends on ./homepage-mirror.css
  */
 
 const HP_KEYS_BY_ROLE = {
@@ -172,6 +172,17 @@ export async function renderHomepageConfigSection({
   let previewRole = 'Admin (Full Access)'
   const pendingIcon = {}
   const pendingBg = {}
+  let stagedBackgroundImageFile = null
+  let stagedBackgroundVideoFile = null
+
+  let draftTitle = cfg.text?.title ?? ''
+  let draftSubtitle = cfg.text?.subtitle ?? ''
+  let draftColors = {
+    primary: cfg.colors?.primary || '#005f73',
+    secondary: cfg.colors?.secondary || '#0a9396',
+    text: cfg.colors?.text || '#0b1a2b',
+  }
+  let draftVideoEnabled = Boolean(cfg.isVideoEnabled)
 
   const reindexPending = (removedGi) => {
     const shift = (map) => {
@@ -203,10 +214,10 @@ export async function renderHomepageConfigSection({
         <div class="hp-cms-toolbar-row">
           <div>
             <h3 class="hp-cms-title">Homepage editor</h3>
-            <p class="muted hp-cms-lead">Preview uses the same card layout as the public app. Edits apply live in the mirror; <strong>Save</strong> publishes to MongoDB and S3.</p>
+            <p class="muted hp-cms-lead">This preview matches the public app. <strong>Click</strong> hero text, a card, or <strong>Page</strong> to edit. Save publishes to MongoDB/S3.</p>
           </div>
           <div class="hp-cms-toolbar-actions">
-            <label class="hp-inline"><span title="Filter which cards appear (matches role-based home in the app)">Preview as role</span>
+            <label class="hp-inline"><span title="Role filter (same as app)">Preview as role</span>
               <select name="previewRole" id="hpPreviewRole">
                 <option>Engineer / Planner</option>
                 <option>Contractor / Builder</option>
@@ -214,45 +225,19 @@ export async function renderHomepageConfigSection({
                 <option selected>Admin (Full Access)</option>
               </select>
             </label>
+            <button type="button" class="secondary" id="hpAddCard">Add card</button>
             <button type="submit" class="hp-save-btn" id="hpSaveBtn">Save homepage</button>
           </div>
         </div>
       </div>
 
-      <div class="hp-global-panel card panel-block">
-        <h4 class="hp-section-title">Page background &amp; hero</h4>
-        <div class="hp-global-grid">
-          <div class="hp-global-col">
-            <label><span title="Leave empty to use Urdu/English i18n in the app">Hero title</span>
-              <input type="text" name="textTitle" autocomplete="off" class="hp-hero-input" placeholder="${escapeHtml(snap.heroTitle || '')}" /></label>
-            <label><span>Hero subtitle</span>
-              <input type="text" name="textSubtitle" autocomplete="off" class="hp-hero-input" placeholder="${escapeHtml(snap.heroSubtitle || '')}" /></label>
-            <div class="hp-color-row">
-              <label title="Gradient / theme"><span>Primary</span><input type="color" name="colorPrimary" /></label>
-              <label><span>Secondary</span><input type="color" name="colorSecondary" /></label>
-              <label title="Hero text"><span>Text</span><input type="color" name="colorText" /></label>
-            </div>
-          </div>
-          <div class="hp-global-col">
-            <label><span>Background image</span>
-              <input type="file" name="fileBackgroundImage" accept="image/*" /></label>
-            <p class="muted hp-mini" id="hpBgImageNote"></p>
-            <div id="hpBgImageThumb" class="hp-media-thumb"></div>
-            <label><span>Background video</span>
-              <input type="file" name="fileBackgroundVideo" accept="video/*" /></label>
-            <p class="muted hp-mini" id="hpBgVideoNote"></p>
-            <div id="hpBgVideoThumb" class="hp-media-thumb"></div>
-            <label class="switch-row hp-switch"><span>Use video background when URL is set</span>
-              <input type="checkbox" name="isVideoEnabled" /></label>
-          </div>
-        </div>
-      </div>
-
       <div class="hp-mirror-wrap card panel-block">
-        <div class="hp-mirror-header">
+        <div class="hp-mirror-header hp-mirror-header--inline">
           <h4>Live mirror</h4>
-          <p class="muted">Same layout and classes as the portal (<code>.home-card-grid</code>, <code>.home-card</code>, tones).</p>
+          <button type="button" class="hp-page-edit-btn" id="hpPageSettingsBtn" title="Background, colors, hero copy">Page</button>
         </div>
+        <input type="file" id="hpHiddenBg" accept="image/*" hidden />
+        <input type="file" id="hpHiddenVid" accept="video/*" hidden />
         <div id="hpMirrorShell" class="hp-mirror-surface app-shell resilience-bg-shell home-shell">
           <video id="hpMirrorVideo" class="home-bg-video" style="display:none" muted playsinline loop autoplay></video>
           <header class="navbar home-navbar hp-mirror-navbar">
@@ -260,8 +245,8 @@ export async function renderHomepageConfigSection({
               <img src="/NDMA-logo.png" alt="" class="ndma-logo" />
               <div class="logo-badge">Resilience360°</div>
               <div class="hero-title-wrap">
-                <h1 class="hero-title" id="hpMirrorHeroTitle">Hero</h1>
-                <p class="hero-subtitle" id="hpMirrorHeroSub">Subtitle</p>
+                <h1 class="hero-title hp-editable-hero" id="hpMirrorHeroTitle" tabindex="0" title="Click to edit hero">Hero</h1>
+                <p class="hero-subtitle hp-editable-hero" id="hpMirrorHeroSub" tabindex="0" title="Click to edit hero">Subtitle</p>
               </div>
             </div>
             <div class="nav-controls hp-mirror-fake-nav">
@@ -278,13 +263,6 @@ export async function renderHomepageConfigSection({
           </main>
         </div>
       </div>
-
-      <div class="hp-editors card panel-block">
-        <h4 class="hp-section-title">Card editors</h4>
-        <p class="muted" style="margin-top:0">Expand a card to edit fields. The mirror above updates live. <strong>Edit</strong> on a card jumps to its panel.</p>
-        <div id="hpCardDetailsStack" class="hp-details-stack"></div>
-        <button type="button" id="hpAddCard" class="secondary">Add card</button>
-      </div>
     </form>
   `
 
@@ -299,78 +277,82 @@ export async function renderHomepageConfigSection({
   const mirrorHeroSub = root.querySelector('#hpMirrorHeroSub')
   const previewRoleSel = root.querySelector('#hpPreviewRole')
   const saveBtn = root.querySelector('#hpSaveBtn')
-  const detailsStack = root.querySelector('#hpCardDetailsStack')
+  const hiddenBg = root.querySelector('#hpHiddenBg')
+  const hiddenVid = root.querySelector('#hpHiddenVid')
 
-  form.querySelector('[name="isVideoEnabled"]').checked = Boolean(cfg.isVideoEnabled)
-  form.querySelector('[name="colorPrimary"]').value = cfg.colors?.primary || '#005f73'
-  form.querySelector('[name="colorSecondary"]').value = cfg.colors?.secondary || '#0a9396'
-  form.querySelector('[name="colorText"]').value = cfg.colors?.text || '#0b1a2b'
-  form.querySelector('[name="textTitle"]').value = cfg.text?.title ?? ''
-  form.querySelector('[name="textSubtitle"]').value = cfg.text?.subtitle ?? ''
+  let popoverEl = null
+  let popoverCloseHandler = null
 
-  const imgNote = root.querySelector('#hpBgImageNote')
-  const vidNote = root.querySelector('#hpBgVideoNote')
-  const imgThumb = root.querySelector('#hpBgImageThumb')
-  const vidThumb = root.querySelector('#hpBgVideoThumb')
-
-  const renderBgNotes = () => {
-    imgNote.textContent = cfg.backgroundImage
-      ? 'An image URL is saved. Upload a file to replace it on save.'
-      : 'No background image in CMS.'
-    vidNote.textContent = cfg.backgroundVideo
-      ? 'A video URL is saved. Upload a file to replace it on save.'
-      : 'No background video in CMS.'
-    imgThumb.innerHTML = ''
-    vidThumb.innerHTML = ''
-    if (cfg.backgroundImage && !String(cfg.backgroundImage).startsWith('blob:')) {
-      const im = document.createElement('img')
-      im.src = cfg.backgroundImage
-      im.alt = ''
-      imgThumb.appendChild(im)
+  const closePopover = () => {
+    if (popoverEl) {
+      popoverEl.remove()
+      popoverEl = null
     }
-    if (cfg.backgroundVideo) {
-      const vd = document.createElement('video')
-      vd.src = cfg.backgroundVideo
-      vd.muted = true
-      vd.controls = true
-      vd.style.maxWidth = '100%'
-      vidThumb.appendChild(vd)
+    if (popoverCloseHandler) {
+      document.removeEventListener('click', popoverCloseHandler)
+      document.removeEventListener('keydown', popoverCloseHandler)
+      popoverCloseHandler = null
     }
   }
-  renderBgNotes()
 
-  const pullFromPanel = (gi) => {
-    const panel = detailsStack.querySelector(`[data-hp-panel="${gi}"]`)
-    if (!panel) return
-    const c = cardRows[gi]
-    if (!c) return
-    c.title = panel.querySelector('[data-hp-field="title"]')?.value ?? ''
-    c.subtitle = panel.querySelector('[data-hp-field="subtitle"]')?.value ?? ''
-    c.route = panel.querySelector('[data-hp-field="route"]')?.value ?? ''
-    c.id = panel.querySelector('[data-hp-field="id"]')?.value?.trim() || c.route
-    c.color = panel.querySelector('[data-hp-field="color"]')?.value ?? ''
-    c.textColor = panel.querySelector('[data-hp-field="textColor"]')?.value ?? ''
-    const tr = Number(panel.querySelector('[data-hp-field="transparency"]')?.value)
-    c.transparency = Number.isFinite(tr) ? Math.min(1, Math.max(0, tr / 100)) : 1
-    c.size = panel.querySelector('[data-hp-field="size"]')?.value || 'medium'
-    const br = Number(panel.querySelector('[data-hp-field="borderRadius"]')?.value)
-    c.borderRadius = Number.isFinite(br) && br > 0 ? Math.min(48, Math.round(br)) : 0
-    c.shadow = panel.querySelector('[data-hp-field="shadow"]')?.checked ?? true
-    c.enabled = panel.querySelector('[data-hp-field="enabled"]')?.checked ?? true
+  const positionPopover = (anchor, el) => {
+    const r = anchor.getBoundingClientRect()
+    const pad = 8
+    el.style.position = 'fixed'
+    el.style.maxWidth = 'min(420px, calc(100vw - 24px))'
+    el.style.zIndex = '10050'
+    document.body.appendChild(el)
+    const place = () => {
+      const w = el.offsetWidth || 400
+      let left = r.left
+      if (left + w > window.innerWidth - 16) left = Math.max(8, window.innerWidth - w - 16)
+      el.style.left = `${left}px`
+      const elH = el.offsetHeight
+      let top = r.bottom + pad
+      if (top + elH > window.innerHeight - 8) top = Math.max(8, r.top - pad - elH)
+      el.style.top = `${top}px`
+    }
+    requestAnimationFrame(() => requestAnimationFrame(place))
   }
 
-  const syncHeroFromInputs = () => {
+  const openPopover = (anchor, html) => {
+    closePopover()
+    const el = document.createElement('div')
+    el.className = 'hp-inline-popover card'
+    el.innerHTML = html
+    popoverEl = el
+    positionPopover(anchor, el)
+    popoverCloseHandler = (e) => {
+      if (e.type === 'keydown' && e.key === 'Escape') {
+        closePopover()
+        return
+      }
+      if (
+        e.type === 'click' &&
+        popoverEl &&
+        !popoverEl.contains(e.target) &&
+        !anchor.contains?.(e.target)
+      ) {
+        closePopover()
+      }
+    }
+    setTimeout(() => {
+      document.addEventListener('click', popoverCloseHandler)
+      document.addEventListener('keydown', popoverCloseHandler)
+    }, 0)
+    el.addEventListener('click', (ev) => ev.stopPropagation())
+    return el
+  }
+
+  const applyHeroMirror = () => {
     const t =
-      form.querySelector('[name="textTitle"]')?.value?.trim() ||
-      cfg.hero?.title?.trim() ||
-      snap.heroTitle ||
-      'Hero title'
+      String(draftTitle || '').trim() || cfg.hero?.title?.trim() || snap.heroTitle || 'Hero title'
     const s =
-      form.querySelector('[name="textSubtitle"]')?.value?.trim() ||
+      String(draftSubtitle || '').trim() ||
       cfg.hero?.subtitle?.trim() ||
       snap.heroSubtitle ||
       'Hero subtitle'
-    const ct = form.querySelector('[name="colorText"]')?.value || '#0b1a2b'
+    const ct = draftColors.text || '#0b1a2b'
     mirrorHeroTitle.textContent = t
     mirrorHeroSub.textContent = s
     mirrorHeroTitle.style.color = ct
@@ -378,9 +360,9 @@ export async function renderHomepageConfigSection({
   }
 
   const syncShellBackground = () => {
-    const cp = form.querySelector('[name="colorPrimary"]')?.value || '#005f73'
-    const cs = form.querySelector('[name="colorSecondary"]')?.value || '#0a9396'
-    const useVid = form.querySelector('[name="isVideoEnabled"]')?.checked && String(cfg.backgroundVideo || '').trim()
+    const cp = draftColors.primary || '#005f73'
+    const cs = draftColors.secondary || '#0a9396'
+    const useVid = draftVideoEnabled && String(cfg.backgroundVideo || '').trim()
 
     if (useVid) {
       mirrorVideo.style.display = ''
@@ -403,189 +385,215 @@ export async function renderHomepageConfigSection({
     }
   }
 
-  const buildDetailsPanel = (gi) => {
-    const card = cardRows[gi]
-    const wrap = document.createElement('details')
-    wrap.className = 'hp-card-details'
-    wrap.id = `hp-card-ed-${gi}`
-    wrap.innerHTML = `
-      <summary class="hp-card-summary">
-        <span class="hp-card-summary-title">Card ${gi + 1}: <strong data-hp-sum-route></strong></span>
-        <span class="muted hp-card-summary-hint" data-hp-sum-hint></span>
-        <button type="button" class="secondary danger hp-remove-card" data-hp-remove="${gi}" title="Remove card">Remove</button>
-      </summary>
-      <div class="hp-card-panel" data-hp-panel="${gi}">
-        <div class="hp-panel-section">
-          <span class="hp-panel-label">Text</span>
-          <label>Title <input type="text" data-hp-field="title" /></label>
-          <label>Subtitle <input type="text" data-hp-field="subtitle" placeholder="Empty = i18n default" /></label>
-          <label>Route <select data-hp-field="route">${routeOptionsHtml}</select></label>
-          <label>Stable id <input type="text" data-hp-field="id" placeholder="optional" /></label>
-        </div>
-        <div class="hp-panel-section">
-          <span class="hp-panel-label">Icon</span>
-          <div class="hp-icon-preview" data-hp-icon-preview></div>
-          <label>Upload icon (S3) <input type="file" data-hp-field="iconFile" accept="image/*" /></label>
-          <button type="button" class="secondary" data-hp-clear-icon>Reset to default</button>
-        </div>
-        <div class="hp-panel-section">
-          <span class="hp-panel-label">Colors &amp; card background</span>
-          <label>Background color <input type="color" data-hp-field="color" /></label>
-          <label title="Leave empty to use default portal styling">Text color (hex, optional)
-            <input type="text" data-hp-field="textColor" placeholder="#ffffff or leave empty" /></label>
-          <label>Background image <input type="file" data-hp-field="bgFile" accept="image/*" /></label>
-          <p class="muted hp-mini" data-hp-bg-note></p>
-        </div>
-        <div class="hp-panel-section">
-          <span class="hp-panel-label">Style</span>
-          <label>Transparency <input type="range" min="0" max="100" data-hp-field="transparency" />
-            <span data-hp-tr-label>100%</span></label>
-          <label>Size <select data-hp-field="size">
-            <option value="small">Small</option>
-            <option value="medium">Medium</option>
-            <option value="large">Large</option>
-          </select></label>
-          <label>Corner radius (px) <input type="number" min="0" max="48" data-hp-field="borderRadius" placeholder="default" /></label>
-          <label class="switch-row"><span>Shadow</span><input type="checkbox" data-hp-field="shadow" /></label>
-          <label class="switch-row"><span>Enabled</span><input type="checkbox" data-hp-field="enabled" /></label>
-        </div>
+  const openHeroPopover = (anchor) => {
+    openPopover(
+      anchor,
+      `
+      <h4 class="hp-pop-title">Hero text</h4>
+      <label class="hp-pop-field"><span>Title</span>
+        <input type="text" id="hpPopHeroTitle" value="${escapeHtml(draftTitle)}" placeholder="${escapeHtml(snap.heroTitle || '')}" /></label>
+      <label class="hp-pop-field"><span>Subtitle</span>
+        <input type="text" id="hpPopHeroSub" value="${escapeHtml(draftSubtitle)}" placeholder="${escapeHtml(snap.heroSubtitle || '')}" /></label>
+      <label class="hp-pop-field"><span>Hero text color</span>
+        <input type="color" id="hpPopHeroColor" value="${escapeHtml(/^#/.test(draftColors.text) ? draftColors.text : '#0b1a2b')}" /></label>
+      <p class="muted hp-mini">Empty title/subtitle uses i18n in the app when cleared on save.</p>
+    `,
+    )
+    const pop = popoverEl
+    pop.querySelector('#hpPopHeroTitle').addEventListener('input', (ev) => {
+      draftTitle = ev.target.value
+      applyHeroMirror()
+    })
+    pop.querySelector('#hpPopHeroSub').addEventListener('input', (ev) => {
+      draftSubtitle = ev.target.value
+      applyHeroMirror()
+    })
+    pop.querySelector('#hpPopHeroColor').addEventListener('input', (ev) => {
+      draftColors.text = ev.target.value
+      applyHeroMirror()
+    })
+  }
+
+  const openPagePopover = (anchor) => {
+    openPopover(
+      anchor,
+      `
+      <h4 class="hp-pop-title">Page background &amp; theme</h4>
+      <div class="hp-pop-grid">
+        <label><span>Primary</span><input type="color" id="hpPopCp" value="${escapeHtml(draftColors.primary)}" /></label>
+        <label><span>Secondary</span><input type="color" id="hpPopCs" value="${escapeHtml(draftColors.secondary)}" /></label>
       </div>
-    `
+      <label class="switch-row hp-pop-switch"><span>Use video background when URL is set</span>
+        <input type="checkbox" id="hpPopVidEn" ${draftVideoEnabled ? 'checked' : ''} /></label>
+      <label class="hp-pop-field"><span>Background image</span>
+        <button type="button" class="secondary" id="hpPopPickBg">Choose file…</button>
+        <span class="muted hp-mini" id="hpPopBgLbl"></span></label>
+      <label class="hp-pop-field"><span>Background video</span>
+        <button type="button" class="secondary" id="hpPopPickVid">Choose file…</button>
+        <span class="muted hp-mini" id="hpPopVidLbl"></span></label>
+    `,
+    )
+    const pop = popoverEl
+    const lblBg = pop.querySelector('#hpPopBgLbl')
+    const lblVid = pop.querySelector('#hpPopVidLbl')
+    lblBg.textContent = cfg.backgroundImage ? 'URL set (replace on save)' : 'None'
+    lblVid.textContent = cfg.backgroundVideo ? 'URL set (replace on save)' : 'None'
 
-    const panel = wrap.querySelector(`[data-hp-panel="${gi}"]`)
-    panel.querySelector('[data-hp-field="title"]').value = card.title
-    panel.querySelector('[data-hp-field="subtitle"]').value = card.subtitle
-    panel.querySelector('[data-hp-field="route"]').value = card.route || HOMEPAGE_CARD_ROUTE_OPTIONS[0][0]
-    panel.querySelector('[data-hp-field="id"]').value = card.id
-    panel.querySelector('[data-hp-field="color"]').value = /^#/.test(card.color) ? card.color : '#005f73'
-    panel.querySelector('[data-hp-field="textColor"]').value = card.textColor ? card.textColor : ''
+    const bindColor = (id, key) => {
+      pop.querySelector(id).addEventListener('input', (ev) => {
+        draftColors[key] = ev.target.value
+        syncShellBackground()
+        applyHeroMirror()
+      })
+    }
+    bindColor('#hpPopCp', 'primary')
+    bindColor('#hpPopCs', 'secondary')
+
+    pop.querySelector('#hpPopVidEn').addEventListener('change', (ev) => {
+      draftVideoEnabled = ev.target.checked
+      syncShellBackground()
+    })
+
+    pop.querySelector('#hpPopPickBg').onclick = () => hiddenBg.click()
+    pop.querySelector('#hpPopPickVid').onclick = () => hiddenVid.click()
+  }
+
+  hiddenBg.addEventListener('change', (ev) => {
+    const f = ev.target.files?.[0]
+    if (f) {
+      stagedBackgroundImageFile = f
+      const url = URL.createObjectURL(f)
+      cfg = { ...cfg, backgroundImage: url }
+      syncShellBackground()
+    }
+    ev.target.value = ''
+  })
+  hiddenVid.addEventListener('change', (ev) => {
+    const f = ev.target.files?.[0]
+    if (f) {
+      stagedBackgroundVideoFile = f
+      const url = URL.createObjectURL(f)
+      cfg = { ...cfg, backgroundVideo: url }
+      syncShellBackground()
+    }
+    ev.target.value = ''
+  })
+
+  mirrorHeroTitle.addEventListener('click', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    openHeroPopover(mirrorHeroTitle)
+  })
+  mirrorHeroSub.addEventListener('click', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    openHeroPopover(mirrorHeroSub)
+  })
+
+  root.querySelector('#hpPageSettingsBtn').addEventListener('click', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    openPagePopover(root.querySelector('#hpPageSettingsBtn'))
+  })
+
+  const openCardPopover = (anchor, gi) => {
+    const card = cardRows[gi]
+    if (!card) return
     const pct = Math.round((card.transparency ?? 1) * 100)
-    panel.querySelector('[data-hp-field="transparency"]').value = String(pct)
-    panel.querySelector('[data-hp-tr-label]').textContent = `${pct}%`
-    panel.querySelector('[data-hp-field="size"]').value = card.size || 'medium'
-    panel.querySelector('[data-hp-field="borderRadius"]').value =
-      card.borderRadius > 0 ? String(card.borderRadius) : ''
-    panel.querySelector('[data-hp-field="shadow"]').checked = card.shadow !== false
-    panel.querySelector('[data-hp-field="enabled"]').checked = card.enabled !== false
+    openPopover(
+      anchor,
+      `
+      <h4 class="hp-pop-title">Card ${gi + 1}</h4>
+      <label class="hp-pop-field"><span>Title</span>
+        <input type="text" data-f="title" value="${escapeHtml(card.title)}" /></label>
+      <label class="hp-pop-field"><span>Subtitle</span>
+        <input type="text" data-f="subtitle" value="${escapeHtml(card.subtitle)}" placeholder="i18n default" /></label>
+      <label class="hp-pop-field"><span>Route</span>
+        <select data-f="route">${routeOptionsHtml}</select></label>
+      <label class="hp-pop-field"><span>Stable id</span>
+        <input type="text" data-f="id" value="${escapeHtml(card.id)}" /></label>
+      <label class="hp-pop-field"><span>Background color</span>
+        <input type="color" data-f="color" value="${escapeHtml(/^#/.test(card.color) ? card.color : '#005f73')}" /></label>
+      <label class="hp-pop-field"><span>Text color (hex, optional)</span>
+        <input type="text" data-f="textColor" value="${escapeHtml(card.textColor)}" placeholder="#ffffff" /></label>
+      <label class="hp-pop-field"><span>Transparency</span>
+        <input type="range" data-f="transparency" min="0" max="100" value="${pct}" />
+        <span data-tr-lbl>${pct}%</span></label>
+      <label class="hp-pop-field"><span>Size</span>
+        <select data-f="size">
+          <option value="small">Small</option>
+          <option value="medium">Medium</option>
+          <option value="large">Large</option>
+        </select></label>
+      <label class="hp-pop-field"><span>Corner radius (px)</span>
+        <input type="number" data-f="borderRadius" min="0" max="48" value="${card.borderRadius > 0 ? card.borderRadius : ''}" placeholder="default" /></label>
+      <label class="switch-row"><span>Shadow</span><input type="checkbox" data-f="shadow" ${card.shadow !== false ? 'checked' : ''} /></label>
+      <label class="switch-row"><span>Enabled</span><input type="checkbox" data-f="enabled" ${card.enabled !== false ? 'checked' : ''} /></label>
+      <label class="hp-pop-field"><span>Icon upload</span><input type="file" data-f="iconFile" accept="image/*" /></label>
+      <label class="hp-pop-field"><span>Card background image</span><input type="file" data-f="bgFile" accept="image/*" /></label>
+      <button type="button" class="secondary" data-act="clear-icon">Reset icon</button>
+      <button type="button" class="secondary danger" data-act="remove-card">Remove card</button>
+    `,
+    )
+    const pop = popoverEl
+    pop.querySelector('[data-f="route"]').value = card.route || HOMEPAGE_CARD_ROUTE_OPTIONS[0][0]
+    pop.querySelector('[data-f="size"]').value = card.size || 'medium'
 
-    const trInput = panel.querySelector('[data-hp-field="transparency"]')
-    const trLabel = panel.querySelector('[data-hp-tr-label]')
-    trInput.addEventListener('input', () => {
-      trLabel.textContent = `${trInput.value}%`
-      pullFromPanel(gi)
+    const apply = () => {
+      card.title = pop.querySelector('[data-f="title"]')?.value ?? ''
+      card.subtitle = pop.querySelector('[data-f="subtitle"]')?.value ?? ''
+      card.route = pop.querySelector('[data-f="route"]')?.value ?? ''
+      card.id = pop.querySelector('[data-f="id"]')?.value?.trim() || card.route
+      card.color = pop.querySelector('[data-f="color"]')?.value ?? ''
+      card.textColor = pop.querySelector('[data-f="textColor"]')?.value ?? ''
+      const tr = Number(pop.querySelector('[data-f="transparency"]')?.value)
+      card.transparency = Number.isFinite(tr) ? Math.min(1, Math.max(0, tr / 100)) : 1
+      card.size = pop.querySelector('[data-f="size"]')?.value || 'medium'
+      const br = Number(pop.querySelector('[data-f="borderRadius"]')?.value)
+      card.borderRadius = Number.isFinite(br) && br > 0 ? Math.min(48, Math.round(br)) : 0
+      card.shadow = pop.querySelector('[data-f="shadow"]')?.checked ?? true
+      card.enabled = pop.querySelector('[data-f="enabled"]')?.checked ?? true
       paintMirrorCards()
-    })
-
-    panel.querySelectorAll('input, select').forEach((el) => {
-      if (el === trInput) return
-      if (el.matches('[data-hp-field="iconFile"], [data-hp-field="bgFile"]')) return
-      el.addEventListener('input', () => {
-        pullFromPanel(gi)
-        paintMirrorCards()
-        refreshSummary(gi)
-      })
-      el.addEventListener('change', () => {
-        pullFromPanel(gi)
-        paintMirrorCards()
-        refreshSummary(gi)
-      })
-    })
-
-    panel.querySelector('[data-hp-clear-icon]').onclick = () => {
-      cardRows[gi].icon = ''
-      delete pendingIcon[gi]
-      paintMirrorCards()
-      updateIconPreview(gi)
     }
 
-    panel.querySelector('[data-hp-field="iconFile"]').addEventListener('change', (ev) => {
-      const f = ev.target.files?.[0]
-      if (f) {
-        pendingIcon[gi] = f
-        paintMirrorCards()
+    pop.querySelectorAll('[data-f]').forEach((el) => {
+      if (el.matches('[data-f="iconFile"], [data-f="bgFile"]')) {
+        el.addEventListener('change', (ev) => {
+          const f = ev.target.files?.[0]
+          const field = ev.target.getAttribute('data-f')
+          if (field === 'iconFile' && f) {
+            pendingIcon[gi] = f
+          }
+          if (field === 'bgFile' && f) {
+            pendingBg[gi] = f
+            card.backgroundImage = URL.createObjectURL(f)
+          }
+          apply()
+        })
+        return
       }
-      updateIconPreview(gi)
+      el.addEventListener('input', () => {
+        if (el.matches('[data-f="transparency"]')) {
+          pop.querySelector('[data-tr-lbl]').textContent = `${el.value}%`
+        }
+        apply()
+      })
+      el.addEventListener('change', apply)
     })
 
-    panel.querySelector('[data-hp-field="bgFile"]').addEventListener('change', (ev) => {
-      const f = ev.target.files?.[0]
-      if (f) {
-        pendingBg[gi] = f
-        const url = URL.createObjectURL(f)
-        cardRows[gi].backgroundImage = url
-        paintMirrorCards()
-      }
-    })
-
-    wrap.addEventListener('toggle', () => {
-      if (wrap.open) pullFromPanel(gi)
-    })
-
-    wrap.querySelector('[data-hp-remove]')?.addEventListener('click', (ev) => {
-      ev.preventDefault()
-      ev.stopPropagation()
-      if (!window.confirm('Remove this card from the configuration?')) return
-      pullFromPanel(gi)
+    pop.querySelector('[data-act="clear-icon"]').onclick = () => {
+      cardRows[gi].icon = ''
+      delete pendingIcon[gi]
+      apply()
+    }
+    pop.querySelector('[data-act="remove-card"]').onclick = () => {
+      if (!window.confirm('Remove this card?')) return
       cardRows.splice(gi, 1)
       initialCardsSnapshot.splice(gi, 1)
       reindexPending(gi)
-      rebuildDetailsStack()
-      paintAll()
-    })
-
-    updateIconPreview(gi)
-    updateBgNote(gi)
-    refreshSummary(gi)
-    return wrap
-  }
-
-  function updateBgNote(gi) {
-    const panel = detailsStack.querySelector(`[data-hp-panel="${gi}"]`)
-    const note = panel?.querySelector('[data-hp-bg-note]')
-    if (!note) return
-    const bg = String(cardRows[gi].backgroundImage || '').trim()
-    note.textContent = pendingBg[gi]
-      ? 'New image selected (uploads on save).'
-      : bg
-        ? `Saved URL: ${bg.length > 60 ? `${bg.slice(0, 60)}…` : bg}`
-        : 'No card background image.'
-  }
-
-  function updateIconPreview(gi) {
-    const panel = detailsStack.querySelector(`[data-hp-panel="${gi}"]`)
-    const iconPrev = panel?.querySelector('[data-hp-icon-preview]')
-    if (!iconPrev) return
-    iconPrev.innerHTML = ''
-    const icon = String(cardRows[gi].icon || '').trim()
-    if (pendingIcon[gi]) {
-      iconPrev.textContent = `Selected file: ${pendingIcon[gi].name}`
-      return
+      closePopover()
+      paintMirrorCards()
     }
-    if (/^https?:\/\//i.test(icon) || icon.startsWith('/') || icon.startsWith('/api/')) {
-      const im = document.createElement('img')
-      im.src = icon
-      im.alt = ''
-      iconPrev.appendChild(im)
-    } else if (icon) {
-      iconPrev.textContent = icon
-    } else {
-      iconPrev.textContent = '(default from route)'
-    }
-  }
-
-  function refreshSummary(gi) {
-    const el = detailsStack.querySelector(`#hp-card-ed-${gi}`)
-    if (!el) return
-    const c = cardRows[gi]
-    el.querySelector('[data-hp-sum-route]').textContent = c.route || '—'
-    el.querySelector('[data-hp-sum-hint]').textContent = c.enabled === false ? 'Disabled' : ''
-  }
-
-  const rebuildDetailsStack = () => {
-    detailsStack.innerHTML = ''
-    cardRows.forEach((_, gi) => {
-      detailsStack.appendChild(buildDetailsPanel(gi))
-    })
   }
 
   const paintMirrorCards = () => {
@@ -608,7 +616,9 @@ export async function renderHomepageConfigSection({
 
       const btn = document.createElement('button')
       btn.type = 'button'
-      btn.className = `home-card ${toneClass} ${sizeClass}`.trim()
+      btn.className = `home-card hp-card--editable ${toneClass} ${sizeClass}`.trim()
+      btn.dataset.hpGi = String(gi)
+      btn.title = 'Click to edit card'
       const vs = hpCardVisualStyle(card)
       Object.keys(vs).forEach((k) => {
         btn.style[k] = vs[k]
@@ -653,37 +663,20 @@ export async function renderHomepageConfigSection({
       btn.appendChild(iconSpan)
       btn.appendChild(copy)
 
-      const editFab = document.createElement('button')
-      editFab.type = 'button'
-      editFab.className = 'hp-edit-fab'
-      editFab.title = 'Scroll to editor'
-      editFab.textContent = 'Edit'
-      editFab.addEventListener('click', (e) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault()
         e.stopPropagation()
-        const target = root.querySelector(`#hp-card-ed-${gi}`)
-        if (target) {
-          target.open = true
-          target.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-        }
-      })
-
-      btn.addEventListener('click', () => {
-        const target = root.querySelector(`#hp-card-ed-${gi}`)
-        if (target) {
-          target.open = true
-          target.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-        }
+        openCardPopover(btn, gi)
       })
 
       stack.appendChild(btn)
-      stack.appendChild(editFab)
       wrap.appendChild(stack)
       mirrorGrid.appendChild(wrap)
     })
   }
 
   const paintAll = () => {
-    syncHeroFromInputs()
+    applyHeroMirror()
     syncShellBackground()
     paintMirrorCards()
   }
@@ -691,36 +684,8 @@ export async function renderHomepageConfigSection({
   previewRoleSel.value = previewRole
   previewRoleSel.addEventListener('change', () => {
     previewRole = previewRoleSel.value
+    closePopover()
     paintMirrorCards()
-  })
-
-  form.querySelectorAll('.hp-hero-input, [name="colorPrimary"], [name="colorSecondary"], [name="colorText"]').forEach((el) => {
-    el.addEventListener('input', () => {
-      syncHeroFromInputs()
-      syncShellBackground()
-    })
-  })
-  form.querySelector('[name="isVideoEnabled"]').addEventListener('change', () => {
-    syncShellBackground()
-  })
-
-  form.querySelector('[name="fileBackgroundImage"]')?.addEventListener('change', (ev) => {
-    const f = ev.target.files?.[0]
-    if (f) {
-      const url = URL.createObjectURL(f)
-      cfg = { ...cfg, backgroundImage: url }
-      renderBgNotes()
-      syncShellBackground()
-    }
-  })
-  form.querySelector('[name="fileBackgroundVideo"]')?.addEventListener('change', (ev) => {
-    const f = ev.target.files?.[0]
-    if (f) {
-      const url = URL.createObjectURL(f)
-      cfg = { ...cfg, backgroundVideo: url }
-      renderBgNotes()
-      syncShellBackground()
-    }
   })
 
   root.querySelector('#hpAddCard').onclick = () => {
@@ -743,21 +708,18 @@ export async function renderHomepageConfigSection({
       }),
     )
     initialCardsSnapshot.push({})
-    rebuildDetailsStack()
     paintAll()
-    const last = root.querySelector(`#hp-card-ed-${cardRows.length - 1}`)
-    if (last) {
-      last.open = true
-      last.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-    }
+    const lastIdx = cardRows.length - 1
+    const lastBtn = mirrorGrid.querySelector(`[data-hp-gi="${lastIdx}"]`)
+    if (lastBtn) openCardPopover(lastBtn, lastIdx)
   }
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
-    cardRows.forEach((_, gi) => pullFromPanel(gi))
+    closePopover()
 
-    const titleVal = form.querySelector('[name="textTitle"]')?.value ?? ''
-    const subVal = form.querySelector('[name="textSubtitle"]')?.value ?? ''
+    const titleVal = draftTitle
+    const subVal = draftSubtitle
 
     const nextCards = cardRows.map((c, i) => {
       const persisted = initialCardsSnapshot[i] || {}
@@ -793,11 +755,11 @@ export async function renderHomepageConfigSection({
     const config = {
       backgroundImage: cfg.backgroundImage || '',
       backgroundVideo: cfg.backgroundVideo || '',
-      isVideoEnabled: form.querySelector('[name="isVideoEnabled"]')?.checked ?? false,
+      isVideoEnabled: draftVideoEnabled,
       colors: {
-        primary: form.querySelector('[name="colorPrimary"]')?.value,
-        secondary: form.querySelector('[name="colorSecondary"]')?.value,
-        text: form.querySelector('[name="colorText"]')?.value,
+        primary: draftColors.primary,
+        secondary: draftColors.secondary,
+        text: draftColors.text,
       },
       text: { title: titleVal, subtitle: subVal },
       hero: { title: titleVal, subtitle: subVal },
@@ -806,10 +768,8 @@ export async function renderHomepageConfigSection({
 
     const fd = new FormData()
     fd.append('config', JSON.stringify(config))
-    const fileBg = form.querySelector('[name="fileBackgroundImage"]')?.files?.[0]
-    const fileVid = form.querySelector('[name="fileBackgroundVideo"]')?.files?.[0]
-    if (fileBg) fd.append('backgroundImage', fileBg)
-    if (fileVid) fd.append('backgroundVideo', fileVid)
+    if (stagedBackgroundImageFile) fd.append('backgroundImage', stagedBackgroundImageFile)
+    if (stagedBackgroundVideoFile) fd.append('backgroundVideo', stagedBackgroundVideoFile)
 
     cardRows.forEach((_, index) => {
       if (pendingIcon[index]) fd.append(`cardIcon_${index}`, pendingIcon[index])
@@ -844,6 +804,5 @@ export async function renderHomepageConfigSection({
     }
   })
 
-  rebuildDetailsStack()
   paintAll()
 }
