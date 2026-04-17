@@ -305,6 +305,7 @@ const DISASTER_TYPES = [
   { id: 'crop-fire', label: 'Crop Fire' },
   { id: 'loadshedding', label: 'Loadshedding' },
   { id: 'load-shedding', label: 'Load shedding' },
+  { id: 'portal', label: 'Portal home background' },
 ]
 
 const panelError = document.getElementById('panelError')
@@ -354,6 +355,13 @@ const apiForm = async (url, formData, method = 'POST') => {
 
 const fetchContentManifest = async (sectionKey) => {
   const enc = encodeURIComponent(sectionKey)
+  if (sectionKey === 'disasterdashboard') {
+    try {
+      return await api('/api/disaster-dashboard')
+    } catch {
+      /* fall through */
+    }
+  }
   try {
     return await api(`/content/${enc}`)
   } catch {
@@ -362,7 +370,8 @@ const fetchContentManifest = async (sectionKey) => {
 }
 
 const deleteManifestAsset = async (sectionKey, assetId) => {
-  await api(`/api/admin/delete/${encodeURIComponent(assetId)}?section=${encodeURIComponent(sectionKey)}`, {
+  void sectionKey
+  await api(`/api/admin/delete/${encodeURIComponent(assetId)}`, {
     method: 'DELETE',
   })
 }
@@ -370,10 +379,15 @@ const deleteManifestAsset = async (sectionKey, assetId) => {
 const uploadManifestFile = async (sectionKey, { file, kind, targetId, title }) => {
   const fd = new FormData()
   fd.append('file', file)
-  fd.append('kind', kind)
-  fd.append('targetId', targetId || '')
+  fd.append('section', sectionKey)
+  fd.append('folder', String(targetId || 'general').trim())
+  fd.append(
+    'type',
+    kind === 'audio' ? 'audio' : kind === 'image' ? 'image' : kind === 'video' ? 'video' : 'video',
+  )
   fd.append('title', title || '')
-  await apiForm(`/api/admin/content/${encodeURIComponent(sectionKey)}/upload`, fd, 'POST')
+  fd.append('targetId', String(targetId || '').trim())
+  await apiForm('/api/admin/upload', fd, 'POST')
 }
 
 const openEditor = ({ title, fields, onSubmit }) => {
@@ -717,11 +731,14 @@ const mediaItem = (item, bucketLabel) => {
   const url = item.url || ''
   const isVideo = bucketLabel === 'video' || /\.mp4(\?|$)/i.test(url)
   const isImg = bucketLabel === 'image' || /\.(png|jpg|jpeg|webp)(\?|$)/i.test(url)
+  const isAudio = bucketLabel === 'audio' || /\.(m4a|mp3|aac|wav|ogg)(\?|$)/i.test(url)
   const thumb = isImg
     ? `<img src="${url}" alt="" loading="lazy" />`
     : isVideo
       ? `<video src="${url}" muted playsinline preload="metadata"></video>`
-      : `<div class="placeholder">📄</div>`
+      : isAudio
+        ? `<div class="placeholder" aria-hidden="true">🔊</div>`
+        : `<div class="placeholder">📄</div>`
   return `
     <article class="media-card" data-asset="${item.assetId || item.id}">
       <div class="media-thumb">${thumb}</div>
@@ -954,17 +971,19 @@ const renderDisasterSection = async (def) => {
   const manifest = await fetchContentManifest(def.contentKey)
 
   const byTarget = (slug) => {
-    const match = (item) => String(item.id || '').toLowerCase() === String(slug).toLowerCase()
+    const s = String(slug || '').toLowerCase()
+    const match = (item) => String(item.folder || '').toLowerCase() === s
     return {
       images: (manifest.images || []).filter(match),
       videos: (manifest.videos || []).filter(match),
+      audio: (manifest.audio || []).filter(match),
       docs: (manifest.documents || []).filter(match),
     }
   }
 
   const wrap = document.createElement('div')
   wrap.innerHTML = DISASTER_TYPES.map((dt) => {
-    const { images, videos, docs } = byTarget(dt.id)
+    const { images, videos } = byTarget(dt.id)
     return `
       <div class="disaster-block card" data-disaster="${dt.id}">
         <h4>${dt.label}</h4>
@@ -999,10 +1018,11 @@ const renderDisasterSection = async (def) => {
   }
 
   DISASTER_TYPES.forEach((dt) => {
-    const { images, videos, docs } = byTarget(dt.id)
+    const { images, videos, audio, docs } = byTarget(dt.id)
+    const audioItems = audio.length ? audio : docs
     renderBucket(wrap.querySelector(`#img-${dt.id}`), images, 'image')
     renderBucket(wrap.querySelector(`#vid-${dt.id}`), videos, 'video')
-    renderBucket(wrap.querySelector(`#aud-${dt.id}`), docs, 'document')
+    renderBucket(wrap.querySelector(`#aud-${dt.id}`), audioItems, 'audio')
   })
 
   const reload = async () => renderDisasterSection(def)

@@ -6,9 +6,11 @@ import { buildApiTargets } from '../../../src/services/apiBase'
 const DISASTER_TO_FOLDER: Record<string, string> = {
   flood: 'flood',
   earthquake: 'earthquake',
+  cyclone: 'cyclone',
   'urban-fire': 'urban-fire',
   'crop-fire': 'crop-fire',
   heatwave: 'heatwave',
+  loadshedding: 'loadshedding',
   'load-shedding': 'load-shedding',
   'storm-cyclone': 'storm-cyclone',
   landslide: 'landslide',
@@ -17,6 +19,21 @@ const DISASTER_TO_FOLDER: Record<string, string> = {
 }
 
 type FolderRow = { video?: string; audio?: string; image?: string }
+
+function firstMediaUrl(
+  arr: unknown,
+  legacy?: string,
+): string | undefined {
+  if (Array.isArray(arr) && arr.length > 0) {
+    const el = arr[0] as { url?: string } | string
+    if (typeof el === 'string' && el.trim()) return el.trim()
+    if (el && typeof el === 'object' && typeof (el as { url?: string }).url === 'string') {
+      const u = String((el as { url: string }).url).trim()
+      if (u) return u
+    }
+  }
+  return legacy
+}
 
 let disasterFolderCache: Record<string, FolderRow> | null = null
 let disasterLoadPromise: Promise<void> | null = null
@@ -69,12 +86,34 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
       }
 
       const next: Record<string, FolderRow> = {}
-      const skipTop = new Set(['section', 'updatedAt', 'videos', 'images', 'documents', 'flood', 'earthquake', 'cyclone'])
+      const skipTop = new Set([
+        'section',
+        'updatedAt',
+        'videos',
+        'images',
+        'audio',
+        'documents',
+        'groupedByFolder',
+      ])
 
       const ingestFolderRow = (folderKey: string, row: unknown) => {
         if (!row || typeof row !== 'object' || Array.isArray(row)) return
-        const r = row as FolderRow
-        next[folderKey.toLowerCase()] = {
+        const slug = folderKey.toLowerCase()
+        const r = row as FolderRow & {
+          images?: unknown
+          videos?: unknown
+          audio?: unknown
+        }
+        if (Array.isArray(r.images) || Array.isArray(r.videos) || Array.isArray(r.audio)) {
+          const legacy = row as FolderRow
+          next[slug] = {
+            image: firstMediaUrl(r.images, legacy.image),
+            video: firstMediaUrl(r.videos, legacy.video),
+            audio: firstMediaUrl(r.audio, legacy.audio),
+          }
+          return
+        }
+        next[slug] = {
           video: r.video,
           audio: r.audio,
           image: r.image,
@@ -165,6 +204,15 @@ export const resolveGuidanceAudioPath = (disasterKey: string): string => {
   const slug = folder.toLowerCase()
   const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
   return row?.audio ?? ''
+}
+
+/** First guidance image URL for disaster (MongoDB / S3 via manifest). */
+export const resolveGuidanceImagePath = (disasterKey: string): string => {
+  const key = normalizeDisasterVideoKey(disasterKey)
+  const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
+  const slug = folder.toLowerCase()
+  const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+  return row?.image ?? ''
 }
 
 export const toWebSafeUrl = (value?: string): string | undefined => {

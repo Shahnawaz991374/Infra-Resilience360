@@ -26,6 +26,8 @@ export type SectionContentPayload = {
   videos: SectionMediaItem[]
   images: SectionMediaItem[]
   documents: SectionMediaItem[]
+  /** Disaster dashboard: flat list of audio items (Mongo CMS). */
+  audio?: SectionMediaItem[]
   /** Present for `disasterDashboard` when CMS provides folder-keyed URLs. */
   groupedByFolder?: Record<string, DisasterFolderMedia | { video?: string; audio?: string; image?: string }>
 } & Record<string, unknown>
@@ -97,6 +99,7 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
         videos: Array.isArray(data.videos) ? (data.videos as SectionMediaItem[]) : [],
         images: Array.isArray(data.images) ? (data.images as SectionMediaItem[]) : [],
         documents: Array.isArray(data.documents) ? (data.documents as SectionMediaItem[]) : [],
+        audio: Array.isArray(data.audio) ? (data.audio as SectionMediaItem[]) : [],
         groupedByFolder:
           data.groupedByFolder && typeof data.groupedByFolder === 'object'
             ? (data.groupedByFolder as SectionContentPayload['groupedByFolder'])

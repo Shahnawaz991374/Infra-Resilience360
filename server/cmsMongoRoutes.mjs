@@ -87,7 +87,11 @@ function getS3ClientAndBucket() {
 
 const mapDocToItem = (doc) => {
   const id = doc.externalKey ? String(doc.externalKey) : String(doc._id)
-  const kind = doc.type === 'image' ? 'image' : doc.type === 'pdf' ? 'document' : 'video'
+  let kind = 'video'
+  if (doc.type === 'image') kind = 'image'
+  else if (doc.type === 'pdf') kind = 'document'
+  else if (doc.type === 'audio') kind = 'audio'
+  else if (doc.type === 'video') kind = 'video'
   return {
     id,
     assetId: String(doc._id),
@@ -95,15 +99,137 @@ const mapDocToItem = (doc) => {
     kind,
     title: doc.title || doc.s3Key.split('/').pop() || 'Media',
     fileName: doc.title || safeFileName(doc.s3Key.split('/').pop()),
+    folder: String(doc.folder ?? ''),
   }
 }
 
+/** Rich item for nested disaster buckets (Mongo Content = source of truth). */
+function mapDisasterMediaItem(doc) {
+  const id = String(doc._id)
+  return {
+    id,
+    assetId: id,
+    section: 'disasterdashboard',
+    type: doc.type,
+    title: doc.title || safeFileName(String(doc.s3Key || '').split('/').pop()) || 'Media',
+    url: doc.url,
+    s3Key: doc.s3Key,
+    s3KeyNormalized: normalizeS3ObjectKey(String(doc.s3Key || '')),
+    folder: String(doc.folder ?? '').toLowerCase(),
+    updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : new Date().toISOString(),
+  }
+}
+
+const DISASTER_FOLDER_KEYS = [
+  'flood',
+  'earthquake',
+  'cyclone',
+  'storm-cyclone',
+  'heatwave',
+  'cold-wave',
+  'landslide',
+  'smog',
+  'urban-fire',
+  'crop-fire',
+  'loadshedding',
+  'load-shedding',
+  'portal',
+]
+
+function emptyDisasterFolderBucket() {
+  return { images: [], videos: [], audio: [] }
+}
+
+function buildDisasterDashboardManifestFromDocs(docs) {
+  const buckets = {}
+  const ensureBucket = (folderRaw) => {
+    const key = String(folderRaw || 'general').toLowerCase()
+    if (!buckets[key]) buckets[key] = emptyDisasterFolderBucket()
+    return buckets[key]
+  }
+
+  for (const fk of DISASTER_FOLDER_KEYS) {
+    ensureBucket(fk)
+  }
+
+  for (const doc of docs) {
+    if (!['image', 'video', 'audio', 'pdf'].includes(doc.type)) continue
+    const b = ensureBucket(doc.folder)
+    const item = mapDisasterMediaItem(doc)
+    if (doc.type === 'image') b.images.push(item)
+    else if (doc.type === 'video') b.videos.push(item)
+    else if (doc.type === 'audio') b.audio.push(item)
+  }
+
+  const sortByUpdated = (a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt))
+  for (const b of Object.values(buckets)) {
+    b.images.sort(sortByUpdated)
+    b.videos.sort(sortByUpdated)
+    b.audio.sort(sortByUpdated)
+  }
+
+  let updatedAt = new Date(0).toISOString()
+  for (const d of docs) {
+    const u = d.updatedAt ? new Date(d.updatedAt).toISOString() : null
+    if (u && u > updatedAt) updatedAt = u
+  }
+  if (docs.length === 0) updatedAt = new Date().toISOString()
+
+  const flatImages = []
+  const flatVideos = []
+  const flatAudio = []
+  const documents = []
+  for (const doc of docs) {
+    if (doc.type === 'pdf') {
+      documents.push(mapDocToItem(doc))
+      continue
+    }
+    const item = mapDocToItem(doc)
+    if (doc.type === 'image') flatImages.push(item)
+    else if (doc.type === 'video') flatVideos.push(item)
+    else if (doc.type === 'audio') flatAudio.push(item)
+  }
+
+  const groupedByFolder = {}
+  for (const [folderKey, b] of Object.entries(buckets)) {
+    groupedByFolder[folderKey] = {
+      image: b.images[0]?.url,
+      video: b.videos[0]?.url,
+      audio: b.audio[0]?.url,
+    }
+  }
+
+  const payload = {
+    section: 'disasterdashboard',
+    updatedAt,
+    videos: flatVideos,
+    images: flatImages,
+    audio: flatAudio,
+    documents,
+    groupedByFolder,
+  }
+
+  for (const fk of DISASTER_FOLDER_KEYS) {
+    payload[fk] = buckets[fk] ? { ...buckets[fk] } : emptyDisasterFolderBucket()
+  }
+
+  for (const [k, v] of Object.entries(buckets)) {
+    if (DISASTER_FOLDER_KEYS.includes(k)) continue
+    payload[k] = { ...v }
+  }
+
+  return payload
+}
+
 function buildManifestFromDocs(section, docs) {
+  const sectionLower = String(section ?? '').toLowerCase()
+  if (sectionLower === 'disasterdashboard') {
+    return buildDisasterDashboardManifestFromDocs(docs)
+  }
+
   const videos = []
   const images = []
   const documents = []
-  const groupedByFolder = {}
-  const sectionLower = String(section ?? '').toLowerCase()
 
   for (const doc of docs) {
     if (section === 'infraModels' && !['video', 'image', 'pdf'].includes(doc.type)) continue
@@ -114,14 +240,6 @@ function buildManifestFromDocs(section, docs) {
     if (doc.type === 'image') images.push(item)
     else if (doc.type === 'pdf') documents.push(item)
     else if (doc.type === 'audio' || doc.type === 'video') videos.push(item)
-
-    if (sectionLower === 'disasterdashboard' && doc.folder) {
-      const f = doc.folder
-      if (!groupedByFolder[f]) groupedByFolder[f] = {}
-      if (doc.type === 'video') groupedByFolder[f].video = doc.url
-      if (doc.type === 'audio') groupedByFolder[f].audio = doc.url
-      if (doc.type === 'image') groupedByFolder[f].image = doc.url
-    }
   }
 
   let updatedAt = new Date(0).toISOString()
@@ -131,37 +249,66 @@ function buildManifestFromDocs(section, docs) {
   }
   if (docs.length === 0) updatedAt = new Date().toISOString()
 
-  const payload = {
+  return {
     section,
     updatedAt,
     videos,
     images,
     documents,
   }
-  if (sectionLower === 'disasterdashboard') {
-    payload.groupedByFolder = groupedByFolder
-  }
-  return payload
 }
 
 /** Stable JSON for GET /api/disaster-dashboard when Mongo is down, empty, or on read errors. */
 function mergeDisasterDashboardManifest(base) {
-  const updatedAt =
-    typeof base?.updatedAt === 'string' && base.updatedAt ? base.updatedAt : new Date().toISOString()
-  const gbf = base?.groupedByFolder
-  const groupedByFolder =
-    gbf && typeof gbf === 'object' && !Array.isArray(gbf) ? gbf : {}
-  return {
-    section: 'disasterdashboard',
-    updatedAt,
-    videos: Array.isArray(base?.videos) ? base.videos : [],
-    images: Array.isArray(base?.images) ? base.images : [],
-    documents: Array.isArray(base?.documents) ? base.documents : [],
-    groupedByFolder,
-    flood: [],
-    earthquake: [],
-    cyclone: [],
+  const empty = buildDisasterDashboardManifestFromDocs([])
+  const incoming = base && typeof base === 'object' ? base : {}
+  const merged = { ...empty, ...incoming, section: 'disasterdashboard' }
+  merged.updatedAt =
+    typeof merged.updatedAt === 'string' && merged.updatedAt ? merged.updatedAt : new Date().toISOString()
+
+  const safeBucket = (b) => ({
+    images: Array.isArray(b?.images) ? b.images : [],
+    videos: Array.isArray(b?.videos) ? b.videos : [],
+    audio: Array.isArray(b?.audio) ? b.audio : [],
+  })
+
+  for (const fk of DISASTER_FOLDER_KEYS) {
+    merged[fk] = safeBucket(merged[fk])
   }
+
+  for (const k of Object.keys(incoming)) {
+    if (DISASTER_FOLDER_KEYS.includes(k)) continue
+    if (['section', 'updatedAt', 'videos', 'images', 'audio', 'documents', 'groupedByFolder'].includes(k)) {
+      continue
+    }
+    const v = incoming[k]
+    if (v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.images)) {
+      merged[k] = safeBucket(v)
+    }
+  }
+
+  merged.videos = Array.isArray(merged.videos) ? merged.videos : []
+  merged.images = Array.isArray(merged.images) ? merged.images : []
+  merged.audio = Array.isArray(merged.audio) ? merged.audio : []
+  merged.documents = Array.isArray(merged.documents) ? merged.documents : []
+
+  const groupedByFolder = {}
+  for (const k of Object.keys(merged)) {
+    const v = merged[k]
+    if (!v || typeof v !== 'object' || Array.isArray(v)) continue
+    if (!Array.isArray(v.images)) continue
+    groupedByFolder[k] = {
+      image: v.images[0]?.url,
+      video: v.videos?.[0]?.url,
+      audio: v.audio?.[0]?.url,
+    }
+  }
+  merged.groupedByFolder =
+    typeof incoming.groupedByFolder === 'object' && incoming.groupedByFolder
+      ? { ...incoming.groupedByFolder, ...groupedByFolder }
+      : groupedByFolder
+
+  return merged
 }
 
 export function registerCmsMongoRoutes(app, { requireAdminSession }) {

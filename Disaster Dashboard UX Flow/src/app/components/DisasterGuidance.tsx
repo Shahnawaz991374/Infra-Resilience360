@@ -6,6 +6,7 @@ import {
   getGuidanceAudioCandidates,
   getGuidanceVideoCandidates,
   loadDisasterDashboardMediaFromApi,
+  resolveGuidanceImagePath,
   toWebSafeUrl
 } from '../../utils/guidanceVideoUrls';
 
@@ -21,15 +22,6 @@ type DisasterGuidanceProps = {
   guidance: GuidanceContent;
   strings: DisasterDashboardStrings['guidanceUi'];
 };
-
-const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>;
-const subtitleModules = import.meta.glob('../../../view guidance/*/*.vtt', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>;
 
 const FOLDER_BY_DISASTER: Record<string, string> = {
   flood: 'Flood',
@@ -49,24 +41,6 @@ const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
 type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const MAX_S3_RELOAD_ATTEMPTS = 2;
-
-const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-
-const findAsset = (
-  modules: Record<string, string>,
-  folderName: string,
-  preferredPattern: RegExp
-): string | undefined => {
-  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
-  const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
-
-  if (!entries.length) {
-    return undefined;
-  }
-
-  const preferred = entries.find(([path]) => preferredPattern.test(normalizePath(path)));
-  return toWebSafeUrl((preferred ?? entries[0])?.[1]);
-};
 
 export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui }: DisasterGuidanceProps) {
   const safeGuidance = {
@@ -98,6 +72,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
   const media = useMemo(() => {
     const videoCandidates = getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust);
     const audioCandidates = getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust);
+    const imageFromApi = toWebSafeUrl(resolveGuidanceImagePath(videoPathKey));
     if (!folderName) {
       return {
         image: undefined,
@@ -109,11 +84,11 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
     }
 
     return {
-      image: findAsset(imageModules, folderName, /\/(image|thumbnail)\./),
+      image: imageFromApi,
       videoCandidates,
       audioCandidates,
-      subtitleEn: findAsset(subtitleModules, folderName, /\/subtitles_en\.vtt$/),
-      subtitleUr: findAsset(subtitleModules, folderName, /\/subtitles_ur\.vtt$/)
+      subtitleEn: undefined,
+      subtitleUr: undefined
     };
   }, [folderName, videoPathKey, guidanceVideoBust, apiMediaGen]);
 
@@ -453,7 +428,7 @@ export function DisasterGuidance({ disaster, disasterName, guidance, strings: ui
 
             {audioSrc ? (
               <audio controls preload="none" className="w-full max-w-3xl">
-                <source src={audioSrc} type="audio/mp4" />
+                <source src={audioSrc} />
               </audio>
             ) : (
               <p className="dg-media-note">{ui.audioUnavailable}</p>

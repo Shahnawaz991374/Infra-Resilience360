@@ -5,48 +5,13 @@ import {
   getGuidanceAudioCandidates,
   getGuidanceVideoCandidates,
   loadDisasterDashboardMediaFromApi,
+  resolveGuidanceImagePath,
   toWebSafeUrl
 } from '../../utils/guidanceVideoUrls';
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
   disasterName: string;
-};
-
-const imageModules = import.meta.glob('../../../view guidance/*/*.{png,jpg,jpeg,webp}', {
-  eager: true,
-  import: 'default'
-}) as Record<string, string>;
-
-const FOLDER_BY_DISASTER: Record<string, string> = {
-  flood: 'Flood',
-  earthquake: 'Earthquake',
-  'urban-fire': 'Urban fire',
-  'crop-fire': 'Crop Fire',
-  heatwave: 'Heatwave',
-  'load-shedding': 'Loadshedding',
-  'storm-cyclone': 'Storm Cyclone',
-  landslide: 'Landslide',
-  'cold-wave': 'Cold wave',
-  smog: 'Smog'
-};
-
-const normalizePath = (value: string): string => value.replace(/\\/g, '/').toLowerCase();
-
-const pickAsset = (
-  modules: Record<string, string>,
-  folderName: string,
-  preferredNamePattern: RegExp
-): string | undefined => {
-  const folderSegment = `/view guidance/${folderName.toLowerCase()}/`;
-  const entries = Object.entries(modules).filter(([path]) => normalizePath(path).includes(folderSegment));
-
-  if (entries.length === 0) {
-    return undefined;
-  }
-
-  const preferred = entries.find(([path]) => preferredNamePattern.test(normalizePath(path)));
-  return toWebSafeUrl((preferred ?? entries[0])?.[1]);
 };
 
 const MAX_S3_RELOAD_ATTEMPTS = 2;
@@ -62,7 +27,6 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   const s3ReloadAttemptsRef = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  const folderName = FOLDER_BY_DISASTER[disasterId];
   const videoPathKey = String(disasterId ?? '').trim().toLowerCase();
 
   const videoCandidates = useMemo(
@@ -76,9 +40,8 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   );
 
   const image = useMemo(() => {
-    if (!folderName) return undefined;
-    return pickAsset(imageModules, folderName, /\/(image|thumbnail)\./);
-  }, [folderName]);
+    return toWebSafeUrl(resolveGuidanceImagePath(videoPathKey));
+  }, [videoPathKey, apiMediaGen]);
 
   const currentVideo = videoCandidates[0];
   const [videoSrc, setVideoSrc] = useState('');
@@ -205,7 +168,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
       {(audioSrc || audioCandidates[0]) ? (
         <audio controls preload="none" className="w-full mt-4">
-          <source src={audioSrc || audioCandidates[0]} type="audio/mp4" />
+          <source src={audioSrc || audioCandidates[0]} />
         </audio>
       ) : null}
     </div>
