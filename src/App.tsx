@@ -1566,18 +1566,30 @@ function App() {
     key: SectionKey
     cardId?: string
     customTitle?: string
+    customSubtitle?: string
     customColor?: string
     customIcon?: string
+    customTextColor?: string
+    customBgImage?: string
     transparency?: number
+    cardSize?: 'small' | 'medium' | 'large'
+    borderRadius?: number
+    shadowEnabled?: boolean
   }> => {
     if (homeDynamicCards) {
       return homeDynamicCards.map((c) => ({
         key: c.route as SectionKey,
         cardId: c.id?.trim() || undefined,
         customTitle: c.title?.trim() || undefined,
+        customSubtitle: (c.subtitle && String(c.subtitle).trim()) || undefined,
         customColor: c.color?.trim() || undefined,
         customIcon: c.icon?.trim() || undefined,
+        customTextColor: c.textColor?.trim() || undefined,
+        customBgImage: c.backgroundImage?.trim() || undefined,
         transparency: typeof c.transparency === 'number' ? c.transparency : 1,
+        cardSize: c.size === 'small' || c.size === 'large' ? c.size : 'medium',
+        borderRadius: typeof c.borderRadius === 'number' ? c.borderRadius : undefined,
+        shadowEnabled: c.shadow !== false,
       }))
     }
     return homeSectionKeysByRole[selectedRole].map((key) => ({ key }))
@@ -1962,6 +1974,25 @@ function App() {
     })()
     return () => {
       cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    let ch: BroadcastChannel | null = null
+    try {
+      ch = new BroadcastChannel('r360-homepage')
+      ch.onmessage = () => {
+        void fetchHomepageConfig()
+          .then(setHomepageConfig)
+          .catch(() => {
+            setHomepageConfig(mergeHomepagePublicPayload(null))
+          })
+      }
+    } catch {
+      /* BroadcastChannel unsupported */
+    }
+    return () => {
+      ch?.close()
     }
   }, [])
 
@@ -6642,22 +6673,53 @@ function App() {
               {homeCardRows.map((row) => {
                 const key = row.key
                 const title = row.customTitle ?? t.homeCards[key].title
-                const toneClass = row.customColor ? '' : homeCardMeta[key].tone
+                const subtitle = row.customSubtitle ?? t.homeCards[key].subtitle
+                const toneClass = row.customColor || row.customBgImage ? '' : homeCardMeta[key].tone
                 const tr = typeof row.transparency === 'number' ? row.transparency : 1
-                const cardStyle =
-                  row.customColor && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(row.customColor.trim())
-                    ? { background: hexToRgba(row.customColor.trim(), tr) }
-                    : row.customColor
-                      ? { background: row.customColor, opacity: tr < 1 ? tr : undefined }
-                      : undefined
+                const sizeClass =
+                  row.cardSize === 'small'
+                    ? 'home-card--sm'
+                    : row.cardSize === 'large'
+                      ? 'home-card--lg'
+                      : ''
+                let cardStyle: CSSProperties | undefined
+                if (row.customBgImage) {
+                  const u = resolveSectionMediaUrl(row.customBgImage)
+                  cardStyle = {
+                    backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.42), rgba(0,0,0,0.22)), url("${u}")`,
+                    backgroundSize: 'cover',
+                    backgroundPosition: 'center',
+                  }
+                } else if (
+                  row.customColor &&
+                  /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(row.customColor.trim())
+                ) {
+                  cardStyle = { background: hexToRgba(row.customColor.trim(), tr) }
+                } else if (row.customColor) {
+                  cardStyle = {
+                    background: row.customColor,
+                    opacity: tr < 1 ? tr : undefined,
+                  }
+                } else {
+                  cardStyle = undefined
+                }
+                if (typeof row.borderRadius === 'number' && row.borderRadius > 0) {
+                  cardStyle = { ...cardStyle, borderRadius: row.borderRadius }
+                }
+                if (row.shadowEnabled === false) {
+                  cardStyle = { ...cardStyle, boxShadow: 'none' }
+                }
                 const rawIcon = row.customIcon
                 const iconIsUrl =
                   rawIcon &&
                   (/^https?:\/\//i.test(rawIcon) || rawIcon.startsWith('/') || rawIcon.startsWith('data:'))
+                const copyStyle: CSSProperties | undefined = row.customTextColor
+                  ? { color: row.customTextColor }
+                  : undefined
                 return (
                   <button
                     key={row.cardId || key}
-                    className={`home-card ${toneClass}`}
+                    className={`home-card ${toneClass} ${sizeClass}`.trim()}
                     style={cardStyle}
                     onClick={() => {
                       if (key === 'riskMaps') {
@@ -6680,9 +6742,17 @@ function App() {
                           (rawIcon || homeCardMeta[key].icon)
                         )}
                       </span>
-                      <span className="home-card-copy">
+                      <span className="home-card-copy" style={copyStyle}>
                         <strong>{title}</strong>
-                        <small>{t.homeCards[key].subtitle}</small>
+                        <small
+                          style={
+                            row.customTextColor
+                              ? { color: row.customTextColor, opacity: 0.88 }
+                              : undefined
+                          }
+                        >
+                          {subtitle}
+                        </small>
                       </span>
                     </>
                   </button>

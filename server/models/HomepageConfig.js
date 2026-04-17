@@ -4,11 +4,24 @@ const cardSchema = new mongoose.Schema(
   {
     id: { type: String, default: '' },
     title: { type: String, default: '' },
+    /** Card background (hex or CSS); mirrors app `customColor`. */
     color: { type: String, default: '' },
     icon: { type: String, default: '' },
     route: { type: String, default: '' },
+    /** Optional per-card subtitle (falls back to i18n when empty). */
+    subtitle: { type: String, default: '' },
+    /** Optional text color for card title + subtitle. */
+    textColor: { type: String, default: '' },
+    /** Per-card background image URL (S3 or path). */
+    backgroundImage: { type: String, default: '' },
     /** 0–1 opacity applied to solid card background when `color` is set. */
     transparency: { type: Number, default: 1, min: 0, max: 1 },
+    /** small | medium | large */
+    size: { type: String, default: 'medium' },
+    /** px (optional). */
+    borderRadius: { type: Number, min: 0, max: 48 },
+    /** When false, card uses flat styling (no elevation shadow). */
+    shadow: { type: Boolean, default: true },
     enabled: { type: Boolean, default: true },
   },
   { _id: false },

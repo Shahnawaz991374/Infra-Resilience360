@@ -16,20 +16,41 @@ function clamp01(v) {
   return Math.min(1, Math.max(0, n))
 }
 
+function normCardSize(v) {
+  const s = safeString(v).toLowerCase()
+  if (s === 'small' || s === 'sm') return 'small'
+  if (s === 'large' || s === 'lg') return 'large'
+  return 'medium'
+}
+
+function clampRadius(v) {
+  const n = Number(v)
+  if (!Number.isFinite(n) || n <= 0) return undefined
+  return Math.min(48, Math.max(1, Math.round(n)))
+}
+
 function sanitizeCards(incoming) {
   if (!Array.isArray(incoming)) return []
   return incoming
     .map((c) => {
       const route = safeString(c?.route)
-      return {
+      const br = clampRadius(c?.borderRadius)
+      const out = {
         id: safeString(c?.id) || route,
         title: safeString(c?.title),
         color: safeString(c?.color),
         icon: safeString(c?.icon),
         route,
+        subtitle: safeString(c?.subtitle),
+        textColor: safeString(c?.textColor),
+        backgroundImage: safeString(c?.backgroundImage),
         transparency: clamp01(c?.transparency),
+        size: normCardSize(c?.size),
+        shadow: c?.shadow === false ? false : true,
         enabled: c?.enabled !== false,
       }
+      if (br !== undefined) out.borderRadius = br
+      return out
     })
     .filter((c) => c.route.length > 0)
 }
@@ -247,6 +268,22 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             })
           } else if (rawBodyCards[i] && Object.prototype.hasOwnProperty.call(rawBodyCards[i], 'icon')) {
             cards[i].icon = safeString(rawBodyCards[i].icon)
+          }
+
+          const bgf = byField(`cardBackground_${i}`)
+          if (bgf?.buffer?.length) {
+            if (!isS3CmsConfigured()) {
+              return res.status(503).json({ error: 'S3 is not configured; cannot upload card background image.' })
+            }
+            const ext = guessExt(bgf.originalname, bgf.mimetype, 'jpg')
+            const key = normalizeS3ObjectKey(`homepage/card-bg-${i}-${Date.now()}.${ext}`)
+            cards[i].backgroundImage = await uploadBufferToS3({
+              key,
+              buffer: bgf.buffer,
+              contentType: bgf.mimetype || 'image/jpeg',
+            })
+          } else if (rawBodyCards[i] && Object.prototype.hasOwnProperty.call(rawBodyCards[i], 'backgroundImage')) {
+            cards[i].backgroundImage = safeString(rawBodyCards[i].backgroundImage)
           }
         }
 

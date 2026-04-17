@@ -1,5 +1,5 @@
 import staticDefaults from '../data/homepageStaticDefaults.json'
-import type { HomepageConfigPayload } from '../types/homepageConfig'
+import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 
 type StaticFile = typeof staticDefaults
 
@@ -11,20 +11,41 @@ function clamp01(v: unknown): number {
   return Math.min(1, Math.max(0, n))
 }
 
+function normCardSize(v: unknown): 'small' | 'medium' | 'large' {
+  const s = safeString(v).toLowerCase()
+  if (s === 'small' || s === 'sm') return 'small'
+  if (s === 'large' || s === 'lg') return 'large'
+  return 'medium'
+}
+
+function clampRadius(v: unknown): number | undefined {
+  const n = Number(v)
+  if (!Number.isFinite(n) || n <= 0) return undefined
+  return Math.min(48, Math.max(1, Math.round(n)))
+}
+
 function sanitizeCards(incoming: unknown) {
   if (!Array.isArray(incoming)) return []
   return incoming
     .map((c: Record<string, unknown>) => {
       const route = safeString(c?.route)
-      return {
+      const br = clampRadius(c?.borderRadius)
+      const row: HomepageConfigCard = {
         id: safeString(c?.id) || route,
         title: safeString(c?.title),
         color: safeString(c?.color),
         icon: safeString(c?.icon),
         route,
+        subtitle: safeString(c?.subtitle),
+        textColor: safeString(c?.textColor),
+        backgroundImage: safeString(c?.backgroundImage),
         transparency: clamp01(c?.transparency),
+        size: normCardSize(c?.size),
+        shadow: c?.shadow === false ? false : true,
         enabled: c?.enabled !== false,
       }
+      if (br !== undefined) row.borderRadius = br
+      return row
     })
     .filter((c: { route: string }) => c.route.length > 0)
 }

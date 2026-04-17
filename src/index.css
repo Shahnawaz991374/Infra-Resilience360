@@ -502,6 +502,44 @@ button:disabled,
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
 }
 
+.home-card.home-card--sm {
+  min-height: 118px;
+  padding: var(--space-3);
+  gap: var(--space-2);
+}
+
+.home-card.home-card--sm .home-card-icon {
+  font-size: 1.35rem;
+  width: 36px;
+}
+
+.home-card.home-card--sm .home-card-copy strong {
+  font-size: clamp(1.02rem, 0.94rem + 0.35vw, 1.22rem);
+}
+
+.home-card.home-card--sm .home-card-copy small {
+  font-size: clamp(0.8rem, 0.76rem + 0.14vw, 0.9rem);
+}
+
+.home-card.home-card--lg {
+  min-height: 172px;
+  padding: calc(var(--space-4) + 4px);
+  gap: calc(var(--space-3) + 2px);
+}
+
+.home-card.home-card--lg .home-card-icon {
+  font-size: 1.95rem;
+  width: 48px;
+}
+
+.home-card.home-card--lg .home-card-copy strong {
+  font-size: clamp(1.28rem, 1.1rem + 0.65vw, 1.62rem);
+}
+
+.home-card.home-card--lg .home-card-copy small {
+  font-size: clamp(0.92rem, 0.86rem + 0.22vw, 1.05rem);
+}
+
 .home-card-icon {
   font-size: 1.7rem;
   width: 42px;
