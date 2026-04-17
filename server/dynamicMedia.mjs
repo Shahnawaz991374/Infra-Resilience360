@@ -1,6 +1,8 @@
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
+import { Content } from './models/Content.js'
+import { isMongoConnected } from './mongoConnection.mjs'
 import {
   buildPublicS3MediaUrl,
   extractS3KeyFromPublicUrl,
@@ -213,14 +215,32 @@ async function findExistingMediaDoc(col, cleanKey, rawKey, inferred) {
 }
 
 /**
- * Scan S3 bucket and upsert media collection. Always lists fresh objects (no key cache).
+ * Find CMS Content doc by normalized S3 key (single source of truth for sync matching).
  */
-export async function syncS3BucketToMedia(db) {
+async function findExistingContentDoc(cleanKey, rawKey, inferred) {
+  let doc = await Content.findOne({ s3KeyNormalized: cleanKey }).exec()
+  if (doc) return doc
+  doc = await Content.findOne({ s3Key: cleanKey }).exec()
+  if (doc) return doc
+  doc = await Content.findOne({ s3Key: rawKey }).exec()
+  if (doc) return doc
+  const candidates = await Content.find({ section: inferred.section }).limit(800).lean().exec()
+  return candidates.find((d) => normalizeS3ObjectKey(d.s3Key) === cleanKey) ?? null
+}
+
+/**
+ * Scan entire S3 bucket (optional S3_SYNC_PREFIX) and upsert mongoose Content docs.
+ * Never deletes objects in S3 — only updates MongoDB to match bucket listing.
+ */
+export async function syncS3BucketToContent() {
   if (!isS3CmsConfigured()) {
     throw new Error('S3 is not configured.')
   }
+  if (!isMongoConnected()) {
+    throw new Error('MongoDB is not connected.')
+  }
   resetS3ClientCache()
-  console.log('S3 CONFIG:', {
+  console.log('[sync-s3] S3 CONFIG:', {
     bucket: process.env.S3_MEDIA_BUCKET,
     region: process.env.AWS_REGION,
   })
@@ -228,8 +248,13 @@ export async function syncS3BucketToMedia(db) {
   const client = getS3Client()
   const prefix = String(process.env.S3_SYNC_PREFIX ?? '').trim()
   let continuationToken
-  let upserted = 0
-  const col = db.collection(MEDIA_COLLECTION)
+  const stats = {
+    added: 0,
+    updated: 0,
+    skipped: 0,
+    bucket: cfg.bucket,
+    prefix: prefix || '(entire bucket)',
+  }
 
   do {
     let out
@@ -246,25 +271,18 @@ export async function syncS3BucketToMedia(db) {
         message: error.message,
         name: error.name,
         code: error.code,
-        stack: error.stack,
         region: process.env.AWS_REGION,
         bucket: process.env.S3_MEDIA_BUCKET,
       })
-
-      if (error.$metadata) {
-        console.error('📦 AWS METADATA:', error.$metadata)
-      }
-
-      if (error.Code || error.code) {
-        console.error('⚠️ AWS ERROR CODE:', error.Code || error.code)
-      }
-
       throw error
     }
     const contents = out.Contents || []
     for (const obj of contents) {
       const rawKey = obj.Key
-      if (!rawKey || rawKey.endsWith('/')) continue
+      if (!rawKey || rawKey.endsWith('/')) {
+        stats.skipped += 1
+        continue
+      }
 
       let decodedRaw
       try {
@@ -275,63 +293,81 @@ export async function syncS3BucketToMedia(db) {
       const cleanKey = normalizeS3ObjectKey(decodedRaw)
 
       const inferred = inferSectionFolderFromKey(cleanKey)
-      if (!inferred) continue
+      if (!inferred) {
+        stats.skipped += 1
+        console.log('[sync-s3] skipped (no section mapping):', cleanKey)
+        continue
+      }
 
       const fileName = path.basename(cleanKey)
       const type = detectMediaTypeFromFileName(fileName)
       const url = buildPublicS3MediaUrl(cleanKey)
 
-      const existing = await findExistingMediaDoc(col, cleanKey, rawKey, inferred)
-      const assetId = existing?.assetId ?? randomUUID()
+      const existing = await findExistingContentDoc(cleanKey, rawKey, inferred)
 
-      const doc = {
-        assetId,
+      let externalKey = ''
+      if (inferred.section === 'learn' && inferred.playbackId) {
+        externalKey = String(inferred.playbackId)
+      } else if (inferred.section === 'disasterdashboard') {
+        externalKey = `${inferred.folder}-${type}`
+      } else {
+        externalKey = folderSlugFromSegment(fileName.replace(/\.[^.]+$/, '')) || ''
+      }
+
+      const docPayload = {
         section: inferred.section,
         type,
         title: inferred.title || fileName,
         url,
-        folder: inferred.folder ?? '',
+        folder: inferred.folder ?? 'general',
         s3Key: cleanKey,
         s3KeyNormalized: cleanKey,
-        fileName,
-        updatedAt: new Date(),
-      }
-      if (inferred.section === 'learn' && inferred.playbackId) {
-        doc.id = inferred.playbackId
-      } else if (inferred.section === 'disasterdashboard') {
-        doc.id = `${inferred.folder}-${type}`
-      } else {
-        doc.id = folderSlugFromSegment(fileName.replace(/\.[^.]+$/, '')) || assetId
+        externalKey,
       }
 
-      try {
-        if (existing) {
-          await col.updateOne({ _id: existing._id }, { $set: doc })
-        } else {
-          await col.insertOne(doc)
+      if (existing) {
+        if (normalizeS3ObjectKey(existing.s3Key) !== cleanKey && existing.s3Key) {
+          console.warn('[sync-s3] key mismatch normalized vs stored:', { listing: cleanKey, stored: existing.s3Key })
         }
-        upserted += 1
-      } catch (err) {
-        if (err && err.code === 11000) {
-          const again = await col.findOne({
-            $or: [{ s3Key: cleanKey }, { s3KeyNormalized: cleanKey }],
-          })
-          if (again) {
-            await col.updateOne({ _id: again._id }, { $set: { ...doc, assetId: again.assetId } })
-            upserted += 1
+        await Content.updateOne({ _id: existing._id }, { $set: docPayload })
+        stats.updated += 1
+      } else {
+        try {
+          await Content.create(docPayload)
+          stats.added += 1
+        } catch (err) {
+          if (err?.code === 11000) {
+            const again = await findExistingContentDoc(cleanKey, rawKey, inferred)
+            if (again) {
+              await Content.updateOne({ _id: again._id }, { $set: docPayload })
+              stats.updated += 1
+            } else {
+              console.error('[sync-s3] duplicate key resolution failed:', cleanKey, err)
+              throw err
+            }
           } else {
-            console.error('[syncS3BucketToMedia] duplicate key resolution failed:', cleanKey, err)
             throw err
           }
-        } else {
-          throw err
         }
       }
     }
     continuationToken = out.IsTruncated ? out.NextContinuationToken : undefined
   } while (continuationToken)
 
-  return { ok: true, upserted, bucket: cfg.bucket, prefix: prefix || '(entire bucket)' }
+  console.log('[sync-s3] complete (MongoDB Content only; S3 objects unchanged):', stats)
+  return {
+    ok: true,
+    ...stats,
+    message: 'Synced S3 listing into MongoDB Content collection. No objects were deleted from S3.',
+  }
+}
+
+/**
+ * Legacy entry: sync now targets mongoose Content (same as GET /api/content). `db` is ignored.
+ */
+export async function syncS3BucketToMedia(db) {
+  void db
+  return syncS3BucketToContent()
 }
 
 export { MEDIA_COLLECTION }

@@ -9,8 +9,9 @@ import {
   ensureMediaIndexes,
   legacyManifestItemsToMediaDocs,
   MEDIA_COLLECTION,
-  syncS3BucketToMedia,
+  syncS3BucketToContent,
 } from './dynamicMedia.mjs'
+import { isMongoConnected } from './mongoConnection.mjs'
 import { deleteS3ObjectByPublicUrl, extractS3KeyFromPublicUrl, isS3CmsConfigured, uploadBufferToS3 } from './s3CmsHelpers.mjs'
 
 const sanitizeSection = (raw) => {
@@ -435,14 +436,16 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
       res.status(503).json({ error: 'MongoDB is required for S3 sync.' })
       return
     }
+    if (!isMongoConnected()) {
+      res.status(503).json({ error: 'MongoDB is not connected.' })
+      return
+    }
+    if (!isS3CmsConfigured()) {
+      res.status(503).json({ error: 'S3 is not configured.' })
+      return
+    }
     try {
-      const db = await getMongoDb(mongoUri, mongoDbName)
-      if (!db) {
-        res.status(503).json({ error: 'MongoDB unavailable.' })
-        return
-      }
-      await ensureMediaIndexes(db)
-      const result = await syncS3BucketToMedia(db)
+      const result = await syncS3BucketToContent()
       res.json(result)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Sync failed.'

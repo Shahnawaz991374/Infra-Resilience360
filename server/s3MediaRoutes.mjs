@@ -8,6 +8,8 @@
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import express from 'express'
 import { pipeline } from 'node:stream/promises'
+import { Content } from './models/Content.js'
+import { isMongoConnected } from './mongoConnection.mjs'
 import { getS3Client, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 
 const router = express.Router()
@@ -47,8 +49,28 @@ function isValidS3Key(key) {
   return true
 }
 
+async function resolveCanonicalKeyForStream(rawKey) {
+  const normalizedRequest = normalizeS3ObjectKey(rawKey)
+  if (!isMongoConnected()) {
+    return normalizedRequest
+  }
+  try {
+    const doc = await Content.findOne({
+      $or: [{ s3KeyNormalized: normalizedRequest }, { s3Key: normalizedRequest }],
+    })
+      .select('s3Key')
+      .lean()
+    if (doc?.s3Key) {
+      return normalizeS3ObjectKey(doc.s3Key)
+    }
+  } catch (err) {
+    console.error('[s3-media] MongoDB key lookup failed:', err)
+  }
+  return normalizedRequest
+}
+
 async function streamObject(req, res, key) {
-  const safeKey = normalizeS3ObjectKey(key)
+  const safeKey = await resolveCanonicalKeyForStream(key)
   console.log('🔑 Requested Key:', req?.params?.key ?? key)
   console.log('🔑 Normalized Key:', safeKey)
   console.log('Streaming:', safeKey)

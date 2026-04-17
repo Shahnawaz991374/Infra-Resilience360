@@ -1,7 +1,8 @@
 /**
  * MongoDB-backed section manifests + S3 upload/delete for admin CMS.
  */
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { deleteS3ObjectByKey, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 import multer from 'multer'
 import { Content } from './models/Content.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
@@ -102,6 +103,7 @@ function buildManifestFromDocs(section, docs) {
   const images = []
   const documents = []
   const groupedByFolder = {}
+  const sectionLower = String(section ?? '').toLowerCase()
 
   for (const doc of docs) {
     if (section === 'infraModels' && !['video', 'image', 'pdf'].includes(doc.type)) continue
@@ -113,7 +115,7 @@ function buildManifestFromDocs(section, docs) {
     else if (doc.type === 'pdf') documents.push(item)
     else if (doc.type === 'audio' || doc.type === 'video') videos.push(item)
 
-    if (section === 'disasterDashboard' && doc.folder) {
+    if (sectionLower === 'disasterdashboard' && doc.folder) {
       const f = doc.folder
       if (!groupedByFolder[f]) groupedByFolder[f] = {}
       if (doc.type === 'video') groupedByFolder[f].video = doc.url
@@ -136,7 +138,7 @@ function buildManifestFromDocs(section, docs) {
     images,
     documents,
   }
-  if (section === 'disasterDashboard' && Object.keys(groupedByFolder).length > 0) {
+  if (sectionLower === 'disasterdashboard' && Object.keys(groupedByFolder).length > 0) {
     payload.groupedByFolder = groupedByFolder
   }
   return payload
@@ -156,8 +158,17 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
     if (!isMongoConnected()) {
       const st = getMongoConnectionState()
-      console.error('[cms] MongoDB not available:', st)
-      res.status(503).json({ error: 'Service unavailable' })
+      console.error('[cms] MongoDB not available — returning empty manifest:', st)
+      const section = sanitizeSection(sectionOverride ?? req.params.section)
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Pragma', 'no-cache')
+      res.json({
+        section: section || 'unknown',
+        updatedAt: new Date().toISOString(),
+        videos: [],
+        images: [],
+        documents: [],
+      })
       return
     }
     try {
@@ -214,7 +225,8 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
 
     const safeOriginal = safeFileName(req.file.originalname)
-    const s3Key = `${section}/${folder}/${Date.now()}-${safeOriginal}`
+    const rawKey = `${section}/${folder}/${Date.now()}-${safeOriginal}`
+    const s3Key = normalizeS3ObjectKey(rawKey)
 
     try {
       await s3.client.send(
@@ -241,6 +253,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         url,
         folder,
         s3Key,
+        s3KeyNormalized: s3Key,
         externalKey,
       })
       res.status(201).json({
@@ -272,15 +285,9 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         return
       }
 
-      const s3 = getS3ClientAndBucket()
-      if (s3.ok && doc.s3Key) {
+      if (doc.s3Key) {
         try {
-          await s3.client.send(
-            new DeleteObjectCommand({
-              Bucket: s3.bucket,
-              Key: doc.s3Key,
-            }),
-          )
+          await deleteS3ObjectByKey(doc.s3Key)
         } catch (err) {
           console.error('[cms] S3 DeleteObject failed:', err)
           res.status(502).json({ error: 'S3 delete failed', detail: String(err?.message ?? err) })
