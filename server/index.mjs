@@ -48,8 +48,8 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-const resolvedPort = Number.parseInt(normalizeEnvValue(process.env.PORT ?? process.env.VISION_API_PORT ?? '5000'), 10)
-const port = Number.isFinite(resolvedPort) && resolvedPort > 0 ? resolvedPort : 5000
+const resolvedPort = Number.parseInt(normalizeEnvValue(process.env.PORT ?? process.env.VISION_API_PORT ?? '3000'), 10)
+const port = Number.isFinite(resolvedPort) && resolvedPort > 0 ? resolvedPort : 3000
 const host = normalizeEnvValue(process.env.HOST, '0.0.0.0')
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
