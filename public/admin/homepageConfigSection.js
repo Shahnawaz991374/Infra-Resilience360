@@ -5,6 +5,46 @@
 
 import { resolveMainAppIndexUrl } from './adminAppLinks.js'
 
+const HOMEPAGE_ROUTE_ALIASES = {
+  'disaster-dashboard': 'disasterDashboard',
+  'material-hubs': 'materialHubs',
+  'infra-models': 'infraModels',
+  'design-toolkit': 'designToolkit',
+  'smart-construction': 'smartConstruction',
+  'building-codes': 'pgbc',
+  'best-practices': 'bestPractices',
+  'readiness-calculator': 'readiness',
+  'learn-train': 'learn',
+  'live-earthquake': 'riskMaps',
+  'live-earthquake-alerts': 'riskMaps',
+  'retrofit-guide': 'retrofit',
+  'resilience-models': 'infraModels',
+  'resilience-infra-models': 'infraModels',
+}
+
+function normalizeHomepageCardRoute(route) {
+  const s = String(route ?? '').trim()
+  if (!s) return ''
+  const lower = s.toLowerCase().replace(/_/g, '-')
+  if (HOMEPAGE_ROUTE_ALIASES[lower]) return HOMEPAGE_ROUTE_ALIASES[lower]
+  return s
+}
+
+/** Must match App.tsx adminFullAccessSectionKeys (all 11 home sections). */
+const HP_ADMIN_FULL_KEYS = [
+  'retrofit',
+  'infraModels',
+  'designToolkit',
+  'smartConstruction',
+  'materialHubs',
+  'pgbc',
+  'bestPractices',
+  'readiness',
+  'learn',
+  'riskMaps',
+  'disasterDashboard',
+]
+
 const HP_KEYS_BY_ROLE = {
   'Engineer / Planner': [
     'retrofit',
@@ -25,19 +65,7 @@ const HP_KEYS_BY_ROLE = {
     'riskMaps',
     'disasterDashboard',
   ],
-  'Admin (Full Access)': [
-    'retrofit',
-    'infraModels',
-    'designToolkit',
-    'smartConstruction',
-    'materialHubs',
-    'pgbc',
-    'bestPractices',
-    'readiness',
-    'learn',
-    'riskMaps',
-    'disasterDashboard',
-  ],
+  'Admin (Full Access)': [...HP_ADMIN_FULL_KEYS],
 }
 
 const HP_CARD_META = {
@@ -101,11 +129,14 @@ export function hpNormalizeCard(c) {
   const sz = String(c?.size || 'medium').toLowerCase()
   const size = sz === 'small' || sz === 'sm' ? 'small' : sz === 'large' || sz === 'lg' ? 'large' : 'medium'
   const br = Number(c?.borderRadius)
+  const routeNorm = normalizeHomepageCardRoute(c?.route)
+  const idRaw = String(c?.id ?? '').trim()
+  const idNorm = normalizeHomepageCardRoute(idRaw) || idRaw || routeNorm
   return {
-    id: String(c?.id ?? c?.route ?? '').trim(),
+    id: idNorm,
     title: String(c?.title ?? ''),
     subtitle: String(c?.subtitle ?? ''),
-    route: String(c?.route ?? ''),
+    route: routeNorm,
     color: String(c?.color ?? ''),
     textColor: String(c?.textColor ?? ''),
     backgroundImage: String(c?.backgroundImage ?? ''),
@@ -122,9 +153,12 @@ function hpCardsForRole(rows, role) {
   const allowed = new Set(HP_KEYS_BY_ROLE[role] || [])
   return rows
     .map((card, globalIndex) => ({ card, globalIndex }))
-    .filter(
-      ({ card }) => card.enabled !== false && card.route && allowed.has(card.route),
-    )
+    .filter(({ card }) => {
+      if (card.enabled === false) return false
+      const route = normalizeHomepageCardRoute(card.route)
+      if (!route) return false
+      return allowed.has(route)
+    })
 }
 
 function hpCardVisualStyle(card) {

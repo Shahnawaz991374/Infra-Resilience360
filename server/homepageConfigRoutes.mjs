@@ -10,6 +10,39 @@ import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './home
 
 const safeString = (v) => String(v ?? '').trim()
 
+/** Mongo/admin sometimes store kebab-case; app + home grid use camelCase SectionKey. */
+const HOMEPAGE_ROUTE_ALIASES = {
+  'disaster-dashboard': 'disasterDashboard',
+  'material-hubs': 'materialHubs',
+  'infra-models': 'infraModels',
+  'design-toolkit': 'designToolkit',
+  'smart-construction': 'smartConstruction',
+  'building-codes': 'pgbc',
+  'best-practices': 'bestPractices',
+  'readiness-calculator': 'readiness',
+  'learn-train': 'learn',
+  'live-earthquake': 'riskMaps',
+  'live-earthquake-alerts': 'riskMaps',
+  'retrofit-guide': 'retrofit',
+  'resilience-models': 'infraModels',
+  'resilience-infra-models': 'infraModels',
+}
+
+function normalizeHomepageRoute(route) {
+  const s = safeString(route)
+  if (!s) return ''
+  const direct = s.replace(/_/g, '-')
+  const lower = direct.toLowerCase()
+  if (HOMEPAGE_ROUTE_ALIASES[lower]) return HOMEPAGE_ROUTE_ALIASES[lower]
+  return s
+}
+
+function canonicalHomepageCardKey(c) {
+  const routeNorm = normalizeHomepageRoute(c?.route)
+  const idNorm = normalizeHomepageRoute(c?.id)
+  return routeNorm || idNorm || safeString(c?.id) || safeString(c?.route)
+}
+
 function clamp01(v) {
   const n = Number(v)
   if (!Number.isFinite(n)) return 1
@@ -33,10 +66,11 @@ function sanitizeCards(incoming) {
   if (!Array.isArray(incoming)) return []
   return incoming
     .map((c) => {
-      const route = safeString(c?.route)
+      const route = normalizeHomepageRoute(safeString(c?.route))
       const br = clampRadius(c?.borderRadius)
+      const idRaw = safeString(c?.id)
       const out = {
-        id: safeString(c?.id) || route,
+        id: normalizeHomepageRoute(idRaw) || idRaw || route,
         title: safeString(c?.title),
         color: safeString(c?.color),
         icon: safeString(c?.icon),
@@ -86,19 +120,25 @@ function mergeHomepageCardsWithDefaults(rawMongoCards) {
   const mongoById = new Map()
   const mongoByRoute = new Map()
   for (const c of mongoCards) {
-    if (c.id && !mongoById.has(c.id)) mongoById.set(c.id, c)
+    const key = canonicalHomepageCardKey(c)
+    if (key && !mongoById.has(key)) mongoById.set(key, c)
     if (c.route && !mongoByRoute.has(c.route)) mongoByRoute.set(c.route, c)
   }
 
   const merged = defaultCards.map((def) => {
-    const m = mongoById.get(def.id) || mongoByRoute.get(def.route)
+    const m =
+      mongoById.get(canonicalHomepageCardKey(def)) ||
+      mongoById.get(def.id) ||
+      mongoByRoute.get(def.route)
     return mergeDefaultCardWithMongo(def, m)
   })
 
   const defaultIds = new Set(defaultCards.map((c) => c.id))
   const defaultRoutes = new Set(defaultCards.map((c) => c.route))
+  const defaultKeys = new Set(defaultCards.map((c) => canonicalHomepageCardKey(c)))
   for (const c of mongoCards) {
-    if (defaultIds.has(c.id) || defaultRoutes.has(c.route)) continue
+    const ck = canonicalHomepageCardKey(c)
+    if (defaultKeys.has(ck) || defaultIds.has(c.id) || defaultRoutes.has(c.route)) continue
     merged.push(c)
   }
   return merged

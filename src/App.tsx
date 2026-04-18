@@ -1348,14 +1348,41 @@ const resolveCityFromProvince = (province: string, rawCity?: string | null) => {
 
 const toGpsLabel = (lat: number, lng: number) => `${lat.toFixed(4)}, ${lng.toFixed(4)}`
 
+/** Kebab-case / slugs from admin links → SectionKey (must match homepage route aliases). */
+const ADMIN_SECTION_PARAM_ALIASES: Record<string, SectionKey> = {
+  'disaster-dashboard': 'disasterDashboard',
+  'material-hubs': 'materialHubs',
+  'infra-models': 'infraModels',
+  'design-toolkit': 'designToolkit',
+  'smart-construction': 'smartConstruction',
+  'building-codes': 'pgbc',
+  'best-practices': 'bestPractices',
+  'readiness-calculator': 'readiness',
+  'learn-train': 'learn',
+  'live-earthquake': 'riskMaps',
+  'live-earthquake-alerts': 'riskMaps',
+  'retrofit-guide': 'retrofit',
+  'resilience-models': 'infraModels',
+  'resilience-infra-models': 'infraModels',
+}
+
+function normalizeAdminSectionParam(raw: string | null): SectionKey | null {
+  if (!raw) return null
+  const t = raw.trim()
+  if (!t) return null
+  const alias = ADMIN_SECTION_PARAM_ALIASES[t.toLowerCase().replace(/_/g, '-')]
+  if (alias) return alias
+  if (isHomeSectionKey(t) && t !== 'settings') return t
+  return null
+}
+
 /** Admin homepage / CMS: open app with ?adminEdit=1&section=… — same UI as users; Retrofit loads visual CMS. */
 function readAdminDeepLinkSection(): SectionKey | null {
   if (typeof window === 'undefined') return null
   try {
     const p = new URLSearchParams(window.location.search)
     if (p.get('adminEdit') !== '1') return null
-    const s = p.get('section')
-    if (s && isHomeSectionKey(s) && s !== 'settings') return s
+    return normalizeAdminSectionParam(p.get('section'))
   } catch {
     /* ignore */
   }
