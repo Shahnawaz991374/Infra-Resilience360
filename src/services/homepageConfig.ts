@@ -13,12 +13,13 @@ export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
       if (!res.ok) continue
       const data = (await res.json()) as Record<string, unknown>
       if (data && typeof data === 'object') {
+        const merged = mergeHomepagePublicPayload(data)
         try {
-          localStorage.setItem(LS_KEY, JSON.stringify(data))
+          localStorage.setItem(LS_KEY, JSON.stringify(merged))
         } catch {
           /* ignore quota / private mode */
         }
-        return data as HomepageConfigPayload
+        return merged
       }
     } catch {
       /* try next candidate */

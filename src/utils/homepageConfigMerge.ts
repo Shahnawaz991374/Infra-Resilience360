@@ -50,6 +50,60 @@ function sanitizeCards(incoming: unknown) {
     .filter((c: { route: string }) => c.route.length > 0)
 }
 
+function mergeDefaultCardWithMongo(def: HomepageConfigCard, mongo: HomepageConfigCard | undefined) {
+  if (!mongo) return { ...def }
+  const out: HomepageConfigCard = { ...def }
+  const skipEmptyOverwrite = ['title', 'icon', 'color', 'subtitle', 'textColor', 'backgroundImage'] as const
+  for (const k of Object.keys(mongo) as (keyof HomepageConfigCard)[]) {
+    if (k === 'id' || k === 'route') continue
+    const v = mongo[k]
+    if (v === undefined || v === null) continue
+    if (
+      typeof v === 'string' &&
+      (skipEmptyOverwrite as readonly string[]).includes(k) &&
+      !v.trim()
+    ) {
+      continue
+    }
+    ;(out as Record<string, unknown>)[k as string] = v as unknown
+  }
+  out.id = def.id
+  out.route = def.route
+  if (Object.prototype.hasOwnProperty.call(mongo, 'enabled')) {
+    out.enabled = mongo.enabled !== false
+  }
+  return out
+}
+
+/**
+ * Overlay CMS rows onto static defaults (same rules as server GET /api/homepage-config).
+ */
+export function mergeHomepageCardsWithDefaults(rawMongoCards: unknown): HomepageConfigCard[] {
+  const d = staticDefaults as StaticFile
+  const defaultCards = sanitizeCards(d.cards)
+  const mongoCards = Array.isArray(rawMongoCards) ? sanitizeCards(rawMongoCards) : []
+
+  const mongoById = new Map<string, HomepageConfigCard>()
+  const mongoByRoute = new Map<string, HomepageConfigCard>()
+  for (const c of mongoCards) {
+    if (c.id && !mongoById.has(c.id)) mongoById.set(c.id, c)
+    if (c.route && !mongoByRoute.has(c.route)) mongoByRoute.set(c.route, c)
+  }
+
+  const merged = defaultCards.map((def) => {
+    const m = mongoById.get(def.id) || mongoByRoute.get(def.route)
+    return mergeDefaultCardWithMongo(def, m)
+  })
+
+  const defaultIds = new Set(defaultCards.map((c) => c.id))
+  const defaultRoutes = new Set(defaultCards.map((c) => c.route))
+  for (const c of mongoCards) {
+    if (defaultIds.has(c.id) || defaultRoutes.has(c.route)) continue
+    merged.push(c)
+  }
+  return merged
+}
+
 /**
  * Mirrors server merge for GET /api/homepage-config when the API is unreachable.
  */
@@ -58,8 +112,7 @@ export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null |
   const base = d
   const o = raw && typeof raw === 'object' ? raw : {}
 
-  const cards =
-    Array.isArray(o.cards) && o.cards.length > 0 ? sanitizeCards(o.cards) : sanitizeCards(base.cards)
+  const cards = mergeHomepageCardsWithDefaults(o.cards)
 
   const colors = (o.colors && typeof o.colors === 'object' ? o.colors : {}) as Record<string, unknown>
   const text = (o.text && typeof o.text === 'object' ? o.text : {}) as Record<string, unknown>

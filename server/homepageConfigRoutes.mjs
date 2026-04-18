@@ -56,14 +56,62 @@ function sanitizeCards(incoming) {
 }
 
 /**
+ * Overlay Mongo/CMS card rows onto static defaults: every default card stays present; admin can
+ * override fields or set enabled:false. Extra Mongo-only cards are appended after defaults.
+ */
+function mergeDefaultCardWithMongo(def, mongo) {
+  if (!mongo) return { ...def }
+  const out = { ...def }
+  const skipEmptyOverwrite = ['title', 'icon', 'color', 'subtitle', 'textColor', 'backgroundImage']
+  for (const k of Object.keys(mongo)) {
+    if (k === 'id' || k === 'route') continue
+    const v = mongo[k]
+    if (v === undefined || v === null) continue
+    if (typeof v === 'string' && skipEmptyOverwrite.includes(k) && !v.trim()) continue
+    out[k] = v
+  }
+  out.id = def.id
+  out.route = def.route
+  if (Object.prototype.hasOwnProperty.call(mongo, 'enabled')) {
+    out.enabled = mongo.enabled !== false
+  }
+  return out
+}
+
+function mergeHomepageCardsWithDefaults(rawMongoCards) {
+  const d = loadHomepageStaticDefaults()
+  const defaultCards = sanitizeCards(d.cards)
+  const mongoCards = Array.isArray(rawMongoCards) ? sanitizeCards(rawMongoCards) : []
+
+  const mongoById = new Map()
+  const mongoByRoute = new Map()
+  for (const c of mongoCards) {
+    if (c.id && !mongoById.has(c.id)) mongoById.set(c.id, c)
+    if (c.route && !mongoByRoute.has(c.route)) mongoByRoute.set(c.route, c)
+  }
+
+  const merged = defaultCards.map((def) => {
+    const m = mongoById.get(def.id) || mongoByRoute.get(def.route)
+    return mergeDefaultCardWithMongo(def, m)
+  })
+
+  const defaultIds = new Set(defaultCards.map((c) => c.id))
+  const defaultRoutes = new Set(defaultCards.map((c) => c.route))
+  for (const c of mongoCards) {
+    if (defaultIds.has(c.id) || defaultRoutes.has(c.route)) continue
+    merged.push(c)
+  }
+  return merged
+}
+
+/**
  * Public GET payload: merges DB with static defaults so the homepage never lacks cards/background.
  * Includes `staticSnapshot` for admin placeholders (hero defaults when DB text is empty).
  */
 function mergePublicPayload(raw) {
   const d = loadHomepageStaticDefaults()
   const o = raw && typeof raw === 'object' ? raw : {}
-  const cards =
-    Array.isArray(o.cards) && o.cards.length > 0 ? sanitizeCards(o.cards) : sanitizeCards(d.cards)
+  const cards = mergeHomepageCardsWithDefaults(o.cards)
 
   const titleDb = o.text && o.text.title !== undefined ? safeString(o.text.title) : ''
   const subtitleDb = o.text && o.text.subtitle !== undefined ? safeString(o.text.subtitle) : ''
@@ -286,6 +334,8 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             cards[i].backgroundImage = safeString(rawBodyCards[i].backgroundImage)
           }
         }
+
+        cards = mergeHomepageCardsWithDefaults(cards)
 
         const next = {
           docKey: 'singleton',
