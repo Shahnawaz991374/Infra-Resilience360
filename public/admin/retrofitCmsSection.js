@@ -3,6 +3,8 @@
  * All editing is inline inside the app — no form panels here.
  */
 
+import { resolveMainAppIndexUrl } from './adminAppLinks.js'
+
 export async function renderRetrofitCmsSection({
   sectionBody,
   api,
@@ -23,20 +25,20 @@ export async function renderRetrofitCmsSection({
         Use the toolbar inside the preview to save, reset, switch language, or move between pages.
       </p>
       <p class="muted hp-mini">
-        Opens <code>/index.html?cms=retrofit&amp;adminEdit=1</code> — same bundle and styles as production.
+        Same bundle as production — deep link <code>?adminEdit=1&amp;section=retrofit&amp;cms=retrofit</code>.
       </p>
     </div>
     <div class="retrofit-admin-visual-frame-wrap">
       <iframe
         class="retrofit-admin-visual-iframe"
         title="Retrofit Guide visual editor"
-        src="/index.html?cms=retrofit&adminEdit=1"
       ></iframe>
     </div>
   `
   sectionBody.appendChild(root)
 
   const iframe = root.querySelector('iframe')
+  iframe.src = resolveMainAppIndexUrl('adminEdit=1&section=retrofit&cms=retrofit')
 
   const onMsg = (ev) => {
     if (ev.origin !== window.location.origin) return

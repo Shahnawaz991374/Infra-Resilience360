@@ -79,14 +79,14 @@ const SECTION_DEFS = [
 /** Routes must match `SectionKey` values in the main app home grid. */
 const HOMEPAGE_CARD_ROUTE_OPTIONS = [
   ['bestPractices', 'Best Practices'],
-  ['riskMaps', 'Risk Maps'],
+  ['riskMaps', 'Live Earthquake Alerts'],
   ['designToolkit', 'Design Toolkit'],
-  ['infraModels', 'Infra Models'],
+  ['infraModels', 'Resilience Infra Models'],
   ['disasterDashboard', 'Disaster Dashboard'],
   ['materialHubs', 'Material Hubs'],
   ['pgbc', 'Building Codes (PGBC)'],
-  ['readiness', 'Readiness'],
-  ['retrofit', 'Retrofit'],
+  ['readiness', 'Readiness Calculator'],
+  ['retrofit', 'Retrofit Guide'],
   ['smartConstruction', 'Smart Construction'],
   ['learn', 'Learn & Train'],
 ]

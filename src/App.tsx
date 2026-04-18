@@ -1348,19 +1348,35 @@ const resolveCityFromProvince = (province: string, rawCity?: string | null) => {
 
 const toGpsLabel = (lat: number, lng: number) => `${lat.toFixed(4)}, ${lng.toFixed(4)}`
 
+/** Admin homepage / CMS: open app with ?adminEdit=1&section=… — same UI as users; Retrofit loads visual CMS. */
+function readAdminDeepLinkSection(): SectionKey | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const p = new URLSearchParams(window.location.search)
+    if (p.get('adminEdit') !== '1') return null
+    const s = p.get('section')
+    if (s && isHomeSectionKey(s) && s !== 'settings') return s
+  } catch {
+    /* ignore */
+  }
+  return null
+}
+
 function App() {
   const appStateSyncHydratedRef = useRef(false)
   const appStateSyncTimerRef = useRef<number | null>(null)
   const [isQaRoute, setIsQaRoute] = useState<boolean>(() => window.location.hash === '#qa-responsive')
   const [language, setLanguage] = useState<Language>('en')
-  const [activeSection, setActiveSection] = useState<SectionKey | null>(null)
+  const [activeSection, setActiveSection] = useState<SectionKey | null>(() => readAdminDeepLinkSection())
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(
     () => localStorage.getItem('r360-offline') === 'true',
   )
   const [isLightweight, setIsLightweight] = useState<boolean>(
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
-  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>('Engineer / Planner')
+  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() =>
+    readAdminDeepLinkSection() ? 'Admin (Full Access)' : 'Engineer / Planner',
+  )
   const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() => {
     try {

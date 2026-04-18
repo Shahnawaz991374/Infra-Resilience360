@@ -3,6 +3,8 @@
  * Depends on ./homepage-mirror.css
  */
 
+import { resolveMainAppIndexUrl } from './adminAppLinks.js'
+
 const HP_KEYS_BY_ROLE = {
   'Engineer / Planner': [
     'retrofit',
@@ -532,7 +534,7 @@ export async function renderHomepageConfigSection({
       <label class="hp-pop-field"><span>Icon upload</span><input type="file" data-f="iconFile" accept="image/*" /></label>
       <label class="hp-pop-field"><span>Card background image</span><input type="file" data-f="bgFile" accept="image/*" /></label>
       <button type="button" class="secondary" data-act="clear-icon">Reset icon</button>
-      <button type="button" class="secondary danger" data-act="remove-card">Remove card</button>
+      <p class="muted hp-mini">To hide this card from the home grid, turn off <strong>Enabled</strong> (defaults stay in config).</p>
     `,
     )
     const pop = popoverEl
@@ -585,14 +587,6 @@ export async function renderHomepageConfigSection({
       cardRows[gi].icon = ''
       delete pendingIcon[gi]
       apply()
-    }
-    pop.querySelector('[data-act="remove-card"]').onclick = () => {
-      if (!window.confirm('Remove this card?')) return
-      cardRows.splice(gi, 1)
-      initialCardsSnapshot.splice(gi, 1)
-      reindexPending(gi)
-      closePopover()
-      paintMirrorCards()
     }
   }
 
@@ -670,6 +664,21 @@ export async function renderHomepageConfigSection({
       })
 
       stack.appendChild(btn)
+
+      const openApp = document.createElement('a')
+      openApp.className = 'hp-open-app-link'
+      const qs =
+        route === 'retrofit'
+          ? 'adminEdit=1&section=retrofit&cms=retrofit'
+          : `adminEdit=1&section=${encodeURIComponent(route)}`
+      openApp.href = resolveMainAppIndexUrl(qs)
+      openApp.target = '_blank'
+      openApp.rel = 'noopener noreferrer'
+      openApp.textContent = 'Open in app (same page · edit mode)'
+      openApp.title =
+        'Opens the public app with Admin role. Retrofit Guide includes the full visual CMS; other sections use the live app UI.'
+      stack.appendChild(openApp)
+
       wrap.appendChild(stack)
       mirrorGrid.appendChild(wrap)
     })
