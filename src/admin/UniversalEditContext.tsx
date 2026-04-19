@@ -3,6 +3,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -14,6 +15,8 @@ import {
 
 type Ctx = {
   editedByPage: UniversalEditedByPage
+  /** Deep clone of latest draft map; use before Sync so POST never reads a stale render snapshot. */
+  getEditedSnapshot: () => UniversalEditedByPage
   patchElement: (page: string, id: string, patch: Partial<UniversalElementPayload>) => void
   /** Replace stored payload for one id (used for cancel/revert). Pass null to remove. */
   replaceElement: (page: string, id: string, payload: UniversalElementPayload | null) => void
@@ -25,6 +28,11 @@ const UniversalEditContext = createContext<Ctx | null>(null)
 
 export function UniversalEditProvider({ children }: { children: ReactNode }) {
   const [editedByPage, setEditedByPage] = useState<UniversalEditedByPage>({})
+  const editedByPageRef = useRef<UniversalEditedByPage>({})
+
+  const getEditedSnapshot = useCallback((): UniversalEditedByPage => {
+    return JSON.parse(JSON.stringify(editedByPageRef.current)) as UniversalEditedByPage
+  }, [])
 
   const patchElement = useCallback((page: string, id: string, patch: Partial<UniversalElementPayload>) => {
     setEditedByPage((prev) => {
@@ -41,7 +49,9 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
               ? { ...(cur.media ?? {}), ...patch.media }
               : cur.media,
       }
-      return { ...prev, [page]: pageMap }
+      const nextRoot = { ...prev, [page]: pageMap }
+      editedByPageRef.current = nextRoot
+      return nextRoot
     })
   }, [])
 
@@ -53,7 +63,9 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
       } else {
         pageMap[id] = payload
       }
-      return { ...prev, [page]: pageMap }
+      const nextRoot = { ...prev, [page]: pageMap }
+      editedByPageRef.current = nextRoot
+      return nextRoot
     })
   }, [])
 
@@ -64,7 +76,9 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
       for (const [id, payload] of Object.entries(elements)) {
         next[id] = mergeServerElementOverLocal(cur[id], payload)
       }
-      return { ...prev, [page]: next }
+      const nextRoot = { ...prev, [page]: next }
+      editedByPageRef.current = nextRoot
+      return nextRoot
     })
   }, [])
 
@@ -72,13 +86,14 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
     setEditedByPage((prev) => {
       const n = { ...prev }
       delete n[page]
+      editedByPageRef.current = n
       return n
     })
   }, [])
 
   const value = useMemo(
-    () => ({ editedByPage, patchElement, replaceElement, mergeServerElements, clearPage }),
-    [editedByPage, patchElement, replaceElement, mergeServerElements, clearPage],
+    () => ({ editedByPage, getEditedSnapshot, patchElement, replaceElement, mergeServerElements, clearPage }),
+    [editedByPage, getEditedSnapshot, patchElement, replaceElement, mergeServerElements, clearPage],
   )
 
   return <UniversalEditContext.Provider value={value}>{children}</UniversalEditContext.Provider>

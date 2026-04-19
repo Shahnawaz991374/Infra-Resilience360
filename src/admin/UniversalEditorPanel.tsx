@@ -380,6 +380,13 @@ export function UniversalEditorPanel({
     }
   }, [inlineEditOn, textEditable, element, uni, id, cmsType, pageSlug, buildPatch])
 
+  const cancelDebouncedFlush = useCallback(() => {
+    if (localDebounceRef.current !== null) {
+      window.clearTimeout(localDebounceRef.current)
+      localDebounceRef.current = null
+    }
+  }, [])
+
   const scheduleLocalFlush = useCallback(() => {
     if (localDebounceRef.current) window.clearTimeout(localDebounceRef.current)
     localDebounceRef.current = window.setTimeout(() => {
@@ -457,9 +464,10 @@ export function UniversalEditorPanel({
   }
 
   const onUploadElementAsset = async (f: File | undefined) => {
-    if (!f) return
+    if (!f || !uni) return
     const url = await runUpload(f, 'asset')
     if (!url) return
+    cancelDebouncedFlush()
     setElementMediaRemoved(false)
     setElementAssetUrl(url)
     if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
@@ -468,42 +476,65 @@ export function UniversalEditorPanel({
       element.src = url
       element.type = 'application/pdf'
     }
-    scheduleLocalFlush()
+    const mt: NonNullable<UniversalElementPayload['media']>['type'] =
+      cmsType === 'image' ? 'image'
+      : cmsType === 'video' ? 'video'
+      : cmsType === 'pdf' ? 'pdf'
+      : 'audio'
+    uni.patchElement(pageSlug, id, { cmsType, tag: elTag, media: { src: url, type: mt } })
+    applyPayloadToElement(element, extractPayload(element))
   }
 
   const onUploadBackgroundImage = async (f: File | undefined) => {
-    if (!f) return
+    if (!f || !uni) return
     const url = await runUpload(f, 'background')
     if (!url) return
+    cancelDebouncedFlush()
     setBgMediaRemoved(false)
     setBackgroundImageUrl(url)
     element.style.backgroundImage = `url("${url}")`
-    scheduleLocalFlush()
+    uni.patchElement(pageSlug, id, {
+      cmsType,
+      tag: elTag,
+      media: { src: url, type: 'image' },
+      styles: { backgroundImage: `url("${url}")` },
+    })
+    applyPayloadToElement(element, extractPayload(element))
   }
 
   const onUploadBackgroundVideo = async (f: File | undefined) => {
-    if (!f) return
+    if (!f || !uni) return
     const fv = directVideoChild(element)
     if (!fv) return
     const url = await runUpload(f, 'video')
     if (!url) return
+    cancelDebouncedFlush()
     setBgMediaRemoved(false)
     setBackgroundVideoUrl(url)
     fv.src = url
-    scheduleLocalFlush()
+    uni.patchElement(pageSlug, id, {
+      cmsType,
+      tag: elTag,
+      media: { backgroundVideoSrc: url, type: 'video' },
+    })
+    applyPayloadToElement(element, extractPayload(element))
   }
 
   const onUploadIcon = async (f: File | undefined) => {
-    if (!f || !iconImg) return
+    if (!f || !iconImg || !uni) return
     const url = await runUpload(f, 'icon')
     if (!url) return
+    cancelDebouncedFlush()
     setIconRemoved(false)
     setIconAssetUrl(url)
     iconImg.src = url
-    scheduleLocalFlush()
+    uni.patchElement(pageSlug, id, { cmsType, tag: elTag, media: { iconSrc: url, type: 'image' } })
+    applyPayloadToElement(element, extractPayload(element))
   }
 
   const removeElementMedia = () => {
+    if (!uni) return
+    cancelDebouncedFlush()
     setElementMediaRemoved(true)
     setElementAssetUrl('')
     if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
@@ -511,25 +542,34 @@ export function UniversalEditorPanel({
     } else if (element instanceof HTMLEmbedElement) {
       element.removeAttribute('src')
     }
-    scheduleLocalFlush()
+    uni.patchElement(pageSlug, id, { media: null })
+    applyPayloadToElement(element, extractPayload(element))
   }
 
   const removeBackgroundMedia = () => {
+    if (!uni) return
+    cancelDebouncedFlush()
     setBgMediaRemoved(true)
     setBackgroundImageUrl('')
     setBackgroundVideoUrl('')
     element.style.backgroundImage = 'none'
     const fv = directVideoChild(element)
     if (fv) fv.removeAttribute('src')
-    scheduleLocalFlush()
+    uni.patchElement(pageSlug, id, {
+      media: null,
+      styles: { backgroundImage: null },
+    })
+    applyPayloadToElement(element, extractPayload(element))
   }
 
   const removeIcon = () => {
-    if (!iconImg) return
+    if (!iconImg || !uni) return
+    cancelDebouncedFlush()
     setIconRemoved(true)
     setIconAssetUrl('')
     iconImg.removeAttribute('src')
-    scheduleLocalFlush()
+    uni.patchElement(pageSlug, id, { media: null })
+    applyPayloadToElement(element, extractPayload(element))
   }
 
   const onResizeSized = useCallback(

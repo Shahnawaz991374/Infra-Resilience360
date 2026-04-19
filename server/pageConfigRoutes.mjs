@@ -51,10 +51,12 @@ function normalizeElementsPayload(incoming) {
   return {}
 }
 
-function mergeElementMaps(base, patch) {
-  const a = base && typeof base === 'object' && !Array.isArray(base) ? base : {}
-  const b = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
-  return { ...a, ...b }
+/** Top-level merge: each element id in the POST body replaces that id’s stored document (incoming wins). */
+function mergePageElementMaps(prevRaw, incomingRaw) {
+  return {
+    ...normalizeElementsPayload(prevRaw),
+    ...normalizeElementsPayload(incomingRaw),
+  }
 }
 
 const upload = multer({
@@ -121,13 +123,16 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const incoming = normalizeElementsPayload(body.elements)
 
     try {
+      if (process.env.NODE_ENV !== 'production') {
+        console.info('[page-config] POST incoming elements keys:', Object.keys(incoming))
+      }
       const existing = await PageConfig.findOne({ page }).lean().exec()
       const prev =
         existing?.elements && typeof existing.elements === 'object' && !Array.isArray(existing.elements) ?
           existing.elements
         : normalizeElementsPayload(existing?.elements)
 
-      const merged = mergeElementMaps(prev, incoming)
+      const merged = mergePageElementMaps(prev, incoming)
 
       const saved = await PageConfig.findOneAndUpdate(
         { page },

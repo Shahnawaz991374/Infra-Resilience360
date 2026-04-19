@@ -368,7 +368,11 @@ export function AdminEditableWrapper({
   const saveAll = useCallback(async () => {
     if (!uni) return
     try {
-      for (const [page, map] of Object.entries(uni.editedByPage)) {
+      const snapshot = uni.getEditedSnapshot()
+      if (import.meta.env.DEV) {
+        console.info('[CMS] Edited state before sync:', snapshot)
+      }
+      for (const [page, map] of Object.entries(snapshot)) {
         if (!map || Object.keys(map).length === 0) continue
         const res = await postAdminPageConfig({ page, elements: map, updatedAt: null })
         if (!res) throw new Error(`page-config save failed for ${page}`)
