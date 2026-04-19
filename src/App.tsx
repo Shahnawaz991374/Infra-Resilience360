@@ -73,7 +73,7 @@ import { useRetrofitCms } from './hooks/useRetrofitCms'
 import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdminLayer'
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
-import { mergeRetrofitCopy } from './utils/retrofitCmsMerge'
+import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { hexToRgba } from './utils/colorMix'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
@@ -1575,8 +1575,12 @@ function App() {
   const [retrofitAdminEdit, setRetrofitAdminEdit] = useState(false)
   const [retrofitDraftEn, setRetrofitDraftEn] = useState<Record<string, string>>({})
   const [retrofitDraftUr, setRetrofitDraftUr] = useState<Record<string, string>>({})
-  const [retrofitDraftGlobal, setRetrofitDraftGlobal] = useState<RetrofitCmsPayload['globalStyles'] | null>(null)
-  const [retrofitDraftPages, setRetrofitDraftPages] = useState<RetrofitCmsPageRecord[] | null>(null)
+  const [retrofitDraftGlobal, setRetrofitDraftGlobal] = useState<RetrofitCmsPayload['globalStyles']>(() => ({
+    ...mergeRetrofitCmsPublicPayload(null).globalStyles,
+  }))
+  const [retrofitDraftPages, setRetrofitDraftPages] = useState<RetrofitCmsPageRecord[]>(() =>
+    JSON.parse(JSON.stringify(mergeRetrofitCmsPublicPayload(null).pages)) as RetrofitCmsPageRecord[],
+  )
 
   useEffect(() => {
     const sync = () => {
@@ -1592,7 +1596,6 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (!retrofitCmsPayload) return
     setRetrofitDraftEn({ ...retrofitCmsPayload.textOverrides.en })
     setRetrofitDraftUr({ ...retrofitCmsPayload.textOverrides.ur })
     setRetrofitDraftGlobal({ ...retrofitCmsPayload.globalStyles })
@@ -1610,7 +1613,7 @@ function App() {
   const isUrdu = language === 'ur'
 
   const retrofitCmsSectionStyle = useMemo((): CSSProperties | undefined => {
-    const g = retrofitAdminEdit && retrofitDraftGlobal ? retrofitDraftGlobal : retrofitCmsGlobalStyles
+    const g = retrofitAdminEdit ? retrofitDraftGlobal : retrofitCmsGlobalStyles
     if (!g) return undefined
     const st: CSSProperties = {}
     if (g.backgroundColor) st.backgroundColor = g.backgroundColor
@@ -4252,7 +4255,7 @@ function App() {
       retrofitCmsAttrs(
         pageId,
         key,
-        retrofitAdminEdit && retrofitDraftPages ? retrofitDraftPages : retrofitCmsPayload?.pages ?? null,
+        retrofitAdminEdit ? retrofitDraftPages : retrofitCmsPayload.pages,
         retrofitAdminEdit,
       )
 
@@ -5920,7 +5923,7 @@ function App() {
           className={`panel section-panel section-retrofit${retrofitAdminEdit ? ' r360-retrofit-admin r360-retrofit-cms-body-offset' : ''}`}
           style={retrofitCmsSectionStyle}
         >
-          {retrofitAdminEdit && retrofitCmsPayload && retrofitDraftPages && (
+          {retrofitAdminEdit && retrofitCmsPayload && (
             <RetrofitCmsAdminLayer
               rootRef={retrofitSectionRef}
               language={language}

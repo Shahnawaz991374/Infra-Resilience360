@@ -27,7 +27,7 @@ function readStyle(raw: unknown): ElementStyle {
 export function retrofitCmsAttrs(
   pageId: string,
   key: string,
-  pages: RetrofitCmsPageRecord[] | null | undefined,
+  pages: RetrofitCmsPageRecord[] | undefined,
   includeEditMarkers: boolean,
 ): Record<string, unknown> & { style?: CSSProperties } {
   const page = pages?.find((p) => p.pageId === pageId)

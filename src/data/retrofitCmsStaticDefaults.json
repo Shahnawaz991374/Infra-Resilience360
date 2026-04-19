@@ -5,19 +5,19 @@
     {
       "pageId": "main",
       "order": 0,
-      "content": { "texts": [], "images": {}, "videos": {}, "audios": {}, "icons": {} },
+      "content": { "texts": {}, "images": {}, "videos": {}, "audios": {}, "icons": {} },
       "styles": {}
     },
     {
       "pageId": "analysis",
       "order": 1,
-      "content": { "texts": [], "images": {}, "videos": {}, "audios": {}, "icons": {} },
+      "content": { "texts": {}, "images": {}, "videos": {}, "audios": {}, "icons": {} },
       "styles": {}
     },
     {
       "pageId": "estimate",
       "order": 2,
-      "content": { "texts": [], "images": {}, "videos": {}, "audios": {}, "icons": {} },
+      "content": { "texts": {}, "images": {}, "videos": {}, "audios": {}, "icons": {} },
       "styles": {}
     }
   ],

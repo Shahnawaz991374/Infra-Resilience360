@@ -4,7 +4,7 @@ import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from '../utils/retro
 import type { RetrofitCmsPayload } from '../types/retrofitCms'
 
 export function useRetrofitCms(language: 'en' | 'ur', baseRetrofit: Record<string, string>) {
-  const [payload, setPayload] = useState<RetrofitCmsPayload | null>(null)
+  const [payload, setPayload] = useState<RetrofitCmsPayload>(() => mergeRetrofitCmsPublicPayload(null))
 
   const refetch = useCallback(async () => {
     try {
@@ -35,11 +35,11 @@ export function useRetrofitCms(language: 'en' | 'ur', baseRetrofit: Record<strin
   }, [refetch])
 
   const mergedRetrofit = useMemo(() => {
-    const ov = language === 'ur' ? payload?.textOverrides?.ur : payload?.textOverrides?.en
+    const ov = language === 'ur' ? payload.textOverrides.ur : payload.textOverrides.en
     return mergeRetrofitCopy(baseRetrofit, ov)
   }, [baseRetrofit, language, payload])
 
-  const retrofitCmsGlobalStyles = payload?.globalStyles ?? null
+  const retrofitCmsGlobalStyles = payload.globalStyles
 
   return { mergedRetrofit, retrofitCmsGlobalStyles, payload, refetch }
 }

@@ -18,7 +18,7 @@ export async function fetchRetrofitCms(): Promise<RetrofitCmsPayload> {
         } catch {
           /* ignore */
         }
-        return data as RetrofitCmsPayload
+        return mergeRetrofitCmsPublicPayload(data)
       }
     } catch {
       /* try next */

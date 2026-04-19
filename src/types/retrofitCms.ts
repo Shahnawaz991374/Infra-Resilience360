@@ -1,13 +1,15 @@
+export type RetrofitCmsPageContent = {
+  texts: Record<string, string>
+  images: Record<string, string>
+  videos: Record<string, string>
+  audios: Record<string, string>
+  icons: Record<string, string>
+}
+
 export type RetrofitCmsPageRecord = {
   pageId: string
   order: number
-  content: {
-    texts: unknown[]
-    images: Record<string, string>
-    videos: Record<string, string>
-    audios: Record<string, string>
-    icons: Record<string, string>
-  }
+  content: RetrofitCmsPageContent
   styles: Record<string, unknown>
 }
 

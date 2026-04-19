@@ -1,6 +1,8 @@
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from '../../types/retrofitCms'
+import type { RetrofitCmsPageContent, RetrofitCmsPageRecord, RetrofitCmsPayload } from '../../types/retrofitCms'
+
+type MediaField = Exclude<keyof RetrofitCmsPageContent, 'texts'>
 import './retrofitCmsAdmin.css'
 
 const PAGE_ORDER = ['main', 'analysis', 'estimate'] as const
@@ -22,13 +24,13 @@ function ensurePage(pages: RetrofitCmsPageRecord[], pageId: string): RetrofitCms
     p = {
       pageId,
       order: PAGE_ORDER.indexOf(pageId as PageId) >= 0 ? PAGE_ORDER.indexOf(pageId as PageId) : 0,
-      content: { texts: [], images: {}, videos: {}, audios: {}, icons: {} },
+      content: { texts: {}, images: {}, videos: {}, audios: {}, icons: {} },
       styles: {},
     }
     pages.push(p)
   }
   if (!p.content || typeof p.content !== 'object') {
-    p.content = { texts: [], images: {}, videos: {}, audios: {}, icons: {} }
+    p.content = { texts: {}, images: {}, videos: {}, audios: {}, icons: {} }
   }
   if (!p.styles || typeof p.styles !== 'object') p.styles = {}
   return p
@@ -208,13 +210,13 @@ export function RetrofitCmsAdminLayer({
   )
 
   const updateContent = useCallback(
-    (pageId: string, field: 'images' | 'videos' | 'audios' | 'icons', key: string, value: string) => {
+    (pageId: string, field: MediaField, key: string, value: string) => {
       setDraftPages((prev) => {
         const next = JSON.parse(JSON.stringify(prev)) as RetrofitCmsPageRecord[]
         const p = ensurePage(next, pageId)
-        const bucket = { ...((p.content as Record<string, Record<string, string>>)[field] || {}) }
+        const bucket = { ...(p.content[field] || {}) }
         bucket[key] = value
-        ;(p.content as Record<string, Record<string, string>>)[field] = bucket
+        p.content[field] = bucket
         return next
       })
     },
@@ -475,7 +477,7 @@ function ElementPopover({
   setDraftForLang: React.Dispatch<React.SetStateAction<Record<string, string>>>
   pages: RetrofitCmsPageRecord[]
   updateElementStyle: (pageId: string, key: string, patch: Record<string, unknown>) => void
-  updateContent: (pageId: string, field: 'images' | 'videos' | 'audios' | 'icons', key: string, value: string) => void
+  updateContent: (pageId: string, field: MediaField, key: string, value: string) => void
   resetElementIcon: (pageId: string, key: string) => void
   stagedElementFilesRef: React.MutableRefObject<Map<string, File>>
   onGoNext: () => void
@@ -488,7 +490,7 @@ function ElementPopover({
     return {
       pageId,
       order: 0,
-      content: { texts: [], images: {}, videos: {}, audios: {}, icons: {} },
+      content: { texts: {}, images: {}, videos: {}, audios: {}, icons: {} },
       styles: {},
     }
   }, [pages, pageId])

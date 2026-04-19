@@ -1,7 +1,53 @@
 import staticDefaults from '../data/retrofitCmsStaticDefaults.json'
-import type { RetrofitCmsPayload } from '../types/retrofitCms'
+import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from '../types/retrofitCms'
 
 const safeString = (v: unknown) => String(v ?? '').trim()
+
+function normalizeContentTexts(v: unknown): Record<string, string> {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const out: Record<string, string> = {}
+    for (const [k, val] of Object.entries(v as Record<string, unknown>)) {
+      if (typeof val === 'string') out[k] = val
+    }
+    return out
+  }
+  return {}
+}
+
+function normalizePageRecord(raw: unknown): RetrofitCmsPageRecord {
+  const d = raw && typeof raw === 'object' ? (raw as Record<string, unknown>) : {}
+  const dc = d.content && typeof d.content === 'object' ? (d.content as Record<string, unknown>) : {}
+  const images = dc.images && typeof dc.images === 'object' && !Array.isArray(dc.images) ? (dc.images as Record<string, unknown>) : {}
+  const videos = dc.videos && typeof dc.videos === 'object' && !Array.isArray(dc.videos) ? (dc.videos as Record<string, unknown>) : {}
+  const audios = dc.audios && typeof dc.audios === 'object' && !Array.isArray(dc.audios) ? (dc.audios as Record<string, unknown>) : {}
+  const icons = dc.icons && typeof dc.icons === 'object' && !Array.isArray(dc.icons) ? (dc.icons as Record<string, unknown>) : {}
+
+  const strMap = (o: Record<string, unknown>): Record<string, string> => {
+    const out: Record<string, string> = {}
+    for (const [k, val] of Object.entries(o)) {
+      if (typeof val === 'string') out[k] = val
+    }
+    return out
+  }
+
+  return {
+    pageId: typeof d.pageId === 'string' ? d.pageId : '',
+    order: typeof d.order === 'number' ? d.order : 0,
+    content: {
+      texts: normalizeContentTexts(dc.texts),
+      images: strMap(images),
+      videos: strMap(videos),
+      audios: strMap(audios),
+      icons: strMap(icons),
+    },
+    styles: d.styles && typeof d.styles === 'object' && !Array.isArray(d.styles) ? (d.styles as Record<string, unknown>) : {},
+  }
+}
+
+function normalizePages(raw: unknown, fallback: RetrofitCmsPageRecord[]): RetrofitCmsPageRecord[] {
+  const list = Array.isArray(raw) && raw.length > 0 ? raw : fallback
+  return list.map((p) => normalizePageRecord(p))
+}
 
 function clamp01(v: unknown): number {
   const n = Number(v)
@@ -43,12 +89,12 @@ export function mergeRetrofitCmsPublicPayload(raw: Record<string, unknown> | nul
     transparency: clamp01(gs.transparency !== undefined ? gs.transparency : dg.transparency),
   }
 
-  const pages = Array.isArray(o.pages) && o.pages.length > 0 ? o.pages : d.pages
+  const pages = normalizePages(o.pages, d.pages)
 
   return {
     type: 'retrofit_cms',
     section: 'retrofit',
-    pages: pages as RetrofitCmsPayload['pages'],
+    pages,
     textOverrides,
     globalStyles,
     updatedAt:
