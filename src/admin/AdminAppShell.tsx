@@ -1,30 +1,51 @@
 import './adminShell.css'
 
+export type AdminShellMode = 'navigation' | 'edit'
+
 export function AdminAppShell({
-  editMode,
-  onEdit,
-  onExitEdit,
+  mode,
+  onNavigationMode,
+  onEditMode,
   onSave,
   saving,
+  selectedElement,
 }: {
-  editMode: boolean
-  onEdit: () => void
-  onExitEdit: () => void
+  mode: AdminShellMode
+  onNavigationMode: () => void
+  onEditMode: () => void
   onSave: () => void
   saving?: boolean
+  /** Optional label for current edit selection (e.g. `card:retrofit`, `hero`) */
+  selectedElement?: string | null
 }) {
   return (
-    <header className="r360-admin-app-shell">
+    <header className="r360-admin-app-shell" role="banner">
       <div className="r360-admin-app-shell-inner">
-        <strong className="r360-admin-app-title">Resilience360 Admin</strong>
-        <div className="r360-admin-app-actions">
-          {editMode ?
-            <button type="button" className="r360-admin-btn secondary" onClick={onExitEdit}>
-              Done editing
-            </button>
-          : <button type="button" className="r360-admin-btn secondary" onClick={onEdit}>
-              Edit
-            </button>}
+        <div className="r360-admin-app-brand">
+          <strong className="r360-admin-app-title">Resilience360 Admin</strong>
+          {selectedElement ?
+            <span className="r360-admin-app-selection" title="Current selection">
+              {selectedElement}
+            </span>
+          : null}
+        </div>
+        <div className="r360-admin-app-actions" role="toolbar" aria-label="Admin modes">
+          <button
+            type="button"
+            className={`r360-admin-btn mode-toggle ${mode === 'navigation' ? 'r360-admin-btn--active' : ''}`}
+            aria-pressed={mode === 'navigation'}
+            onClick={onNavigationMode}
+          >
+            Navigation mode
+          </button>
+          <button
+            type="button"
+            className={`r360-admin-btn mode-toggle ${mode === 'edit' ? 'r360-admin-btn--active' : ''}`}
+            aria-pressed={mode === 'edit'}
+            onClick={onEditMode}
+          >
+            Edit mode
+          </button>
           <button type="button" className="r360-admin-btn primary" disabled={saving} onClick={onSave}>
             {saving ? 'Saving…' : 'Save'}
           </button>

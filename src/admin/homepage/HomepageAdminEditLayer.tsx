@@ -19,6 +19,7 @@ import {
 import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { homeCardMeta } from '../../constants/homepageGrid'
 import { buildApiTargets } from '../../services/apiBase'
+import { allowAdminNavigationBypass } from '../adminNavigationBypass'
 import '../homepage-wysiwyg.css'
 
 export type HomepageAdminEditHandle = {
@@ -62,12 +63,21 @@ async function postHomepageForm(fd: FormData): Promise<HomepageConfigPayload> {
 export type HomepageAdminEditLayerProps = {
   cfg: HomepageConfigPayload
   setCfg: Dispatch<SetStateAction<HomepageConfigPayload>>
-  adminEditMode: boolean
+  isEditMode: boolean
   registerSave?: (fn: () => Promise<void>) => void
+  onSelectionChange?: (key: string | null) => void
+}
+
+function selectionKey(t: EditTarget | null): string | null {
+  if (!t) return null
+  if (t.kind === 'hero') return 'hero'
+  if (t.kind === 'page') return 'page'
+  if (t.kind === 'footer') return 'footer'
+  return `card:${t.route}`
 }
 
 export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, HomepageAdminEditLayerProps>(
-  function HomepageAdminEditLayer({ cfg, setCfg, adminEditMode, registerSave }, ref) {
+  function HomepageAdminEditLayer({ cfg, setCfg, isEditMode, registerSave, onSelectionChange }, ref) {
     const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
     const [popPos, setPopPos] = useState<{ left: number; top: number }>({ left: 16, top: 72 })
     const popAnchorRef = useRef<HTMLElement | null>(null)
@@ -75,9 +85,27 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
     const [pendingBgVideo, setPendingBgVideo] = useState<File | null>(null)
     const [pendingCardIconByIndex, setPendingCardIconByIndex] = useState<Record<number, File>>({})
     const [pendingCardBgByIndex, setPendingCardBgByIndex] = useState<Record<number, File>>({})
+    const saveInFlightRef = useRef(false)
     useEffect(() => {
-      if (!adminEditMode) setEditTarget(null)
-    }, [adminEditMode])
+      if (!isEditMode) setEditTarget(null)
+    }, [isEditMode])
+
+    useEffect(() => {
+      onSelectionChange?.(isEditMode ? selectionKey(editTarget) : null)
+    }, [isEditMode, editTarget, onSelectionChange])
+
+    useEffect(() => {
+      if (!editTarget || !isEditMode) return
+      const onDocDown = (e: MouseEvent) => {
+        const t = e.target
+        if (!(t instanceof Element)) return
+        if (t.closest('.hp-wysiwyg-pop')) return
+        if (t.closest('.hp-edit-target')) return
+        setEditTarget(null)
+      }
+      document.addEventListener('mousedown', onDocDown, true)
+      return () => document.removeEventListener('mousedown', onDocDown, true)
+    }, [editTarget, isEditMode])
 
     useEffect(() => {
       const ch = new BroadcastChannel('r360-homepage')
@@ -147,6 +175,8 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
     )
 
     const saveAll = useCallback(async () => {
+      if (saveInFlightRef.current) return
+      saveInFlightRef.current = true
       try {
         const fd = new FormData()
         fd.append(
@@ -217,6 +247,8 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
         void fetchHomepageConfig().then(setCfg).catch(() => {})
       } catch {
         /* postHomepageForm throws */
+      } finally {
+        saveInFlightRef.current = false
       }
     }, [cfg, pendingBgImage, pendingBgVideo, pendingCardIconByIndex, pendingCardBgByIndex, setCfg])
 
@@ -244,17 +276,18 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
         )
       : -1
 
-    if (!adminEditMode) return null
+    if (!isEditMode) return null
 
     return (
       <>
         {editTarget ?
           createPortal(
             <div
-              className="hp-wysiwyg-pop"
+              className="hp-wysiwyg-pop hp-wysiwyg-pop--admin"
               style={{ left: popPos.left, top: popPos.top }}
               role="dialog"
               aria-label="Edit"
+              data-r360-admin-skip-capture="true"
             >
               {editTarget.kind === 'hero' && (
                 <>
@@ -552,18 +585,19 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                   </label>
                   <div className="hp-admin-card-nav" style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button type="button" className="secondary" onClick={() => setEditTarget(null)}>
-                      Close
+                      Edit element
                     </button>
                     <button
                       type="button"
                       onClick={() => {
+                        allowAdminNavigationBypass(1200)
                         setEditTarget(null)
                         if (typeof window !== 'undefined') {
                           window.dispatchEvent(new CustomEvent('r360-admin-navigate-section', { detail: editTarget.route }))
                         }
                       }}
                     >
-                      Go
+                      Navigate
                     </button>
                   </div>
                 </>
@@ -576,7 +610,7 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                   style={{ marginTop: 12, width: '100%' }}
                   onClick={() => setEditTarget(null)}
                 >
-                  Close
+                  Dismiss
                 </button>
               : null}
             </div>,

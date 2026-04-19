@@ -75,6 +75,7 @@ import {
   HomepageAdminEditLayer,
   type HomepageAdminEditHandle,
 } from './admin/homepage/HomepageAdminEditLayer'
+import { AdminEditNavigationCapture } from './admin/AdminEditNavigationCapture'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
@@ -1315,11 +1316,19 @@ function readAdminDeepLinkSection(): SectionKey | null {
 export type AppProps = {
   /** Embedded admin entry: full user app + optional homepage CMS layer */
   isAdminMode?: boolean
-  adminEditMode?: boolean
+  /** When true, homepage inline editing is active; when false, app behaves like the public app for clicks */
+  isEditMode?: boolean
   registerAdminSave?: (fn: () => Promise<void>) => void
+  /** Reports current inline-edit selection id (e.g. `hero`, `card:retrofit`, `page`) */
+  onAdminSelectionChange?: (key: string | null) => void
 }
 
-function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: AppProps = {}) {
+function App({
+  isAdminMode = false,
+  isEditMode = false,
+  registerAdminSave,
+  onAdminSelectionChange,
+}: AppProps = {}) {
   const appStateSyncHydratedRef = useRef(false)
   const appStateSyncTimerRef = useRef<number | null>(null)
   const [isQaRoute, setIsQaRoute] = useState<boolean>(() => window.location.hash === '#qa-responsive')
@@ -6640,7 +6649,7 @@ function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: 
       dir={isUrdu ? 'rtl' : 'ltr'}
       style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
       onClick={
-        isAdminMode && adminEditMode && isHomeView ?
+        isAdminMode && isEditMode && isHomeView ?
           (e: SyntheticEvent<HTMLDivElement>) => {
             if (e.target === e.currentTarget) homepageAdminEditRef.current?.openPage()
           }
@@ -6658,7 +6667,7 @@ function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: 
           autoPlay
           aria-hidden
           onClick={
-            isAdminMode && adminEditMode && isHomeView ?
+            isAdminMode && isEditMode && isHomeView ?
               (e) => {
                 e.stopPropagation()
                 homepageAdminEditRef.current?.openPage()
@@ -6673,11 +6682,11 @@ function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: 
           <div className="logo-badge">{t.logoText}</div>
           {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView ? (
             <div
-              className={`hero-title-wrap${isAdminMode && adminEditMode && isHomeView ? ' hp-edit-target' : ''}`}
-              role={isAdminMode && adminEditMode && isHomeView ? 'button' : undefined}
-              tabIndex={isAdminMode && adminEditMode && isHomeView ? 0 : undefined}
+              className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
+              role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}
+              tabIndex={isAdminMode && isEditMode && isHomeView ? 0 : undefined}
               onClick={
-                isAdminMode && adminEditMode && isHomeView ?
+                isAdminMode && isEditMode && isHomeView ?
                   (e) => {
                     e.stopPropagation()
                     homepageAdminEditRef.current?.openHero()
@@ -6685,7 +6694,7 @@ function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: 
                 : undefined
               }
               onKeyDown={
-                isAdminMode && adminEditMode && isHomeView ?
+                isAdminMode && isEditMode && isHomeView ?
                   (e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
                       e.preventDefault()
@@ -6737,14 +6746,14 @@ function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: 
             t={t}
             homeCardRows={homeCardRows}
             navigateToSection={navigateToSection}
-            editMode={isAdminMode && adminEditMode}
+            editMode={isAdminMode && isEditMode}
             onAdminCardClick={
-              isAdminMode && adminEditMode ?
+              isAdminMode && isEditMode ?
                 (key, row, anchor) => homepageAdminEditRef.current?.openCard(key, row, anchor)
               : undefined
             }
             onAdminFooterClick={
-              isAdminMode && adminEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
+              isAdminMode && isEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
             }
           />
         )}
@@ -6763,10 +6772,12 @@ function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: 
         ref={homepageAdminEditRef}
         cfg={homepageConfig}
         setCfg={setHomepageConfig}
-        adminEditMode={adminEditMode}
+        isEditMode={isEditMode}
         registerSave={registerAdminSave}
+        onSelectionChange={onAdminSelectionChange}
       />
     : null}
+    {isAdminMode && isEditMode ? <AdminEditNavigationCapture /> : null}
     </>
   )
 }

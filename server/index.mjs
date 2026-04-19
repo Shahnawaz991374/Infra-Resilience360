@@ -32,6 +32,7 @@ import {
 } from './materialHubsMongo.mjs'
 import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
 import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
+import { registerPageConfigRoutes } from './pageConfigRoutes.mjs'
 import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
@@ -1286,6 +1287,7 @@ const requireAdminSession = (_req, _res) => ({
 
 registerCmsMongoRoutes(app, { requireAdminSession })
 registerHomepageConfigRoutes(app, { requireAdminSession })
+registerPageConfigRoutes(app, { requireAdminSession })
 registerRetrofitCmsRoutes(app, { requireAdminSession })
 registerSectionContentRoutes(app, {
   repoRootDir,
@@ -5009,11 +5011,18 @@ app.delete('/api/admin/material-hubs/entries/:id', async (req, res) => {
 
 // ========== END ADMIN APP ENDPOINTS ==========
 
-const frontendStaticPath = ADMIN_SERVICE_MODE
-  ? path.join(repoRootDir, 'public', 'admin')
-  : path.join(repoRootDir, 'dist')
+const distDir = path.join(repoRootDir, 'dist')
+const adminPublicDir = path.join(repoRootDir, 'public', 'admin')
+/** In admin-only mode, extra static assets live under `public/admin`; built `admin.html` + chunks always come from `dist`. */
+const frontendStaticPath = ADMIN_SERVICE_MODE ? adminPublicDir : distDir
 
 const isRestrictedPublicPath = () => false
+
+const staticPdfHeaders = (res, filePath) => {
+  if (String(filePath).toLowerCase().endsWith('.pdf')) {
+    res.setHeader('Content-Type', 'application/pdf')
+  }
+}
 
 app.use((req, res, next) => {
   if (ADMIN_SERVICE_MODE) {
@@ -5029,15 +5038,22 @@ app.use((req, res, next) => {
   next()
 })
 
-app.use(
-  express.static(frontendStaticPath, {
-    setHeaders: (res, filePath) => {
-      if (String(filePath).toLowerCase().endsWith('.pdf')) {
-        res.setHeader('Content-Type', 'application/pdf')
-      }
-    },
-  }),
-)
+// Always resolve embedded admin shell from the Vite build output (avoids SPA fallback → index.html).
+app.get('/admin.html', (req, res, next) => {
+  res.sendFile(path.join(distDir, 'admin.html'), (err) => {
+    if (err) next()
+  })
+})
+
+app.get('/admin', (_req, res) => {
+  res.redirect(302, '/admin.html')
+})
+
+if (ADMIN_SERVICE_MODE) {
+  app.use(express.static(distDir, { index: false, setHeaders: staticPdfHeaders }))
+}
+
+app.use(express.static(frontendStaticPath, { setHeaders: staticPdfHeaders }))
 
 app.use((error, req, res, next) => {
   const apiPath = String(req.path ?? '')
@@ -5069,13 +5085,13 @@ app.use((req, res, next) => {
   next()
 })
 
-// SPA fallback: serve index.html for all non-API routes
+// SPA fallback: serve index.html for all non-API routes (never override /admin.html — registered above).
 app.use((_req, res) => {
-  const indexPath = path.join(frontendStaticPath, 'index.html')
+  const indexPath = path.join(ADMIN_SERVICE_MODE ? distDir : frontendStaticPath, 'index.html')
   res.sendFile(indexPath, (error) => {
     if (error) {
       const notFoundMessage = ADMIN_SERVICE_MODE
-        ? 'Admin frontend not found. Ensure public/admin/index.html exists.'
+        ? 'Frontend not found. Build the client first with: npm run build'
         : 'Frontend not found. Build the frontend first with: npm run build'
       res.status(404).json({ error: notFoundMessage })
     }

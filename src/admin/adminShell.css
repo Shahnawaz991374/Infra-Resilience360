@@ -40,9 +40,26 @@
   flex-wrap: wrap;
 }
 
+.r360-admin-app-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
 .r360-admin-app-title {
   font-weight: 800;
   letter-spacing: 0.02em;
+}
+
+.r360-admin-app-selection {
+  font-size: 11px;
+  font-weight: 600;
+  color: #9aa7b4;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .r360-admin-app-actions {
@@ -76,6 +93,19 @@
   color: #e8eef5;
 }
 
+.r360-admin-btn.mode-toggle {
+  background: #1a2433;
+  color: #c5d0dc;
+  border: 1px solid transparent;
+}
+
+.r360-admin-btn.r360-admin-btn--active {
+  background: #1c6ea4;
+  color: #fff;
+  border-color: rgba(125, 211, 252, 0.35);
+  box-shadow: 0 0 0 1px rgba(28, 110, 164, 0.5);
+}
+
 .r360-admin-app-link {
   color: #7dd3fc;
   text-decoration: none;
@@ -84,4 +114,12 @@
 
 .r360-admin-app-link:hover {
   text-decoration: underline;
+}
+
+/* Floating editor above app chrome (admin bar z-index 10000). */
+body:has(.r360-admin-app-shell) .hp-wysiwyg-pop.hp-wysiwyg-pop--admin {
+  z-index: 10050 !important;
+  max-height: min(420px, calc(100vh - 120px));
+  overflow: auto;
+  overscroll-behavior: contain;
 }
