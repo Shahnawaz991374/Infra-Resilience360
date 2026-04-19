@@ -1,7 +1,7 @@
 import { postAdminRegisterMedia } from './cmsMediaApi'
+import { sameOriginApiBase } from './cmsApiOrigin'
 
-/** Admin and user app share the same origin — always hit this server. */
-const API = typeof window !== 'undefined' ? window.location.origin : ''
+const API = sameOriginApiBase()
 
 function adminKeyHeader(): Record<string, string> {
   return { 'x-admin-key': String(import.meta.env.VITE_ADMIN_API_KEY ?? 'secure-key').trim() }

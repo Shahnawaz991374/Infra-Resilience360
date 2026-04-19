@@ -18,7 +18,7 @@ import {
 } from '../../utils/homepageConfigMerge'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { homeCardMeta } from '../../constants/homepageGrid'
-import { buildApiTargets } from '../../services/apiBase'
+import { sameOriginApiBase } from '../../services/cmsApiOrigin'
 import { ADMIN_API_KEY } from '../../services/adminApi'
 import { CMS_UPDATED_EVENT } from '../cmsEditorScope'
 import '../homepage-wysiwyg.css'
@@ -43,27 +43,25 @@ function pickCard(cfg: HomepageConfigPayload, route: string): HomepageConfigCard
 }
 
 async function postHomepageForm(fd: FormData): Promise<HomepageConfigPayload> {
-  let lastErr = 'Save failed'
-  for (const base of buildApiTargets('/api/admin/homepage-config')) {
-    try {
-      const res = await fetch(base, {
-        method: 'POST',
-        body: fd,
-        credentials: 'include',
-        headers: { 'x-admin-key': ADMIN_API_KEY },
-      })
-      if (!res.ok) {
-        const j = await res.json().catch(() => ({}))
-        lastErr = typeof j.error === 'string' ? j.error : lastErr
-        continue
-      }
-      const data = (await res.json()) as Record<string, unknown>
-      return mergeHomepagePublicPayload(data)
-    } catch (e) {
-      lastErr = e instanceof Error ? e.message : lastErr
+  const url = `${sameOriginApiBase()}/api/admin/homepage-config`
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      body: fd,
+      credentials: 'include',
+      headers: { 'x-admin-key': ADMIN_API_KEY },
+    })
+    if (!res.ok) {
+      const j = await res.json().catch(() => ({}))
+      const msg = typeof j.error === 'string' ? j.error : 'Save failed'
+      throw new Error(msg)
     }
+    const data = (await res.json()) as Record<string, unknown>
+    return mergeHomepagePublicPayload(data)
+  } catch (e) {
+    if (e instanceof Error) throw e
+    throw new Error('Save failed')
   }
-  throw new Error(lastErr)
 }
 
 export type HomepageAdminEditLayerProps = {

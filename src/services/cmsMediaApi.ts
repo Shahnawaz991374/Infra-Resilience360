@@ -1,7 +1,7 @@
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+import { sameOriginApiBase } from './cmsApiOrigin'
 
-/** Admin and user app share the same origin — always hit this server. */
-const API = typeof window !== 'undefined' ? window.location.origin : ''
+const API = sameOriginApiBase()
 
 function adminJsonHeaders(): Record<string, string> {
   return {

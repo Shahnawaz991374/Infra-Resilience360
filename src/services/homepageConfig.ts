@@ -1,5 +1,5 @@
-import { buildApiTargets } from './apiBase'
 import { mergeHomepagePublicPayload } from '../utils/homepageConfigMerge'
+import { sameOriginApiBase } from './cmsApiOrigin'
 import type { HomepageConfigPayload } from '../types/homepageConfig'
 
 export type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
@@ -7,10 +7,10 @@ export type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepag
 const LS_KEY = 'r360-homepage-config'
 
 export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
-  for (const url of buildApiTargets('/api/homepage-config')) {
-    try {
-      const res = await fetch(url, { cache: 'no-store' })
-      if (!res.ok) continue
+  const url = `${sameOriginApiBase()}/api/homepage-config`
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (res.ok) {
       const data = (await res.json()) as Record<string, unknown>
       if (data && typeof data === 'object') {
         const merged = mergeHomepagePublicPayload(data)
@@ -21,9 +21,9 @@ export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
         }
         return merged
       }
-    } catch {
-      /* try next candidate */
     }
+  } catch {
+    /* offline / API error */
   }
   try {
     const cached = localStorage.getItem(LS_KEY)

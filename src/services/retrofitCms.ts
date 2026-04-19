@@ -1,5 +1,5 @@
-import { buildApiTargets } from './apiBase'
 import { mergeRetrofitCmsPublicPayload } from '../utils/retrofitCmsMerge'
+import { sameOriginApiBase } from './cmsApiOrigin'
 import type { RetrofitCmsPayload } from '../types/retrofitCms'
 
 export type { RetrofitCmsPayload } from '../types/retrofitCms'
@@ -7,10 +7,10 @@ export type { RetrofitCmsPayload } from '../types/retrofitCms'
 const LS_KEY = 'r360-retrofit-cms'
 
 export async function fetchRetrofitCms(): Promise<RetrofitCmsPayload> {
-  for (const url of buildApiTargets('/api/cms/retrofit')) {
-    try {
-      const res = await fetch(url, { cache: 'no-store' })
-      if (!res.ok) continue
+  const url = `${sameOriginApiBase()}/api/cms/retrofit`
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (res.ok) {
       const data = (await res.json()) as Record<string, unknown>
       if (data && typeof data === 'object') {
         try {
@@ -20,9 +20,9 @@ export async function fetchRetrofitCms(): Promise<RetrofitCmsPayload> {
         }
         return mergeRetrofitCmsPublicPayload(data)
       }
-    } catch {
-      /* try next */
     }
+  } catch {
+    /* offline / API error */
   }
   try {
     const cached = localStorage.getItem(LS_KEY)

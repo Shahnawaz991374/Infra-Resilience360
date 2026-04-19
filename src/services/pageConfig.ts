@@ -1,9 +1,9 @@
 /** Public and admin reads/writes for Mongo `page_config` (same-origin API URLs). */
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+import { sameOriginApiBase } from './cmsApiOrigin'
 
-/** Admin and user app share the same origin — always hit this server. */
-const API = typeof window !== 'undefined' ? window.location.origin : ''
+const API = sameOriginApiBase()
 
 function dedupeCmsMediaLists(
   a: CmsMediaLibraryItem[] | undefined,
