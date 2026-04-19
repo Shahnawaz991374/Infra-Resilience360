@@ -6,7 +6,7 @@ import { applyPublicPageConfigToDom } from '../services/applyPublicPageConfig'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { SectionKey } from '../types/sectionKeys'
 
-const POLL_MS = 5_000
+const CMS_POLL_MS = 3_000
 
 type Props = {
   activeSection: SectionKey | null
@@ -22,6 +22,7 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
   const pageSlug = sectionKeyToPageSlug(activeSection)
   const elementsRef = useRef<Record<string, UniversalElementPayload>>({})
   const applyTimerRef = useRef<number | null>(null)
+  const lastUpdatedPollRef = useRef<string | null>(null)
 
   const applyLatest = useCallback(() => {
     const root = document.getElementById('root')
@@ -90,10 +91,30 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
     }
     window.addEventListener('focus', onFocus)
 
-    const poll = window.setInterval(() => {
+    lastUpdatedPollRef.current = null
+    const checkForUpdates = async () => {
       if (document.visibilityState !== 'visible') return
-      void loadFromServer()
-    }, POLL_MS)
+      if (!pageSlug.trim()) return
+      try {
+        const q = encodeURIComponent(pageSlug)
+        const res = await fetch(`/api/page-config?page=${q}`, { cache: 'no-store' })
+        if (!res.ok) return
+        const data = (await res.json()) as { updatedAt?: string | null }
+        const updatedAt =
+          data?.updatedAt != null ? String(data.updatedAt) : null
+        console.log('📡 CMS SYNC CHECK:', updatedAt)
+        if (!updatedAt) return
+        if (lastUpdatedPollRef.current !== null && updatedAt !== lastUpdatedPollRef.current) {
+          console.log('🌍 Cross-device CMS update detected')
+          void loadFromServer()
+        }
+        lastUpdatedPollRef.current = updatedAt
+      } catch (e) {
+        console.error('Polling failed', e)
+      }
+    }
+    void checkForUpdates()
+    const poll = window.setInterval(checkForUpdates, CMS_POLL_MS)
 
     return () => {
       window.removeEventListener(CMS_UPDATED_EVENT, onUpdated as EventListener)

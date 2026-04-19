@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { fetchPageConfigRecord } from '../services/pageConfig'
+
+const CMS_POLL_MS = 3_000
 
 /**
  * Loads Mongo `page_config.elements` for a single `page` slug and refetches on `cms-updated`.
  */
 export function usePageConfigElements(page: string) {
   const [elements, setElements] = useState<Record<string, UniversalElementPayload>>({})
+  const lastUpdatedRef = useRef<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
@@ -40,6 +43,42 @@ export function usePageConfigElements(page: string) {
       window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
       ch?.close()
     }
+  }, [reload])
+
+  /** Cross-device / other browsers: Mongo `updatedAt` is the source of truth. */
+  useEffect(() => {
+    if (!page.trim()) return
+    lastUpdatedRef.current = null
+    const q = encodeURIComponent(page)
+    const checkForUpdates = async () => {
+      try {
+        const res = await fetch(`/api/page-config?page=${q}`, { cache: 'no-store' })
+        if (!res.ok) return
+        const data = (await res.json()) as { updatedAt?: string | null }
+        const updatedAt =
+          data?.updatedAt != null ? String(data.updatedAt) : null
+        console.log('📡 CMS SYNC CHECK:', updatedAt)
+        if (!updatedAt) return
+        if (lastUpdatedRef.current !== null && updatedAt !== lastUpdatedRef.current) {
+          console.log('🌍 Cross-device CMS update detected')
+          void reload()
+        }
+        lastUpdatedRef.current = updatedAt
+      } catch (e) {
+        console.error('Polling failed', e)
+      }
+    }
+    void checkForUpdates()
+    const interval = setInterval(checkForUpdates, CMS_POLL_MS)
+    return () => clearInterval(interval)
+  }, [page, reload])
+
+  useEffect(() => {
+    const onFocus = () => {
+      void reload()
+    }
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
   }, [reload])
 
   return { elements, reload }
