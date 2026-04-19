@@ -22,7 +22,8 @@ export function EmbeddedPortalFrame({
       key={`${frameKey}-portal-${src}`}
       lang={isUrdu ? 'ur' : 'en'}
       title={title}
-      className="pgbc-portal-frame"
+      className="pgbc-portal-frame r360-embedded-portal-frame"
+      data-r360-cms-portal="true"
       src={src}
       loading="lazy"
       referrerPolicy="no-referrer"

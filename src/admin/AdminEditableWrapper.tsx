@@ -34,6 +34,8 @@ function handleEditModePointerDown(
   if (t.closest('.hp-edit-target')) return
   if (t.closest('input, textarea, select, option, label')) return
   if (t.closest('.leaflet-container, .leaflet-control')) return
+  /** Clicks on the iframe chrome hit the iframe element; do not fall through and select a parent wrapper. */
+  if (t instanceof HTMLIFrameElement && t.getAttribute('data-r360-cms-portal') === 'true') return
 
   if (!root || !root.contains(t)) return
 
@@ -492,7 +494,11 @@ export function AdminEditableWrapper({
     })
     mo.observe(document.documentElement, { childList: true, subtree: true })
 
+    /** Portals often hydrate after first paint — rescan once so CMS ids and listeners attach. */
+    const deferredRescan = window.setTimeout(() => scheduleIframeAttachAll(), 400)
+
     return () => {
+      window.clearTimeout(deferredRescan)
       mo.disconnect()
       document.querySelectorAll('iframe').forEach((n) => {
         if (n instanceof HTMLIFrameElement) {

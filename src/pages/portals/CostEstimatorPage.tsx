@@ -21,6 +21,7 @@ export function CostEstimatorPage({
       className="portal-page-root portal-page-retrofit-calculator"
       data-admin-mode={isAdminMode ? 'true' : 'false'}
       data-edit-mode={isEditMode ? 'true' : 'false'}
+      data-r360-admin-skip-capture={isAdminMode && isEditMode ? 'true' : undefined}
     >
       <EmbeddedPortalFrame frameKey="retrofit-calculator" src={src} title={title} isUrdu={isUrdu} />
     </div>

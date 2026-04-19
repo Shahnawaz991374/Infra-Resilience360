@@ -35,6 +35,13 @@ export const ALLOWED_UI_TAGS = [
   'video',
   'audio',
   'embed',
+  'header',
+  'footer',
+  'main',
+  'nav',
+  'article',
+  'aside',
+  'li',
 ] as const
 
 /** Safe inline style keys only (presentation). */
@@ -72,6 +79,10 @@ export function inferCmsType(el: HTMLElement): CmsEditableType {
   if (tag === 'audio') return 'audio'
   if (tag === 'embed') return 'pdf'
   if (tag === 'section') return 'section'
+  if (['header', 'footer', 'main', 'nav', 'article', 'aside'].includes(tag)) return 'section'
+  if (tag === 'li') {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
   if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(tag)) {
     return canEditElementText(el) ? 'text-static' : 'container'
   }
@@ -82,6 +93,18 @@ export function inferCmsType(el: HTMLElement): CmsEditableType {
     return canEditElementText(el) ? 'text-static' : 'container'
   }
   return 'container'
+}
+
+/** True when `el` lives in a static portal document embedded via `EmbeddedPortalFrame` (same-origin iframe). */
+export function isInsideEmbeddedPortalIframe(el: Element | null): boolean {
+  if (!el) return false
+  try {
+    const win = el.ownerDocument?.defaultView
+    const fr = win?.frameElement
+    return fr instanceof HTMLIFrameElement && fr.getAttribute('data-r360-cms-portal') === 'true'
+  } catch {
+    return false
+  }
 }
 
 export function getCmsType(el: Element): string {
@@ -96,7 +119,13 @@ export function isBlockedFunctionalSurface(el: Element): boolean {
     if (el.closest('.leaflet-container, .leaflet, .map')) return true
     if (el.matches('canvas') || el.closest('canvas')) return true
     if (el.matches('input, textarea, select, option')) return true
-    if (el.closest('form')) return true
+    if (el.closest('form')) {
+      // Embedded static portals may wrap UI in <form>; still allow editing text/headings inside.
+      if (isInsideEmbeddedPortalIframe(el)) {
+        return false
+      }
+      return true
+    }
     if (el.hasAttribute('data-api') || el.hasAttribute('data-dynamic') || el.hasAttribute('data-cms-dynamic')) {
       return true
     }
