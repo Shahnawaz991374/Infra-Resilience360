@@ -2,51 +2,18 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta http-equiv="refresh" content="0; url=../admin.html" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Resilience360 Admin Console</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;700;800&family=Space+Grotesk:wght@600;700&display=swap"
-      rel="stylesheet"
-    />
-    <link rel="stylesheet" href="styles.css" />
+    <title>Redirecting…</title>
+    <script>
+      try {
+        location.replace(new URL('../admin.html', location.href).href)
+      } catch {
+        location.replace('/admin.html')
+      }
+    </script>
   </head>
   <body>
-    <div class="page-bg"></div>
-    <main class="app-shell">
-      <header class="topbar card">
-        <div>
-          <h2>Resilience360 Admin</h2>
-          <p id="sessionInfo"></p>
-        </div>
-        <a class="topbar-link" href="/" id="publicPortalLink">View app</a>
-      </header>
-
-      <div id="panelError" class="error" role="status"></div>
-
-      <section id="homeView" class="home-view">
-        <p class="home-lead">Choose a section to manage live content (MongoDB + S3 when configured).</p>
-        <div id="dashboardCards" class="dashboard-cards"></div>
-      </section>
-
-      <section id="sectionView" class="section-view hidden">
-        <div class="section-toolbar card">
-          <button type="button" id="backHomeBtn" class="secondary icon-pill">← Back</button>
-          <div class="section-toolbar-text">
-            <h2 id="sectionTitle">Section</h2>
-            <p id="sectionSubtitle" class="muted"></p>
-          </div>
-        </div>
-        <div id="sectionBody" class="section-body"></div>
-      </section>
-    </main>
-
-    <dialog id="editorDialog">
-      <form id="editorForm" method="dialog" class="editor-form"></form>
-    </dialog>
-
-    <div id="toastHost" class="toast-host" aria-live="polite"></div>
-    <script type="module" src="app.js"></script>
+    <p><a href="../admin.html">Continue to Resilience360 Admin</a></p>
   </body>
 </html>

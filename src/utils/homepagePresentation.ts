@@ -40,15 +40,23 @@ export function computeHomePresentation(params: {
   const allowedKeys = homeSectionKeysByRole[selectedRole]
   const allowed = new Set(allowedKeys)
 
-  /**
-   * Role-first grid: walk fixed tile order and include each route allowed for the role.
-   * (Filtering CMS rows alone can drop tiles—e.g. route quirks—while other cards remain.)
-   */
+  /** Normalized CMS rows, then role filter: `allowedKeys.includes(route)` (+ fixed grid + enabled). */
+  const normalizedCards: HomepageConfigCard[] = (homepageConfig.cards ?? []).map((c) => ({
+    ...c,
+    route: normalizeHomepageCardRoute(c.route) || String(c.route ?? '').trim(),
+  }))
+  const filteredByRole = normalizedCards.filter(
+    (c) =>
+      c.enabled !== false &&
+      Boolean(c.route) &&
+      allowed.has(c.route as SectionKey) &&
+      fixedSet.has(c.route) &&
+      isHomeSectionKey(c.route),
+  )
+
   const cardByRoute = new Map<string, HomepageConfigCard>()
-  for (const c of homepageConfig.cards ?? []) {
-    const r = normalizeHomepageCardRoute(c.route) || String(c.route ?? '').trim()
-    if (!r || !fixedSet.has(r) || !isHomeSectionKey(r)) continue
-    if (!cardByRoute.has(r)) cardByRoute.set(r, { ...c, route: r })
+  for (const c of filteredByRole) {
+    if (!cardByRoute.has(c.route)) cardByRoute.set(c.route, c)
   }
 
   const homeDynamicCards: HomepageConfigCard[] = []

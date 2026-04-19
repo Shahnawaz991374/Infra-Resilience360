@@ -81,20 +81,13 @@ const escapeHtml = (s) =>
     .replace(/</g, '&lt;')
     .replace(/"/g, '&quot;')
 
-/** Loads the React WYSIWYG homepage editor — real `HomePageView` + `HomePageHomeBody`, not legacy forms. */
+/** Full embedded app + homepage CMS — same bundle as `/admin.html` (no iframe). */
 const mountHomepageWysiwygIframe = async () => {
-  sectionBody.innerHTML = ''
-  const iframe = document.createElement('iframe')
-  iframe.className = 'hp-wysiwyg-frame'
-  iframe.title = 'Homepage editor'
-  iframe.loading = 'lazy'
-  iframe.referrerPolicy = 'same-origin'
   try {
-    iframe.src = new URL('../admin-homepage.html', window.location.href).href
+    location.assign(new URL('../admin.html', window.location.href).href)
   } catch {
-    iframe.src = '/admin-homepage.html'
+    location.assign('/admin.html')
   }
-  sectionBody.appendChild(iframe)
 }
 
 const renderRetrofitCms = async () =>

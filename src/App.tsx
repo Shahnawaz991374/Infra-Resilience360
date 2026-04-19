@@ -71,6 +71,10 @@ import { fetchHomepageConfig, type HomepageConfigPayload } from './services/home
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { computeHomePresentation } from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
+import {
+  HomepageAdminEditLayer,
+  type HomepageAdminEditHandle,
+} from './admin/homepage/HomepageAdminEditLayer'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
@@ -1308,7 +1312,14 @@ function readAdminDeepLinkSection(): SectionKey | null {
   return null
 }
 
-function App() {
+export type AppProps = {
+  /** Embedded admin entry: full user app + optional homepage CMS layer */
+  isAdminMode?: boolean
+  adminEditMode?: boolean
+  registerAdminSave?: (fn: () => Promise<void>) => void
+}
+
+function App({ isAdminMode = false, adminEditMode = false, registerAdminSave }: AppProps = {}) {
   const appStateSyncHydratedRef = useRef(false)
   const appStateSyncTimerRef = useRef<number | null>(null)
   const [isQaRoute, setIsQaRoute] = useState<boolean>(() => window.location.hash === '#qa-responsive')
@@ -1426,6 +1437,7 @@ function App() {
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
   const [isPreparingWordReport, setIsPreparingWordReport] = useState(false)
   const retrofitUploadInputRef = useRef<HTMLInputElement | null>(null)
+  const homepageAdminEditRef = useRef<HomepageAdminEditHandle | null>(null)
   const [infraModels, setInfraModels] = useState<InfraModel[]>(() => buildInitialInfraModels())
   const [isLoadingInfraModels, setIsLoadingInfraModels] = useState(false)
   const [isLoadingSharedInfraModels, setIsLoadingSharedInfraModels] = useState(false)
@@ -1868,6 +1880,21 @@ function App() {
     },
     [activeSection],
   )
+
+  useEffect(() => {
+    if (!isAdminMode) return
+    setSelectedRole('Admin (Full Access)')
+  }, [isAdminMode])
+
+  useEffect(() => {
+    if (!isAdminMode) return
+    const fn = (e: Event) => {
+      const ce = e as CustomEvent<SectionKey>
+      if (ce.detail) navigateToSection(ce.detail)
+    }
+    window.addEventListener('r360-admin-navigate-section', fn as EventListener)
+    return () => window.removeEventListener('r360-admin-navigate-section', fn as EventListener)
+  }, [isAdminMode, navigateToSection])
 
   useEffect(() => {
     try {
@@ -6607,10 +6634,18 @@ function App() {
   }
 
   return (
+    <>
     <div
       className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
       style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
+      onClick={
+        isAdminMode && adminEditMode && isHomeView ?
+          (e: SyntheticEvent<HTMLDivElement>) => {
+            if (e.target === e.currentTarget) homepageAdminEditRef.current?.openPage()
+          }
+        : undefined
+      }
     >
       {isHomeView && homeVideoSrc ? (
         <video
@@ -6622,6 +6657,14 @@ function App() {
           loop
           autoPlay
           aria-hidden
+          onClick={
+            isAdminMode && adminEditMode && isHomeView ?
+              (e) => {
+                e.stopPropagation()
+                homepageAdminEditRef.current?.openPage()
+              }
+            : undefined
+          }
         />
       ) : null}
       <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
@@ -6629,7 +6672,29 @@ function App() {
           <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
           <div className="logo-badge">{t.logoText}</div>
           {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView ? (
-            <div className="hero-title-wrap">
+            <div
+              className={`hero-title-wrap${isAdminMode && adminEditMode && isHomeView ? ' hp-edit-target' : ''}`}
+              role={isAdminMode && adminEditMode && isHomeView ? 'button' : undefined}
+              tabIndex={isAdminMode && adminEditMode && isHomeView ? 0 : undefined}
+              onClick={
+                isAdminMode && adminEditMode && isHomeView ?
+                  (e) => {
+                    e.stopPropagation()
+                    homepageAdminEditRef.current?.openHero()
+                  }
+                : undefined
+              }
+              onKeyDown={
+                isAdminMode && adminEditMode && isHomeView ?
+                  (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      homepageAdminEditRef.current?.openHero()
+                    }
+                  }
+                : undefined
+              }
+            >
               <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
                 {isHomeView ? homeHeroTitleDisplay : t.heroTitle}
               </h1>
@@ -6668,7 +6733,20 @@ function App() {
 
       <main>
         {!activeSection && (
-          <HomePageHomeBody t={t} homeCardRows={homeCardRows} navigateToSection={navigateToSection} />
+          <HomePageHomeBody
+            t={t}
+            homeCardRows={homeCardRows}
+            navigateToSection={navigateToSection}
+            editMode={isAdminMode && adminEditMode}
+            onAdminCardClick={
+              isAdminMode && adminEditMode ?
+                (key, row, anchor) => homepageAdminEditRef.current?.openCard(key, row, anchor)
+              : undefined
+            }
+            onAdminFooterClick={
+              isAdminMode && adminEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
+            }
+          />
         )}
         {!isHomeView && (
           <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''}`}>
@@ -6680,6 +6758,16 @@ function App() {
         {renderSection()}
       </main>
     </div>
+    {isAdminMode ?
+      <HomepageAdminEditLayer
+        ref={homepageAdminEditRef}
+        cfg={homepageConfig}
+        setCfg={setHomepageConfig}
+        adminEditMode={adminEditMode}
+        registerSave={registerAdminSave}
+      />
+    : null}
+    </>
   )
 }
 

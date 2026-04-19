@@ -1,0 +1,87 @@
+/* Offset fixed admin bar so the real app shell sits below it */
+.r360-admin-app-pad {
+  padding-top: 54px;
+}
+
+/* Match WYSIWYG hover affordance when App is not inside .hp-wysiwyg-canvas */
+.r360-admin-app-pad .hp-edit-target {
+  position: relative;
+  cursor: pointer;
+  transition: box-shadow 0.16s ease;
+}
+
+.r360-admin-app-pad .hp-edit-target:hover,
+.r360-admin-app-pad .hp-edit-target:focus-visible {
+  box-shadow: 0 0 0 2px rgba(28, 110, 164, 0.9);
+  outline: none;
+}
+
+/* Admin embed shell — does not change public App.css */
+.r360-admin-app-shell {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10000;
+  background: rgba(11, 18, 32, 0.96);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  color: #e8eef5;
+  font: 14px/1.4 system-ui, sans-serif;
+}
+
+.r360-admin-app-shell-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 10px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.r360-admin-app-title {
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.r360-admin-app-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.r360-admin-btn {
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.r360-admin-btn.primary {
+  background: #1c6ea4;
+  color: #fff;
+}
+
+.r360-admin-btn.primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.r360-admin-btn.secondary {
+  background: #2a3a4d;
+  color: #e8eef5;
+}
+
+.r360-admin-app-link {
+  color: #7dd3fc;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.r360-admin-app-link:hover {
+  text-decoration: underline;
+}
