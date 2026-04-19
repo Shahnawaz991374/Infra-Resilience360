@@ -75,7 +75,6 @@ import {
   HomepageAdminEditLayer,
   type HomepageAdminEditHandle,
 } from './admin/homepage/HomepageAdminEditLayer'
-import { AdminEditNavigationCapture } from './admin/AdminEditNavigationCapture'
 import { useAdminUniversalPage } from './admin/AdminUniversalPageContext'
 import { sectionKeyToPageSlug } from './admin/sectionPageSlug'
 import type { Language, SectionKey } from './types/sectionKeys'
@@ -1927,6 +1926,7 @@ function App({
   }, [navigateToSection])
 
   const navigateBack = useCallback(() => {
+    if (isAdminMode && isEditMode) return
     setSectionHistory((previous) => {
       if (previous.length === 0) {
         setActiveSection(null)
@@ -1937,7 +1937,7 @@ function App({
       setActiveSection(target)
       return previous.slice(0, -1)
     })
-  }, [])
+  }, [isAdminMode, isEditMode])
 
   useEffect(() => {
     let active = true
@@ -6787,7 +6787,6 @@ function App({
         onSelectionChange={onAdminSelectionChange}
       />
     : null}
-    {isAdminMode && isEditMode ? <AdminEditNavigationCapture /> : null}
     </>
   )
 }

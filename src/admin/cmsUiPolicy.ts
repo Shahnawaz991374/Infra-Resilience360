@@ -1,6 +1,6 @@
 /**
- * Strict UI-only CMS: only explicitly marked presentation nodes may be edited.
- * Application logic, API-driven values, and functional controls stay protected.
+ * UI-only universal CMS: auto-detect safe presentation nodes.
+ * No app logic, API-driven values, forms, maps, or dynamic markers.
  */
 
 export const EDITABLE_TYPES = [
@@ -16,6 +16,25 @@ export const EDITABLE_TYPES = [
 
 export type CmsEditableType = (typeof EDITABLE_TYPES)[number]
 
+/** Tags eligible for auto-detection (presentation). */
+export const ALLOWED_UI_TAGS = [
+  'div',
+  'section',
+  'span',
+  'p',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+  'button',
+  'a',
+  'img',
+  'video',
+  'audio',
+] as const
+
 /** Safe inline style keys only (presentation). */
 export const ALLOWED_STYLE_KEYS = [
   'backgroundColor',
@@ -25,54 +44,67 @@ export const ALLOWED_STYLE_KEYS = [
   'padding',
   'margin',
   'backgroundImage',
+  'fontSize',
+  'width',
+  'height',
 ] as const
+
+/** Comma selector for collectSafeEditableElements */
+export const ALLOWED_UI_SELECTOR: string = [...ALLOWED_UI_TAGS].join(',')
 
 /**
- * Do not offer universal CMS on functional / data / map surfaces even if mis-tagged.
- * Uses selectors valid in querySelector; checked with matches() and closest().
+ * True if changing innerText will not remove nested element structure.
+ * Required for safe text edits (no add/remove of nodes).
  */
-export const BLOCKED_SELECTORS = [
-  'button',
-  'a[href]',
-  '[type="submit"]',
-  'input',
-  'textarea',
-  'select',
-  'option',
-  'form',
-  'label',
-  '[data-api]',
-  '[data-dynamic]',
-  '[data-cms-dynamic]',
-  '.leaflet-container',
-  '.leaflet',
-  '.map',
-  'canvas',
-] as const
+export function canEditElementText(el: HTMLElement): boolean {
+  return el.children.length === 0
+}
+
+export function inferCmsType(el: HTMLElement): CmsEditableType {
+  const tag = el.tagName.toLowerCase()
+  if (tag === 'img') return 'image'
+  if (tag === 'video') return 'video'
+  if (tag === 'audio') return 'audio'
+  if (tag === 'section') return 'section'
+  if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(tag)) {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (tag === 'button' || tag === 'a') {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (tag === 'span') {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  return 'container'
+}
 
 export function getCmsType(el: Element): string {
-  return (el.getAttribute('data-cms-type') || '').trim().toLowerCase()
+  const attr = (el.getAttribute('data-cms-type') || '').trim().toLowerCase()
+  if (attr && (EDITABLE_TYPES as readonly string[]).includes(attr)) return attr
+  if (el instanceof HTMLElement) return inferCmsType(el)
+  return 'container'
 }
 
 export function isBlockedFunctionalSurface(el: Element): boolean {
-  for (const sel of BLOCKED_SELECTORS) {
-    try {
-      if (el.matches(sel)) return true
-      if (el.closest(sel)) return true
-    } catch {
-      /* ignore invalid selector in older engines */
+  try {
+    if (el.closest('.leaflet-container, .leaflet, .map')) return true
+    if (el.matches('canvas') || el.closest('canvas')) return true
+    if (el.matches('input, textarea, select, option')) return true
+    if (el.closest('form')) return true
+    if (el.hasAttribute('data-api') || el.hasAttribute('data-dynamic') || el.hasAttribute('data-cms-dynamic')) {
+      return true
     }
+  } catch {
+    /* ignore */
   }
   return false
 }
 
-/** True only for explicitly marked, typed, non-dynamic, non-functional UI nodes. */
+/** Auto-detected safe UI node: allowed tag, not blocked, not dynamic. */
 export function isEditableUiElement(el: Element | null): el is HTMLElement {
   if (!el || !(el instanceof HTMLElement)) return false
-  if (el.getAttribute('data-cms-editable') !== 'true') return false
-  if (el.hasAttribute('data-cms-dynamic')) return false
-  const t = getCmsType(el)
-  if (!t || !(EDITABLE_TYPES as readonly string[]).includes(t)) return false
+  const tag = el.tagName.toLowerCase()
+  if (!(ALLOWED_UI_TAGS as readonly string[]).includes(tag)) return false
   if (isBlockedFunctionalSurface(el)) return false
   return true
 }

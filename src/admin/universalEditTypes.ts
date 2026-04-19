@@ -13,9 +13,14 @@ export type UniversalElementPayload = {
     padding?: string
     margin?: string
     backgroundImage?: string
+    fontSize?: string
+    width?: string
+    height?: string
   }
   media?: {
     src?: string
+    /** Existing direct child `<video>` only — never inserts nodes. */
+    backgroundVideoSrc?: string
   }
 }
 

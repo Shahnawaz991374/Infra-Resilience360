@@ -1,7 +1,14 @@
 import type { UniversalElementPayload } from './universalEditTypes'
-import { ALLOWED_STYLE_KEYS, getCmsType, isEditableUiElement } from './cmsUiPolicy'
+import {
+  ALLOWED_STYLE_KEYS,
+  ALLOWED_UI_SELECTOR,
+  canEditElementText,
+  getCmsType,
+  inferCmsType,
+  isEditableUiElement,
+} from './cmsUiPolicy'
 
-/** Stable id from DOM position under root (only for UI-marked nodes). */
+/** Stable id from DOM position under root. */
 export function computeStableCmsId(el: Element, root: Element): string {
   const parts: string[] = []
   let n: Element | null = el
@@ -39,10 +46,10 @@ export function computeStableCmsIdForIframe(iframe: HTMLIFrameElement, el: Eleme
   return `${prefix}_${base.replace(/^cms_/, '')}`
 }
 
-/** Only nodes explicitly marked and passing policy checks. */
-export function collectMarkedEditableElements(root: Element): HTMLElement[] {
+/** Auto-detect all safe UI elements under root. */
+export function collectSafeEditableElements(root: Element): HTMLElement[] {
   try {
-    const list = root.querySelectorAll('[data-cms-editable="true"]')
+    const list = root.querySelectorAll(ALLOWED_UI_SELECTOR)
     const out: HTMLElement[] = []
     list.forEach((el) => {
       if (!(el instanceof HTMLElement)) return
@@ -56,6 +63,9 @@ export function collectMarkedEditableElements(root: Element): HTMLElement[] {
   }
 }
 
+/** @deprecated use collectSafeEditableElements */
+export const collectMarkedEditableElements = collectSafeEditableElements
+
 function pickAllowedStyles(
   cs: CSSStyleDeclaration,
   cmsType: string,
@@ -68,19 +78,33 @@ function pickAllowedStyles(
     padding: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`,
     margin: `${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`,
     backgroundImage: cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : '',
+    fontSize: cs.fontSize,
+    width: cs.width,
+    height: cs.height,
   }
   const out: NonNullable<UniversalElementPayload['styles']> = {}
   for (const key of ALLOWED_STYLE_KEYS) {
     const v = raw[key]
-    if (v !== undefined && v !== '') {
-      if (key === 'backgroundImage' && (cmsType === 'background' || cmsType === 'card' || cmsType === 'container' || cmsType === 'section')) {
-        out.backgroundImage = v
-      } else if (key !== 'backgroundImage') {
-        ;(out as Record<string, string>)[key] = v
-      }
+    if (v === undefined || v === '') continue
+    if (
+      key === 'backgroundImage' &&
+      (cmsType === 'background' ||
+        cmsType === 'card' ||
+        cmsType === 'container' ||
+        cmsType === 'section' ||
+        cmsType === 'text-static')
+    ) {
+      out.backgroundImage = v
+    } else if (key !== 'backgroundImage') {
+      ;(out as Record<string, string>)[key] = v
     }
   }
   return out
+}
+
+function firstDirectVideoChild(el: HTMLElement): HTMLVideoElement | null {
+  const v = el.querySelector(':scope > video')
+  return v instanceof HTMLVideoElement ? v : null
 }
 
 export function extractPayload(el: Element): UniversalElementPayload {
@@ -89,24 +113,24 @@ export function extractPayload(el: Element): UniversalElementPayload {
   const tag = el.tagName.toLowerCase()
   const base: UniversalElementPayload = { cmsType, tag }
 
-  if (cmsType === 'text-static') {
-    const text = 'innerText' in el ? String((el as HTMLElement).innerText ?? '') : undefined
-    return {
-      ...base,
-      text,
-      styles: pickAllowedStyles(cs, cmsType),
-    }
-  }
-
   if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
     if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
       return {
         ...base,
         media: { src: el.currentSrc || el.src },
-        styles: { borderRadius: cs.borderRadius },
+        styles: pickAllowedStyles(cs, cmsType),
       }
     }
     return { ...base, styles: pickAllowedStyles(cs, cmsType) }
+  }
+
+  if (cmsType === 'text-static' && el instanceof HTMLElement) {
+    const text = canEditElementText(el) ? String(el.innerText ?? '') : undefined
+    return {
+      ...base,
+      text,
+      styles: pickAllowedStyles(cs, cmsType),
+    }
   }
 
   if (
@@ -115,10 +139,17 @@ export function extractPayload(el: Element): UniversalElementPayload {
     cmsType === 'container' ||
     cmsType === 'section'
   ) {
-    return {
+    const payload: UniversalElementPayload = {
       ...base,
       styles: pickAllowedStyles(cs, cmsType),
     }
+    if (el instanceof HTMLElement) {
+      const fv = firstDirectVideoChild(el)
+      if (fv?.src) {
+        payload.media = { ...payload.media, backgroundVideoSrc: fv.currentSrc || fv.src }
+      }
+    }
+    return payload
   }
 
   return { ...base, styles: pickAllowedStyles(cs, cmsType) }
@@ -152,18 +183,20 @@ function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElemen
     else if (key === 'padding') el.style.padding = v
     else if (key === 'margin') el.style.margin = v
     else if (key === 'backgroundImage' && v !== 'none') el.style.backgroundImage = v
+    else if (key === 'fontSize') el.style.fontSize = v
+    else if (key === 'width') el.style.width = v
+    else if (key === 'height') el.style.height = v
   }
 }
 
 /**
- * Apply saved UI overrides only — never touches event handlers or React internals.
- * Respects `data-cms-type` on the element.
+ * Apply saved UI overrides only — never touches event handlers, href, or React internals.
  */
 export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayload): void {
   try {
-    const cmsType = getCmsType(el) || p.cmsType || ''
+    const cmsType = getCmsType(el) || p.cmsType || inferCmsType(el)
 
-    if (cmsType === 'text-static' && p.text !== undefined) {
+    if (cmsType === 'text-static' && p.text !== undefined && canEditElementText(el)) {
       el.innerText = p.text
       if (p.styles) applyAllowedStyles(el, p.styles)
       return
@@ -187,6 +220,11 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
       cmsType === 'section'
     ) {
       if (p.styles) applyAllowedStyles(el, p.styles)
+      const bvs = p.media?.backgroundVideoSrc
+      if (bvs && el instanceof HTMLElement) {
+        const fv = firstDirectVideoChild(el)
+        if (fv) fv.src = bvs
+      }
       return
     }
 

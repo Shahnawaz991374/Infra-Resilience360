@@ -1,7 +1,13 @@
-/* UI-only CMS: explicitly marked presentation nodes (strict whitelist in cmsUiPolicy) */
-.r360-admin-universal-root[data-edit-mode='true'] [data-cms-editable='true']:hover {
-  outline: 2px solid #00d4ff;
+/* UI-only CMS: auto-detected safe elements (see cmsUiPolicy) */
+.r360-admin-universal-root[data-edit-mode='true'] .r360-admin-edit-highlight,
+.r360-admin-edit-mode .r360-admin-edit-highlight {
   cursor: pointer;
+}
+
+.r360-admin-universal-root[data-edit-mode='true'] .r360-admin-edit-highlight:hover,
+.r360-admin-edit-mode .r360-admin-edit-highlight:hover {
+  outline: 2px solid #00d4ff;
+  outline-offset: 1px;
 }
 
 .r360-universal-editor-hint {

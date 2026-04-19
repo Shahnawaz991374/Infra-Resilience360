@@ -5,12 +5,56 @@ import { UniversalEditorPanel } from './UniversalEditorPanel'
 import { isEditableUiElement } from './cmsUiPolicy'
 import {
   applyPayloadToElement,
-  collectMarkedEditableElements,
+  collectSafeEditableElements,
   computeStableCmsId,
   computeStableCmsIdForIframe,
 } from './universalDom'
 import { useUniversalEdit } from './UniversalEditContext'
 import './universalEdit.css'
+
+function handleEditModePointerDown(
+  e: PointerEvent,
+  root: Element | null,
+  setSelected: (el: HTMLElement | null) => void,
+  setSelectedIframe: (fr: HTMLIFrameElement | null) => void,
+  iframe: HTMLIFrameElement | null,
+  isEditModeActive: () => boolean,
+): void {
+  if (!isEditModeActive()) return
+  if (e.button !== 0) return
+  const t = e.target
+  if (!(t instanceof Element)) return
+  if (t.closest('.r360-universal-editor')) return
+  if (t.closest('.r360-admin-app-shell')) return
+  if (t.closest('[data-r360-admin-skip-capture="true"]')) return
+  if (t.closest('.hp-wysiwyg-pop')) return
+  if (t.closest('.hp-edit-target')) return
+  if (t.closest('input, textarea, select, option, label')) return
+  if (t.closest('.leaflet-container, .leaflet-control')) return
+
+  if (!root || !root.contains(t)) return
+
+  let node: Element | null = t
+  while (node && root.contains(node)) {
+    if (node instanceof HTMLElement && isEditableUiElement(node)) {
+      e.preventDefault()
+      e.stopPropagation()
+      e.stopImmediatePropagation()
+      setSelected(node)
+      setSelectedIframe(iframe)
+      return
+    }
+    node = node.parentElement
+  }
+
+  const nav = t.closest(
+    'a[href], button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"]',
+  )
+  if (nav) {
+    e.preventDefault()
+    e.stopPropagation()
+  }
+}
 
 export function AdminEditableWrapper({
   children,
@@ -35,11 +79,12 @@ export function AdminEditableWrapper({
     const root = rootRef.current
     if (!root) return
     try {
-      const els = collectMarkedEditableElements(root)
+      const els = collectSafeEditableElements(root)
       for (const el of els) {
         if (!el.hasAttribute('data-cms-id')) {
           el.setAttribute('data-cms-id', computeStableCmsId(el, root))
         }
+        el.classList.add('r360-admin-edit-highlight')
       }
     } catch {
       /* never break UI */
@@ -63,7 +108,7 @@ export function AdminEditableWrapper({
       subtree: true,
       childList: true,
       attributes: true,
-      attributeFilter: ['class', 'style', 'data-cms-editable', 'data-cms-type', 'data-cms-id', 'data-cms-dynamic'],
+      attributeFilter: ['class', 'style', 'data-cms-type', 'data-cms-id', 'data-cms-dynamic', 'data-dynamic', 'data-api'],
     })
     return () => mo.disconnect()
   }, [scanAndAssign, scheduleScan])
@@ -124,34 +169,32 @@ export function AdminEditableWrapper({
     registerUniversalSave(saveAll)
   }, [registerUniversalSave, saveAll])
 
+  /** Document-level: select editable UI, block navigation, block form submit. */
+  useEffect(() => {
+    if (!isEditMode) return
+    const onPointerDown = (e: PointerEvent) => {
+      handleEditModePointerDown(e, rootRef.current, setSelected, setSelectedIframe, null, () => isEditModeRef.current)
+    }
+    const onSubmitCapture = (ev: Event) => {
+      ev.preventDefault()
+      ev.stopPropagation()
+    }
+    document.addEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('submit', onSubmitCapture, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('submit', onSubmitCapture, true)
+    }
+  }, [isEditMode])
+
   useEffect(() => {
     if (!isEditMode) {
       setSelected(null)
       setSelectedIframe(null)
-      return
     }
-    const root = rootRef.current
-    if (!root) return
-
-    const onClick = (e: MouseEvent) => {
-      const t = e.target
-      if (!(t instanceof Element)) return
-      if (!root.contains(t)) return
-      if (t.closest('.r360-admin-app-shell') || t.closest('.r360-universal-editor')) return
-      if (t.closest('.hp-edit-target') || t.closest('.hp-wysiwyg-pop')) return
-      const hit = t.closest('[data-cms-editable="true"]')
-      if (!(hit instanceof HTMLElement) || !isEditableUiElement(hit)) return
-      e.preventDefault()
-      e.stopPropagation()
-      setSelected(hit)
-      setSelectedIframe(null)
-    }
-
-    root.addEventListener('click', onClick, true)
-    return () => root.removeEventListener('click', onClick, true)
   }, [isEditMode])
 
-  /** Same-origin iframes: assign CMS ids, load/apply page config, capture selection + strict nav lock. */
+  /** Same-origin iframes: assign CMS ids, load/apply page config, capture selection + nav lock. */
   useEffect(() => {
     const root = rootRef.current
     if (!root || !uni) return
@@ -190,11 +233,12 @@ export function AdminEditableWrapper({
           const bodyRoot = doc.body
 
           const scanIframe = () => {
-            const els = collectMarkedEditableElements(bodyRoot)
+            const els = collectSafeEditableElements(bodyRoot)
             for (const el of els) {
               if (!el.hasAttribute('data-cms-id')) {
                 el.setAttribute('data-cms-id', computeStableCmsIdForIframe(iframe, el, bodyRoot))
               }
+              el.classList.add('r360-admin-edit-highlight')
             }
           }
           scanIframe()
@@ -208,37 +252,12 @@ export function AdminEditableWrapper({
             subtree: true,
             childList: true,
             attributes: true,
-            attributeFilter: ['class', 'style', 'data-cms-editable', 'data-cms-type', 'data-cms-id', 'data-cms-dynamic'],
+            attributeFilter: ['class', 'style', 'data-cms-type', 'data-cms-id', 'data-cms-dynamic', 'data-dynamic', 'data-api'],
           })
           disposers.push(() => imo.disconnect())
 
-          const onIframeClick = (e: MouseEvent) => {
-            if (!isEditModeRef.current) return
-            const t = e.target
-            if (!(t instanceof Element)) return
-            if (t.closest('.r360-universal-editor')) return
-            const hit = t.closest('[data-cms-editable="true"]')
-            if (!(hit instanceof HTMLElement) || !isEditableUiElement(hit)) return
-            e.preventDefault()
-            e.stopPropagation()
-            e.stopImmediatePropagation()
-            setSelected(hit)
-            setSelectedIframe(iframe)
-          }
-          doc.addEventListener('click', onIframeClick, true)
-          disposers.push(() => doc.removeEventListener('click', onIframeClick, true))
-
           const onIframePointerDown = (e: PointerEvent) => {
-            if (!isEditModeRef.current || e.button !== 0) return
-            const el = e.target
-            if (!(el instanceof Element)) return
-            if (el.closest('[data-cms-editable="true"]')) return
-            if (el.closest('input, textarea, select, option, label')) return
-            const nav = el.closest('a[href], button, [role="button"], input[type="submit"], input[type="button"]')
-            if (nav) {
-              e.preventDefault()
-              e.stopPropagation()
-            }
+            handleEditModePointerDown(e, bodyRoot, setSelected, setSelectedIframe, iframe, () => isEditModeRef.current)
           }
           doc.addEventListener('pointerdown', onIframePointerDown, true)
           disposers.push(() => doc.removeEventListener('pointerdown', onIframePointerDown, true))
