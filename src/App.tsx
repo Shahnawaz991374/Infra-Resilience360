@@ -69,7 +69,7 @@ import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
-import { computeHomePresentation } from './utils/homepagePresentation'
+import { computeHomePresentation, resolveSectionShellBackdrop } from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
 import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
 import { CmsText } from './components/cms/CmsText'
@@ -83,6 +83,7 @@ import {
 } from './admin/homepage/HomepageAdminEditLayer'
 import { useAdminUniversalPage } from './admin/AdminUniversalPageContext'
 import { sectionKeyToPageSlug } from './admin/sectionPageSlug'
+import { SHELL_PAGE_BACKGROUND_ID } from './constants/cmsShell'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
@@ -1634,8 +1635,8 @@ function App({
   )
   const {
     homeCardRows,
-    homeShellMediaStyle,
-    homeVideoSrc,
+    homeShellMediaStyle: presentationShellStyle,
+    homeVideoSrc: presentationVideoSrc,
     homeHeroColorStyle,
     homeHeroTitleDisplay,
     homeHeroSubtitleDisplay,
@@ -4218,7 +4219,11 @@ function App({
   }, [])
 
   const pageSlugForCms = sectionKeyToPageSlug(activeSection)
-  const { elements: pageConfigElements, reload: reloadPageConfigElements } = usePageConfigElements(pageSlugForCms)
+  const {
+    elements: pageConfigElements,
+    reload: reloadPageConfigElements,
+    updatedAt: pageConfigUpdatedAt,
+  } = usePageConfigElements(pageSlugForCms)
   const pageConfigContextValue = useMemo(
     () => ({
       pageSlug: pageSlugForCms,
@@ -4228,6 +4233,23 @@ function App({
     }),
     [pageSlugForCms, pageConfigElements, reloadPageConfigElements, language],
   )
+
+  const sectionShellOverride = useMemo(
+    () =>
+      !isHomeView ?
+        resolveSectionShellBackdrop(
+          homepageConfig,
+          pageConfigElements[SHELL_PAGE_BACKGROUND_ID],
+          pageConfigUpdatedAt,
+        )
+      : null,
+    [isHomeView, homepageConfig, pageConfigElements, pageConfigUpdatedAt],
+  )
+
+  const homeShellMediaStyle =
+    !isHomeView && sectionShellOverride ? sectionShellOverride.mediaStyle : presentationShellStyle
+  const homeVideoSrc =
+    !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc : presentationVideoSrc
 
   if (isQaRoute) {
     return (
@@ -6916,7 +6938,7 @@ function App({
       <PublicPageConfigHydration activeSection={activeSection} uiLanguage={language === 'ur' ? 'ur' : 'en'} />
     : null}
     <div
-      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
+      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
       style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
       onClick={
@@ -6924,10 +6946,14 @@ function App({
           (e: SyntheticEvent<HTMLDivElement>) => {
             if (e.target === e.currentTarget) homepageAdminEditRef.current?.openPage()
           }
+        : isAdminMode && isEditMode && !isHomeView && homepageConfig.backgroundScope === 'global' ?
+          (e: SyntheticEvent<HTMLDivElement>) => {
+            if (e.target === e.currentTarget) homepageAdminEditRef.current?.openPage()
+          }
         : undefined
       }
     >
-      {isHomeView && homeVideoSrc ? (
+      {homeVideoSrc ? (
         <video
           className="home-bg-video"
           src={homeVideoSrc}
@@ -6943,10 +6969,26 @@ function App({
                 e.stopPropagation()
                 homepageAdminEditRef.current?.openPage()
               }
+            : isAdminMode && isEditMode && !isHomeView && homepageConfig.backgroundScope === 'global' ?
+              (e) => {
+                e.stopPropagation()
+                homepageAdminEditRef.current?.openPage()
+              }
             : undefined
           }
         />
       ) : null}
+      {isAdminMode && isEditMode && !isHomeView ?
+        <button
+          type="button"
+          className="r360-page-bg-edit-fab"
+          data-cms-id={SHELL_PAGE_BACKGROUND_ID}
+          data-cms-type="background"
+          aria-label="Edit page background"
+        >
+          Page BG
+        </button>
+      : null}
       <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
         <div className="brand">
           <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
@@ -7037,6 +7079,7 @@ function App({
             onAdminFooterClick={
               isAdminMode && isEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
             }
+            footerCms={homepageConfig.footer}
           />
         )}
         {!isHomeView && (

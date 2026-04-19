@@ -147,6 +147,44 @@ function mergeHomepageCardsWithDefaults(rawMongoCards) {
  * Public GET payload: merges DB with static defaults so the homepage never lacks cards/background.
  * Includes `staticSnapshot` for admin placeholders (hero defaults when DB text is empty).
  */
+function mergeFooterLocaleBlock(inc, fb) {
+  const base = fb && typeof fb === 'object' ? fb : {}
+  const i = inc && typeof inc === 'object' ? inc : {}
+  return {
+    taglineBefore: i.taglineBefore !== undefined ? safeString(i.taglineBefore) : safeString(base.taglineBefore),
+    taglineStrong: i.taglineStrong !== undefined ? safeString(i.taglineStrong) : safeString(base.taglineStrong),
+    taglineAfter: i.taglineAfter !== undefined ? safeString(i.taglineAfter) : safeString(base.taglineAfter),
+    versionLine: i.versionLine !== undefined ? safeString(i.versionLine) : safeString(base.versionLine),
+  }
+}
+
+function mergeFooterPublic(o, staticDefaults) {
+  const d = staticDefaults && typeof staticDefaults === 'object' ? staticDefaults : {}
+  const baseF = d.footer && typeof d.footer === 'object' ? d.footer : { en: {}, ur: {} }
+  const raw = o.footer
+  if (!raw || typeof raw !== 'object') {
+    return {
+      en: mergeFooterLocaleBlock({}, baseF.en),
+      ur: mergeFooterLocaleBlock({}, baseF.ur),
+    }
+  }
+  return {
+    en: mergeFooterLocaleBlock(raw.en, baseF.en),
+    ur: mergeFooterLocaleBlock(raw.ur, baseF.ur),
+  }
+}
+
+function mergeFooterPersist(base, incoming) {
+  const d = loadHomepageStaticDefaults()
+  const defF = d.footer || { en: {}, ur: {} }
+  const b = base?.footer || {}
+  const i = incoming?.footer && typeof incoming.footer === 'object' ? incoming.footer : {}
+  return {
+    en: mergeFooterLocaleBlock(i.en, { ...(defF.en || {}), ...(b.en || {}) }),
+    ur: mergeFooterLocaleBlock(i.ur, { ...(defF.ur || {}), ...(b.ur || {}) }),
+  }
+}
+
 function mergePublicPayload(raw) {
   const d = loadHomepageStaticDefaults()
   const o = raw && typeof raw === 'object' ? raw : {}
@@ -162,11 +200,15 @@ function mergePublicPayload(raw) {
     subtitle: subtitleDb || safeString(snap.heroSubtitle) || '',
   }
 
+  const backgroundScope = o.backgroundScope === 'global' ? 'global' : 'home'
+
   return {
     type: 'homepage_config',
     backgroundImage: safeString(o.backgroundImage) || d.backgroundImage,
     backgroundVideo: safeString(o.backgroundVideo),
     isVideoEnabled: Boolean(o.isVideoEnabled),
+    backgroundScope,
+    footer: mergeFooterPublic(o, d),
     colors: {
       primary: safeString(o.colors?.primary) || d.colors.primary,
       secondary: safeString(o.colors?.secondary) || d.colors.secondary,
@@ -438,14 +480,18 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           }
         }
 
+        const backgroundScope = body.backgroundScope === 'global' ? 'global' : 'home'
+
         const next = {
           docKey: 'singleton',
           type: 'homepage_config',
           backgroundImage,
           backgroundVideo,
           isVideoEnabled: body.isVideoEnabled !== undefined ? Boolean(body.isVideoEnabled) : Boolean(base.isVideoEnabled),
+          backgroundScope,
           colors: mergeColors(base, body),
           text: mergeText(base, body),
+          footer: mergeFooterPersist(base, body),
           cards,
         }
 

@@ -3,6 +3,11 @@
   "backgroundImage": "/app-background.png",
   "backgroundVideo": "",
   "isVideoEnabled": false,
+  "backgroundScope": "home",
+  "footer": {
+    "en": {},
+    "ur": {}
+  },
   "colors": {
     "primary": "#005f73",
     "secondary": "#0a9396",

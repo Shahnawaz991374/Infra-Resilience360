@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react'
+import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 import type { AppLocaleStrings } from '../i18n/appLocale'
 import type { Language, SectionKey } from '../types/sectionKeys'
@@ -9,6 +10,89 @@ import {
   normalizeHomepageCardRoute,
 } from './homepageConfigMerge'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
+
+function homepageConfigBackgroundMedia(
+  homepageConfig: HomepageConfigPayload,
+): { mediaStyle?: CSSProperties; videoSrc: string } {
+  const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
+  if (isVideoEnabled && String(backgroundVideo || '').trim()) {
+    const v = String(backgroundVideo || '').trim()
+    const ts = Date.parse(homepageConfig.updatedAt || '') || Date.now()
+    const videoSrc = finalizeRemoteMediaUrl(resolveSectionMediaUrl(v), ts, homepageConfig.updatedAt)
+    return { mediaStyle: { backgroundImage: 'none' }, videoSrc }
+  }
+  const img = String(backgroundImage || '').trim()
+  if (!img) return { videoSrc: '' }
+  const url = resolveSectionMediaUrl(img)
+  const sep = url.includes('?') ? '&' : '?'
+  const cv = homepageConfig.updatedAt ? `${sep}cv=${encodeURIComponent(homepageConfig.updatedAt)}` : ''
+  const full = `${url}${cv}`
+  return {
+    mediaStyle: {
+      backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.12)), url("${full}")`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center',
+      backgroundAttachment: 'fixed',
+      backgroundRepeat: 'no-repeat',
+    },
+    videoSrc: '',
+  }
+}
+
+function pageShellElementMedia(
+  el: UniversalElementPayload | null | undefined,
+  pageUpdatedAt: string | null | undefined,
+): { mediaStyle?: CSSProperties; videoSrc: string } | null {
+  if (!el || el.media === null) return null
+  const m = el.media
+  if (!m && el.styles?.backgroundImage === undefined) return null
+  const vid = String(m?.backgroundVideoSrc || '').trim()
+  if (vid) {
+    const ts = Date.parse(pageUpdatedAt || '') || Date.now()
+    const videoSrc = finalizeRemoteMediaUrl(resolveSectionMediaUrl(vid), ts, pageUpdatedAt ?? undefined)
+    return { mediaStyle: { backgroundImage: 'none' }, videoSrc }
+  }
+  const imgUrl = String(m?.url || m?.src || '').trim()
+  if (imgUrl) {
+    const url = resolveSectionMediaUrl(imgUrl)
+    const sep = url.includes('?') ? '&' : '?'
+    const cv = pageUpdatedAt ? `${sep}cv=${encodeURIComponent(pageUpdatedAt)}` : ''
+    const full = `${url}${cv}`
+    return {
+      mediaStyle: {
+        backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.12)), url("${full}")`,
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+        backgroundRepeat: 'no-repeat',
+      },
+      videoSrc: '',
+    }
+  }
+  const bgImg = el.styles?.backgroundImage
+  if (bgImg != null && bgImg !== '' && String(bgImg) !== 'none') {
+    return {
+      mediaStyle: {
+        backgroundImage: String(bgImg),
+        backgroundSize: 'cover',
+        backgroundPosition: 'center',
+        backgroundAttachment: 'fixed',
+        backgroundRepeat: 'no-repeat',
+      },
+      videoSrc: '',
+    }
+  }
+  return null
+}
+
+function hasPerPageShellMedia(
+  r: { mediaStyle?: CSSProperties; videoSrc: string } | null,
+): boolean {
+  if (!r) return false
+  if (r.videoSrc) return true
+  if (r.mediaStyle?.backgroundImage) return true
+  return false
+}
 
 export type HomeCardRow = {
   key: SectionKey
@@ -87,40 +171,9 @@ export function computeHomePresentation(params: {
     }
   }
 
-  const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
-
-  const homeShellMediaStyle: CSSProperties | undefined =
-    !isHomeView ?
-      undefined
-    : isVideoEnabled && String(backgroundVideo || '').trim() ?
-      { backgroundImage: 'none' }
-    : (() => {
-        const img = String(backgroundImage || '').trim()
-        if (!img) return undefined
-        const url = resolveSectionMediaUrl(img)
-        const sep = url.includes('?') ? '&' : '?'
-        const cv = homepageConfig.updatedAt ? `${sep}cv=${encodeURIComponent(homepageConfig.updatedAt)}` : ''
-        const full = `${url}${cv}`
-        return {
-          backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.12)), url("${full}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center',
-          backgroundAttachment: 'fixed',
-          backgroundRepeat: 'no-repeat',
-        }
-      })()
-
-  const homeVideoSrc =
-    !isHomeView ?
-      ''
-    : homepageConfig?.isVideoEnabled ?
-      (() => {
-        const v = String(homepageConfig.backgroundVideo || '').trim()
-        if (!v) return ''
-        const ts = Date.parse(homepageConfig.updatedAt || '') || Date.now()
-        return finalizeRemoteMediaUrl(resolveSectionMediaUrl(v), ts, homepageConfig.updatedAt)
-      })()
-    : ''
+  const homeMediaBundle = isHomeView ? homepageConfigBackgroundMedia(homepageConfig) : { mediaStyle: undefined, videoSrc: '' }
+  const homeShellMediaStyle = homeMediaBundle.mediaStyle
+  const homeVideoSrc = homeMediaBundle.videoSrc
 
   const homeHeroColorStyle: CSSProperties | undefined =
     !isHomeView ?
@@ -167,4 +220,21 @@ export function computeHomePresentation(params: {
     homeHeroSubtitleDisplay,
     homeShellThemeVars,
   }
+}
+
+/** Non-home sections: per-page `shell.pageBackground` wins, else optional global homepage media. */
+export function resolveSectionShellBackdrop(
+  homepageConfig: HomepageConfigPayload,
+  pageShellElement: UniversalElementPayload | undefined,
+  pageShellUpdatedAt: string | null | undefined,
+): { mediaStyle?: CSSProperties; videoSrc: string } | null {
+  const per = pageShellElementMedia(pageShellElement, pageShellUpdatedAt)
+  if (hasPerPageShellMedia(per)) {
+    return { mediaStyle: per!.mediaStyle, videoSrc: per!.videoSrc }
+  }
+  if (homepageConfig.backgroundScope === 'global') {
+    const h = homepageConfigBackgroundMedia(homepageConfig)
+    return { mediaStyle: h.mediaStyle, videoSrc: h.videoSrc }
+  }
+  return null
 }

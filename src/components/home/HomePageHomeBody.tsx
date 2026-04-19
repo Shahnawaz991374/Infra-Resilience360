@@ -1,4 +1,5 @@
 import { type CSSProperties } from 'react'
+import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
 import { homeCardMeta } from '../../constants/homepageGrid'
@@ -13,12 +14,26 @@ function cardCmsId(key: SectionKey) {
   return `card.${key}` as const
 }
 
+function pickFooterLine(
+  footer: HomepageFooterConfig | undefined,
+  lang: Language,
+  key: 'taglineBefore' | 'taglineStrong' | 'taglineAfter' | 'versionLine',
+  fallback: string,
+): string {
+  const block = lang === 'ur' ? footer?.ur : footer?.en
+  const v = block?.[key]?.trim()
+  if (v) return v
+  return fallback
+}
+
 export type HomePageHomeBodyProps = {
   t: AppLocaleStrings
   homeCardRows: HomeCardRow[]
   navigateToSection: (key: SectionKey | null) => void
   /** Drives CMS text resolution for bilingual `page_config` payloads. */
   language?: Language
+  /** Optional homepage-config footer overrides (Mongo). Empty → locale defaults. */
+  footerCms?: HomepageFooterConfig
   editMode?: boolean
   onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
   onAdminFooterClick?: () => void
@@ -30,6 +45,7 @@ export function HomePageHomeBody({
   homeCardRows,
   navigateToSection,
   language = 'en',
+  footerCms,
   editMode,
   onAdminCardClick,
   onAdminFooterClick,
@@ -173,10 +189,12 @@ export function HomePageHomeBody({
         }
       >
         <p>
-          {t.footerTaglineBefore} <strong>{t.footerTaglineStrong}</strong> {t.footerTaglineAfter}
+          {pickFooterLine(footerCms, language, 'taglineBefore', t.footerTaglineBefore)}{' '}
+          <strong>{pickFooterLine(footerCms, language, 'taglineStrong', t.footerTaglineStrong)}</strong>{' '}
+          {pickFooterLine(footerCms, language, 'taglineAfter', t.footerTaglineAfter)}
         </p>
         <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>
-          {t.buildVersion}
+          {pickFooterLine(footerCms, language, 'versionLine', t.buildVersion)}
         </p>
         <button
           type="button"

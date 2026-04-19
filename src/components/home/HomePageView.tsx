@@ -1,4 +1,5 @@
 import type { CSSProperties, MouseEvent } from 'react'
+import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
 import type { RoleOption } from '../../constants/homepageGrid'
@@ -21,6 +22,8 @@ export type HomePageViewProps = {
   homeHeroSubtitleDisplay: string
   homeHeroColorStyle: CSSProperties | undefined
   homeCardRows: HomeCardRow[]
+  /** Optional footer copy from homepage-config (Mongo). */
+  footerCms?: HomepageFooterConfig
   isLightweight: boolean
   navigateToSection: (key: SectionKey | null) => void
   /** Inline editing affordances (admin homepage editor only). */
@@ -51,6 +54,7 @@ export function HomePageView({
   homeHeroSubtitleDisplay,
   homeHeroColorStyle,
   homeCardRows,
+  footerCms,
   isLightweight,
   navigateToSection,
   editMode,
@@ -163,6 +167,7 @@ export function HomePageView({
           t={t}
           language={language}
           homeCardRows={homeCardRows}
+          footerCms={footerCms}
           navigateToSection={navigateToSection}
           editMode={adminEdit}
           onAdminCardClick={onAdminCardClick}

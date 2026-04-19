@@ -1,5 +1,23 @@
 import mongoose from 'mongoose'
 
+const footerLocaleSchema = new mongoose.Schema(
+  {
+    taglineBefore: { type: String, default: '' },
+    taglineStrong: { type: String, default: '' },
+    taglineAfter: { type: String, default: '' },
+    versionLine: { type: String, default: '' },
+  },
+  { _id: false },
+)
+
+const footerSchema = new mongoose.Schema(
+  {
+    en: { type: footerLocaleSchema, default: undefined },
+    ur: { type: footerLocaleSchema, default: undefined },
+  },
+  { _id: false },
+)
+
 const cardSchema = new mongoose.Schema(
   {
     id: { type: String, default: '' },
@@ -34,6 +52,9 @@ const homepageConfigSchema = new mongoose.Schema(
     backgroundImage: { type: String, default: '' },
     backgroundVideo: { type: String, default: '' },
     isVideoEnabled: { type: Boolean, default: false },
+    /** home = hero/home grid only; global = all app sections unless overridden per page_config */
+    backgroundScope: { type: String, enum: ['home', 'global'], default: 'home' },
+    footer: { type: footerSchema, default: undefined },
     colors: {
       primary: { type: String, default: '' },
       secondary: { type: String, default: '' },

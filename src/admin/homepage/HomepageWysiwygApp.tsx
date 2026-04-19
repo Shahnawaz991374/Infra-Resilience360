@@ -4,7 +4,11 @@ import { usePageConfigElements } from '../../hooks/usePageConfigElements'
 import { createPortal } from 'react-dom'
 import { appLocale } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
-import type { HomepageConfigCard, HomepageConfigPayload } from '../../types/homepageConfig'
+import type {
+  HomepageConfigCard,
+  HomepageConfigPayload,
+  HomepageFooterLocaleBlock,
+} from '../../types/homepageConfig'
 import { fetchHomepageConfig } from '../../services/homepageConfig'
 import {
   HOMEPAGE_FIXED_CARD_ROUTE_ORDER,
@@ -177,6 +181,8 @@ export function HomepageWysiwygApp() {
           backgroundImage: cfg.backgroundImage || '',
           backgroundVideo: cfg.backgroundVideo || '',
           isVideoEnabled: cfg.isVideoEnabled,
+          backgroundScope: cfg.backgroundScope === 'global' ? 'global' : 'home',
+          footer: cfg.footer ?? { en: {}, ur: {} },
           colors: cfg.colors,
           text: cfg.text,
           hero: { title: cfg.text.title, subtitle: cfg.text.subtitle },
@@ -312,6 +318,7 @@ export function HomepageWysiwygApp() {
                 homeHeroSubtitleDisplay={presentation.homeHeroSubtitleDisplay}
                 homeHeroColorStyle={presentation.homeHeroColorStyle}
                 homeCardRows={presentation.homeCardRows}
+                footerCms={cfg.footer}
                 isLightweight={false}
                 navigateToSection={navigateToSection}
                 isEditMode
@@ -369,6 +376,20 @@ export function HomepageWysiwygApp() {
           {editTarget.kind === 'page' && (
             <>
               <h4>Page background</h4>
+              <label className="switch-row">
+                <span>Use background on all app pages (not only home)</span>
+                <input
+                  type="checkbox"
+                  checked={cfg.backgroundScope === 'global'}
+                  onChange={(e) =>
+                    updateCfg({ backgroundScope: e.target.checked ? 'global' : 'home' })
+                  }
+                />
+              </label>
+              <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
+                When enabled, this image or video fills section views too unless a section sets its own in CMS (Page
+                BG).
+              </p>
               <label className="switch-row">
                 <span>Use video background</span>
                 <input
@@ -452,9 +473,43 @@ export function HomepageWysiwygApp() {
           {editTarget.kind === 'footer' && (
             <>
               <h4>Footer</h4>
-              <p style={{ fontSize: 13, margin: 0 }}>
-                Tagline and version text come from locale files for each language. Use the main app i18n to change them.
+              <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                Leave a field empty to keep the default from locale files for that language.
               </p>
+              {(['en', 'ur'] as const).map((lang) => (
+                <div key={lang} style={{ marginTop: 10 }}>
+                  <h5 style={{ margin: '0 0 6px', fontSize: 13 }}>
+                    {lang === 'en' ? 'English' : 'Urdu'}
+                  </h5>
+                  {(
+                    [
+                      ['taglineBefore', 'Line before bold phrase'],
+                      ['taglineStrong', 'Bold phrase'],
+                      ['taglineAfter', 'Line after bold phrase'],
+                      ['versionLine', 'Version / build line'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={`${lang}-${key}`}>
+                      {label}
+                      <input
+                        type="text"
+                        value={(cfg.footer?.[lang] as HomepageFooterLocaleBlock | undefined)?.[key] ?? ''}
+                        onChange={(e) =>
+                          updateCfg({
+                            footer: {
+                              ...cfg.footer,
+                              [lang]: {
+                                ...(cfg.footer?.[lang] ?? {}),
+                                [key]: e.target.value,
+                              },
+                            },
+                          })
+                        }
+                      />
+                    </label>
+                  ))}
+                </div>
+              ))}
             </>
           )}
 

@@ -4189,6 +4189,27 @@ video.home-bg-video {
   pointer-events: none;
 }
 
+/** Admin: jump to universal CMS `shell.pageBackground` for the active section */
+button.r360-page-bg-edit-fab {
+  position: fixed;
+  bottom: 12px;
+  right: 12px;
+  z-index: 60;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+}
+button.r360-page-bg-edit-fab:hover {
+  background: rgba(0, 0, 0, 0.65);
+}
+
 .home-card-icon-img {
   width: 1.75em;
   height: 1.75em;

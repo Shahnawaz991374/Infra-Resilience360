@@ -25,6 +25,11 @@ function handleEditModePointerDown(
   isEditModeActive: () => boolean,
   /** Same-origin portal iframe: allow selecting text fields for CMS (parent shell still blocks inputs). */
   allowPortalInteractiveControls = false,
+  /**
+   * Same-origin portal iframe: allow normal SPA/hash navigation so admins can open every sub-page
+   * and then pick elements to edit. Parent document keeps blocking nav (false).
+   */
+  allowPortalInnerNavigation = false,
 ): void {
   if (!isEditModeActive()) return
   if (e.button !== 0) return
@@ -58,6 +63,8 @@ function handleEditModePointerDown(
     }
     cur = parentElementComposed(cur)
   }
+
+  if (allowPortalInnerNavigation) return
 
   const nav = probe.closest(
     'a[href], button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"]',
@@ -189,6 +196,7 @@ function attachIframeEditor(
         iframe,
         () => api.isEditModeRef.current,
         true,
+        true,
       )
     }
     doc.addEventListener('pointerdown', onIframePointerDown, true)
@@ -203,29 +211,16 @@ function attachIframeEditor(
     doc.addEventListener('submit', onIframeSubmit, true)
     disposers.push(() => doc.removeEventListener('submit', onIframeSubmit, true))
 
-    /** Extra navigation guard: click on links / controls (capture). */
-    const onIframeClickCapture = (e: MouseEvent) => {
-      if (!api.isEditModeRef.current) return
-      const raw = e.target
-      if (!(raw instanceof Node)) return
-      const el = raw instanceof Element ? raw : raw.parentElement
-      if (!el) return
-      if (el.closest('.r360-universal-editor')) return
-      let node: Element | null = el
-      while (node) {
-        if (node instanceof HTMLElement && isEditableUiElement(node)) {
-          return
-        }
-        node = parentElementComposed(node)
-      }
-      const nav = el.closest('a[href], button, [role="button"], area[href], input[type="submit"], input[type="button"]')
-      if (nav) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
+    const onIframeRoute = () => {
+      scanIframe()
+      api.applySavedToIframeDoc(doc)
     }
-    doc.addEventListener('click', onIframeClickCapture, true)
-    disposers.push(() => doc.removeEventListener('click', onIframeClickCapture, true))
+    win.addEventListener('hashchange', onIframeRoute)
+    win.addEventListener('popstate', onIframeRoute)
+    disposers.push(() => {
+      win.removeEventListener('hashchange', onIframeRoute)
+      win.removeEventListener('popstate', onIframeRoute)
+    })
 
     const cleanup = () => {
       disposers.forEach((d) => d())

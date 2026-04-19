@@ -10,14 +10,17 @@ const CMS_POLL_MS = 3_000
  */
 export function usePageConfigElements(page: string) {
   const [elements, setElements] = useState<Record<string, UniversalElementPayload>>({})
+  const [updatedAt, setUpdatedAt] = useState<string | null>(null)
   const lastUpdatedRef = useRef<string | null>(null)
 
   const reload = useCallback(async () => {
     try {
       const r = await fetchPageConfigRecord(page)
       setElements(r.elements ?? {})
+      setUpdatedAt(r.updatedAt ?? null)
     } catch {
       setElements({})
+      setUpdatedAt(null)
     }
   }, [page])
 
@@ -81,5 +84,5 @@ export function usePageConfigElements(page: string) {
     return () => window.removeEventListener('focus', onFocus)
   }, [reload])
 
-  return { elements, reload }
+  return { elements, reload, updatedAt }
 }

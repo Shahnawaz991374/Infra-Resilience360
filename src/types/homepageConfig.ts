@@ -1,5 +1,21 @@
 import type { CmsMediaLibraryItem } from './cmsMedia'
 
+/** Where homepage-config background media applies: home grid only, or every app section. */
+export type HomepageBackgroundScope = 'home' | 'global'
+
+/** Optional footer copy per language (Mongo); empty → i18n locale strings. */
+export type HomepageFooterLocaleBlock = {
+  taglineBefore?: string
+  taglineStrong?: string
+  taglineAfter?: string
+  versionLine?: string
+}
+
+export type HomepageFooterConfig = {
+  en?: HomepageFooterLocaleBlock
+  ur?: HomepageFooterLocaleBlock
+}
+
 export type HomepageConfigCard = {
   id: string
   title: string
@@ -29,11 +45,15 @@ export type HomepageConfigPayload = {
   backgroundImage: string
   backgroundVideo: string
   isVideoEnabled: boolean
+  /** When `global`, homepage background image/video applies on all sections (unless overridden per page). */
+  backgroundScope: HomepageBackgroundScope
   colors: { primary: string; secondary: string; text: string }
   /** Raw CMS fields (may be empty to mean “use i18n” for title/subtitle). */
   text: { title: string; subtitle: string }
   /** Resolved hero strings (snapshot fallback when `text` is empty). */
   hero: { title: string; subtitle: string }
+  /** Optional footer lines; use `en` / `ur` blocks; empty fields fall back to locale files. */
+  footer: HomepageFooterConfig
   cards: HomepageConfigCard[]
   updatedAt: string
   staticSnapshot?: { heroTitle: string; heroSubtitle: string }

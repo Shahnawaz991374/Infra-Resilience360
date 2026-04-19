@@ -1,6 +1,12 @@
 import staticDefaults from '../data/homepageStaticDefaults.json'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
-import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
+import type {
+  HomepageBackgroundScope,
+  HomepageConfigCard,
+  HomepageConfigPayload,
+  HomepageFooterConfig,
+  HomepageFooterLocaleBlock,
+} from '../types/homepageConfig'
 
 /**
  * Canonical homepage tiles (11). Order matches `homepageStaticDefaults.json` `cards`.
@@ -167,6 +173,35 @@ export function mergeHomepageCardsWithDefaults(rawMongoCards: unknown): Homepage
   })
 }
 
+function normalizeFooterLocaleBlock(
+  incoming: unknown,
+  fallback: HomepageFooterLocaleBlock,
+): HomepageFooterLocaleBlock {
+  if (!incoming || typeof incoming !== 'object') return { ...fallback }
+  const inc = incoming as Record<string, unknown>
+  const out: HomepageFooterLocaleBlock = { ...fallback }
+  for (const k of ['taglineBefore', 'taglineStrong', 'taglineAfter', 'versionLine'] as const) {
+    if (inc[k] !== undefined) out[k] = safeString(inc[k])
+  }
+  return out
+}
+
+function mergeFooterFromApi(o: Record<string, unknown>, d: StaticFile): HomepageFooterConfig {
+  const base = (d.footer && typeof d.footer === 'object' ? d.footer : {}) as HomepageFooterConfig
+  const raw = o.footer
+  if (!raw || typeof raw !== 'object') {
+    return {
+      en: { ...(base.en ?? {}) },
+      ur: { ...(base.ur ?? {}) },
+    }
+  }
+  const fr = raw as Record<string, unknown>
+  return {
+    en: normalizeFooterLocaleBlock(fr.en, base.en ?? {}),
+    ur: normalizeFooterLocaleBlock(fr.ur, base.ur ?? {}),
+  }
+}
+
 /**
  * Mirrors server merge for GET /api/homepage-config when the API is unreachable.
  */
@@ -197,11 +232,16 @@ export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null |
     )
   }
 
+  const backgroundScope: HomepageBackgroundScope =
+    o.backgroundScope === 'global' ? 'global' : 'home'
+
   return {
     type: 'homepage_config',
     backgroundImage: safeString(o.backgroundImage) || base.backgroundImage,
     backgroundVideo: safeString(o.backgroundVideo),
     isVideoEnabled: Boolean(o.isVideoEnabled),
+    backgroundScope,
+    footer: mergeFooterFromApi(o, base),
     colors: {
       primary: safeString(colors.primary) || base.colors.primary,
       secondary: safeString(colors.secondary) || base.colors.secondary,
