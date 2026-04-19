@@ -44,9 +44,12 @@ export const ALLOWED_STYLE_KEYS = [
   'padding',
   'margin',
   'backgroundImage',
+  'background',
   'fontSize',
+  'fontWeight',
   'width',
   'height',
+  'boxShadow',
 ] as const
 
 /** Comma selector for collectSafeEditableElements */

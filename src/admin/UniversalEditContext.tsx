@@ -11,6 +11,8 @@ import type { UniversalEditedByPage, UniversalElementPayload } from './universal
 type Ctx = {
   editedByPage: UniversalEditedByPage
   patchElement: (page: string, id: string, patch: Partial<UniversalElementPayload>) => void
+  /** Replace stored payload for one id (used for cancel/revert). Pass null to remove. */
+  replaceElement: (page: string, id: string, payload: UniversalElementPayload | null) => void
   mergeServerElements: (page: string, elements: Record<string, UniversalElementPayload>) => void
   clearPage: (page: string) => void
 }
@@ -29,6 +31,18 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
         ...patch,
         styles: { ...cur.styles, ...patch.styles },
         media: { ...cur.media, ...patch.media },
+      }
+      return { ...prev, [page]: pageMap }
+    })
+  }, [])
+
+  const replaceElement = useCallback((page: string, id: string, payload: UniversalElementPayload | null) => {
+    setEditedByPage((prev) => {
+      const pageMap = { ...(prev[page] ?? {}) }
+      if (payload === null) {
+        delete pageMap[id]
+      } else {
+        pageMap[id] = payload
       }
       return { ...prev, [page]: pageMap }
     })
@@ -60,8 +74,8 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo(
-    () => ({ editedByPage, patchElement, mergeServerElements, clearPage }),
-    [editedByPage, patchElement, mergeServerElements, clearPage],
+    () => ({ editedByPage, patchElement, replaceElement, mergeServerElements, clearPage }),
+    [editedByPage, patchElement, replaceElement, mergeServerElements, clearPage],
   )
 
   return <UniversalEditContext.Provider value={value}>{children}</UniversalEditContext.Provider>

@@ -13,9 +13,13 @@ export type UniversalElementPayload = {
     padding?: string
     margin?: string
     backgroundImage?: string
+    /** Full CSS background shorthand (e.g. gradients). Applied after backgroundColor when present. */
+    background?: string
     fontSize?: string
+    fontWeight?: string
     width?: string
     height?: string
+    boxShadow?: string
   }
   media?: {
     src?: string

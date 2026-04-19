@@ -83,3 +83,71 @@
   background: #1c6ea4;
   color: #fff;
 }
+
+.r360-universal-editor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.r360-universal-editor-header h4 {
+  flex: 1;
+  margin: 0 0 8px;
+}
+
+.r360-universal-editor-close {
+  flex-shrink: 0;
+  min-width: 28px;
+  height: 28px;
+  padding: 0;
+  line-height: 1;
+  font-size: 18px;
+  background: transparent;
+  color: #9aa7b4;
+  border-radius: 6px;
+}
+
+.r360-universal-editor-close:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e8eef5;
+}
+
+.r360-universal-editor-hex {
+  max-width: 88px;
+  margin-top: 4px;
+}
+
+.r360-universal-editor-inline-toggle {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+}
+
+.r360-universal-editor-inline-toggle input[type='checkbox'] {
+  width: auto;
+}
+
+.r360-universal-editor-actions {
+  justify-content: flex-end;
+}
+
+.r360-universal-resize-handle {
+  position: fixed;
+  z-index: 10056;
+  width: 14px;
+  height: 14px;
+  padding: 0;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 212, 255, 0.9);
+  background: rgba(11, 18, 32, 0.95);
+  cursor: nwse-resize;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+/* Webflow-like hover affordance for CMS targets (scoped to admin edit root). */
+.r360-admin-universal-root[data-edit-mode='true'] [data-cms-id]:hover {
+  outline: 2px solid #00d4ff;
+  outline-offset: 2px;
+  cursor: pointer;
+}

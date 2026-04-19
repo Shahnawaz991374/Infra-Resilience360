@@ -70,6 +70,12 @@ function pickAllowedStyles(
   cs: CSSStyleDeclaration,
   cmsType: string,
 ): NonNullable<UniversalElementPayload['styles']> {
+  const bgImg = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : ''
+  const bgFull = cs.background
+  let backgroundShorthand = ''
+  if (!bgImg && bgFull && bgFull !== 'none' && /gradient|url\(/i.test(bgFull)) {
+    backgroundShorthand = bgFull
+  }
   const raw: Record<string, string> = {
     backgroundColor: cs.backgroundColor,
     color: cs.color,
@@ -77,25 +83,29 @@ function pickAllowedStyles(
     borderRadius: cs.borderRadius,
     padding: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`,
     margin: `${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`,
-    backgroundImage: cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : '',
+    backgroundImage: bgImg,
+    background: backgroundShorthand,
     fontSize: cs.fontSize,
+    fontWeight: cs.fontWeight && cs.fontWeight !== 'normal' && cs.fontWeight !== '400' ? cs.fontWeight : '',
     width: cs.width,
     height: cs.height,
+    boxShadow: cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : '',
   }
+  const canUseBgLayers =
+    cmsType === 'background' ||
+    cmsType === 'card' ||
+    cmsType === 'container' ||
+    cmsType === 'section' ||
+    cmsType === 'text-static'
   const out: NonNullable<UniversalElementPayload['styles']> = {}
   for (const key of ALLOWED_STYLE_KEYS) {
     const v = raw[key]
     if (v === undefined || v === '') continue
-    if (
-      key === 'backgroundImage' &&
-      (cmsType === 'background' ||
-        cmsType === 'card' ||
-        cmsType === 'container' ||
-        cmsType === 'section' ||
-        cmsType === 'text-static')
-    ) {
+    if (key === 'backgroundImage' && canUseBgLayers) {
       out.backgroundImage = v
-    } else if (key !== 'backgroundImage') {
+    } else if (key === 'background' && canUseBgLayers) {
+      out.background = v
+    } else if (key !== 'backgroundImage' && key !== 'background') {
       ;(out as Record<string, string>)[key] = v
     }
   }
@@ -192,6 +202,10 @@ export function positionFixedEditorNearElement(el: HTMLElement): { left: number;
   return { left, top }
 }
 
+export function cloneUniversalPayload(p: UniversalElementPayload): UniversalElementPayload {
+  return JSON.parse(JSON.stringify(p)) as UniversalElementPayload
+}
+
 function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElementPayload['styles']>): void {
   for (const key of ALLOWED_STYLE_KEYS) {
     const v = styles[key as keyof typeof styles]
@@ -203,9 +217,12 @@ function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElemen
     else if (key === 'padding') el.style.padding = v
     else if (key === 'margin') el.style.margin = v
     else if (key === 'backgroundImage' && v !== 'none') el.style.backgroundImage = v
+    else if (key === 'background' && v) el.style.background = v
     else if (key === 'fontSize') el.style.fontSize = v
+    else if (key === 'fontWeight') el.style.fontWeight = v
     else if (key === 'width') el.style.width = v
     else if (key === 'height') el.style.height = v
+    else if (key === 'boxShadow') el.style.boxShadow = v
   }
 }
 
