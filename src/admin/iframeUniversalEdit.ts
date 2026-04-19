@@ -6,18 +6,13 @@
 const IFRAME_STYLE_ID = 'r360-universal-edit-iframe-css'
 
 const IFRAME_EDIT_CSS = `
-.r360-admin-edit-mode .r360-admin-edit-highlight,
-.r360-iframe-edit-mode .r360-admin-edit-highlight {
-  cursor: pointer;
-}
-.r360-admin-edit-mode .r360-admin-edit-highlight:hover,
-.r360-iframe-edit-mode .r360-admin-edit-highlight:hover {
+.cms-active-scope {
   outline: 2px solid #00d4ff;
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 `
 
-/** Injected once per iframe document so hover/feedback works (no parent stylesheet). */
+/** Injected once per iframe document so active-scope outline works (no parent stylesheet). */
 export function injectUniversalEditIframeStyles(doc: Document): void {
   try {
     if (doc.getElementById(IFRAME_STYLE_ID)) return

@@ -172,6 +172,26 @@ export function getBoundingRectInOuterViewport(el: HTMLElement): DOMRect {
   return new DOMRect(x, y, r.width, r.height)
 }
 
+const INLINE_EDITOR_GAP = 10
+export const INLINE_EDITOR_PANEL_WIDTH = 300
+
+/** Fixed positioning next to the selected element (viewport coordinates). */
+export function positionFixedEditorNearElement(el: HTMLElement): { left: number; top: number } {
+  const r = getBoundingRectInOuterViewport(el)
+  const vw = window.innerWidth
+  const vh = window.innerHeight
+  const w = INLINE_EDITOR_PANEL_WIDTH
+  const maxPanelH = Math.min(420, vh - 16)
+  let left = r.right + INLINE_EDITOR_GAP
+  let top = r.top
+  if (left + w > vw - 8) {
+    left = Math.max(8, r.left - w - INLINE_EDITOR_GAP)
+  }
+  if (left < 8) left = 8
+  top = Math.max(8, Math.min(top, vh - maxPanelH - 8))
+  return { left, top }
+}
+
 function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElementPayload['styles']>): void {
   for (const key of ALLOWED_STYLE_KEYS) {
     const v = styles[key as keyof typeof styles]

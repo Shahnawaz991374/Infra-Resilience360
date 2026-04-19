@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { CMS_UPDATED_EVENT, getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
+import { postAdminPageConfig } from '../services/pageConfig'
 import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
-import { applyPayloadToElement, extractPayload, getBoundingRectInOuterViewport } from './universalDom'
+import { applyPayloadToElement, extractPayload, positionFixedEditorNearElement } from './universalDom'
 import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
 import { canEditElementText, getCmsType } from './cmsUiPolicy'
@@ -10,6 +12,12 @@ import './universalEdit.css'
 function directVideoChild(el: HTMLElement): HTMLVideoElement | null {
   const v = el.querySelector(':scope > video')
   return v instanceof HTMLVideoElement ? v : null
+}
+
+function firstButtonIconImg(el: HTMLElement): HTMLImageElement | null {
+  if (el.tagName !== 'BUTTON' && el.tagName !== 'A') return null
+  const img = el.querySelector('img')
+  return img instanceof HTMLImageElement ? img : null
 }
 
 export function UniversalEditorPanel({
@@ -26,6 +34,7 @@ export function UniversalEditorPanel({
   const uni = useUniversalEdit()
   const id = element.getAttribute('data-cms-id') || 'unknown'
   const cmsType = getCmsType(element)
+  const uiKind: EditorUiKind = getEditorUiKind(element)
   const initial = useMemo(() => extractPayload(element), [element])
   const textEditable = canEditElementText(element)
 
@@ -42,10 +51,13 @@ export function UniversalEditorPanel({
   const [bgImage, setBgImage] = useState(initial.styles?.backgroundImage ?? '')
   const [mediaSrc, setMediaSrc] = useState(initial.media?.src ?? '')
   const [bgVideoSrc, setBgVideoSrc] = useState(initial.media?.backgroundVideoSrc ?? '')
-  const [pos, setPos] = useState({ left: 16, top: 80 })
+  const [iconSrc, setIconSrc] = useState(() => firstButtonIconImg(element)?.src ?? '')
+  const [pos, setPos] = useState(() => positionFixedEditorNearElement(element))
   const [uploading, setUploading] = useState(false)
+  const [saving, setSaving] = useState(false)
 
-  const debounceRef = useRef<number | null>(null)
+  const localDebounceRef = useRef<number | null>(null)
+  const serverSaveRef = useRef<number | null>(null)
 
   useEffect(() => {
     const next = extractPayload(element)
@@ -62,6 +74,7 @@ export function UniversalEditorPanel({
     setBgImage(next.styles?.backgroundImage ?? '')
     setMediaSrc(next.media?.src ?? '')
     setBgVideoSrc(next.media?.backgroundVideoSrc ?? '')
+    setIconSrc(firstButtonIconImg(element)?.src ?? '')
   }, [element])
 
   const buildPatch = useCallback((): UniversalElementPayload => {
@@ -131,27 +144,57 @@ export function UniversalEditorPanel({
     applyPayloadToElement(element, patch)
   }, [uni, id, buildPatch, pageSlug, element])
 
-  const scheduleFlush = useCallback(() => {
-    if (debounceRef.current) window.clearTimeout(debounceRef.current)
-    debounceRef.current = window.setTimeout(() => {
-      debounceRef.current = null
+  const schedulePersistServer = useCallback(() => {
+    if (!uni) return
+    if (serverSaveRef.current) window.clearTimeout(serverSaveRef.current)
+    serverSaveRef.current = window.setTimeout(() => {
+      serverSaveRef.current = null
+      const map = uni.editedByPage[pageSlug]
+      if (!map || Object.keys(map).length === 0) return
+      setSaving(true)
+      void (async () => {
+        try {
+          await postAdminPageConfig({ page: pageSlug, elements: map, updatedAt: null })
+          window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: pageSlug } }))
+          try {
+            const ch = new BroadcastChannel('r360-page-config')
+            ch.postMessage({ type: 'updated', page: pageSlug })
+            ch.close()
+          } catch {
+            /* */
+          }
+        } catch (e) {
+          console.error('[CMS] auto-save failed', e)
+        } finally {
+          setSaving(false)
+        }
+      })()
+    }, 500)
+  }, [uni, pageSlug])
+
+  const scheduleLocalFlush = useCallback(() => {
+    if (localDebounceRef.current) window.clearTimeout(localDebounceRef.current)
+    localDebounceRef.current = window.setTimeout(() => {
+      localDebounceRef.current = null
       try {
         flushPatch()
+        schedulePersistServer()
       } catch {
         /* */
       }
-    }, 300)
-  }, [flushPatch])
+    }, 120)
+  }, [flushPatch, schedulePersistServer])
+
+  useEffect(() => {
+    return () => {
+      if (localDebounceRef.current) window.clearTimeout(localDebounceRef.current)
+      if (serverSaveRef.current) window.clearTimeout(serverSaveRef.current)
+    }
+  }, [])
 
   useEffect(() => {
     const place = () => {
-      const r = getBoundingRectInOuterViewport(element)
-      let left = r.left
-      let top = r.bottom + 8
-      const w = 380
-      if (left + w > window.innerWidth - 12) left = Math.max(8, window.innerWidth - w - 12)
-      if (top + 400 > window.innerHeight) top = Math.max(72, r.top - 8 - 320)
-      setPos({ left, top })
+      setPos(positionFixedEditorNearElement(element))
     }
     place()
     window.addEventListener('scroll', place, true)
@@ -163,6 +206,7 @@ export function UniversalEditorPanel({
   }, [element])
 
   const hasBgVideoTarget = Boolean(directVideoChild(element))
+  const iconImg = firstButtonIconImg(element)
 
   const onPickFile = async (f: File | undefined) => {
     if (!f) return
@@ -178,7 +222,7 @@ export function UniversalEditorPanel({
         } else if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
           element.src = url
         }
-        scheduleFlush()
+        scheduleLocalFlush()
       }
     } catch {
       /* */
@@ -197,7 +241,24 @@ export function UniversalEditorPanel({
       if (url) {
         setBgVideoSrc(url)
         fv.src = url
-        scheduleFlush()
+        scheduleLocalFlush()
+      }
+    } catch {
+      /* */
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  const onPickIconFile = async (f: File | undefined) => {
+    if (!f || !iconImg) return
+    setUploading(true)
+    try {
+      const url = await uploadCmsUniversalMedia(f, pageSlug)
+      if (url) {
+        setIconSrc(url)
+        iconImg.src = url
+        scheduleLocalFlush()
       }
     } catch {
       /* */
@@ -212,87 +273,116 @@ export function UniversalEditorPanel({
     cmsType === 'container' ||
     cmsType === 'section'
 
+  const showContainerChrome = uiKind === 'container' || uiKind === 'footer'
+  const showButtonChrome = uiKind === 'button'
+  const showParagraphChrome = uiKind === 'paragraph'
+  const showMediaChrome = uiKind === 'media'
+
+  const kindLabel =
+    uiKind === 'footer' ? 'Footer'
+    : uiKind === 'button' ? 'Button / link'
+    : uiKind === 'paragraph' ? 'Text'
+    : uiKind === 'media' ? 'Media'
+    : 'Section / card'
+
   const panel = (
     <div
       className="r360-universal-editor"
       style={{ left: pos.left, top: pos.top }}
       role="dialog"
-      aria-label="UI presentation editor"
+      aria-label="Inline UI editor"
       data-r360-admin-skip-capture="true"
     >
       <h4>
-        UI edit · {cmsType || '?'} ({id.slice(0, 14)}…){containingIframe ? ' · iframe' : ''}
+        {kindLabel}
+        {saving ? <span className="r360-universal-editor-saving"> · Saving…</span> : null}
       </h4>
-      <p className="r360-universal-editor-hint">Presentation only — styles and labels; no logic, routing, or data bindings.</p>
+      <p className="r360-universal-editor-hint">
+        This element only — {containingIframe ? 'iframe · ' : ''}
+        {id.slice(0, 18)}…
+      </p>
 
-      {cmsType === 'text-static' && textEditable ?
+      {(showButtonChrome || showParagraphChrome) && textEditable ?
         <label>
-          Visible text
+          Text
           <textarea
             value={text}
             onChange={(e) => {
               setText(e.target.value)
               element.innerText = e.target.value
-              scheduleFlush()
+              scheduleLocalFlush()
             }}
           />
         </label>
       : null}
 
-      {cmsType === 'text-static' && !textEditable ?
-        <p className="r360-universal-editor-hint">Text has nested markup — only styles/media can be changed (structure preserved).</p>
+      {(showButtonChrome || showParagraphChrome) && !textEditable ?
+        <p className="r360-universal-editor-hint">Nested markup — adjust styles only.</p>
       : null}
 
-      {showBgFields ?
+      {showButtonChrome && iconImg ?
         <label>
-          Background image (CSS / URL)
+          Icon image
           <input
             type="text"
-            value={bgImage.replace(/^url\(["']?|["']?\)$/g, '')}
-            placeholder="url(...) or paste URL"
+            value={iconSrc}
             onChange={(e) => {
-              const v = e.target.value.trim()
-              const full = v.startsWith('url(') ? v : v ? `url("${v}")` : ''
-              setBgImage(full)
-              element.style.backgroundImage = full || 'none'
-              scheduleFlush()
+              const v = e.target.value
+              setIconSrc(v)
+              iconImg.src = v
+              scheduleLocalFlush()
             }}
           />
+          <input type="file" accept="image/*" disabled={uploading} onChange={(e) => void onPickIconFile(e.target.files?.[0])} />
         </label>
       : null}
 
-      {showBgFields && hasBgVideoTarget ?
+      {(showContainerChrome || (showBgFields && !showMediaChrome)) && (uiKind !== 'button' || showBgFields) ?
+        showBgFields || showContainerChrome ?
+          <label>
+            Background image (URL)
+            <input
+              type="text"
+              value={bgImage.replace(/^url\(["']?|["']?\)$/g, '')}
+              placeholder="url or paste path"
+              onChange={(e) => {
+                const v = e.target.value.trim()
+                const full = v.startsWith('url(') ? v : v ? `url("${v}")` : ''
+                setBgImage(full)
+                element.style.backgroundImage = full || 'none'
+                scheduleLocalFlush()
+              }}
+            />
+          </label>
+        : null
+      : null}
+
+      {(showContainerChrome || showBgFields) && hasBgVideoTarget ?
         <>
           <label>
-            Background video (direct child &lt;video&gt;)
+            Background video (direct &lt;video&gt; child)
             <input
               type="text"
               value={bgVideoSrc}
-              placeholder="Video URL"
               onChange={(e) => {
                 const v = e.target.value
                 setBgVideoSrc(v)
                 const fv = directVideoChild(element)
                 if (fv) fv.src = v
-                scheduleFlush()
+                scheduleLocalFlush()
               }}
             />
           </label>
           <label>
-            Upload background video (S3)
-            <input
-              type="file"
-              accept="video/*"
-              disabled={uploading}
-              onChange={(e) => void onPickBgVideoFile(e.target.files?.[0])}
-            />
+            Upload video
+            <input type="file" accept="video/*" disabled={uploading} onChange={(e) => void onPickBgVideoFile(e.target.files?.[0])} />
           </label>
         </>
       : null}
 
-      {cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' ?
+      {showMediaChrome || cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' ?
         <label>
-          Replace media (S3)
+          Replace file (S3)
           <input
             type="file"
             accept={
@@ -306,7 +396,7 @@ export function UniversalEditorPanel({
         </label>
       : null}
 
-      {(cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') && mediaSrc ?
+      {(showMediaChrome || cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') && mediaSrc ?
         <label>
           Media URL
           <input
@@ -317,37 +407,41 @@ export function UniversalEditorPanel({
               if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
                 element.src = e.target.value
               }
-              scheduleFlush()
+              scheduleLocalFlush()
             }}
           />
         </label>
       : null}
 
       <div className="row">
-        <label>
-          BG
-          <input
-            type="color"
-            value={/^#/.test(bg) ? bg : '#000000'}
-            onChange={(e) => {
-              setBg(e.target.value)
-              element.style.backgroundColor = e.target.value
-              scheduleFlush()
-            }}
-          />
-        </label>
-        <label>
-          Text color
-          <input
-            type="color"
-            value={/^#/.test(fg) ? fg : '#ffffff'}
-            onChange={(e) => {
-              setFg(e.target.value)
-              element.style.color = e.target.value
-              scheduleFlush()
-            }}
-          />
-        </label>
+        {(showButtonChrome || showParagraphChrome || showContainerChrome || showMediaChrome) ?
+          <label>
+            BG
+            <input
+              type="color"
+              value={/^#/.test(bg) ? bg : '#000000'}
+              onChange={(e) => {
+                setBg(e.target.value)
+                element.style.backgroundColor = e.target.value
+                scheduleLocalFlush()
+              }}
+            />
+          </label>
+        : null}
+        {(showButtonChrome || showParagraphChrome || showContainerChrome) ?
+          <label>
+            Text color
+            <input
+              type="color"
+              value={/^#/.test(fg) ? fg : '#ffffff'}
+              onChange={(e) => {
+                setFg(e.target.value)
+                element.style.color = e.target.value
+                scheduleLocalFlush()
+              }}
+            />
+          </label>
+        : null}
         <label>
           Opacity
           <input
@@ -360,25 +454,27 @@ export function UniversalEditorPanel({
               const v = Number(e.target.value)
               setOpacity(v)
               element.style.opacity = String(v)
-              scheduleFlush()
+              scheduleLocalFlush()
             }}
           />
         </label>
       </div>
 
-      <label>
-        Font size
-        <input
-          type="text"
-          value={fontSize}
-          placeholder="e.g. 16px"
-          onChange={(e) => {
-            setFontSize(e.target.value)
-            element.style.fontSize = e.target.value
-            scheduleFlush()
-          }}
-        />
-      </label>
+      {(showButtonChrome || showParagraphChrome) ?
+        <label>
+          Font size
+          <input
+            type="text"
+            value={fontSize}
+            placeholder="e.g. 16px"
+            onChange={(e) => {
+              setFontSize(e.target.value)
+              element.style.fontSize = e.target.value
+              scheduleLocalFlush()
+            }}
+          />
+        </label>
+      : null}
 
       <label>
         Border radius
@@ -388,76 +484,80 @@ export function UniversalEditorPanel({
           onChange={(e) => {
             setRadius(e.target.value)
             element.style.borderRadius = e.target.value
-            scheduleFlush()
+            scheduleLocalFlush()
           }}
         />
       </label>
-      <label>
-        Padding
-        <input
-          type="text"
-          value={pad}
-          onChange={(e) => {
-            setPad(e.target.value)
-            element.style.padding = e.target.value
-            scheduleFlush()
-          }}
-        />
-      </label>
-      <label>
-        Margin
-        <input
-          type="text"
-          value={mar}
-          onChange={(e) => {
-            setMar(e.target.value)
-            element.style.margin = e.target.value
-            scheduleFlush()
-          }}
-        />
-      </label>
-      <div className="row">
-        <label>
-          Width
-          <input
-            type="text"
-            value={width}
-            placeholder="e.g. 100%"
-            onChange={(e) => {
-              setWidth(e.target.value)
-              element.style.width = e.target.value
-              scheduleFlush()
-            }}
-          />
-        </label>
-        <label>
-          Height
-          <input
-            type="text"
-            value={height}
-            placeholder="e.g. auto"
-            onChange={(e) => {
-              setHeight(e.target.value)
-              element.style.height = e.target.value
-              scheduleFlush()
-            }}
-          />
-        </label>
-      </div>
+
+      {showContainerChrome ?
+        <>
+          <label>
+            Padding
+            <input
+              type="text"
+              value={pad}
+              onChange={(e) => {
+                setPad(e.target.value)
+                element.style.padding = e.target.value
+                scheduleLocalFlush()
+              }}
+            />
+          </label>
+          <label>
+            Margin
+            <input
+              type="text"
+              value={mar}
+              onChange={(e) => {
+                setMar(e.target.value)
+                element.style.margin = e.target.value
+                scheduleLocalFlush()
+              }}
+            />
+          </label>
+        </>
+      : null}
+
+      {showContainerChrome ?
+        <div className="row">
+          <label>
+            Width
+            <input
+              type="text"
+              value={width}
+              onChange={(e) => {
+                setWidth(e.target.value)
+                element.style.width = e.target.value
+                scheduleLocalFlush()
+              }}
+            />
+          </label>
+          <label>
+            Height
+            <input
+              type="text"
+              value={height}
+              onChange={(e) => {
+                setHeight(e.target.value)
+                element.style.height = e.target.value
+                scheduleLocalFlush()
+              }}
+            />
+          </label>
+        </div>
+      : null}
 
       <div className="row" style={{ marginTop: 8 }}>
-        <button type="button" className="secondary" onClick={onClose}>
-          Close
-        </button>
         <button
           type="button"
           className="primary"
           onClick={() => {
             flushPatch()
+            schedulePersistServer()
             onClose()
           }}
         >
-          Apply
+          Done
         </button>
       </div>
     </div>

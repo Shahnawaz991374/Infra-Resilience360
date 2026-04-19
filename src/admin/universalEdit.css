@@ -1,13 +1,7 @@
-/* UI-only CMS: auto-detected safe elements (see cmsUiPolicy) */
-.r360-admin-universal-root[data-edit-mode='true'] .r360-admin-edit-highlight,
-.r360-admin-edit-mode .r360-admin-edit-highlight {
-  cursor: pointer;
-}
-
-.r360-admin-universal-root[data-edit-mode='true'] .r360-admin-edit-highlight:hover,
-.r360-admin-edit-mode .r360-admin-edit-highlight:hover {
+/* Scoped universal CMS: only .cms-active-scope is highlighted (single selection). */
+.cms-active-scope {
   outline: 2px solid #00d4ff;
-  outline-offset: 1px;
+  outline-offset: 2px;
 }
 
 .r360-universal-editor-hint {
@@ -17,13 +11,18 @@
   line-height: 1.35;
 }
 
+.r360-universal-editor-saving {
+  font-weight: 500;
+  color: #7eb8d6;
+}
+
 .r360-universal-editor {
   position: fixed;
   z-index: 10055;
-  width: min(380px, calc(100vw - 24px));
-  max-height: min(480px, calc(100vh - 80px));
+  width: min(300px, calc(100vw - 24px));
+  max-height: min(420px, calc(100vh - 16px));
   overflow: auto;
-  padding: 14px;
+  padding: 12px;
   border-radius: 10px;
   background: rgba(11, 18, 32, 0.98);
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -34,7 +33,7 @@
 }
 
 .r360-universal-editor h4 {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
   font-size: 14px;
 }
 
@@ -57,7 +56,7 @@
 }
 
 .r360-universal-editor textarea {
-  min-height: 72px;
+  min-height: 64px;
   resize: vertical;
 }
 

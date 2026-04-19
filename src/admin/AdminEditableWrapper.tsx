@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { CMS_UPDATED_EVENT } from './cmsEditorScope'
 import { fetchPageConfigRecord, postAdminPageConfig } from '../services/pageConfig'
 import { injectUniversalEditIframeStyles, syncIframeDocumentsEditMode } from './iframeUniversalEdit'
 import { useAdminUniversalPage } from './AdminUniversalPageContext'
@@ -122,7 +123,6 @@ function attachIframeEditor(
         if (!el.hasAttribute('data-cms-id')) {
           el.setAttribute('data-cms-id', computeStableCmsIdForIframe(iframe, el, bodyRoot))
         }
-        el.classList.add('r360-admin-edit-highlight')
       }
     }
 
@@ -213,10 +213,48 @@ export function AdminEditableWrapper({
   const uni = useUniversalEdit()
   const [selected, setSelected] = useState<HTMLElement | null>(null)
   const [selectedIframe, setSelectedIframe] = useState<HTMLIFrameElement | null>(null)
+  const selectedScopeRef = useRef<HTMLElement | null>(null)
   const scanTimerRef = useRef<number | null>(null)
   const iframeScanTimerRef = useRef<number | null>(null)
   const isEditModeRef = useRef(isEditMode)
   isEditModeRef.current = isEditMode
+
+  const reapplyMergedConfigEverywhere = useCallback(async () => {
+    if (!uni || pageSlug === 'homepage') return
+    try {
+      const { elements } = await fetchPageConfigRecord(pageSlug)
+      uni.mergeServerElements(pageSlug, elements)
+      const root = rootRef.current
+      if (root) {
+        for (const [eid, payload] of Object.entries(elements)) {
+          try {
+            const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
+            if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+          } catch {
+            /* */
+          }
+        }
+      }
+      collectSameOriginIframes().forEach((iframe) => {
+        try {
+          const doc = iframe.contentDocument
+          if (!doc?.body) return
+          for (const [eid, payload] of Object.entries(elements)) {
+            try {
+              const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
+              if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+            } catch {
+              /* */
+            }
+          }
+        } catch {
+          /* */
+        }
+      })
+    } catch {
+      /* */
+    }
+  }, [uni, pageSlug])
 
   const applySavedToIframeDoc = useCallback(
     (doc: Document) => {
@@ -243,7 +281,6 @@ export function AdminEditableWrapper({
         if (!el.hasAttribute('data-cms-id')) {
           el.setAttribute('data-cms-id', computeStableCmsId(el, root))
         }
-        el.classList.add('r360-admin-edit-highlight')
       }
     } catch {
       /* never break UI */
@@ -370,6 +407,44 @@ export function AdminEditableWrapper({
       setSelectedIframe(null)
     }
   }, [isEditMode])
+
+  /** Single-element scope highlight (no global page highlight). */
+  useEffect(() => {
+    selectedScopeRef.current?.classList.remove('cms-active-scope')
+    if (selected) {
+      selected.classList.add('cms-active-scope')
+      selectedScopeRef.current = selected
+    } else {
+      selectedScopeRef.current = null
+    }
+  }, [selected])
+
+  /** Click outside the active element + panel closes the editor (bubble phase). */
+  useEffect(() => {
+    if (!isEditMode || !selected) return
+    const fn = (e: PointerEvent) => {
+      const t = e.target
+      if (!(t instanceof Element)) return
+      if (t.closest('.r360-universal-editor')) return
+      if (selected.contains(t)) return
+      setSelected(null)
+      setSelectedIframe(null)
+    }
+    document.addEventListener('pointerdown', fn, false)
+    return () => document.removeEventListener('pointerdown', fn, false)
+  }, [isEditMode, selected])
+
+  /** After auto-save, sync other tabs / devices via refetch. */
+  useEffect(() => {
+    if (!uni) return
+    const onCms = (ev: Event) => {
+      const ce = ev as CustomEvent<{ page?: string }>
+      if (ce.detail?.page && ce.detail.page !== pageSlug) return
+      void reapplyMergedConfigEverywhere()
+    }
+    window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+    return () => window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+  }, [uni, pageSlug, reapplyMergedConfigEverywhere])
 
   /** Same-origin iframes (global): inject styles, attach listeners, sync with main edit mode. */
   useEffect(() => {
