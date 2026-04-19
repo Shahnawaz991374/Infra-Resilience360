@@ -1,4 +1,4 @@
-/** Public + admin `page_config` API (same-origin). No unused imports — `tsc -b` must stay clean for Docker. */
+/** Public and admin reads/writes for Mongo `page_config` (same-origin API URLs). */
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 
