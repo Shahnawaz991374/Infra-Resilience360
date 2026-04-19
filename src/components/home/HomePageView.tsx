@@ -170,3 +170,6 @@ export function HomePageView({
     </div>
   )
 }
+
+/** Same component — alias for admin entry (`<Homepage isEditMode />`). */
+export { HomePageView as Homepage }

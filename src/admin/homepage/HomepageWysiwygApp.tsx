@@ -10,8 +10,8 @@ import {
   normalizeHomepageCardRoute,
 } from '../../utils/homepageConfigMerge'
 import { computeHomePresentation, type HomeCardRow } from '../../utils/homepagePresentation'
-import { roleOptions, type RoleOption } from '../../constants/homepageGrid'
-import { HomePageView } from '../../components/home/HomePageView'
+import { homeCardMeta, roleOptions, type RoleOption } from '../../constants/homepageGrid'
+import { Homepage } from '../../components/home/HomePageView'
 import { buildApiTargets } from '../../services/apiBase'
 import { AdminEditWrapper } from './AdminEditWrapper'
 
@@ -55,6 +55,10 @@ export function HomepageWysiwygApp() {
   const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
   const [popPos, setPopPos] = useState<{ left: number; top: number }>({ left: 16, top: 72 })
   const popAnchorRef = useRef<HTMLElement | null>(null)
+  const [pendingBgImage, setPendingBgImage] = useState<File | null>(null)
+  const [pendingBgVideo, setPendingBgVideo] = useState<File | null>(null)
+  const [pendingCardIconByIndex, setPendingCardIconByIndex] = useState<Record<number, File>>({})
+  const [pendingCardBgByIndex, setPendingCardBgByIndex] = useState<Record<number, File>>({})
 
   const t = appLocale[language]
 
@@ -193,8 +197,20 @@ export function HomepageWysiwygApp() {
           }),
         }),
       )
+      if (pendingBgImage) fd.append('backgroundImage', pendingBgImage)
+      if (pendingBgVideo) fd.append('backgroundVideo', pendingBgVideo)
+      for (const [idx, file] of Object.entries(pendingCardIconByIndex)) {
+        fd.append(`cardIcon_${idx}`, file)
+      }
+      for (const [idx, file] of Object.entries(pendingCardBgByIndex)) {
+        fd.append(`cardBackground_${idx}`, file)
+      }
       const next = await postHomepageForm(fd)
       setCfg(next)
+      setPendingBgImage(null)
+      setPendingBgVideo(null)
+      setPendingCardIconByIndex({})
+      setPendingCardBgByIndex({})
       setToast('Saved successfully')
       try {
         const ch = new BroadcastChannel('r360-homepage')
@@ -210,9 +226,15 @@ export function HomepageWysiwygApp() {
       setSaving(false)
       setTimeout(() => setToast(''), 4000)
     }
-  }, [cfg])
+  }, [cfg, pendingBgImage, pendingBgVideo, pendingCardIconByIndex, pendingCardBgByIndex])
 
   const cardForEdit = editTarget?.kind === 'card' ? pickCard(cfg, editTarget.route) : undefined
+  const cardEditIndex =
+    editTarget?.kind === 'card' ?
+      HOMEPAGE_FIXED_CARD_ROUTE_ORDER.indexOf(
+        editTarget.route as (typeof HOMEPAGE_FIXED_CARD_ROUTE_ORDER)[number],
+      )
+    : -1
 
   return (
     <div className="hp-wysiwyg-root">
@@ -255,7 +277,7 @@ export function HomepageWysiwygApp() {
         {loading ?
           <p style={{ padding: 24, color: '#e8eef5' }}>Loading…</p>
         : <AdminEditWrapper isEditMode>
-            <HomePageView
+            <Homepage
               language={language}
               setLanguage={setLanguage}
               selectedRole={selectedRole}
@@ -353,6 +375,38 @@ export function HomepageWysiwygApp() {
                 />
               </label>
               <label>
+                Upload background image (saved with “Save homepage”; requires S3)
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={(e) => setPendingBgImage(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              {pendingBgImage ?
+                <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                  Pending: {pendingBgImage.name}{' '}
+                  <button type="button" className="secondary" onClick={() => setPendingBgImage(null)}>
+                    Clear
+                  </button>
+                </p>
+              : null}
+              <label>
+                Upload background video (saved with “Save homepage”; requires S3)
+                <input
+                  type="file"
+                  accept="video/*"
+                  onChange={(e) => setPendingBgVideo(e.target.files?.[0] ?? null)}
+                />
+              </label>
+              {pendingBgVideo ?
+                <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                  Pending: {pendingBgVideo.name}{' '}
+                  <button type="button" className="secondary" onClick={() => setPendingBgVideo(null)}>
+                    Clear
+                  </button>
+                </p>
+              : null}
+              <label>
                 Primary (theme)
                 <input
                   type="color"
@@ -369,7 +423,7 @@ export function HomepageWysiwygApp() {
                 />
               </label>
               <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                Large uploads use Save homepage from the toolbar (multipart) in a future iteration; URLs apply immediately in preview.
+                URL fields update the preview immediately; file uploads are sent on Save homepage (multipart to S3 when configured).
               </p>
             </>
           )}
@@ -464,6 +518,82 @@ export function HomepageWysiwygApp() {
                   onChange={(e) => patchCard(editTarget.route, { icon: e.target.value })}
                 />
               </label>
+              <button
+                type="button"
+                className="secondary"
+                style={{ width: '100%', marginBottom: 8 }}
+                onClick={() =>
+                  patchCard(editTarget.route, {
+                    icon: homeCardMeta[editTarget.route]?.icon ?? '📌',
+                  })
+                }
+              >
+                Reset icon to default
+              </button>
+              {cardEditIndex >= 0 ?
+                <>
+                  <label>
+                    Upload icon image (Save homepage; S3)
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (!f) return
+                        setPendingCardIconByIndex((prev) => ({ ...prev, [cardEditIndex]: f }))
+                      }}
+                    />
+                  </label>
+                  {pendingCardIconByIndex[cardEditIndex] ?
+                    <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                      Pending icon: {pendingCardIconByIndex[cardEditIndex].name}{' '}
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          setPendingCardIconByIndex((prev) => {
+                            const n = { ...prev }
+                            delete n[cardEditIndex]
+                            return n
+                          })
+                        }
+                      >
+                        Clear
+                      </button>
+                    </p>
+                  : null}
+                  <label>
+                    Upload card background (Save homepage; S3)
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0]
+                        if (!f) return
+                        setPendingCardBgByIndex((prev) => ({ ...prev, [cardEditIndex]: f }))
+                      }}
+                    />
+                  </label>
+                  {pendingCardBgByIndex[cardEditIndex] ?
+                    <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                      Pending background: {pendingCardBgByIndex[cardEditIndex].name}{' '}
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() =>
+                          setPendingCardBgByIndex((prev) => {
+                            const n = { ...prev }
+                            delete n[cardEditIndex]
+                            return n
+                          })
+                        }
+                      >
+                        Clear
+                      </button>
+                    </p>
+                  : null}
+                </>
+              : null}
               <label>
                 Card background image URL
                 <input
