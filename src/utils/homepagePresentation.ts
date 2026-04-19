@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { HomepageConfigPayload } from '../types/homepageConfig'
+import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 import type { AppLocaleStrings } from '../i18n/appLocale'
 import type { Language, SectionKey } from '../types/sectionKeys'
 import type { RoleOption } from '../constants/homepageGrid'
@@ -37,49 +37,47 @@ export function computeHomePresentation(params: {
 
   const fixedOrder = HOMEPAGE_FIXED_CARD_ROUTE_ORDER as readonly string[]
   const fixedSet = new Set<string>(fixedOrder)
-  const allowed = new Set(homeSectionKeysByRole[selectedRole])
+  const allowedKeys = homeSectionKeysByRole[selectedRole]
+  const allowed = new Set(allowedKeys)
 
-  const homeDynamicCards =
-    homepageConfig?.cards?.length ?
-      (() => {
-        const routeRank = (route: string) => {
-          const idx = fixedOrder.indexOf(route)
-          return idx === -1 ? 999 : idx
-        }
-        const rows = homepageConfig.cards
-          .map((c) => ({
-            ...c,
-            route: normalizeHomepageCardRoute(c.route) || String(c.route ?? '').trim(),
-          }))
-          .filter(
-            (c) =>
-              c.enabled !== false &&
-              c.route &&
-              isHomeSectionKey(c.route) &&
-              fixedSet.has(c.route) &&
-              allowed.has(c.route as SectionKey),
-          )
-          .sort((a, b) => routeRank(a.route) - routeRank(b.route))
-        return rows.length ? rows : null
-      })()
-    : null
+  /**
+   * Role-first grid: walk fixed tile order and include each route allowed for the role.
+   * (Filtering CMS rows alone can drop tiles—e.g. route quirks—while other cards remain.)
+   */
+  const cardByRoute = new Map<string, HomepageConfigCard>()
+  for (const c of homepageConfig.cards ?? []) {
+    const r = normalizeHomepageCardRoute(c.route) || String(c.route ?? '').trim()
+    if (!r || !fixedSet.has(r) || !isHomeSectionKey(r)) continue
+    if (!cardByRoute.has(r)) cardByRoute.set(r, { ...c, route: r })
+  }
 
-  const homeCardRows: HomeCardRow[] = homeDynamicCards ?
-    homeDynamicCards.map((c) => ({
-      key: c.route as SectionKey,
-      cardId: c.id?.trim() || undefined,
-      customTitle: c.title?.trim() || undefined,
-      customSubtitle: (c.subtitle && String(c.subtitle).trim()) || undefined,
-      customColor: c.color?.trim() || undefined,
-      customIcon: c.icon?.trim() || undefined,
-      customTextColor: c.textColor?.trim() || undefined,
-      customBgImage: c.backgroundImage?.trim() || undefined,
-      transparency: typeof c.transparency === 'number' ? c.transparency : 1,
-      cardSize: c.size === 'small' || c.size === 'large' ? c.size : 'medium',
-      borderRadius: typeof c.borderRadius === 'number' ? c.borderRadius : undefined,
-      shadowEnabled: c.shadow !== false,
-    }))
-  : homeSectionKeysByRole[selectedRole].map((key) => ({ key }))
+  const homeDynamicCards: HomepageConfigCard[] = []
+  const homeCardRows: HomeCardRow[] = []
+
+  for (const route of fixedOrder) {
+    if (!allowed.has(route as SectionKey)) continue
+    const c = cardByRoute.get(route)
+    if (c && c.enabled === false) continue
+    if (c) {
+      homeDynamicCards.push(c)
+      homeCardRows.push({
+        key: c.route as SectionKey,
+        cardId: c.id?.trim() || undefined,
+        customTitle: c.title?.trim() || undefined,
+        customSubtitle: (c.subtitle && String(c.subtitle).trim()) || undefined,
+        customColor: c.color?.trim() || undefined,
+        customIcon: c.icon?.trim() || undefined,
+        customTextColor: c.textColor?.trim() || undefined,
+        customBgImage: c.backgroundImage?.trim() || undefined,
+        transparency: typeof c.transparency === 'number' ? c.transparency : 1,
+        cardSize: c.size === 'small' || c.size === 'large' ? c.size : 'medium',
+        borderRadius: typeof c.borderRadius === 'number' ? c.borderRadius : undefined,
+        shadowEnabled: c.shadow !== false,
+      })
+    } else {
+      homeCardRows.push({ key: route as SectionKey })
+    }
+  }
 
   const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
 
