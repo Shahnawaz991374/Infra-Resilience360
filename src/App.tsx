@@ -1290,8 +1290,9 @@ const ADMIN_SECTION_PARAM_ALIASES: Record<string, SectionKey> = {
   'best-practices': 'bestPractices',
   'readiness-calculator': 'readiness',
   'learn-train': 'learn',
-  'live-earthquake': 'riskMaps',
-  'live-earthquake-alerts': 'riskMaps',
+  /** Live Earthquake Alerts UI (embedded `live-earthquake-alerts.html`) — not the Risk Zone Maps section. */
+  'live-earthquake': 'liveEarthquakeMap',
+  'live-earthquake-alerts': 'liveEarthquakeMap',
   'live-earthquake-map': 'liveEarthquakeMap',
   'retrofit-guide': 'retrofit',
   'resilience-models': 'infraModels',

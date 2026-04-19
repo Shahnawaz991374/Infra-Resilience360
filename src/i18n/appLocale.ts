@@ -64,6 +64,7 @@ const en = {
   homeCards: {
     bestPractices: { title: 'Best Practices', subtitle: 'Global Infrastructure Solutions' },
     riskMaps: { title: 'Live Earthquake Alerts', subtitle: 'View Live Earthquake Alerts' },
+    liveEarthquakeMap: { title: 'Live Earthquake Alerts', subtitle: 'View Live Earthquake Alerts' },
     designToolkit: { title: 'Design Toolkit', subtitle: 'Tools for Engineers' },
     infraModels: { title: 'Resilience Infra Models', subtitle: 'AI Visual Catalog' },
     disasterDashboard: { title: 'Disaster Dashboard', subtitle: 'Emergency Monitoring Portal' },
@@ -854,6 +855,7 @@ const ur: AppLocaleStrings = {
   homeCards: {
     bestPractices: { title: 'بہترین طریقے', subtitle: 'عالمی بنیادی ڈھانچے کے حل' },
     riskMaps: { title: 'زلزلہ: براہ راست انتباہات', subtitle: 'براہ راست زلزلہ انتباہات دیکھیں' },
+    liveEarthquakeMap: { title: 'زلزلہ: براہ راست انتباہات', subtitle: 'براہ راست زلزلہ انتباہات دیکھیں' },
     designToolkit: { title: 'انجینئرنگ ڈیزائن اوزار', subtitle: 'انجینئروں کے لیے عملی اوزار' },
     infraModels: { title: 'مضبوط ڈھانچہ نمونے', subtitle: 'مصنوعی ذہانت سے تصاویر و کیٹلاگ' },
     disasterDashboard: { title: 'آفات کا ڈیش بورڈ', subtitle: 'ہنگامی صورتحال کی نگرانی' },
