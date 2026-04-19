@@ -1,4 +1,4 @@
-import type { UniversalElementPayload } from './universalEditTypes'
+import type { CmsMediaPayload, UniversalElementPayload } from './universalEditTypes'
 import {
   ALLOWED_STYLE_KEYS,
   ALLOWED_UI_SELECTOR,
@@ -117,6 +117,41 @@ function firstDirectVideoChild(el: HTMLElement): HTMLVideoElement | null {
   return v instanceof HTMLVideoElement ? v : null
 }
 
+function firstButtonIconImg(el: HTMLElement): HTMLImageElement | null {
+  if (el.tagName !== 'BUTTON' && el.tagName !== 'A') return null
+  const img = el.querySelector(':scope > img')
+  return img instanceof HTMLImageElement ? img : null
+}
+
+/** Resolved primary URL from persisted media (Mongo). */
+export function cmsMediaPrimaryUrl(m: CmsMediaPayload | null | undefined): string | undefined {
+  if (!m) return undefined
+  const u = m.src || m.url
+  return u && String(u).trim() ? String(u).trim() : undefined
+}
+
+function clearCmsMediaOnElement(el: HTMLElement, cmsType: string, tag: string): void {
+  if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
+    if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
+      el.removeAttribute('src')
+    }
+  }
+  if (
+    cmsType === 'background' ||
+    cmsType === 'card' ||
+    cmsType === 'container' ||
+    cmsType === 'section'
+  ) {
+    el.style.backgroundImage = 'none'
+    const fv = firstDirectVideoChild(el)
+    if (fv) fv.removeAttribute('src')
+  }
+  if (tag === 'button' || tag === 'a') {
+    const img = firstButtonIconImg(el)
+    if (img) img.removeAttribute('src')
+  }
+}
+
 export function extractPayload(el: Element): UniversalElementPayload {
   const cmsType = getCmsType(el)
   const cs = defaultView(el).getComputedStyle(el)
@@ -125,9 +160,12 @@ export function extractPayload(el: Element): UniversalElementPayload {
 
   if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
     if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
+      const src = el.currentSrc || el.src
+      const t: CmsMediaPayload['type'] =
+        cmsType === 'image' ? 'image' : cmsType === 'video' ? 'video' : 'audio'
       return {
         ...base,
-        media: { src: el.currentSrc || el.src },
+        media: src ? { src, type: t } : null,
         styles: pickAllowedStyles(cs, cmsType),
       }
     }
@@ -144,25 +182,50 @@ export function extractPayload(el: Element): UniversalElementPayload {
   }
 
   if (
-    cmsType === 'background' ||
-    cmsType === 'card' ||
-    cmsType === 'container' ||
-    cmsType === 'section'
+    (cmsType === 'background' ||
+      cmsType === 'card' ||
+      cmsType === 'container' ||
+      cmsType === 'section') &&
+    tag !== 'button' &&
+    tag !== 'a'
   ) {
+    const styles = pickAllowedStyles(cs, cmsType)
     const payload: UniversalElementPayload = {
       ...base,
-      styles: pickAllowedStyles(cs, cmsType),
+      styles,
     }
     if (el instanceof HTMLElement) {
       const fv = firstDirectVideoChild(el)
       if (fv?.src) {
         payload.media = { ...payload.media, backgroundVideoSrc: fv.currentSrc || fv.src }
       }
+      const bi = styles.backgroundImage
+      const u = bi && bi !== 'none' ? extractUrlFromCssBackground(bi) : undefined
+      if (u) {
+        payload.media = { ...payload.media, src: u, type: 'image' }
+      }
     }
     return payload
   }
 
+  if ((tag === 'button' || tag === 'a') && el instanceof HTMLElement) {
+    const img = firstButtonIconImg(el)
+    if (img) {
+      const iconSrc = img.currentSrc || img.src
+      return {
+        ...base,
+        styles: pickAllowedStyles(cs, cmsType),
+        media: iconSrc ? { iconSrc, type: 'image' as const } : null,
+      }
+    }
+  }
+
   return { ...base, styles: pickAllowedStyles(cs, cmsType) }
+}
+
+function extractUrlFromCssBackground(bg: string): string | undefined {
+  const m = /url\s*\(\s*["']?([^"')]+)["']?\s*\)/.exec(bg)
+  return m?.[1]?.trim()
 }
 
 /** Map element rect through nested same-origin iframes into the top browsing context viewport. */
@@ -183,7 +246,7 @@ export function getBoundingRectInOuterViewport(el: HTMLElement): DOMRect {
 }
 
 const INLINE_EDITOR_GAP = 10
-export const INLINE_EDITOR_PANEL_WIDTH = 300
+export const INLINE_EDITOR_PANEL_WIDTH = 400
 
 /** Fixed positioning next to the selected element (viewport coordinates). */
 export function positionFixedEditorNearElement(el: HTMLElement): { left: number; top: number } {
@@ -209,6 +272,10 @@ export function cloneUniversalPayload(p: UniversalElementPayload): UniversalElem
 function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElementPayload['styles']>): void {
   for (const key of ALLOWED_STYLE_KEYS) {
     const v = styles[key as keyof typeof styles]
+    if (v === null) {
+      if (key === 'backgroundImage') el.style.backgroundImage = 'none'
+      continue
+    }
     if (v === undefined || v === '') continue
     if (key === 'backgroundColor') el.style.backgroundColor = v
     else if (key === 'color') el.style.color = v
@@ -232,6 +299,12 @@ function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElemen
 export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayload): void {
   try {
     const cmsType = getCmsType(el) || p.cmsType || inferCmsType(el)
+    const tag = el.tagName.toLowerCase()
+    const m = p.media
+
+    if (m === null) {
+      clearCmsMediaOnElement(el, cmsType, tag)
+    }
 
     if (cmsType === 'text-static' && p.text !== undefined && canEditElementText(el)) {
       el.innerText = p.text
@@ -240,8 +313,8 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
     }
 
     if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
-      const src = p.media?.src
-      if (src) {
+      const src = cmsMediaPrimaryUrl(m ?? undefined)
+      if (m !== null && src) {
         if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
           el.src = src
         }
@@ -251,21 +324,42 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
     }
 
     if (
-      cmsType === 'background' ||
-      cmsType === 'card' ||
-      cmsType === 'container' ||
-      cmsType === 'section'
+      (cmsType === 'background' ||
+        cmsType === 'card' ||
+        cmsType === 'container' ||
+        cmsType === 'section') &&
+      tag !== 'button' &&
+      tag !== 'a'
     ) {
       if (p.styles) applyAllowedStyles(el, p.styles)
-      const bvs = p.media?.backgroundVideoSrc
-      if (bvs && el instanceof HTMLElement) {
-        const fv = firstDirectVideoChild(el)
-        if (fv) fv.src = bvs
+      if (m === null) {
+        el.style.backgroundImage = 'none'
+        const fv0 = firstDirectVideoChild(el)
+        if (fv0) fv0.removeAttribute('src')
+      } else if (m) {
+        const imgUrl = cmsMediaPrimaryUrl(m)
+        if (imgUrl && (m.type === 'image' || !m.type || !m.backgroundVideoSrc)) {
+          el.style.backgroundImage = `url("${imgUrl}")`
+        }
+        const bvs = m.backgroundVideoSrc
+        if (bvs) {
+          const fv = firstDirectVideoChild(el)
+          if (fv) fv.src = bvs
+        }
       }
       return
     }
 
     if (p.styles) applyAllowedStyles(el, p.styles)
+
+    if ((tag === 'button' || tag === 'a') && el instanceof HTMLElement) {
+      const img = firstButtonIconImg(el)
+      if (m === null && img) {
+        img.removeAttribute('src')
+      } else if (m && m.iconSrc && img) {
+        img.src = m.iconSrc
+      }
+    }
   } catch {
     /* never break UI */
   }

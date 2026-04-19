@@ -30,7 +30,12 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
         ...cur,
         ...patch,
         styles: { ...cur.styles, ...patch.styles },
-        media: { ...cur.media, ...patch.media },
+        media:
+          patch.media === null
+            ? null
+            : patch.media !== undefined
+              ? { ...(cur.media ?? {}), ...patch.media }
+              : cur.media,
       }
       return { ...prev, [page]: pageMap }
     })
@@ -58,7 +63,12 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
           ...a,
           ...payload,
           styles: { ...a.styles, ...payload.styles },
-          media: { ...a.media, ...payload.media },
+          media:
+            payload.media === null
+              ? null
+              : payload.media !== undefined
+                ? { ...(a.media ?? {}), ...payload.media }
+                : a.media,
         }
       }
       return { ...prev, [page]: next }

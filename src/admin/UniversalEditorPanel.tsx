@@ -6,6 +6,7 @@ import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
 import {
   applyPayloadToElement,
   cloneUniversalPayload,
+  cmsMediaPrimaryUrl,
   extractPayload,
   getBoundingRectInOuterViewport,
   positionFixedEditorNearElement,
@@ -14,6 +15,8 @@ import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
 import { canEditElementText, getCmsType } from './cmsUiPolicy'
 import './universalEdit.css'
+
+type EditorTab = 'content' | 'style' | 'media' | 'layout'
 
 function directVideoChild(el: HTMLElement): HTMLVideoElement | null {
   const v = el.querySelector(':scope > video')
@@ -36,6 +39,11 @@ function parseHexColor(s: string): string | null {
     return `#${r}${r}${g}${g}${b}${b}`
   }
   return null
+}
+
+function parseRadiusPx(r: string): number {
+  const n = parseFloat(r)
+  return Number.isFinite(n) ? Math.min(64, Math.max(0, n)) : 0
 }
 
 function EditorResizeHandle({
@@ -124,8 +132,20 @@ export function UniversalEditorPanel({
   const initial = useMemo(() => extractPayload(element), [element])
   const textEditable = canEditElementText(element)
 
+  const elTag = element.tagName.toLowerCase()
+  const showBgFields =
+    cmsType === 'background' ||
+    cmsType === 'card' ||
+    cmsType === 'container' ||
+    cmsType === 'section'
+  /** Background image/video on blocks — not button/link (those use icon-only media). */
+  const isSectionLikeBackground =
+    showBgFields && elTag !== 'button' && elTag !== 'a'
+
   const openSnapshotRef = useRef<UniversalElementPayload | null>(null)
   const saveLockRef = useRef(false)
+
+  const [activeTab, setActiveTab] = useState<EditorTab>('style')
 
   const [text, setText] = useState(initial.text ?? '')
   const [bg, setBg] = useState(initial.styles?.backgroundColor ?? '')
@@ -138,19 +158,42 @@ export function UniversalEditorPanel({
   const [fontWeight, setFontWeight] = useState(initial.styles?.fontWeight ?? '')
   const [width, setWidth] = useState(initial.styles?.width ?? '')
   const [height, setHeight] = useState(initial.styles?.height ?? '')
-  const [bgImage, setBgImage] = useState(initial.styles?.backgroundImage ?? '')
   const [bgGradient, setBgGradient] = useState(initial.styles?.background ?? '')
   const [boxShadow, setBoxShadow] = useState(initial.styles?.boxShadow ?? '')
-  const [mediaSrc, setMediaSrc] = useState(initial.media?.src ?? '')
-  const [bgVideoSrc, setBgVideoSrc] = useState(initial.media?.backgroundVideoSrc ?? '')
-  const [iconSrc, setIconSrc] = useState(() => firstButtonIconImg(element)?.src ?? '')
+
+  /** Raw S3 URL for &lt;img&gt;/&lt;video&gt;/&lt;audio&gt; */
+  const [elementAssetUrl, setElementAssetUrl] = useState(
+    cmsMediaPrimaryUrl(initial.media ?? undefined) ?? '',
+  )
+  /** Raw S3 URL for section/card background image */
+  const [backgroundImageUrl, setBackgroundImageUrl] = useState(() => {
+    if (elTag === 'button' || elTag === 'a') return ''
+    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') return ''
+    return cmsMediaPrimaryUrl(initial.media ?? undefined) ?? ''
+  })
+  const [backgroundVideoUrl, setBackgroundVideoUrl] = useState(initial.media?.backgroundVideoSrc ?? '')
+  const [iconAssetUrl, setIconAssetUrl] = useState(initial.media?.iconSrc ?? '')
+
+  const [elementMediaRemoved, setElementMediaRemoved] = useState(initial.media === null)
+  const [bgMediaRemoved, setBgMediaRemoved] = useState(initial.media === null)
+  const [iconRemoved, setIconRemoved] = useState(initial.media === null)
+
   const [pos, setPos] = useState(() => positionFixedEditorNearElement(element))
   const [uploading, setUploading] = useState(false)
+  const [uploadKind, setUploadKind] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [inlineEditOn, setInlineEditOn] = useState(false)
   const [showResize, setShowResize] = useState(false)
 
   const localDebounceRef = useRef<number | null>(null)
+
+  const showContainerChrome = uiKind === 'container' || uiKind === 'footer'
+  const showButtonChrome = uiKind === 'button'
+  const showParagraphChrome = uiKind === 'paragraph'
+  const showMediaChrome = uiKind === 'media'
+  const isTagMedia = cmsType === 'image' || cmsType === 'video' || cmsType === 'audio'
+  const hasBgVideoTarget = Boolean(directVideoChild(element))
+  const iconImg = firstButtonIconImg(element)
 
   useEffect(() => {
     const snap = cloneUniversalPayload(extractPayload(element))
@@ -170,20 +213,31 @@ export function UniversalEditorPanel({
     setFontWeight(next.styles?.fontWeight ?? '')
     setWidth(next.styles?.width ?? '')
     setHeight(next.styles?.height ?? '')
-    setBgImage(next.styles?.backgroundImage ?? '')
     setBgGradient(next.styles?.background ?? '')
     setBoxShadow(next.styles?.boxShadow ?? '')
-    setMediaSrc(next.media?.src ?? '')
-    setBgVideoSrc(next.media?.backgroundVideoSrc ?? '')
-    setIconSrc(firstButtonIconImg(element)?.src ?? '')
+
+    const m = next.media
+    const primary = cmsMediaPrimaryUrl(m ?? undefined) ?? ''
+    setElementAssetUrl(isTagMedia ? primary : '')
+    setBackgroundImageUrl(isSectionLikeBackground ? primary : '')
+    setBackgroundVideoUrl(m?.backgroundVideoSrc ?? '')
+    setIconAssetUrl(m?.iconSrc ?? '')
+
+    setElementMediaRemoved(m === null && isTagMedia)
+    setBgMediaRemoved(m === null && isSectionLikeBackground)
+    setIconRemoved(m === null && Boolean(iconImg))
+
     setInlineEditOn(false)
     setShowResize(false)
+    setActiveTab(
+      isTagMedia || isSectionLikeBackground || (showButtonChrome && Boolean(iconImg)) ? 'media' : 'style',
+    )
     try {
       element.contentEditable = 'false'
     } catch {
       /* */
     }
-  }, [element])
+  }, [element, cmsType, isTagMedia, isSectionLikeBackground, hasBgVideoTarget, iconImg, showButtonChrome])
 
   const buildPatch = useCallback((): UniversalElementPayload => {
     const styles: UniversalElementPayload['styles'] = {
@@ -193,7 +247,6 @@ export function UniversalEditorPanel({
       borderRadius: radius || undefined,
       padding: pad || undefined,
       margin: mar || undefined,
-      backgroundImage: bgImage || undefined,
       background: bgGradient || undefined,
       fontSize: fontSize || undefined,
       fontWeight: fontWeight || undefined,
@@ -201,54 +254,87 @@ export function UniversalEditorPanel({
       height: height || undefined,
       boxShadow: boxShadow || undefined,
     }
+
+    let media: UniversalElementPayload['media'] = undefined
+
+    if (isTagMedia) {
+      if (elementMediaRemoved) {
+        media = null
+      } else if (elementAssetUrl) {
+        media = {
+          src: elementAssetUrl,
+          type: cmsType === 'image' ? 'image' : cmsType === 'video' ? 'video' : 'audio',
+        }
+      }
+    } else if (isSectionLikeBackground) {
+      if (bgMediaRemoved) {
+        media = null
+        styles.backgroundImage = null
+      } else {
+        const m: NonNullable<Exclude<UniversalElementPayload['media'], null>> = {}
+        if (backgroundImageUrl) {
+          m.src = backgroundImageUrl
+          m.type = 'image'
+          styles.backgroundImage = `url("${backgroundImageUrl}")`
+        }
+        if (backgroundVideoUrl && hasBgVideoTarget) {
+          m.backgroundVideoSrc = backgroundVideoUrl
+          if (!m.type) m.type = 'video'
+        }
+        if (cmsMediaPrimaryUrl(m) || m.backgroundVideoSrc) {
+          media = m
+        }
+      }
+    }
+
+    if (showButtonChrome && iconImg) {
+      if (iconRemoved) {
+        media = null
+      } else if (iconAssetUrl) {
+        media = { iconSrc: iconAssetUrl, type: 'image' }
+      }
+    }
+
     const base: UniversalElementPayload = {
       cmsType,
       tag: element.tagName.toLowerCase(),
       styles,
+      media,
     }
-
-    const mediaPatch: UniversalElementPayload['media'] = {}
-    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
-      if (mediaSrc) mediaPatch.src = mediaSrc
-    }
-    if (
-      cmsType === 'background' ||
-      cmsType === 'card' ||
-      cmsType === 'container' ||
-      cmsType === 'section'
-    ) {
-      if (bgVideoSrc) mediaPatch.backgroundVideoSrc = bgVideoSrc
-    }
-
-    const hasMedia = Object.keys(mediaPatch).length > 0
 
     if (cmsType === 'text-static' && textEditable) {
-      return { ...base, text, media: hasMedia ? mediaPatch : undefined }
+      return { ...base, text }
     }
-    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
-      return { ...base, media: hasMedia ? mediaPatch : undefined }
-    }
-    return { ...base, media: hasMedia ? mediaPatch : undefined }
+    return base
   }, [
-    cmsType,
-    element,
-    text,
-    textEditable,
     bg,
     fg,
     opacity,
     radius,
     pad,
     mar,
+    bgGradient,
     fontSize,
     fontWeight,
     width,
     height,
-    bgImage,
-    bgGradient,
     boxShadow,
-    mediaSrc,
-    bgVideoSrc,
+    cmsType,
+    element,
+    text,
+    textEditable,
+    isTagMedia,
+    elementMediaRemoved,
+    elementAssetUrl,
+    isSectionLikeBackground,
+    bgMediaRemoved,
+    backgroundImageUrl,
+    backgroundVideoUrl,
+    hasBgVideoTarget,
+    showButtonChrome,
+    iconImg,
+    iconRemoved,
+    iconAssetUrl,
   ])
 
   const flushPatch = useCallback(() => {
@@ -377,68 +463,90 @@ export function UniversalEditorPanel({
     }
   }, [uni, buildPatch, element, pageSlug, id, onClose])
 
-  const onPickFile = async (f: File | undefined) => {
-    if (!f) return
+  const runUpload = async (file: File, label: string) => {
     setUploading(true)
+    setUploadKind(label)
     try {
-      const url = await uploadCmsUniversalMedia(f, pageSlug)
-      if (url) {
-        setMediaSrc(url)
-        if (cmsType === 'background' || cmsType === 'card' || cmsType === 'container' || cmsType === 'section') {
-          const v = `url("${url}")`
-          setBgImage(v)
-          element.style.backgroundImage = v
-        } else if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
-          element.src = url
-        }
-        scheduleLocalFlush()
-      }
+      const url = await uploadCmsUniversalMedia(file, pageSlug)
+      return url
     } catch {
-      /* */
+      return null
     } finally {
       setUploading(false)
+      setUploadKind(null)
     }
   }
 
-  const onPickBgVideoFile = async (f: File | undefined) => {
+  const onUploadElementAsset = async (f: File | undefined) => {
+    if (!f) return
+    const url = await runUpload(f, 'asset')
+    if (!url) return
+    setElementMediaRemoved(false)
+    setElementAssetUrl(url)
+    if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
+      element.src = url
+    }
+    scheduleLocalFlush()
+  }
+
+  const onUploadBackgroundImage = async (f: File | undefined) => {
+    if (!f) return
+    const url = await runUpload(f, 'background')
+    if (!url) return
+    setBgMediaRemoved(false)
+    setBackgroundImageUrl(url)
+    element.style.backgroundImage = `url("${url}")`
+    scheduleLocalFlush()
+  }
+
+  const onUploadBackgroundVideo = async (f: File | undefined) => {
     if (!f) return
     const fv = directVideoChild(element)
     if (!fv) return
-    setUploading(true)
-    try {
-      const url = await uploadCmsUniversalMedia(f, pageSlug)
-      if (url) {
-        setBgVideoSrc(url)
-        fv.src = url
-        scheduleLocalFlush()
-      }
-    } catch {
-      /* */
-    } finally {
-      setUploading(false)
-    }
+    const url = await runUpload(f, 'video')
+    if (!url) return
+    setBgMediaRemoved(false)
+    setBackgroundVideoUrl(url)
+    fv.src = url
+    scheduleLocalFlush()
   }
 
-  const iconImg = firstButtonIconImg(element)
-
-  const onPickIconFile = async (f: File | undefined) => {
+  const onUploadIcon = async (f: File | undefined) => {
     if (!f || !iconImg) return
-    setUploading(true)
-    try {
-      const url = await uploadCmsUniversalMedia(f, pageSlug)
-      if (url) {
-        setIconSrc(url)
-        iconImg.src = url
-        scheduleLocalFlush()
-      }
-    } catch {
-      /* */
-    } finally {
-      setUploading(false)
-    }
+    const url = await runUpload(f, 'icon')
+    if (!url) return
+    setIconRemoved(false)
+    setIconAssetUrl(url)
+    iconImg.src = url
+    scheduleLocalFlush()
   }
 
-  const hasBgVideoTarget = Boolean(directVideoChild(element))
+  const removeElementMedia = () => {
+    setElementMediaRemoved(true)
+    setElementAssetUrl('')
+    if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
+      element.removeAttribute('src')
+    }
+    scheduleLocalFlush()
+  }
+
+  const removeBackgroundMedia = () => {
+    setBgMediaRemoved(true)
+    setBackgroundImageUrl('')
+    setBackgroundVideoUrl('')
+    element.style.backgroundImage = 'none'
+    const fv = directVideoChild(element)
+    if (fv) fv.removeAttribute('src')
+    scheduleLocalFlush()
+  }
+
+  const removeIcon = () => {
+    if (!iconImg) return
+    setIconRemoved(true)
+    setIconAssetUrl('')
+    iconImg.removeAttribute('src')
+    scheduleLocalFlush()
+  }
 
   const onResizeSized = useCallback(
     (w: string, h: string) => {
@@ -449,17 +557,6 @@ export function UniversalEditorPanel({
     [scheduleLocalFlush],
   )
 
-  const showBgFields =
-    cmsType === 'background' ||
-    cmsType === 'card' ||
-    cmsType === 'container' ||
-    cmsType === 'section'
-
-  const showContainerChrome = uiKind === 'container' || uiKind === 'footer'
-  const showButtonChrome = uiKind === 'button'
-  const showParagraphChrome = uiKind === 'paragraph'
-  const showMediaChrome = uiKind === 'media'
-
   const kindLabel =
     uiKind === 'footer' ? 'Footer'
     : uiKind === 'button' ? 'Button / link'
@@ -469,389 +566,486 @@ export function UniversalEditorPanel({
 
   const bgColorPicker = /^#/.test(bg) ? bg : '#000000'
   const fgColorPicker = /^#/.test(fg) ? fg : '#ffffff'
+  const radiusPx = parseRadiusPx(radius)
+
+  const tabs: { id: EditorTab; label: string }[] = [
+    { id: 'content', label: 'Content' },
+    { id: 'style', label: 'Style' },
+    { id: 'media', label: 'Media' },
+    { id: 'layout', label: 'Layout' },
+  ]
+
+  const showContentTab = showButtonChrome || showParagraphChrome
+  const showMediaTab =
+    showMediaChrome ||
+    isTagMedia ||
+    isSectionLikeBackground ||
+    (showButtonChrome && Boolean(iconImg))
+
+  const mediaStatus = (): string => {
+    if (isTagMedia) {
+      if (elementMediaRemoved || !elementAssetUrl) return 'No media'
+      if (cmsType === 'video') return 'Video active'
+      if (cmsType === 'audio') return 'Audio active'
+      return 'Image active'
+    }
+    if (isSectionLikeBackground) {
+      if (bgMediaRemoved || (!backgroundImageUrl && !backgroundVideoUrl)) return 'No media'
+      if (backgroundVideoUrl) return 'Video active'
+      return 'Image active'
+    }
+    if (showButtonChrome && iconImg) {
+      if (iconRemoved || !iconAssetUrl) return 'No icon'
+      return 'Icon active'
+    }
+    return ''
+  }
+
+  const renderMediaPreview = () => {
+    if (isTagMedia) {
+      if (elementMediaRemoved || !elementAssetUrl) {
+        return <div className="r360-cms-media-empty">No media uploaded</div>
+      }
+      if (cmsType === 'image') {
+        return <img className="r360-cms-media-preview" src={elementAssetUrl} alt="" />
+      }
+      if (cmsType === 'video') {
+        return <video className="r360-cms-media-preview" src={elementAssetUrl} muted playsInline controls />
+      }
+      return <div className="r360-cms-media-audio">Audio file attached</div>
+    }
+    if (isSectionLikeBackground) {
+      if (bgMediaRemoved || (!backgroundImageUrl && !backgroundVideoUrl)) {
+        return <div className="r360-cms-media-empty">No media uploaded</div>
+      }
+      if (backgroundVideoUrl && hasBgVideoTarget) {
+        return <video className="r360-cms-media-preview" src={backgroundVideoUrl} muted playsInline controls />
+      }
+      if (backgroundImageUrl) {
+        return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
+      }
+    }
+    if (showButtonChrome && iconImg) {
+      if (iconRemoved || !iconAssetUrl) {
+        return <div className="r360-cms-media-empty">No icon image</div>
+      }
+      return <img className="r360-cms-media-preview r360-cms-media-preview--icon" src={iconAssetUrl} alt="" />
+    }
+    return <div className="r360-cms-media-empty">No media for this element</div>
+  }
 
   const panel = (
     <div
-      className="r360-universal-editor"
+      className="r360-universal-editor r360-universal-editor--structured"
       style={{ left: pos.left, top: pos.top }}
       role="dialog"
-      aria-label="Inline UI editor"
+      aria-label="Visual editor"
       data-r360-admin-skip-capture="true"
     >
       <div className="r360-universal-editor-header">
-        <h4>
-          {kindLabel}
-          {saving ? <span className="r360-universal-editor-saving"> · Saving…</span> : null}
-        </h4>
-        <button type="button" className="r360-universal-editor-close" title="Close (keep unsaved preview)" onClick={onClose}>
+        <div>
+          <h4 className="r360-universal-editor-title">Edit element</h4>
+          <p className="r360-universal-editor-sub">{kindLabel}</p>
+        </div>
+        <button type="button" className="r360-universal-editor-close" title="Close (keep preview)" onClick={onClose}>
           ×
         </button>
       </div>
       <p className="r360-universal-editor-hint">
-        This element only — {containingIframe ? 'iframe · ' : ''}
-        {id.slice(0, 18)}…
+        {containingIframe ? 'Iframe · ' : ''}
+        {id.slice(0, 20)}…
+        {saving ? <span className="r360-universal-editor-saving"> · Saving…</span> : null}
       </p>
 
-      {(showButtonChrome || showParagraphChrome) && textEditable ?
-        <label className="r360-universal-editor-inline-toggle">
-          <input
-            type="checkbox"
-            checked={inlineEditOn}
-            onChange={(e) => setInlineEditOn(e.target.checked)}
-          />
-          Edit text on page (inline)
-        </label>
-      : null}
-
-      {(showButtonChrome || showParagraphChrome) && textEditable && !inlineEditOn ?
-        <label>
-          Text
-          <textarea
-            value={text}
-            onChange={(e) => {
-              setText(e.target.value)
-              element.innerText = e.target.value
-              scheduleLocalFlush()
-            }}
-          />
-        </label>
-      : null}
-
-      {(showButtonChrome || showParagraphChrome) && !textEditable ?
-        <p className="r360-universal-editor-hint">Nested markup — adjust styles only.</p>
-      : null}
-
-      {showButtonChrome && iconImg ?
-        <label>
-          Icon image
-          <input
-            type="text"
-            value={iconSrc}
-            onChange={(e) => {
-              const v = e.target.value
-              setIconSrc(v)
-              iconImg.src = v
-              scheduleLocalFlush()
-            }}
-          />
-          <input type="file" accept="image/*" disabled={uploading} onChange={(e) => void onPickIconFile(e.target.files?.[0])} />
-        </label>
-      : null}
-
-      {(showContainerChrome || (showBgFields && !showMediaChrome)) && (uiKind !== 'button' || showBgFields) ?
-        showBgFields || showContainerChrome ?
-          <label>
-            Background image (URL)
-            <input
-              type="text"
-              value={bgImage.replace(/^url\(["']?|["']?\)$/g, '')}
-              placeholder="url or paste path"
-              onChange={(e) => {
-                const v = e.target.value.trim()
-                const full = v.startsWith('url(') ? v : v ? `url("${v}")` : ''
-                setBgImage(full)
-                element.style.backgroundImage = full || 'none'
-                scheduleLocalFlush()
-              }}
-            />
-          </label>
-        : null
-      : null}
-
-      {(showBgFields || showButtonChrome || showContainerChrome) ?
-        <label>
-          Gradient / background (CSS)
-          <textarea
-            placeholder='e.g. linear-gradient(135deg, #1c6ea4, #0d3d5c)'
-            value={bgGradient}
-            onChange={(e) => {
-              const v = e.target.value
-              setBgGradient(v)
-              if (v.trim()) {
-                element.style.background = v
-              } else {
-                element.style.background = ''
-              }
-              scheduleLocalFlush()
-            }}
-          />
-        </label>
-      : null}
-
-      {(showContainerChrome || showBgFields) && hasBgVideoTarget ?
-        <>
-          <label>
-            Background video (direct &lt;video&gt; child)
-            <input
-              type="text"
-              value={bgVideoSrc}
-              onChange={(e) => {
-                const v = e.target.value
-                setBgVideoSrc(v)
-                const fv = directVideoChild(element)
-                if (fv) fv.src = v
-                scheduleLocalFlush()
-              }}
-            />
-          </label>
-          <label>
-            Upload video
-            <input type="file" accept="video/*" disabled={uploading} onChange={(e) => void onPickBgVideoFile(e.target.files?.[0])} />
-          </label>
-        </>
-      : null}
-
-      {showMediaChrome || cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' ?
-        <label>
-          Replace file (S3)
-          <input
-            type="file"
-            accept={
-              cmsType === 'image' ? 'image/*'
-              : cmsType === 'video' ? 'video/*'
-              : 'audio/*'
-            }
-            disabled={uploading}
-            onChange={(e) => void onPickFile(e.target.files?.[0])}
-          />
-        </label>
-      : null}
-
-      {(showMediaChrome || cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') && mediaSrc ?
-        <label>
-          Media URL
-          <input
-            type="text"
-            value={mediaSrc}
-            onChange={(e) => {
-              setMediaSrc(e.target.value)
-              if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
-                element.src = e.target.value
-              }
-              scheduleLocalFlush()
-            }}
-          />
-        </label>
-      : null}
-
-      <div className="row">
-        {(showButtonChrome || showParagraphChrome || showContainerChrome || showMediaChrome) ?
-          <label>
-            BG
-            <input
-              type="color"
-              value={bgColorPicker}
-              onChange={(e) => {
-                const v = e.target.value
-                setBg(v)
-                element.style.backgroundColor = v
-                scheduleLocalFlush()
-              }}
-            />
-            <input
-              type="text"
-              placeholder="#RRGGBB"
-              aria-label="Background hex"
-              className="r360-universal-editor-hex"
-              value={bg}
-              onChange={(e) => {
-                const v = e.target.value
-                setBg(v)
-                const hx = parseHexColor(v)
-                if (hx) {
-                  element.style.backgroundColor = hx
-                  scheduleLocalFlush()
-                }
-              }}
-            />
-          </label>
-        : null}
-        {(showButtonChrome || showParagraphChrome || showContainerChrome) ?
-          <label>
-            Text color
-            <input
-              type="color"
-              value={fgColorPicker}
-              onChange={(e) => {
-                const v = e.target.value
-                setFg(v)
-                element.style.color = v
-                scheduleLocalFlush()
-              }}
-            />
-            <input
-              type="text"
-              placeholder="#RRGGBB"
-              aria-label="Text color hex"
-              className="r360-universal-editor-hex"
-              value={fg}
-              onChange={(e) => {
-                const v = e.target.value
-                setFg(v)
-                const hx = parseHexColor(v)
-                if (hx) {
-                  element.style.color = hx
-                  scheduleLocalFlush()
-                }
-              }}
-            />
-          </label>
-        : null}
-        <label>
-          Opacity (RGBA A)
-          <input
-            type="range"
-            min={0}
-            max={1}
-            step={0.05}
-            value={opacity}
-            onChange={(e) => {
-              const v = Number(e.target.value)
-              setOpacity(v)
-              element.style.opacity = String(v)
-              scheduleLocalFlush()
-            }}
-          />
-        </label>
+      <div className="r360-cms-tabs" role="tablist">
+        {tabs.map((t) => {
+          if (t.id === 'content' && !showContentTab) return null
+          if (t.id === 'media' && !showMediaTab) return null
+          return (
+            <button
+              key={t.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === t.id}
+              className={activeTab === t.id ? 'r360-cms-tab active' : 'r360-cms-tab'}
+              onClick={() => setActiveTab(t.id)}
+            >
+              {t.label}
+            </button>
+          )
+        })}
       </div>
 
-      {(showButtonChrome || showParagraphChrome) ?
-        <div className="row">
-          <label>
-            Font size
-            <input
-              type="text"
-              value={fontSize}
-              placeholder="e.g. 16px"
-              onChange={(e) => {
-                setFontSize(e.target.value)
-                element.style.fontSize = e.target.value
-                scheduleLocalFlush()
-              }}
-            />
-          </label>
-          <label>
-            Weight
-            <select
-              value={fontWeight || ''}
-              onChange={(e) => {
-                const v = e.target.value
-                setFontWeight(v)
-                element.style.fontWeight = v || 'inherit'
-                scheduleLocalFlush()
-              }}
-            >
-              <option value="">Default</option>
-              <option value="400">400</option>
-              <option value="500">500</option>
-              <option value="600">600</option>
-              <option value="700">700</option>
-            </select>
-          </label>
-        </div>
-      : null}
+      <div className="r360-cms-tab-panel">
+        {activeTab === 'content' && showContentTab ?
+          <>
+            {(showButtonChrome || showParagraphChrome) && textEditable ?
+              <label className="r360-universal-editor-inline-toggle">
+                <input
+                  type="checkbox"
+                  checked={inlineEditOn}
+                  onChange={(e) => setInlineEditOn(e.target.checked)}
+                />
+                Edit text on page
+              </label>
+            : null}
+            {(showButtonChrome || showParagraphChrome) && textEditable && !inlineEditOn ?
+              <label>
+                Text
+                <textarea
+                  value={text}
+                  onChange={(e) => {
+                    setText(e.target.value)
+                    element.innerText = e.target.value
+                    scheduleLocalFlush()
+                  }}
+                />
+              </label>
+            : null}
+            {(showButtonChrome || showParagraphChrome) && !textEditable ?
+              <p className="r360-universal-editor-hint">Nested markup — use Style for appearance.</p>
+            : null}
+          </>
+        : null}
 
-      <label>
-        Border radius
-        <input
-          type="text"
-          value={radius}
-          onChange={(e) => {
-            setRadius(e.target.value)
-            element.style.borderRadius = e.target.value
-            scheduleLocalFlush()
-          }}
-        />
-      </label>
+        {activeTab === 'style' ?
+          <>
+            <div className="row">
+              {(showButtonChrome || showParagraphChrome || showContainerChrome || showMediaChrome) ?
+                <label>
+                  Background color
+                  <input
+                    type="color"
+                    value={bgColorPicker}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setBg(v)
+                      element.style.backgroundColor = v
+                      scheduleLocalFlush()
+                    }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="#RRGGBB"
+                    aria-label="Background hex"
+                    className="r360-universal-editor-hex"
+                    value={bg}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setBg(v)
+                      const hx = parseHexColor(v)
+                      if (hx) {
+                        element.style.backgroundColor = hx
+                        scheduleLocalFlush()
+                      }
+                    }}
+                  />
+                </label>
+              : null}
+              {(showButtonChrome || showParagraphChrome || showContainerChrome) ?
+                <label>
+                  Text color
+                  <input
+                    type="color"
+                    value={fgColorPicker}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setFg(v)
+                      element.style.color = v
+                      scheduleLocalFlush()
+                    }}
+                  />
+                  <input
+                    type="text"
+                    placeholder="#RRGGBB"
+                    aria-label="Text hex"
+                    className="r360-universal-editor-hex"
+                    value={fg}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setFg(v)
+                      const hx = parseHexColor(v)
+                      if (hx) {
+                        element.style.color = hx
+                        scheduleLocalFlush()
+                      }
+                    }}
+                  />
+                </label>
+              : null}
+            </div>
+            <label>
+              Opacity
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={opacity}
+                onChange={(e) => {
+                  const v = Number(e.target.value)
+                  setOpacity(v)
+                  element.style.opacity = String(v)
+                  scheduleLocalFlush()
+                }}
+              />
+            </label>
+            {(showBgFields || showButtonChrome || showContainerChrome) ?
+              <label>
+                Gradient (CSS only — not a file URL)
+                <textarea
+                  placeholder="e.g. linear-gradient(135deg, #1c6ea4, #0d3d5c)"
+                  value={bgGradient}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setBgGradient(v)
+                    if (v.trim()) {
+                      element.style.background = v
+                    } else {
+                      element.style.background = ''
+                    }
+                    scheduleLocalFlush()
+                  }}
+                />
+              </label>
+            : null}
+            {(showButtonChrome || showParagraphChrome) ?
+              <div className="row">
+                <label>
+                  Font size
+                  <input
+                    type="text"
+                    value={fontSize}
+                    placeholder="e.g. 16px"
+                    onChange={(e) => {
+                      setFontSize(e.target.value)
+                      element.style.fontSize = e.target.value
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+                <label>
+                  Weight
+                  <select
+                    value={fontWeight || ''}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setFontWeight(v)
+                      element.style.fontWeight = v || 'inherit'
+                      scheduleLocalFlush()
+                    }}
+                  >
+                    <option value="">Default</option>
+                    <option value="400">400</option>
+                    <option value="500">500</option>
+                    <option value="600">600</option>
+                    <option value="700">700</option>
+                  </select>
+                </label>
+              </div>
+            : null}
+            <label>
+              Border radius
+              <div className="row">
+                <input
+                  type="range"
+                  min={0}
+                  max={64}
+                  value={radiusPx}
+                  onChange={(e) => {
+                    const px = `${e.target.value}px`
+                    setRadius(px)
+                    element.style.borderRadius = px
+                    scheduleLocalFlush()
+                  }}
+                />
+                <input
+                  type="text"
+                  value={radius}
+                  onChange={(e) => {
+                    setRadius(e.target.value)
+                    element.style.borderRadius = e.target.value
+                    scheduleLocalFlush()
+                  }}
+                />
+              </div>
+            </label>
+            {(showContainerChrome || showButtonChrome || showMediaChrome) ?
+              <label>
+                Shadow
+                <input
+                  type="text"
+                  placeholder="e.g. 0 4px 12px rgba(0,0,0,0.25)"
+                  value={boxShadow}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setBoxShadow(v)
+                    element.style.boxShadow = v
+                    scheduleLocalFlush()
+                  }}
+                />
+              </label>
+            : null}
+          </>
+        : null}
 
-      {(showContainerChrome || showButtonChrome || showMediaChrome) ?
-        <label>
-          Shadow
-          <input
-            type="text"
-            placeholder="e.g. 0 4px 12px rgba(0,0,0,0.25)"
-            value={boxShadow}
-            onChange={(e) => {
-              const v = e.target.value
-              setBoxShadow(v)
-              element.style.boxShadow = v
-              scheduleLocalFlush()
-            }}
-          />
-        </label>
-      : null}
+        {activeTab === 'media' && showMediaTab ?
+          <div className="r360-cms-media-block">
+            <div className="r360-cms-media-label">Media</div>
+            <div className="r360-cms-media-preview-wrap">{renderMediaPreview()}</div>
+            <p className="r360-cms-media-status">
+              Status: <strong>{mediaStatus()}</strong>
+              {uploading && uploadKind ? ` · Uploading ${uploadKind}…` : null}
+            </p>
 
-      {showContainerChrome ?
-        <>
-          <label>
-            Padding
-            <input
-              type="text"
-              value={pad}
-              onChange={(e) => {
-                setPad(e.target.value)
-                element.style.padding = e.target.value
-                scheduleLocalFlush()
-              }}
-            />
-          </label>
-          <label>
-            Margin
-            <input
-              type="text"
-              value={mar}
-              onChange={(e) => {
-                setMar(e.target.value)
-                element.style.margin = e.target.value
-                scheduleLocalFlush()
-              }}
-            />
-          </label>
-        </>
-      : null}
+            {showMediaChrome || isTagMedia ?
+              <div className="r360-cms-media-actions">
+                <label className="r360-cms-btn-upload">
+                  <input
+                    type="file"
+                    accept="image/*,video/*,audio/*"
+                    disabled={uploading}
+                    className="r360-cms-file-input"
+                    onChange={(e) => void onUploadElementAsset(e.target.files?.[0])}
+                  />
+                  Upload file
+                </label>
+                <button type="button" className="secondary" disabled={uploading} onClick={removeElementMedia}>
+                  Remove media
+                </button>
+              </div>
+            : null}
 
-      {(showContainerChrome || showMediaChrome) ?
-        <label className="r360-universal-editor-inline-toggle">
-          <input type="checkbox" checked={showResize} onChange={(e) => setShowResize(e.target.checked)} />
-          Show resize handle
-        </label>
-      : null}
+            {isSectionLikeBackground ?
+              <div className="r360-cms-media-actions">
+                <label className="r360-cms-btn-upload">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading}
+                    className="r360-cms-file-input"
+                    onChange={(e) => void onUploadBackgroundImage(e.target.files?.[0])}
+                  />
+                  Upload image
+                </label>
+                {hasBgVideoTarget ?
+                  <label className="r360-cms-btn-upload">
+                    <input
+                      type="file"
+                      accept="video/*"
+                      disabled={uploading}
+                      className="r360-cms-file-input"
+                      onChange={(e) => void onUploadBackgroundVideo(e.target.files?.[0])}
+                    />
+                    Upload video
+                  </label>
+                : null}
+                <button type="button" className="secondary" disabled={uploading} onClick={removeBackgroundMedia}>
+                  Remove background media
+                </button>
+              </div>
+            : null}
 
-      {showContainerChrome ?
-        <div className="row">
-          <label>
-            Width
-            <input
-              type="text"
-              value={width}
-              onChange={(e) => {
-                setWidth(e.target.value)
-                element.style.width = e.target.value
-                scheduleLocalFlush()
-              }}
-            />
-          </label>
-          <label>
-            Height
-            <input
-              type="text"
-              value={height}
-              onChange={(e) => {
-                setHeight(e.target.value)
-                element.style.height = e.target.value
-                scheduleLocalFlush()
-              }}
-            />
-          </label>
-        </div>
-      : null}
+            {showButtonChrome && iconImg ?
+              <div className="r360-cms-media-actions">
+                <label className="r360-cms-btn-upload">
+                  <input
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading}
+                    className="r360-cms-file-input"
+                    onChange={(e) => void onUploadIcon(e.target.files?.[0])}
+                  />
+                  Upload icon image
+                </label>
+                <button type="button" className="secondary" disabled={uploading} onClick={removeIcon}>
+                  Remove icon
+                </button>
+              </div>
+            : null}
+          </div>
+        : null}
 
-      <div className="row r360-universal-editor-actions" style={{ marginTop: 8 }}>
+        {activeTab === 'layout' ?
+          <>
+            {showContainerChrome ?
+              <>
+                <label>
+                  Padding
+                  <input
+                    type="text"
+                    value={pad}
+                    onChange={(e) => {
+                      setPad(e.target.value)
+                      element.style.padding = e.target.value
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+                <label>
+                  Margin
+                  <input
+                    type="text"
+                    value={mar}
+                    onChange={(e) => {
+                      setMar(e.target.value)
+                      element.style.margin = e.target.value
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+              </>
+            : null}
+            {(showContainerChrome || showMediaChrome) ?
+              <label className="r360-universal-editor-inline-toggle">
+                <input type="checkbox" checked={showResize} onChange={(e) => setShowResize(e.target.checked)} />
+                Show resize handle
+              </label>
+            : null}
+            {showContainerChrome ?
+              <div className="row">
+                <label>
+                  Width
+                  <input
+                    type="text"
+                    value={width}
+                    onChange={(e) => {
+                      setWidth(e.target.value)
+                      element.style.width = e.target.value
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+                <label>
+                  Height
+                  <input
+                    type="text"
+                    value={height}
+                    onChange={(e) => {
+                      setHeight(e.target.value)
+                      element.style.height = e.target.value
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+              </div>
+            : null}
+            {!showContainerChrome && !showMediaChrome ?
+              <p className="r360-universal-editor-hint">Layout options apply to larger blocks.</p>
+            : null}
+          </>
+        : null}
+      </div>
+
+      <div className="r360-universal-editor-footer">
         <button type="button" className="secondary" onClick={handleRevert}>
           Cancel
         </button>
-        <button type="button" className="primary" disabled={saving || !uni} onClick={() => void handleSave()}>
+        <button type="button" className="primary" disabled={saving || !uni || uploading} onClick={() => void handleSave()}>
           Save
+        </button>
+        <button type="button" className="secondary" onClick={onClose}>
+          Close
         </button>
       </div>
     </div>

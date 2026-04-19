@@ -19,8 +19,8 @@
 .r360-universal-editor {
   position: fixed;
   z-index: 10055;
-  width: min(300px, calc(100vw - 24px));
-  max-height: min(420px, calc(100vh - 16px));
+  width: min(400px, calc(100vw - 24px));
+  max-height: min(520px, calc(100vh - 16px));
   overflow: auto;
   padding: 12px;
   border-radius: 10px;
@@ -150,4 +150,176 @@
   outline: 2px solid #00d4ff;
   outline-offset: 2px;
   cursor: pointer;
+}
+
+.r360-universal-editor--structured {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+}
+
+.r360-universal-editor--structured .r360-universal-editor-hint {
+  padding: 0 14px 8px;
+  margin: 0;
+}
+
+.r360-universal-editor-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.r360-universal-editor-sub {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #9aa7b4;
+  font-weight: 500;
+}
+
+.r360-universal-editor--structured .r360-universal-editor-header {
+  padding: 12px 12px 0;
+}
+
+.r360-cms-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0 10px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.r360-cms-tab {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  background: transparent;
+  color: #9aa7b4;
+}
+
+.r360-cms-tab:hover {
+  color: #e8eef5;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.r360-cms-tab.active {
+  color: #e8eef5;
+  background: rgba(28, 110, 164, 0.35);
+}
+
+.r360-cms-tab-panel {
+  padding: 12px 14px;
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+.r360-universal-editor--structured .r360-universal-editor-footer {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  padding: 10px 12px 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  margin-top: auto;
+}
+
+.r360-cms-media-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.r360-cms-media-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #7eb8d6;
+}
+
+.r360-cms-media-preview-wrap {
+  border-radius: 8px;
+  border: 1px dashed rgba(255, 255, 255, 0.2);
+  background: rgba(0, 0, 0, 0.2);
+  min-height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.r360-cms-media-preview {
+  max-width: 100%;
+  max-height: 160px;
+  object-fit: contain;
+  display: block;
+}
+
+.r360-cms-media-preview--icon {
+  max-height: 80px;
+}
+
+.r360-cms-media-empty {
+  padding: 20px 14px;
+  text-align: center;
+  font-size: 13px;
+  color: #9aa7b4;
+}
+
+.r360-cms-media-audio {
+  padding: 16px;
+  font-size: 13px;
+  color: #c5d0da;
+}
+
+.r360-cms-media-status {
+  margin: 0;
+  font-size: 12px;
+  color: #9aa7b4;
+}
+
+.r360-cms-media-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.r360-cms-btn-upload {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #1c6ea4;
+  color: #fff;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.r360-cms-btn-upload:hover {
+  filter: brightness(1.06);
+}
+
+.r360-cms-file-input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+
+.r360-universal-editor--structured label {
+  margin-bottom: 10px;
+}
+
+.r360-universal-editor--structured .r360-universal-editor-header h4 {
+  margin: 0;
 }
