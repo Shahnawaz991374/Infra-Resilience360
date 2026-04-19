@@ -68,17 +68,16 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
-import {
-  HOMEPAGE_FIXED_CARD_ROUTE_ORDER,
-  mergeHomepagePublicPayload,
-  normalizeHomepageCardRoute,
-} from './utils/homepageConfigMerge'
+import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
+import { computeHomePresentation } from './utils/homepagePresentation'
+import { HomePageHomeBody } from './components/home/HomePageHomeBody'
+import type { Language, SectionKey } from './types/sectionKeys'
+import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
 import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdminLayer'
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
-import { hexToRgba } from './utils/colorMix'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
 
@@ -117,23 +116,6 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ pdfSrc }: { pdfS
     />
   )
 })
-
-type Language = 'en' | 'ur'
-type SectionKey =
-  | 'bestPractices'
-  | 'riskMaps'
-  | 'designToolkit'
-  | 'infraModels'
-  | 'disasterDashboard'
-  | 'materialHubs'
-  | 'pgbc'
-  | 'retrofitCalculator'
-  | 'applyRegion'
-  | 'readiness'
-  | 'retrofit'
-  | 'smartConstruction'
-  | 'learn'
-  | 'settings'
 
 type RetrofitImageSeriesResult = {
   id: string
@@ -589,75 +571,6 @@ const getHazardOverlay = (province: string, city: string) => {
 
   return cityHazardOverrides[city] ?? fallbackByProvince[province] ?? fallbackByProvince.Punjab
 }
-
-const roleOptions = [
-  'Engineer / Planner',
-  'Contractor / Builder',
-  'Homeowner / Resident',
-  'Admin (Full Access)',
-] as const
-
-type RoleOption = (typeof roleOptions)[number]
-
-/** Admin role: all 11 homepage section tiles are eligible (subject to CMS `enabled`). */
-const adminFullAccessSectionKeys: SectionKey[] = [
-  'retrofit',
-  'infraModels',
-  'designToolkit',
-  'smartConstruction',
-  'materialHubs',
-  'pgbc',
-  'bestPractices',
-  'readiness',
-  'learn',
-  'riskMaps',
-  'disasterDashboard',
-]
-
-/** Which home tiles appear for each navbar role (subset of the 11 default CMS cards). */
-const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
-  'Engineer / Planner': [
-    'retrofit',
-    'infraModels',
-    'designToolkit',
-    'smartConstruction',
-    'materialHubs',
-    'pgbc',
-    'bestPractices',
-  ],
-  'Contractor / Builder': ['retrofit', 'materialHubs', 'smartConstruction', 'bestPractices', 'learn'],
-  'Homeowner / Resident': [
-    'retrofit',
-    'readiness',
-    'smartConstruction',
-    'bestPractices',
-    'learn',
-    'riskMaps',
-    'disasterDashboard',
-  ],
-  'Admin (Full Access)': adminFullAccessSectionKeys,
-}
-
-/** Visual-only metadata; titles/subtitles come from `appLocale` via `t.homeCards`. */
-const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
-  bestPractices: { icon: '📘', tone: 'tone-a' },
-  riskMaps: { icon: '🌍', tone: 'tone-b' },
-  designToolkit: { icon: '🏗️', tone: 'tone-c' },
-  infraModels: { icon: '🧱', tone: 'tone-d' },
-  disasterDashboard: { icon: '🚨', tone: 'tone-g' },
-  materialHubs: { icon: '🏗️', tone: 'tone-b' },
-  pgbc: { icon: '🏛️', tone: 'tone-c' },
-  retrofitCalculator: { icon: '🧮', tone: 'tone-f' },
-  applyRegion: { icon: '📍', tone: 'tone-d' },
-  readiness: { icon: '📊', tone: 'tone-e' },
-  retrofit: { icon: '🧰', tone: 'tone-f' },
-  smartConstruction: { icon: '📐', tone: 'tone-h' },
-  learn: { icon: '📚', tone: 'tone-h' },
-  settings: { icon: '⚙️', tone: 'tone-e' },
-}
-
-const isHomeSectionKey = (s: string): s is SectionKey =>
-  Object.prototype.hasOwnProperty.call(homeCardMeta, s)
 
 const globalPracticeLibrary: Record<
   'flood' | 'earthquake',
@@ -1665,125 +1578,26 @@ function App() {
     [t.riskMap],
   )
   const isHomeView = !activeSection
-  const homeDynamicCards = useMemo(() => {
-    if (!homepageConfig?.cards?.length) return null
-    const fixedOrder = HOMEPAGE_FIXED_CARD_ROUTE_ORDER as readonly string[]
-    const fixedSet = new Set<string>(fixedOrder)
-    const allowed = new Set(homeSectionKeysByRole[selectedRole])
-    const routeRank = (route: string) => {
-      const idx = fixedOrder.indexOf(route)
-      return idx === -1 ? 999 : idx
-    }
-    const rows = homepageConfig.cards
-      .map((c) => ({
-        ...c,
-        route: normalizeHomepageCardRoute(c.route) || String(c.route ?? '').trim(),
-      }))
-      .filter(
-        (c) =>
-          c.enabled !== false &&
-          c.route &&
-          isHomeSectionKey(c.route) &&
-          fixedSet.has(c.route) &&
-          allowed.has(c.route as SectionKey),
-      )
-      .sort((a, b) => routeRank(a.route) - routeRank(b.route))
-    return rows.length ? rows : null
-  }, [homepageConfig, selectedRole])
-
-  const homeCardRows = useMemo((): Array<{
-    key: SectionKey
-    cardId?: string
-    customTitle?: string
-    customSubtitle?: string
-    customColor?: string
-    customIcon?: string
-    customTextColor?: string
-    customBgImage?: string
-    transparency?: number
-    cardSize?: 'small' | 'medium' | 'large'
-    borderRadius?: number
-    shadowEnabled?: boolean
-  }> => {
-    if (homeDynamicCards) {
-      return homeDynamicCards.map((c) => ({
-        key: c.route as SectionKey,
-        cardId: c.id?.trim() || undefined,
-        customTitle: c.title?.trim() || undefined,
-        customSubtitle: (c.subtitle && String(c.subtitle).trim()) || undefined,
-        customColor: c.color?.trim() || undefined,
-        customIcon: c.icon?.trim() || undefined,
-        customTextColor: c.textColor?.trim() || undefined,
-        customBgImage: c.backgroundImage?.trim() || undefined,
-        transparency: typeof c.transparency === 'number' ? c.transparency : 1,
-        cardSize: c.size === 'small' || c.size === 'large' ? c.size : 'medium',
-        borderRadius: typeof c.borderRadius === 'number' ? c.borderRadius : undefined,
-        shadowEnabled: c.shadow !== false,
-      }))
-    }
-    return homeSectionKeysByRole[selectedRole].map((key) => ({ key }))
-  }, [homeDynamicCards, selectedRole])
-
-  const homeShellMediaStyle = useMemo(() => {
-    if (!isHomeView) return undefined
-    const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
-    if (isVideoEnabled && String(backgroundVideo || '').trim()) {
-      return { backgroundImage: 'none' }
-    }
-    const img = String(backgroundImage || '').trim()
-    if (!img) return undefined
-    const url = resolveSectionMediaUrl(img)
-    const sep = url.includes('?') ? '&' : '?'
-    const cv = homepageConfig.updatedAt
-      ? `${sep}cv=${encodeURIComponent(homepageConfig.updatedAt)}`
-      : ''
-    const full = `${url}${cv}`
-    return {
-      backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.28), rgba(0,0,0,0.12)), url("${full}")`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center',
-      backgroundAttachment: 'fixed',
-      backgroundRepeat: 'no-repeat',
-    }
-  }, [isHomeView, homepageConfig])
-
-  const homeVideoSrc = useMemo(() => {
-    if (!isHomeView || !homepageConfig?.isVideoEnabled) return ''
-    const v = String(homepageConfig.backgroundVideo || '').trim()
-    if (!v) return ''
-    const ts = Date.parse(homepageConfig.updatedAt || '') || Date.now()
-    return finalizeRemoteMediaUrl(resolveSectionMediaUrl(v), ts, homepageConfig.updatedAt)
-  }, [isHomeView, homepageConfig])
-
-  const homeHeroColorStyle =
-    isHomeView && homepageConfig?.colors?.text
-      ? { color: homepageConfig.colors.text }
-      : undefined
-
-  const homeHeroTitleDisplay = useMemo(() => {
-    if (!isHomeView) return ''
-    const cms = homepageConfig.text?.title?.trim()
-    if (cms) return cms
-    return language === 'ur' ? t.heroTitle : homepageConfig.hero?.title?.trim() || t.heroTitle
-  }, [isHomeView, homepageConfig.text?.title, homepageConfig.hero?.title, language, t.heroTitle])
-
-  const homeHeroSubtitleDisplay = useMemo(() => {
-    if (!isHomeView) return ''
-    const cms = homepageConfig.text?.subtitle?.trim()
-    if (cms) return cms
-    return language === 'ur' ? t.heroSubtitle : homepageConfig.hero?.subtitle?.trim() || t.heroSubtitle
-  }, [isHomeView, homepageConfig.text?.subtitle, homepageConfig.hero?.subtitle, language, t.heroSubtitle])
-
-  const homeShellThemeVars = useMemo((): CSSProperties | undefined => {
-    if (!isHomeView) return undefined
-    const p = homepageConfig.colors?.primary?.trim()
-    const s = homepageConfig.colors?.secondary?.trim()
-    if (!p && !s) return undefined
-    return {
-      ['--home-primary' as string]: p || '#005f73',
-      ['--home-secondary' as string]: s || '#0a9396',
-    }
-  }, [isHomeView, homepageConfig.colors?.primary, homepageConfig.colors?.secondary])
+  const homePresentation = useMemo(
+    () =>
+      computeHomePresentation({
+        homepageConfig,
+        selectedRole,
+        language,
+        t,
+        isHomeView,
+      }),
+    [homepageConfig, selectedRole, language, t, isHomeView],
+  )
+  const {
+    homeCardRows,
+    homeShellMediaStyle,
+    homeVideoSrc,
+    homeHeroColorStyle,
+    homeHeroTitleDisplay,
+    homeHeroSubtitleDisplay,
+    homeShellThemeVars,
+  } = homePresentation
 
   const isApplyRegionView = activeSection === 'applyRegion'
   const isLearnView = activeSection === 'learn'
@@ -6854,108 +6668,7 @@ function App() {
 
       <main>
         {!activeSection && (
-          <>
-            <section className="home-card-grid">
-              {homeCardRows.map((row) => {
-                const key = row.key
-                const title = row.customTitle ?? t.homeCards[key].title
-                const subtitle = row.customSubtitle ?? t.homeCards[key].subtitle
-                const toneClass = row.customColor || row.customBgImage ? '' : homeCardMeta[key].tone
-                const tr = typeof row.transparency === 'number' ? row.transparency : 1
-                const sizeClass =
-                  row.cardSize === 'small'
-                    ? 'home-card--sm'
-                    : row.cardSize === 'large'
-                      ? 'home-card--lg'
-                      : ''
-                let cardStyle: CSSProperties | undefined
-                if (row.customBgImage) {
-                  const u = resolveSectionMediaUrl(row.customBgImage)
-                  cardStyle = {
-                    backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.42), rgba(0,0,0,0.22)), url("${u}")`,
-                    backgroundSize: 'cover',
-                    backgroundPosition: 'center',
-                  }
-                } else if (
-                  row.customColor &&
-                  /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(row.customColor.trim())
-                ) {
-                  cardStyle = { background: hexToRgba(row.customColor.trim(), tr) }
-                } else if (row.customColor) {
-                  cardStyle = {
-                    background: row.customColor,
-                    opacity: tr < 1 ? tr : undefined,
-                  }
-                } else {
-                  cardStyle = undefined
-                }
-                if (typeof row.borderRadius === 'number' && row.borderRadius > 0) {
-                  cardStyle = { ...cardStyle, borderRadius: row.borderRadius }
-                }
-                if (row.shadowEnabled === false) {
-                  cardStyle = { ...cardStyle, boxShadow: 'none' }
-                }
-                const rawIcon = row.customIcon
-                const iconIsUrl =
-                  rawIcon &&
-                  (/^https?:\/\//i.test(rawIcon) || rawIcon.startsWith('/') || rawIcon.startsWith('data:'))
-                const copyStyle: CSSProperties | undefined = row.customTextColor
-                  ? { color: row.customTextColor }
-                  : undefined
-                return (
-                  <button
-                    key={row.cardId || key}
-                    className={`home-card ${toneClass} ${sizeClass}`.trim()}
-                    style={cardStyle}
-                    onClick={() => {
-                      if (key === 'riskMaps') {
-                        const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
-                        window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
-                        return
-                      }
-                      navigateToSection(key)
-                    }}
-                  >
-                    <>
-                      <span className="home-card-icon">
-                        {iconIsUrl ? (
-                          <img
-                            src={resolveSectionMediaUrl(rawIcon)}
-                            alt=""
-                            className="home-card-icon-img"
-                          />
-                        ) : (
-                          (rawIcon || homeCardMeta[key].icon)
-                        )}
-                      </span>
-                      <span className="home-card-copy" style={copyStyle}>
-                        <strong>{title}</strong>
-                        <small
-                          style={
-                            row.customTextColor
-                              ? { color: row.customTextColor, opacity: 0.88 }
-                              : undefined
-                          }
-                        >
-                          {subtitle}
-                        </small>
-                      </span>
-                    </>
-                  </button>
-                )
-              })}
-            </section>
-
-            <section className="home-bottom-strip">
-              <p>
-                {t.footerTaglineBefore} <strong>{t.footerTaglineStrong}</strong> {t.footerTaglineAfter}
-              </p>
-              <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>
-                {t.buildVersion}
-              </p>
-              <button onClick={() => navigateToSection('settings')}>{t.sections.settings}</button>
-            </section>
-          </>
+          <HomePageHomeBody t={t} homeCardRows={homeCardRows} navigateToSection={navigateToSection} />
         )}
         {!isHomeView && (
           <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''}`}>

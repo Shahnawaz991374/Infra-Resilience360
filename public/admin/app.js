@@ -1,5 +1,4 @@
 import { showToast, setButtonLoading, runWithFeedback } from './ui.js'
-import { renderHomepageConfigSection } from './homepageConfigSection.js'
 import { renderRetrofitCmsSection } from './retrofitCmsSection.js'
 
 const state = {
@@ -76,38 +75,27 @@ const SECTION_DEFS = [
   },
 ]
 
-/** Routes must match `SectionKey` values in the main app home grid. */
-const HOMEPAGE_CARD_ROUTE_OPTIONS = [
-  ['bestPractices', 'Best Practices'],
-  ['riskMaps', 'Live Earthquake Alerts'],
-  ['designToolkit', 'Design Toolkit'],
-  ['infraModels', 'Resilience Infra Models'],
-  ['disasterDashboard', 'Disaster Dashboard'],
-  ['materialHubs', 'Material Hubs'],
-  ['pgbc', 'Building Codes (PGBC)'],
-  ['readiness', 'Readiness Calculator'],
-  ['retrofit', 'Retrofit Guide'],
-  ['smartConstruction', 'Smart Construction'],
-  ['learn', 'Learn & Train'],
-]
-
 const escapeHtml = (s) =>
   String(s ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/"/g, '&quot;')
 
-const renderHomepageSection = async () =>
-  renderHomepageConfigSection({
-    sectionBody,
-    api,
-    apiForm,
-    escapeHtml,
-    showToast,
-    setButtonLoading,
-    setError,
-    HOMEPAGE_CARD_ROUTE_OPTIONS,
-  })
+/** React WYSIWYG editor bundle (`admin-homepage.html`), same markup as public home. */
+const renderHomepageSection = async () => {
+  sectionBody.innerHTML = ''
+  const iframe = document.createElement('iframe')
+  iframe.className = 'hp-wysiwyg-frame'
+  iframe.title = 'Homepage editor'
+  iframe.loading = 'lazy'
+  iframe.referrerPolicy = 'same-origin'
+  try {
+    iframe.src = new URL('../admin-homepage.html', window.location.href).href
+  } catch {
+    iframe.src = '/admin-homepage.html'
+  }
+  sectionBody.appendChild(iframe)
+}
 
 const renderRetrofitCms = async () =>
   renderRetrofitCmsSection({

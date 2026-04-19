@@ -1,0 +1,166 @@
+import type { CSSProperties, MouseEvent } from 'react'
+import type { AppLocaleStrings } from '../../i18n/appLocale'
+import type { Language, SectionKey } from '../../types/sectionKeys'
+import type { RoleOption } from '../../constants/homepageGrid'
+import type { HomeCardRow } from '../../utils/homepagePresentation'
+import { HomePageHomeBody } from './HomePageHomeBody'
+
+export type HomePageViewProps = {
+  language: Language
+  setLanguage: (l: Language) => void
+  selectedRole: RoleOption
+  setSelectedRole: (r: RoleOption) => void
+  roleOptions: readonly RoleOption[]
+  isUrdu: boolean
+  t: AppLocaleStrings
+  homeShellMediaStyle: CSSProperties | undefined
+  homeShellThemeVars: CSSProperties | undefined
+  homeVideoSrc: string
+  homeHeroTitleDisplay: string
+  homeHeroSubtitleDisplay: string
+  homeHeroColorStyle: CSSProperties | undefined
+  homeCardRows: HomeCardRow[]
+  isLightweight: boolean
+  navigateToSection: (key: SectionKey | null) => void
+  editMode?: boolean
+  onAdminHeroClick?: () => void
+  onAdminFooterClick?: () => void
+  onAdminBackgroundClick?: () => void
+  onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
+}
+
+/**
+ * Full home shell used by the Homepage WYSIWYG admin entry only (matches user home layout).
+ */
+export function HomePageView({
+  language,
+  setLanguage,
+  selectedRole,
+  setSelectedRole,
+  roleOptions,
+  isUrdu,
+  t,
+  homeShellMediaStyle,
+  homeShellThemeVars,
+  homeVideoSrc,
+  homeHeroTitleDisplay,
+  homeHeroSubtitleDisplay,
+  homeHeroColorStyle,
+  homeCardRows,
+  isLightweight,
+  navigateToSection,
+  editMode,
+  onAdminHeroClick,
+  onAdminFooterClick,
+  onAdminBackgroundClick,
+  onAdminCardClick,
+}: HomePageViewProps) {
+  const shellOnClick =
+    editMode && onAdminBackgroundClick ?
+      (e: MouseEvent<HTMLDivElement>) => {
+        if (e.target === e.currentTarget) onAdminBackgroundClick()
+      }
+    : undefined
+
+  return (
+    <div
+      className={`app-shell resilience-bg-shell home-shell ${isLightweight ? 'lightweight' : ''} ${homeVideoSrc ? 'home-over-video' : ''}`}
+      style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
+      onClick={shellOnClick}
+    >
+      {homeVideoSrc ?
+        <video
+          className="home-bg-video"
+          src={homeVideoSrc}
+          preload="metadata"
+          muted
+          playsInline
+          loop
+          autoPlay
+          aria-hidden
+          onClick={
+            editMode && onAdminBackgroundClick ?
+              (e) => {
+                e.stopPropagation()
+                onAdminBackgroundClick()
+              }
+            : undefined
+          }
+        />
+      : null}
+
+      <header className="navbar home-navbar">
+        <div className="brand">
+          <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
+          <div className="logo-badge">{t.logoText}</div>
+          <div
+            className={`hero-title-wrap${editMode ? ' hp-edit-target' : ''}`}
+            role={editMode ? 'button' : undefined}
+            tabIndex={editMode ? 0 : undefined}
+            onClick={
+              editMode && onAdminHeroClick ?
+                (e) => {
+                  e.stopPropagation()
+                  onAdminHeroClick()
+                }
+              : undefined
+            }
+            onKeyDown={
+              editMode && onAdminHeroClick ?
+                (e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    onAdminHeroClick()
+                  }
+                }
+              : undefined
+            }
+          >
+            <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={homeHeroColorStyle}>
+              {homeHeroTitleDisplay}
+            </h1>
+            <p className="hero-subtitle" style={homeHeroColorStyle}>
+              {homeHeroSubtitleDisplay}
+            </p>
+          </div>
+        </div>
+        <div className="nav-controls">
+          <label>
+            {t.language}
+            <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+              <option value="ur">{t.langOptionPkUrdu}</option>
+              <option value="en">{t.langOptionGbEnglish}</option>
+            </select>
+          </label>
+          <label>
+            {t.navbarRole}
+            <select
+              value={selectedRole}
+              onChange={(event) => setSelectedRole(event.target.value as RoleOption)}
+            >
+              {roleOptions.map((role) => (
+                <option key={role} value={role}>
+                  {t.roles[role as keyof typeof t.roles]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button type="button" onClick={() => navigateToSection(null)}>
+            {t.pakistanHome}
+          </button>
+        </div>
+      </header>
+
+      <main>
+        <HomePageHomeBody
+          t={t}
+          homeCardRows={homeCardRows}
+          navigateToSection={navigateToSection}
+          editMode={editMode}
+          onAdminCardClick={onAdminCardClick}
+          onAdminFooterClick={onAdminFooterClick}
+        />
+      </main>
+    </div>
+  )
+}
