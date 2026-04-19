@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { fetchPageConfigRecord, postAdminPageConfig } from '../services/pageConfig'
+import { injectUniversalEditIframeStyles, syncIframeDocumentsEditMode } from './iframeUniversalEdit'
 import { useAdminUniversalPage } from './AdminUniversalPageContext'
 import { UniversalEditorPanel } from './UniversalEditorPanel'
 import { isEditableUiElement } from './cmsUiPolicy'
@@ -56,6 +57,147 @@ function handleEditModePointerDown(
   }
 }
 
+type UniversalCtx = NonNullable<ReturnType<typeof useUniversalEdit>>
+
+const iframeAttachmentCleanups = new WeakMap<HTMLIFrameElement, () => void>()
+
+function collectSameOriginIframes(): HTMLIFrameElement[] {
+  const out: HTMLIFrameElement[] = []
+  try {
+    document.querySelectorAll('iframe').forEach((n) => {
+      if (!(n instanceof HTMLIFrameElement)) return
+      try {
+        const d = n.contentDocument
+        if (d?.body) out.push(n)
+      } catch {
+        /* cross-origin */
+      }
+    })
+  } catch {
+    /* */
+  }
+  return out
+}
+
+function mutationAddsIframe(mutations: MutationRecord[]): boolean {
+  for (const m of mutations) {
+    for (let i = 0; i < m.addedNodes.length; i += 1) {
+      const node = m.addedNodes[i]
+      if (node instanceof HTMLIFrameElement) return true
+      if (node instanceof Element && node.querySelector?.('iframe')) return true
+    }
+  }
+  return false
+}
+
+function attachIframeEditor(
+  iframe: HTMLIFrameElement,
+  api: {
+    pageSlug: string
+    uni: UniversalCtx
+    setSelected: (el: HTMLElement | null) => void
+    setSelectedIframe: (fr: HTMLIFrameElement | null) => void
+    isEditModeRef: React.MutableRefObject<boolean>
+    applySavedToIframeDoc: (doc: Document) => void
+  },
+): void {
+  try {
+    const doc = iframe.contentDocument
+    const win = iframe.contentWindow
+    if (!doc || !win) return
+
+    iframeAttachmentCleanups.get(iframe)?.()
+    iframeAttachmentCleanups.delete(iframe)
+
+    if (!doc.body) return
+
+    injectUniversalEditIframeStyles(doc)
+    syncIframeDocumentsEditMode(doc, api.isEditModeRef.current)
+
+    const bodyRoot = doc.body
+
+    const scanIframe = () => {
+      const els = collectSafeEditableElements(bodyRoot)
+      for (const el of els) {
+        if (!el.hasAttribute('data-cms-id')) {
+          el.setAttribute('data-cms-id', computeStableCmsIdForIframe(iframe, el, bodyRoot))
+        }
+        el.classList.add('r360-admin-edit-highlight')
+      }
+    }
+
+    scanIframe()
+    api.applySavedToIframeDoc(doc)
+
+    const disposers: (() => void)[] = []
+
+    const imo = new MutationObserver(() => {
+      scanIframe()
+      api.applySavedToIframeDoc(doc)
+    })
+    imo.observe(bodyRoot, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [
+        'class',
+        'style',
+        'data-cms-type',
+        'data-cms-id',
+        'data-cms-dynamic',
+        'data-dynamic',
+        'data-api',
+      ],
+    })
+    disposers.push(() => imo.disconnect())
+
+    const onIframePointerDown = (e: PointerEvent) => {
+      handleEditModePointerDown(e, bodyRoot, api.setSelected, api.setSelectedIframe, iframe, () => api.isEditModeRef.current)
+    }
+    doc.addEventListener('pointerdown', onIframePointerDown, true)
+    disposers.push(() => doc.removeEventListener('pointerdown', onIframePointerDown, true))
+
+    const onIframeSubmit = (e: Event) => {
+      if (api.isEditModeRef.current) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    doc.addEventListener('submit', onIframeSubmit, true)
+    disposers.push(() => doc.removeEventListener('submit', onIframeSubmit, true))
+
+    /** Extra navigation guard: click on links / controls (capture). */
+    const onIframeClickCapture = (e: MouseEvent) => {
+      if (!api.isEditModeRef.current) return
+      const el = e.target
+      if (!(el instanceof Element)) return
+      if (el.closest('.r360-universal-editor')) return
+      const t = el
+      let node: Element | null = t
+      while (node && bodyRoot.contains(node)) {
+        if (node instanceof HTMLElement && isEditableUiElement(node)) {
+          return
+        }
+        node = node.parentElement
+      }
+      const nav = t.closest('a[href], button, [role="button"], area[href], input[type="submit"], input[type="button"]')
+      if (nav) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+    doc.addEventListener('click', onIframeClickCapture, true)
+    disposers.push(() => doc.removeEventListener('click', onIframeClickCapture, true))
+
+    const cleanup = () => {
+      disposers.forEach((d) => d())
+    }
+    iframeAttachmentCleanups.set(iframe, cleanup)
+  } catch (e) {
+    console.warn('[Admin] iframe access failed', e)
+  }
+}
+
 export function AdminEditableWrapper({
   children,
   isEditMode,
@@ -72,8 +214,25 @@ export function AdminEditableWrapper({
   const [selected, setSelected] = useState<HTMLElement | null>(null)
   const [selectedIframe, setSelectedIframe] = useState<HTMLIFrameElement | null>(null)
   const scanTimerRef = useRef<number | null>(null)
+  const iframeScanTimerRef = useRef<number | null>(null)
   const isEditModeRef = useRef(isEditMode)
   isEditModeRef.current = isEditMode
+
+  const applySavedToIframeDoc = useCallback(
+    (doc: Document) => {
+      try {
+        const map = uni?.editedByPage[pageSlug]
+        if (!map || !doc.body) return
+        for (const [eid, payload] of Object.entries(map)) {
+          const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
+          if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+        }
+      } catch {
+        /* */
+      }
+    },
+    [uni, pageSlug],
+  )
 
   const scanAndAssign = useCallback(() => {
     const root = rootRef.current
@@ -98,6 +257,23 @@ export function AdminEditableWrapper({
       scanAndAssign()
     })
   }, [scanAndAssign])
+
+  const scheduleIframeAttachAll = useCallback(() => {
+    if (iframeScanTimerRef.current) window.cancelAnimationFrame(iframeScanTimerRef.current)
+    iframeScanTimerRef.current = window.requestAnimationFrame(() => {
+      iframeScanTimerRef.current = null
+      if (!uni) return
+      const api = {
+        pageSlug,
+        uni,
+        setSelected,
+        setSelectedIframe,
+        isEditModeRef,
+        applySavedToIframeDoc,
+      }
+      collectSameOriginIframes().forEach((fr) => attachIframeEditor(fr, api))
+    })
+  }, [uni, pageSlug, applySavedToIframeDoc])
 
   useEffect(() => {
     const root = rootRef.current
@@ -137,6 +313,7 @@ export function AdminEditableWrapper({
             /* */
           }
         }
+        scheduleIframeAttachAll()
       } catch {
         /* */
       }
@@ -144,7 +321,7 @@ export function AdminEditableWrapper({
     return () => {
       alive = false
     }
-  }, [pageSlug, uni, scanAndAssign])
+  }, [pageSlug, uni, scanAndAssign, scheduleIframeAttachAll])
 
   const saveAll = useCallback(async () => {
     if (!uni) return
@@ -194,132 +371,64 @@ export function AdminEditableWrapper({
     }
   }, [isEditMode])
 
-  /** Same-origin iframes: assign CMS ids, load/apply page config, capture selection + nav lock. */
+  /** Same-origin iframes (global): inject styles, attach listeners, sync with main edit mode. */
   useEffect(() => {
-    const root = rootRef.current
-    if (!root || !uni) return
+    if (!uni) return
 
-    const disposers: (() => void)[] = []
+    const api = {
+      pageSlug,
+      uni,
+      setSelected,
+      setSelectedIframe,
+      isEditModeRef,
+      applySavedToIframeDoc,
+    }
 
-    const applySavedToIframeDoc = (doc: Document) => {
-      try {
-        const map = uni.editedByPage[pageSlug]
-        if (!map || !doc.body) return
-        for (const [eid, payload] of Object.entries(map)) {
-          const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-          if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+    const onIframeLoad = () => scheduleIframeAttachAll()
+
+    const hookIframe = (iframe: HTMLIFrameElement) => {
+      if (iframe.dataset.r360UniversalIframeLoadHook === '1') return
+      iframe.dataset.r360UniversalIframeLoadHook = '1'
+      iframe.addEventListener('load', onIframeLoad)
+    }
+
+    collectSameOriginIframes().forEach((fr) => {
+      hookIframe(fr)
+      attachIframeEditor(fr, api)
+    })
+
+    document.querySelectorAll('iframe').forEach((n) => {
+      if (n instanceof HTMLIFrameElement) hookIframe(n)
+    })
+
+    const mo = new MutationObserver((mutations) => {
+      if (mutationAddsIframe(mutations)) scheduleIframeAttachAll()
+    })
+    mo.observe(document.documentElement, { childList: true, subtree: true })
+
+    return () => {
+      mo.disconnect()
+      document.querySelectorAll('iframe').forEach((n) => {
+        if (n instanceof HTMLIFrameElement) {
+          n.removeEventListener('load', onIframeLoad)
+          delete n.dataset.r360UniversalIframeLoadHook
+          iframeAttachmentCleanups.get(n)?.()
+          iframeAttachmentCleanups.delete(n)
         }
+      })
+    }
+  }, [uni, pageSlug, applySavedToIframeDoc, scheduleIframeAttachAll])
+
+  /** Keep iframe html/body class in sync when toggling edit mode (without full reattach). */
+  useEffect(() => {
+    collectSameOriginIframes().forEach((iframe) => {
+      try {
+        const doc = iframe.contentDocument
+        syncIframeDocumentsEditMode(doc ?? null, isEditMode)
       } catch {
         /* */
       }
-    }
-
-    const wireIframe = (iframe: HTMLIFrameElement) => {
-      if (iframe.dataset.r360UniversalIframeBound === '1' || iframe.dataset.r360UniversalIframeSkip === '1') return
-      if (iframe.dataset.r360UniversalIframeWiring === '1') return
-      iframe.dataset.r360UniversalIframeWiring = '1'
-
-      const run = () => {
-        try {
-          const doc = iframe.contentDocument
-          const win = iframe.contentWindow
-          if (!doc?.body || !win) return
-
-          iframe.dataset.r360UniversalIframeBound = '1'
-          delete iframe.dataset.r360UniversalIframeWiring
-          doc.documentElement.classList.toggle('r360-admin-edit-mode', isEditModeRef.current)
-          doc.body.classList.toggle('r360-admin-edit-mode', isEditModeRef.current)
-
-          const bodyRoot = doc.body
-
-          const scanIframe = () => {
-            const els = collectSafeEditableElements(bodyRoot)
-            for (const el of els) {
-              if (!el.hasAttribute('data-cms-id')) {
-                el.setAttribute('data-cms-id', computeStableCmsIdForIframe(iframe, el, bodyRoot))
-              }
-              el.classList.add('r360-admin-edit-highlight')
-            }
-          }
-          scanIframe()
-          applySavedToIframeDoc(doc)
-
-          const imo = new MutationObserver(() => {
-            scanIframe()
-            applySavedToIframeDoc(doc)
-          })
-          imo.observe(bodyRoot, {
-            subtree: true,
-            childList: true,
-            attributes: true,
-            attributeFilter: ['class', 'style', 'data-cms-type', 'data-cms-id', 'data-cms-dynamic', 'data-dynamic', 'data-api'],
-          })
-          disposers.push(() => imo.disconnect())
-
-          const onIframePointerDown = (e: PointerEvent) => {
-            handleEditModePointerDown(e, bodyRoot, setSelected, setSelectedIframe, iframe, () => isEditModeRef.current)
-          }
-          doc.addEventListener('pointerdown', onIframePointerDown, true)
-          disposers.push(() => doc.removeEventListener('pointerdown', onIframePointerDown, true))
-
-          const onIframeSubmit = (e: Event) => {
-            if (isEditModeRef.current) {
-              e.preventDefault()
-              e.stopPropagation()
-            }
-          }
-          doc.addEventListener('submit', onIframeSubmit, true)
-          disposers.push(() => doc.removeEventListener('submit', onIframeSubmit, true))
-        } catch (err) {
-          console.warn('[Admin] iframe not accessible', err)
-          iframe.dataset.r360UniversalIframeSkip = '1'
-          delete iframe.dataset.r360UniversalIframeWiring
-        }
-      }
-
-      iframe.addEventListener('load', run)
-      disposers.push(() => iframe.removeEventListener('load', run))
-      run()
-    }
-
-    root.querySelectorAll('iframe').forEach(wireIframe)
-
-    const mo = new MutationObserver(() => {
-      root.querySelectorAll('iframe').forEach((fr) => {
-        if (fr.dataset.r360UniversalIframeBound !== '1' && fr.dataset.r360UniversalIframeSkip !== '1') wireIframe(fr)
-      })
     })
-    mo.observe(root, { childList: true, subtree: true })
-    disposers.push(() => mo.disconnect())
-
-    return () => {
-      disposers.forEach((d) => d())
-      root.querySelectorAll('iframe').forEach((fr) => {
-        delete fr.dataset.r360UniversalIframeBound
-        delete fr.dataset.r360UniversalIframeSkip
-        delete fr.dataset.r360UniversalIframeWiring
-      })
-    }
-  }, [pageSlug, uni, isEditMode])
-
-  useEffect(() => {
-    const root = rootRef.current
-    if (!root) return
-    try {
-      root.querySelectorAll('iframe').forEach((iframe) => {
-        try {
-          const doc = iframe.contentDocument
-          if (doc?.body) {
-            doc.body.classList.toggle('r360-admin-edit-mode', isEditMode)
-            doc.documentElement.classList.toggle('r360-admin-edit-mode', isEditMode)
-          }
-        } catch {
-          /* */
-        }
-      })
-    } catch {
-      /* */
-    }
   }, [isEditMode])
 
   return (
