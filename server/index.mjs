@@ -3,6 +3,7 @@ import dotenv from 'dotenv'
 import express from 'express'
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import multer from 'multer'
 import path from 'node:path'
@@ -201,6 +202,12 @@ const communityIssuesDataFile = path.join(communityIssuesDir, 'issues.json')
 const sharedInfraModelsDir = path.join(__dirname, 'data', 'infra-models')
 const sharedInfraModelsDataFile = path.join(sharedInfraModelsDir, 'generated-models.json')
 const repoRootDir = path.resolve(__dirname, '..')
+/** Vite `dist/` lives at repo root (`server/` is one level below). */
+const distPath = path.resolve(repoRootDir, 'dist')
+console.log('=== FILE DEBUG ===')
+console.log('distPath:', distPath)
+console.log('admin.html exists:', existsSync(path.join(distPath, 'admin.html')))
+console.log('index.html exists:', existsSync(path.join(distPath, 'index.html')))
 const adminDataDir = path.join(__dirname, 'data', 'admin')
 const greenBuildingCodesDataFile = path.join(adminDataDir, 'green-building-codes.json')
 const uploadedGreenCodesDir = path.join(repoRootDir, 'public', 'pgbc', 'All Codes', 'Uploaded')
@@ -5041,10 +5048,9 @@ app.delete('/api/admin/material-hubs/entries/:id', async (req, res) => {
 
 // ========== END ADMIN APP ENDPOINTS ==========
 
-const distDir = path.join(repoRootDir, 'dist')
 const adminPublicDir = path.join(repoRootDir, 'public', 'admin')
 /** In admin-only mode, extra static assets live under `public/admin`; built `admin.html` + chunks always come from `dist`. */
-const frontendStaticPath = ADMIN_SERVICE_MODE ? adminPublicDir : distDir
+const frontendStaticPath = ADMIN_SERVICE_MODE ? adminPublicDir : distPath
 
 const isRestrictedPublicPath = () => false
 
@@ -5070,14 +5076,12 @@ app.use((req, res, next) => {
 
 // Always resolve embedded admin shell from the Vite build output (avoids SPA fallback → index.html).
 app.get('/admin.html', (req, res) => {
-  const adminPath = path.join(distDir, 'admin.html')
-  res.sendFile(adminPath, (err) => {
-    if (!err) return
-    console.error('[static] admin.html sendFile:', err?.message || err)
-    if (!res.headersSent) {
-      res.status(500).type('text/plain').send('admin.html missing — run npm run build')
-    }
-  })
+  const filePath = path.join(distPath, 'admin.html')
+  if (!existsSync(filePath)) {
+    console.error('admin.html NOT FOUND at:', filePath)
+    return res.status(500).type('text/plain').send('admin.html missing')
+  }
+  res.sendFile(path.resolve(filePath))
 })
 
 app.get('/admin', (_req, res) => {
@@ -5085,7 +5089,7 @@ app.get('/admin', (_req, res) => {
 })
 
 if (ADMIN_SERVICE_MODE) {
-  app.use(express.static(distDir, { index: false, setHeaders: staticPdfHeaders }))
+  app.use(express.static(distPath, { index: false, setHeaders: staticPdfHeaders }))
 }
 
 app.use(express.static(frontendStaticPath, { setHeaders: staticPdfHeaders }))
@@ -5120,18 +5124,14 @@ app.use((req, res, next) => {
   next()
 })
 
-// SPA fallback: serve index.html for non-API routes (never override /admin.html — registered above).
+// SPA fallback: index.html always comes from Vite `dist/` (same for combined and admin-shell builds).
 app.use((req, res) => {
-  const indexPath = path.join(ADMIN_SERVICE_MODE ? distDir : frontendStaticPath, 'index.html')
-  res.sendFile(indexPath, (error) => {
-    if (!error) return
-    console.error('[static] index.html sendFile:', error?.message || error)
-    if (res.headersSent) return
-    const notFoundMessage = ADMIN_SERVICE_MODE
-      ? 'Frontend not found. Build the client first with: npm run build'
-      : 'Frontend not found. Build the frontend first with: npm run build'
-    res.status(404).json({ error: notFoundMessage })
-  })
+  const indexPath = path.join(distPath, 'index.html')
+  if (!existsSync(indexPath)) {
+    console.error('index.html NOT FOUND at:', indexPath)
+    return res.status(500).type('text/plain').send('index.html missing')
+  }
+  res.sendFile(path.resolve(indexPath))
 })
 
 function startServer() {
