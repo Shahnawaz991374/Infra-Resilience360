@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react'
+import type { UniversalElementPayload } from '../../admin/universalEditTypes'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
 import { getCmsElement } from '../../utils/getCmsElement'
-import { resolveBilingual } from '../../utils/bilingualText'
+import { migrateToBilingual, resolveBilingual } from '../../utils/bilingualText'
+import { mergeCms } from '../../utils/mergeCms'
 import { CmsText } from '../cms/CmsText'
 
 type FireSafetyLabels = AppLocaleStrings['fireSafety']
@@ -156,7 +158,11 @@ export default function FireSafetyCalculator({ labels }: FireSafetyCalculatorPro
   const cmsLang = cms?.language ?? 'en'
   const cmsLine = (id: string, fallback: string) => {
     const el = getCmsElement(cms?.elements, id)
-    return el?.text ? resolveBilingual(el.text, cmsLang, fallback) : fallback
+    const defaultData: UniversalElementPayload = {
+      text: migrateToBilingual(fallback),
+    }
+    const merged = mergeCms(defaultData, el)
+    return resolveBilingual(merged.text, cmsLang, fallback)
   }
 
   const [buildingType, setBuildingType] = useState('')

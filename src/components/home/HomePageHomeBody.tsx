@@ -1,11 +1,13 @@
 import { type CSSProperties } from 'react'
+import type { UniversalElementPayload } from '../../admin/universalEditTypes'
 import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
 import { homeCardMeta } from '../../constants/homepageGrid'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
-import { resolveBilingual } from '../../utils/bilingualText'
+import { migrateToBilingual, resolveBilingual } from '../../utils/bilingualText'
 import { hexToRgba } from '../../utils/colorMix'
+import { mergeCms } from '../../utils/mergeCms'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
 import { getCmsElement } from '../../utils/getCmsElement'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
@@ -63,17 +65,23 @@ export function HomePageHomeBody({
 
           const baseTitle = row.customTitle ?? t.homeCards[key].title
           const baseSubtitle = row.customSubtitle ?? t.homeCards[key].subtitle
-          const title = cms ? resolveBilingual(cms.text, language, baseTitle) : baseTitle
-          const subtitle = cms ? resolveBilingual(cms.placeholder, language, baseSubtitle) : baseSubtitle
+          const defaultData: UniversalElementPayload = {
+            text: migrateToBilingual(baseTitle),
+            placeholder: migrateToBilingual(baseSubtitle),
+          }
+          const merged = mergeCms(defaultData, cms)
+          const title = resolveBilingual(merged.text, language, baseTitle)
+          const subtitle = resolveBilingual(merged.placeholder, language, baseSubtitle)
 
+          const cmsBgUrl = merged.media?.url || merged.media?.src
           const toneClass =
-            row.customColor || row.customBgImage || cms?.media?.url ? '' : homeCardMeta[key].tone
+            row.customColor || row.customBgImage || cmsBgUrl ? '' : homeCardMeta[key].tone
           const tr = typeof row.transparency === 'number' ? row.transparency : 1
           const sizeClass =
             row.cardSize === 'small' ? 'home-card--sm' : row.cardSize === 'large' ? 'home-card--lg' : ''
           let cardStyle: CSSProperties | undefined
-          if (cms?.media?.url) {
-            const u = resolveSectionMediaUrl(cms.media.url)
+          if (cmsBgUrl) {
+            const u = resolveSectionMediaUrl(cmsBgUrl)
             cardStyle = {
               backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.42), rgba(0,0,0,0.22)), url("${u}")`,
               backgroundSize: 'cover',
@@ -99,8 +107,8 @@ export function HomePageHomeBody({
           if (row.shadowEnabled === false) {
             cardStyle = { ...cardStyle, boxShadow: 'none' }
           }
-          if (cms?.styles) {
-            const st = cms.styles
+          if (merged.styles) {
+            const st = merged.styles
             cardStyle = {
               ...cardStyle,
               ...(st.background ? { background: st.background } : {}),
@@ -118,7 +126,7 @@ export function HomePageHomeBody({
           const copyStyle: CSSProperties | undefined = row.customTextColor ? { color: row.customTextColor } : undefined
 
           if (import.meta.env.DEV && cms) {
-            console.info('[CMS] Home card (page_config):', cmsId, cms)
+            console.info('[CMS] Home card (page_config):', cmsId, merged)
           }
 
           return (

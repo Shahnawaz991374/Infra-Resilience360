@@ -1,6 +1,8 @@
 import type { CSSProperties } from 'react'
+import type { UniversalElementPayload } from '../../admin/universalEditTypes'
 import { getCmsElement } from '../../utils/getCmsElement'
-import { resolveBilingual } from '../../utils/bilingualText'
+import { migrateToBilingual, resolveBilingual } from '../../utils/bilingualText'
+import { mergeCms } from '../../utils/mergeCms'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
 
 /**
@@ -39,7 +41,11 @@ export function CmsText({
   const ctx = usePageConfigElementsContext()
   const el = getCmsElement(ctx?.elements, id)
   const lang = ctx?.language ?? 'en'
-  const text = el?.text ? resolveBilingual(el.text, lang, fallback) : fallback
+  const defaultData: UniversalElementPayload = {
+    text: migrateToBilingual(fallback),
+  }
+  const merged = mergeCms(defaultData, el)
+  const text = resolveBilingual(merged.text, lang, fallback)
   if (hideIfEmpty && !String(text).trim()) return null
   return (
     <Comp className={className} style={style} data-cms-id={id}>
