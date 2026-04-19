@@ -342,19 +342,23 @@ const huggingFaceRouterClient =
     ? new OpenAI({ apiKey: HUGGINGFACE_API_KEY, baseURL: HUGGINGFACE_BASE_URL })
     : null
 
+// --- Instant probes (before CORS / JSON / admin-key) so Railway & load balancers always get a response ---
+app.get('/health', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.status(200).json({ status: 'ok' })
+})
+
+/** Plain-text liveness (does not replace `/`, which remains the SPA via static + fallback). */
+app.get('/server-alive', (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store')
+  res.status(200).type('text/plain').send('Server is alive')
+})
+
 app.use(cors())
 
 app.use((req, _res, next) => {
-  console.log(`[http] ${req.method} ${req.originalUrl ?? req.url}`)
+  console.log('Incoming request:', req.method, req.originalUrl ?? req.url)
   next()
-})
-
-app.get('/health', (_req, res) => {
-  res.status(200).json({
-    status: 'ok',
-    port: process.env.PORT,
-    env: process.env.NODE_ENV,
-  })
 })
 app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
@@ -5065,9 +5069,14 @@ app.use((req, res, next) => {
 })
 
 // Always resolve embedded admin shell from the Vite build output (avoids SPA fallback → index.html).
-app.get('/admin.html', (req, res, next) => {
-  res.sendFile(path.join(distDir, 'admin.html'), (err) => {
-    if (err) next()
+app.get('/admin.html', (req, res) => {
+  const adminPath = path.join(distDir, 'admin.html')
+  res.sendFile(adminPath, (err) => {
+    if (!err) return
+    console.error('[static] admin.html sendFile:', err?.message || err)
+    if (!res.headersSent) {
+      res.status(500).type('text/plain').send('admin.html missing — run npm run build')
+    }
   })
 })
 
@@ -5111,16 +5120,17 @@ app.use((req, res, next) => {
   next()
 })
 
-// SPA fallback: serve index.html for all non-API routes (never override /admin.html — registered above).
-app.use((_req, res) => {
+// SPA fallback: serve index.html for non-API routes (never override /admin.html — registered above).
+app.use((req, res) => {
   const indexPath = path.join(ADMIN_SERVICE_MODE ? distDir : frontendStaticPath, 'index.html')
   res.sendFile(indexPath, (error) => {
-    if (error) {
-      const notFoundMessage = ADMIN_SERVICE_MODE
-        ? 'Frontend not found. Build the client first with: npm run build'
-        : 'Frontend not found. Build the frontend first with: npm run build'
-      res.status(404).json({ error: notFoundMessage })
-    }
+    if (!error) return
+    console.error('[static] index.html sendFile:', error?.message || error)
+    if (res.headersSent) return
+    const notFoundMessage = ADMIN_SERVICE_MODE
+      ? 'Frontend not found. Build the client first with: npm run build'
+      : 'Frontend not found. Build the frontend first with: npm run build'
+    res.status(404).json({ error: notFoundMessage })
   })
 })
 
