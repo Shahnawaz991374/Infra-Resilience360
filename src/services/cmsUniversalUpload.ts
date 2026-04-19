@@ -1,7 +1,9 @@
 import { buildApiTargets } from './apiBase'
 
-/** Upload media for universal inline CMS; returns public URL or null. */
-export async function uploadCmsUniversalMedia(file: File, pageSlug: string): Promise<string | null> {
+export type CmsUniversalUploadResult = { url: string; mediaId?: string | null }
+
+/** Upload media for universal inline CMS; registers row in Mongo `cms_media_library`. */
+export async function uploadCmsUniversalMedia(file: File, pageSlug: string): Promise<CmsUniversalUploadResult | null> {
   const fd = new FormData()
   fd.append('file', file)
   fd.append('page', pageSlug)
@@ -9,8 +11,10 @@ export async function uploadCmsUniversalMedia(file: File, pageSlug: string): Pro
     try {
       const res = await fetch(base, { method: 'POST', body: fd, credentials: 'include' })
       if (!res.ok) continue
-      const data = (await res.json()) as { url?: string }
-      if (typeof data.url === 'string' && data.url) return data.url
+      const data = (await res.json()) as { url?: string; mediaId?: string | null }
+      if (typeof data.url === 'string' && data.url) {
+        return { url: data.url, mediaId: data.mediaId ?? null }
+      }
     } catch {
       /* next */
     }

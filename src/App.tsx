@@ -2024,7 +2024,7 @@ function App({
     const poll = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       sync()
-    }, 120_000)
+    }, 5_000)
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', sync)
@@ -2052,7 +2052,7 @@ function App({
     const poll = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       sync()
-    }, 120_000)
+    }, 5_000)
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', sync)

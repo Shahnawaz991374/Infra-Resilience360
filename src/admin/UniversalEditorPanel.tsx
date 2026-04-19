@@ -473,8 +473,8 @@ export function UniversalEditorPanel({
     setUploading(true)
     setUploadKind(label)
     try {
-      const url = await uploadCmsUniversalMedia(file, pageSlug)
-      return url
+      const up = await uploadCmsUniversalMedia(file, pageSlug)
+      return up?.url ?? null
     } catch {
       return null
     } finally {

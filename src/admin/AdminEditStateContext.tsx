@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 
-/** Draft inline-edit payload for generic page CMS (Mongo `page_config`). Homepage still uses /api/admin/homepage-config. */
+/** Draft inline-edit payload for generic page CMS (Mongo `page_config`). Homepage hero/cards still use /api/admin/homepage-config; uploads register in `cms_media_library`. */
 export type AdminEditedElement = {
   id: string
   type?: string

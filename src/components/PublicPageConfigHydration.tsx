@@ -6,7 +6,7 @@ import { applyPublicPageConfigToDom } from '../services/applyPublicPageConfig'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { SectionKey } from '../types/sectionKeys'
 
-const POLL_MS = 120_000
+const POLL_MS = 5_000
 
 type Props = {
   activeSection: SectionKey | null

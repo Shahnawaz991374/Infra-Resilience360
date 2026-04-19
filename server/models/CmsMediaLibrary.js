@@ -1,0 +1,23 @@
+import mongoose from 'mongoose'
+
+/**
+ * Every S3 object used by the universal CMS is registered here (Mongo = index of storage).
+ * UI reads URLs from page_config elements + this library via GET /api/page-config & GET /api/media.
+ */
+const cmsMediaLibrarySchema = new mongoose.Schema(
+  {
+    section: { type: String, required: true, index: true, trim: true },
+    url: { type: String, required: true },
+    s3Key: { type: String, required: true, unique: true, trim: true },
+    type: {
+      type: String,
+      enum: ['image', 'video', 'pdf', 'audio', 'other'],
+      default: 'other',
+    },
+    source: { type: String, enum: ['upload', 'sync'], default: 'upload' },
+  },
+  { timestamps: true, collection: 'cms_media_library' },
+)
+
+export const CmsMediaLibrary =
+  mongoose.models.CmsMediaLibrary || mongoose.model('CmsMediaLibrary', cmsMediaLibrarySchema)

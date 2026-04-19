@@ -6,6 +6,12 @@ import multer from 'multer'
 import { HomepageConfig } from './models/HomepageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import { isS3CmsConfigured, normalizeS3ObjectKey, uploadBufferToS3 } from './s3CmsHelpers.mjs'
+import {
+  inferMediaTypeFromMime,
+  listMediaBySection,
+  registerCmsMediaRecord,
+  serializeMediaDoc,
+} from './cmsMediaLibraryHelpers.mjs'
 import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './homepageStaticDefaults.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
@@ -252,14 +258,22 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
     try {
       if (!isMongoConnected()) {
         console.info('[homepage-config] GET: Mongo unavailable — merged static defaults')
-        return res.json(mergePublicPayload(null))
+        return res.json({ ...mergePublicPayload(null), mediaLibrary: [] })
       }
       await ensureHomepageSingletonSeeded()
       const doc = await HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
-      return res.json(mergePublicPayload(doc))
+      const base = mergePublicPayload(doc)
+      let mediaLibrary = []
+      try {
+        const rows = await listMediaBySection('homepage')
+        mediaLibrary = rows.map((r) => serializeMediaDoc(r)).filter(Boolean)
+      } catch (libErr) {
+        console.error('[homepage-config] mediaLibrary load failed:', libErr)
+      }
+      return res.json({ ...base, mediaLibrary })
     } catch (e) {
       console.error('[homepage-config] GET failed:', e)
-      return res.json(mergePublicPayload(null))
+      return res.json({ ...mergePublicPayload(null), mediaLibrary: [] })
     }
   })
 
@@ -313,6 +327,19 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             buffer: imgFile.buffer,
             contentType: imgFile.mimetype || 'image/png',
           })
+          if (isMongoConnected()) {
+            try {
+              await registerCmsMediaRecord({
+                section: 'homepage',
+                url: backgroundImage,
+                s3Key: key,
+                type: inferMediaTypeFromMime(imgFile.mimetype || 'image/png'),
+                source: 'upload',
+              })
+            } catch (regErr) {
+              console.error('[homepage-config] media library register (bg image):', regErr)
+            }
+          }
         }
 
         if (vidFile?.buffer?.length) {
@@ -326,6 +353,19 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             buffer: vidFile.buffer,
             contentType: vidFile.mimetype || 'video/mp4',
           })
+          if (isMongoConnected()) {
+            try {
+              await registerCmsMediaRecord({
+                section: 'homepage',
+                url: backgroundVideo,
+                s3Key: key,
+                type: 'video',
+                source: 'upload',
+              })
+            } catch (regErr) {
+              console.error('[homepage-config] media library register (bg video):', regErr)
+            }
+          }
         }
 
         const rawBodyCards = Array.isArray(body.cards) ? body.cards : []
@@ -342,11 +382,25 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             }
             const ext = guessExt(f.originalname, f.mimetype, 'png')
             const key = normalizeS3ObjectKey(`homepage/card-icon-${i}-${Date.now()}.${ext}`)
-            cards[i].icon = await uploadBufferToS3({
+            const iconUrl = await uploadBufferToS3({
               key,
               buffer: f.buffer,
               contentType: f.mimetype || 'image/png',
             })
+            cards[i].icon = iconUrl
+            if (isMongoConnected()) {
+              try {
+                await registerCmsMediaRecord({
+                  section: 'homepage',
+                  url: iconUrl,
+                  s3Key: key,
+                  type: inferMediaTypeFromMime(f.mimetype || 'image/png'),
+                  source: 'upload',
+                })
+              } catch (regErr) {
+                console.error('[homepage-config] media library register (card icon):', regErr)
+              }
+            }
           } else if (rawBodyCards[i] && Object.prototype.hasOwnProperty.call(rawBodyCards[i], 'icon')) {
             cards[i].icon = safeString(rawBodyCards[i].icon)
           }
@@ -358,11 +412,25 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             }
             const ext = guessExt(bgf.originalname, bgf.mimetype, 'jpg')
             const key = normalizeS3ObjectKey(`homepage/card-bg-${i}-${Date.now()}.${ext}`)
-            cards[i].backgroundImage = await uploadBufferToS3({
+            const bgUrl = await uploadBufferToS3({
               key,
               buffer: bgf.buffer,
               contentType: bgf.mimetype || 'image/jpeg',
             })
+            cards[i].backgroundImage = bgUrl
+            if (isMongoConnected()) {
+              try {
+                await registerCmsMediaRecord({
+                  section: 'homepage',
+                  url: bgUrl,
+                  s3Key: key,
+                  type: inferMediaTypeFromMime(bgf.mimetype || 'image/jpeg'),
+                  source: 'upload',
+                })
+              } catch (regErr) {
+                console.error('[homepage-config] media library register (card bg):', regErr)
+              }
+            }
           } else if (rawBodyCards[i] && Object.prototype.hasOwnProperty.call(rawBodyCards[i], 'backgroundImage')) {
             cards[i].backgroundImage = safeString(rawBodyCards[i].backgroundImage)
           }
@@ -385,7 +453,15 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           { upsert: true, new: true, runValidators: true },
         ).exec()
 
-        return res.json(mergePublicPayload(saved.toObject ? saved.toObject() : saved))
+        const out = mergePublicPayload(saved.toObject ? saved.toObject() : saved)
+        let mediaLibrary = []
+        try {
+          const rows = await listMediaBySection('homepage')
+          mediaLibrary = rows.map((r) => serializeMediaDoc(r)).filter(Boolean)
+        } catch (libErr) {
+          console.error('[homepage-config] POST mediaLibrary:', libErr)
+        }
+        return res.json({ ...out, mediaLibrary })
       } catch (e) {
         console.error('[homepage-config] POST failed:', e)
         return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save homepage config.' })

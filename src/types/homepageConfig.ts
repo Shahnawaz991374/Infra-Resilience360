@@ -1,3 +1,5 @@
+import type { CmsMediaLibraryItem } from './cmsMedia'
+
 export type HomepageConfigCard = {
   id: string
   title: string
@@ -35,4 +37,6 @@ export type HomepageConfigPayload = {
   cards: HomepageConfigCard[]
   updatedAt: string
   staticSnapshot?: { heroTitle: string; heroSubtitle: string }
+  /** S3 assets registered for section `homepage` (Mongo media library). */
+  mediaLibrary?: CmsMediaLibraryItem[]
 }

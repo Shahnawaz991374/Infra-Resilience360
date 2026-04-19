@@ -1,10 +1,13 @@
 import { buildApiTargets } from './apiBase'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
+import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 
 export type PageConfigRecordPayload = {
   page: string
   elements: Record<string, UniversalElementPayload>
   updatedAt: string | null
+  /** S3-backed assets registered for this page slug (Mongo media library). */
+  mediaLibrary?: CmsMediaLibraryItem[]
 }
 
 /** Normalize API elements field (legacy array or map). */
@@ -32,10 +35,13 @@ export async function fetchPageConfigRecord(page: string): Promise<PageConfigRec
       const res = await fetch(base, { cache: 'no-store' })
       if (!res.ok) continue
       const data = (await res.json()) as Record<string, unknown>
+      const rawLib = data.mediaLibrary
+      const mediaLibrary = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : undefined
       return {
         page: typeof data.page === 'string' ? data.page : page,
         elements: normalizeElementsFromApi(data.elements),
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+        ...(mediaLibrary !== undefined ? { mediaLibrary } : {}),
       }
     } catch {
       /* next */
@@ -55,10 +61,13 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
       })
       if (!res.ok) continue
       const data = (await res.json()) as Record<string, unknown>
+      const rawLib = data.mediaLibrary
+      const mediaLibrary = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : undefined
       return {
         page: typeof data.page === 'string' ? data.page : body.page,
         elements: normalizeElementsFromApi(data.elements),
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+        ...(mediaLibrary !== undefined ? { mediaLibrary } : {}),
       }
     } catch {
       /* next */

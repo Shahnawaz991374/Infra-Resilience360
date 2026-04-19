@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 
@@ -130,4 +130,33 @@ export async function deleteS3ObjectByPublicUrl(url) {
   const key = extractS3KeyFromPublicUrl(url)
   if (!key) return
   await deleteS3ObjectByKey(key)
+}
+
+/** Paginated list of object keys under a prefix (for CMS ↔ Mongo sync). */
+export async function listAllObjectKeysUnderPrefix(prefix) {
+  const cfg = getS3CmsConfig()
+  if (!isS3CmsConfigured()) {
+    throw new Error('S3 is not configured')
+  }
+  const base = normalizeS3ObjectKey(prefix).replace(/\/$/, '')
+  if (!base) {
+    throw new Error('S3 list prefix is required')
+  }
+  const client = getS3Client()
+  const keys = []
+  let continuationToken
+  do {
+    const res = await client.send(
+      new ListObjectsV2Command({
+        Bucket: cfg.bucket,
+        Prefix: `${base}/`,
+        ContinuationToken: continuationToken,
+      }),
+    )
+    for (const o of res.Contents ?? []) {
+      if (o.Key) keys.push(o.Key)
+    }
+    continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined
+  } while (continuationToken)
+  return keys
 }

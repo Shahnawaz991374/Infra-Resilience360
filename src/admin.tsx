@@ -10,6 +10,7 @@ import { AdminEditStateProvider } from './admin/AdminEditStateContext'
 import { AdminUniversalPageProvider } from './admin/AdminUniversalPageContext'
 import { UniversalEditProvider } from './admin/UniversalEditContext'
 import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
+import { postAdminCmsSyncS3 } from './services/cmsMediaApi'
 import { AdminEditableWrapper } from './admin/AdminEditableWrapper'
 import { shouldActivateAdminShell } from './utils/adminMode'
 
@@ -53,6 +54,7 @@ function AdminRoot() {
     try {
       await saveRef.current()
       await universalSaveRef.current()
+      void postAdminCmsSyncS3().catch(() => {})
       window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: {} }))
       setSyncNotice('Synced successfully')
       syncNoticeTimerRef.current = window.setTimeout(() => {

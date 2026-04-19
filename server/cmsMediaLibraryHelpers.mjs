@@ -1,0 +1,140 @@
+import mongoose from 'mongoose'
+import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
+import {
+  buildPublicS3MediaUrl,
+  deleteS3ObjectByKey,
+  extractS3KeyFromPublicUrl,
+  listAllObjectKeysUnderPrefix,
+  normalizeS3ObjectKey,
+} from './s3CmsHelpers.mjs'
+
+const safeString = (v) => String(v ?? '').trim()
+
+export function normalizePageKey(raw) {
+  const s = safeString(raw).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
+  return s.slice(0, 120)
+}
+
+export function inferMediaTypeFromMime(mime) {
+  const m = String(mime || '').toLowerCase()
+  if (m.includes('pdf')) return 'pdf'
+  if (m.includes('video') || m.includes('mp4') || m.includes('webm')) return 'video'
+  if (m.includes('audio')) return 'audio'
+  if (m.includes('image') || m.includes('png') || m.includes('jpeg') || m.includes('webp')) return 'image'
+  return 'other'
+}
+
+function inferMediaTypeFromFilename(name) {
+  const base = String(name || '').split(/[/\\]/).pop() || ''
+  const ext = base.includes('.') ? base.slice(base.lastIndexOf('.') + 1).toLowerCase() : ''
+  if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext)) return 'image'
+  if (['mp4', 'webm', 'mov', 'm4v'].includes(ext)) return 'video'
+  if (['mp3', 'wav', 'ogg', 'aac'].includes(ext)) return 'audio'
+  if (ext === 'pdf') return 'pdf'
+  return 'other'
+}
+
+/** `universal-cms/{section}/...` → section slug */
+export function inferSectionFromUniversalKey(key) {
+  const parts = normalizeS3ObjectKey(key).split('/').filter(Boolean)
+  if (parts[0] !== 'universal-cms' || parts.length < 2) return null
+  return normalizePageKey(parts[1])
+}
+
+export function serializeMediaDoc(doc) {
+  if (!doc) return null
+  const id = doc._id?.toString?.() ?? ''
+  return {
+    id,
+    url: doc.url,
+    type: doc.type,
+    section: doc.section,
+    s3Key: doc.s3Key,
+    createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
+    updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
+    source: doc.source,
+  }
+}
+
+/**
+ * Register or refresh a media row after S3 upload (Mongo = source of truth for “what exists”).
+ */
+export async function registerCmsMediaRecord({ section, url, s3Key, type, source = 'upload' }) {
+  const sec = normalizePageKey(section)
+  const canon = normalizeS3ObjectKey(s3Key)
+  if (!sec || !url || !canon) return null
+  const doc = await CmsMediaLibrary.findOneAndUpdate(
+    { s3Key: canon },
+    { $set: { section: sec, url, type: type || 'other', source } },
+    { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true },
+  )
+    .lean()
+    .exec()
+  return doc
+}
+
+export async function listMediaBySection(section) {
+  const sec = normalizePageKey(section)
+  if (!sec) return []
+  return CmsMediaLibrary.find({ section: sec }).sort({ createdAt: -1 }).lean().exec()
+}
+
+export async function deleteCmsMediaById(rawId) {
+  if (!mongoose.isValidObjectId(rawId)) {
+    return { ok: false, error: 'Invalid id.' }
+  }
+  const doc = await CmsMediaLibrary.findById(rawId).exec()
+  if (!doc) return { ok: false, error: 'Not found.' }
+  await deleteS3ObjectByKey(doc.s3Key)
+  await doc.deleteOne()
+  return { ok: true }
+}
+
+export async function deleteCmsMediaByPublicUrl(url) {
+  const key = extractS3KeyFromPublicUrl(url)
+  if (!key) return { ok: false, error: 'URL is not an S3-backed CMS URL.' }
+  const doc = await CmsMediaLibrary.findOne({ s3Key: normalizeS3ObjectKey(key) }).exec()
+  if (!doc) {
+    await deleteS3ObjectByKey(key)
+    return { ok: true, mongoRemoved: false }
+  }
+  await deleteS3ObjectByKey(doc.s3Key)
+  await doc.deleteOne()
+  return { ok: true, mongoRemoved: true }
+}
+
+/**
+ * List `universal-cms/` in S3 and insert missing rows into Mongo.
+ */
+export async function syncUniversalCmsPrefixFromS3() {
+  const keys = await listAllObjectKeysUnderPrefix('universal-cms')
+  let added = 0
+  for (const key of keys) {
+    const section = inferSectionFromUniversalKey(key)
+    if (!section) continue
+    const canon = normalizeS3ObjectKey(key)
+    const existing = await CmsMediaLibrary.findOne({ s3Key: canon }).lean().exec()
+    if (existing) continue
+    const url = buildPublicS3MediaUrl(canon)
+    const type = inferMediaTypeFromFilename(canon)
+    try {
+      await CmsMediaLibrary.findOneAndUpdate(
+        { s3Key: canon },
+        {
+          $setOnInsert: {
+            section,
+            url,
+            s3Key: canon,
+            type,
+            source: 'sync',
+          },
+        },
+        { upsert: true },
+      )
+      added += 1
+    } catch (e) {
+      if (e?.code !== 11000) console.error('[sync-s3] upsert failed:', e)
+    }
+  }
+  return { scanned: keys.length, added }
+}

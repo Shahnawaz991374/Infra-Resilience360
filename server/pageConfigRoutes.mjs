@@ -1,18 +1,30 @@
 /**
  * Generic page-level CMS (Mongo `page_config` collection).
  * `elements` is stored as an object map: { [elementId]: { text, styles, media, ... } }.
+ * Media library (`cms_media_library`) indexes every S3 object for discovery & deletes.
  */
 import multer from 'multer'
+import mongoose from 'mongoose'
 import { PageConfig } from './models/PageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
-import { isS3CmsConfigured, normalizeS3ObjectKey, uploadBufferToS3 } from './s3CmsHelpers.mjs'
+import {
+  isS3CmsConfigured,
+  normalizeS3ObjectKey,
+  uploadBufferToS3,
+  extractS3KeyFromPublicUrl,
+} from './s3CmsHelpers.mjs'
+import {
+  deleteCmsMediaById,
+  deleteCmsMediaByPublicUrl,
+  inferMediaTypeFromMime,
+  listMediaBySection,
+  normalizePageKey,
+  registerCmsMediaRecord,
+  serializeMediaDoc,
+  syncUniversalCmsPrefixFromS3,
+} from './cmsMediaLibraryHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
-
-function normalizePageKey(raw) {
-  const s = safeString(raw).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '')
-  return s.slice(0, 120)
-}
 
 function guessExt(originalName, mime, fallback) {
   const base = String(originalName || '').split(/[/\\]/).pop() || ''
@@ -64,6 +76,16 @@ const upload = multer({
   limits: { fileSize: 120 * 1024 * 1024 },
 })
 
+async function loadMediaLibraryForPage(page) {
+  try {
+    const rows = await listMediaBySection(page)
+    return rows.map((r) => serializeMediaDoc(r)).filter(Boolean)
+  } catch (e) {
+    console.error('[page-config] media library read failed:', e?.message || e)
+    return []
+  }
+}
+
 export function registerPageConfigRoutes(app, { requireAdminSession }) {
   app.get('/api/page-config', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -73,11 +95,12 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
     try {
       if (!isMongoConnected()) {
-        return res.json({ page, elements: {}, updatedAt: null })
+        return res.json({ page, elements: {}, mediaLibrary: [], updatedAt: null })
       }
+      const mediaLibrary = await loadMediaLibraryForPage(page)
       const doc = await PageConfig.findOne({ page }).lean().exec()
       if (!doc) {
-        return res.json({ page, elements: {}, updatedAt: null })
+        return res.json({ page, elements: {}, mediaLibrary, updatedAt: null })
       }
       const elements =
         doc.elements && typeof doc.elements === 'object' && !Array.isArray(doc.elements) ?
@@ -86,11 +109,34 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.json({
         page: doc.page,
         elements,
+        mediaLibrary,
         updatedAt: doc.updatedAt ?? null,
       })
     } catch (e) {
       console.error('[page-config] GET failed:', e)
-      return res.json({ page, elements: {}, updatedAt: null })
+      return res.json({ page, elements: {}, mediaLibrary: [], updatedAt: null })
+    }
+  })
+
+  /** Public: media library only (Mongo truth; same data embedded in page-config too). */
+  app.get('/api/media', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const section = normalizePageKey(req.query?.section ?? '')
+    if (!section) {
+      return res.status(400).json({ error: 'Query parameter "section" is required.' })
+    }
+    try {
+      if (!isMongoConnected()) {
+        return res.json({ section, items: [] })
+      }
+      const rows = await listMediaBySection(section)
+      return res.json({
+        section,
+        items: rows.map((r) => serializeMediaDoc(r)).filter(Boolean),
+      })
+    } catch (e) {
+      console.error('[media] GET failed:', e)
+      return res.json({ section, items: [] })
     }
   })
 
@@ -147,14 +193,130 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
           saved.elements
         : {}
 
+      const mediaLibrary = await loadMediaLibraryForPage(page)
+
       return res.json({
         page: saved.page,
         elements,
+        mediaLibrary,
         updatedAt: saved.updatedAt ?? null,
       })
     } catch (e) {
       console.error('[page-config] POST failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save page config.' })
+    }
+  })
+
+  /** Register media in Mongo after any S3 upload (or re-link). */
+  app.post('/api/admin/media', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON body.' })
+      }
+    }
+    const url = safeString(body?.url)
+    const section = normalizePageKey(body?.section)
+    const typeRaw = safeString(body?.type).toLowerCase()
+    const type =
+      ['image', 'video', 'pdf', 'audio', 'other'].includes(typeRaw) ? typeRaw : inferMediaTypeFromMime(body?.mime)
+    if (!url || !section) {
+      return res.status(400).json({ error: 'Fields "url" and "section" are required.' })
+    }
+    const s3Key = extractS3KeyFromPublicUrl(url)
+    if (!s3Key) {
+      return res.status(400).json({ error: 'URL must be an app-proxied S3 media URL (/api/media/s3/...).' })
+    }
+    try {
+      const doc = await registerCmsMediaRecord({
+        section,
+        url,
+        s3Key,
+        type,
+        source: 'upload',
+      })
+      return res.json({ ok: true, item: serializeMediaDoc(doc) })
+    } catch (e) {
+      console.error('[admin/media] POST failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to register media.' })
+    }
+  })
+
+  app.delete('/api/admin/media/:id', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    const id = safeString(req.params?.id)
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: 'Invalid media id.' })
+    }
+    try {
+      const result = await deleteCmsMediaById(id)
+      if (!result.ok) {
+        return res.status(404).json({ error: result.error || 'Not found.' })
+      }
+      return res.json({ ok: true })
+    } catch (e) {
+      console.error('[admin/media] DELETE failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Delete failed.' })
+    }
+  })
+
+  /** Body: `{ "url": "/api/media/s3/..." }` — removes Mongo row and S3 object. */
+  app.delete('/api/admin/media', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON body.' })
+      }
+    }
+    const url = safeString(body?.url)
+    if (!url) {
+      return res.status(400).json({ error: 'Field "url" is required.' })
+    }
+    try {
+      const result = await deleteCmsMediaByPublicUrl(url)
+      if (!result.ok) {
+        return res.status(400).json({ error: result.error || 'Delete failed.' })
+      }
+      return res.json({ ok: true })
+    } catch (e) {
+      console.error('[admin/media] DELETE by url failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Delete failed.' })
+    }
+  })
+
+  app.post('/api/admin/sync-s3', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    if (!isS3CmsConfigured()) {
+      return res.status(503).json({ error: 'S3 is not configured.' })
+    }
+    try {
+      const out = await syncUniversalCmsPrefixFromS3()
+      return res.json({ ok: true, ...out })
+    } catch (e) {
+      console.error('[sync-s3] failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Sync failed.' })
     }
   })
 
@@ -182,7 +344,19 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
 
     try {
       const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
-      return res.json({ url, key })
+      const type = inferMediaTypeFromMime(ct)
+      let mediaId = null
+      if (isMongoConnected()) {
+        const doc = await registerCmsMediaRecord({
+          section: page,
+          url,
+          s3Key: key,
+          type,
+          source: 'upload',
+        })
+        mediaId = doc?._id?.toString?.() ?? null
+      }
+      return res.json({ url, key, mediaId })
     } catch (e) {
       console.error('[page-config] upload failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })

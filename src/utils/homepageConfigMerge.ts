@@ -1,4 +1,5 @@
 import staticDefaults from '../data/homepageStaticDefaults.json'
+import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 
 /**
@@ -188,6 +189,14 @@ export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null |
     subtitle: subtitleDb || safeString(snap.heroSubtitle) || '',
   }
 
+  let mediaLibrary: CmsMediaLibraryItem[] | undefined
+  if (Array.isArray(o.mediaLibrary)) {
+    mediaLibrary = o.mediaLibrary.filter(
+      (row): row is CmsMediaLibraryItem =>
+        Boolean(row && typeof row === 'object' && typeof (row as CmsMediaLibraryItem).url === 'string'),
+    )
+  }
+
   return {
     type: 'homepage_config',
     backgroundImage: safeString(o.backgroundImage) || base.backgroundImage,
@@ -209,5 +218,6 @@ export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null |
         ? o.updatedAt
         : new Date().toISOString(),
     staticSnapshot: base.staticSnapshot,
+    ...(mediaLibrary ? { mediaLibrary } : {}),
   }
 }
