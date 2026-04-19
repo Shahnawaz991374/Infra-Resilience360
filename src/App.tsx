@@ -76,6 +76,8 @@ import {
   type HomepageAdminEditHandle,
 } from './admin/homepage/HomepageAdminEditLayer'
 import { AdminEditNavigationCapture } from './admin/AdminEditNavigationCapture'
+import { useAdminUniversalPage } from './admin/AdminUniversalPageContext'
+import { sectionKeyToPageSlug } from './admin/sectionPageSlug'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
@@ -1890,10 +1892,17 @@ function App({
     [activeSection],
   )
 
+  const adminUniversalPage = useAdminUniversalPage()
+
   useEffect(() => {
     if (!isAdminMode) return
     setSelectedRole('Admin (Full Access)')
   }, [isAdminMode])
+
+  useEffect(() => {
+    if (!isAdminMode || !adminUniversalPage) return
+    adminUniversalPage.setPageSlug(sectionKeyToPageSlug(activeSection))
+  }, [isAdminMode, activeSection, adminUniversalPage])
 
   useEffect(() => {
     if (!isAdminMode) return

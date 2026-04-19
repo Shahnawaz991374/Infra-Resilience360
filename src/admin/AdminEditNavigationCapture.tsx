@@ -14,6 +14,8 @@ export function AdminEditNavigationCapture() {
 
       if (isAdminNavigationBypassActive()) return
 
+      if (el.closest('[data-cms-id]')) return
+
       if (el.closest('.r360-admin-app-shell')) return
       if (el.closest('.hp-wysiwyg-pop')) return
       if (el.closest('[data-r360-admin-skip-capture="true"]')) return

@@ -1,13 +1,31 @@
 import { buildApiTargets } from './apiBase'
-import type { AdminEditedElement } from '../admin/AdminEditStateContext'
+import type { UniversalElementPayload } from '../admin/universalEditTypes'
 
-export type PageConfigPayload = {
+export type PageConfigRecordPayload = {
   page: string
-  elements: AdminEditedElement[]
+  elements: Record<string, UniversalElementPayload>
   updatedAt: string | null
 }
 
-export async function fetchPageConfig(page: string): Promise<PageConfigPayload> {
+/** Normalize API elements field (legacy array or map). */
+export function normalizeElementsFromApi(raw: unknown): Record<string, UniversalElementPayload> {
+  if (!raw) return {}
+  if (Array.isArray(raw)) {
+    const o: Record<string, UniversalElementPayload> = {}
+    for (const row of raw) {
+      if (row && typeof row === 'object' && 'id' in row) {
+        const id = String((row as { id: unknown }).id)
+        const { id: _drop, ...rest } = row as { id: string } & UniversalElementPayload
+        o[id] = rest
+      }
+    }
+    return o
+  }
+  if (typeof raw === 'object') return raw as Record<string, UniversalElementPayload>
+  return {}
+}
+
+export async function fetchPageConfigRecord(page: string): Promise<PageConfigRecordPayload> {
   const q = encodeURIComponent(page)
   for (const base of buildApiTargets(`/api/page-config?page=${q}`)) {
     try {
@@ -16,17 +34,17 @@ export async function fetchPageConfig(page: string): Promise<PageConfigPayload> 
       const data = (await res.json()) as Record<string, unknown>
       return {
         page: typeof data.page === 'string' ? data.page : page,
-        elements: Array.isArray(data.elements) ? (data.elements as AdminEditedElement[]) : [],
+        elements: normalizeElementsFromApi(data.elements),
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
       }
     } catch {
       /* next */
     }
   }
-  return { page, elements: [], updatedAt: null }
+  return { page, elements: {}, updatedAt: null }
 }
 
-export async function postAdminPageConfig(body: PageConfigPayload): Promise<PageConfigPayload | null> {
+export async function postAdminPageConfig(body: PageConfigRecordPayload): Promise<PageConfigRecordPayload | null> {
   for (const base of buildApiTargets('/api/admin/page-config')) {
     try {
       const res = await fetch(base, {
@@ -39,7 +57,7 @@ export async function postAdminPageConfig(body: PageConfigPayload): Promise<Page
       const data = (await res.json()) as Record<string, unknown>
       return {
         page: typeof data.page === 'string' ? data.page : body.page,
-        elements: Array.isArray(data.elements) ? (data.elements as AdminEditedElement[]) : body.elements,
+        elements: normalizeElementsFromApi(data.elements),
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
       }
     } catch {

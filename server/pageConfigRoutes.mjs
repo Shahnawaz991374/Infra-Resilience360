@@ -1,9 +1,11 @@
 /**
  * Generic page-level CMS (Mongo `page_config` collection).
- * Upsert by `page` key; media URLs should point at S3 after client upload flows.
+ * `elements` is stored as an object map: { [elementId]: { text, styles, media, ... } }.
  */
+import multer from 'multer'
 import { PageConfig } from './models/PageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
+import { isS3CmsConfigured, normalizeS3ObjectKey, uploadBufferToS3 } from './s3CmsHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -12,16 +14,53 @@ function normalizePageKey(raw) {
   return s.slice(0, 120)
 }
 
-function sanitizeElements(incoming) {
-  if (!Array.isArray(incoming)) return []
-  return incoming.map((el, i) => {
-    if (el && typeof el === 'object') {
-      const id = safeString(el.id) || `el-${i}`
-      return { ...el, id }
-    }
-    return { id: `el-${i}`, type: 'unknown', value: el }
-  })
+function guessExt(originalName, mime, fallback) {
+  const base = String(originalName || '').split(/[/\\]/).pop() || ''
+  const dot = base.lastIndexOf('.')
+  if (dot >= 0) {
+    const ext = base.slice(dot + 1).toLowerCase().replace(/[^a-z0-9]/g, '')
+    if (ext.length <= 8) return ext || fallback
+  }
+  const m = String(mime || '').toLowerCase()
+  if (m.includes('png')) return 'png'
+  if (m.includes('jpeg') || m.includes('jpg')) return 'jpg'
+  if (m.includes('webp')) return 'webp'
+  if (m.includes('mp4')) return 'mp4'
+  if (m.includes('webm')) return 'webm'
+  return fallback
 }
+
+/** Accept legacy array or object map; always return a plain object map. */
+function normalizeElementsPayload(incoming) {
+  if (incoming == null) return {}
+  if (Array.isArray(incoming)) {
+    const o = {}
+    for (const row of incoming) {
+      if (row && typeof row === 'object') {
+        const id = safeString(row.id)
+        if (!id) continue
+        const { id: _id, ...rest } = row
+        o[id] = rest
+      }
+    }
+    return o
+  }
+  if (typeof incoming === 'object') {
+    return { ...incoming }
+  }
+  return {}
+}
+
+function mergeElementMaps(base, patch) {
+  const a = base && typeof base === 'object' && !Array.isArray(base) ? base : {}
+  const b = patch && typeof patch === 'object' && !Array.isArray(patch) ? patch : {}
+  return { ...a, ...b }
+}
+
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 120 * 1024 * 1024 },
+})
 
 export function registerPageConfigRoutes(app, { requireAdminSession }) {
   app.get('/api/page-config', async (req, res) => {
@@ -32,20 +71,24 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
     try {
       if (!isMongoConnected()) {
-        return res.json({ page, elements: [], updatedAt: null })
+        return res.json({ page, elements: {}, updatedAt: null })
       }
       const doc = await PageConfig.findOne({ page }).lean().exec()
       if (!doc) {
-        return res.json({ page, elements: [], updatedAt: null })
+        return res.json({ page, elements: {}, updatedAt: null })
       }
+      const elements =
+        doc.elements && typeof doc.elements === 'object' && !Array.isArray(doc.elements) ?
+          doc.elements
+        : normalizeElementsPayload(doc.elements)
       return res.json({
         page: doc.page,
-        elements: Array.isArray(doc.elements) ? doc.elements : [],
+        elements,
         updatedAt: doc.updatedAt ?? null,
       })
     } catch (e) {
       console.error('[page-config] GET failed:', e)
-      return res.json({ page, elements: [], updatedAt: null })
+      return res.json({ page, elements: {}, updatedAt: null })
     }
   })
 
@@ -75,25 +118,69 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Field "page" is required.' })
     }
 
-    const elements = sanitizeElements(body.elements)
+    const incoming = normalizeElementsPayload(body.elements)
 
     try {
+      const existing = await PageConfig.findOne({ page }).lean().exec()
+      const prev =
+        existing?.elements && typeof existing.elements === 'object' && !Array.isArray(existing.elements) ?
+          existing.elements
+        : normalizeElementsPayload(existing?.elements)
+
+      const merged = mergeElementMaps(prev, incoming)
+
       const saved = await PageConfig.findOneAndUpdate(
         { page },
-        { $set: { page, elements } },
+        { $set: { page, elements: merged } },
         { upsert: true, new: true, runValidators: true },
       )
         .lean()
         .exec()
 
+      const elements =
+        saved.elements && typeof saved.elements === 'object' && !Array.isArray(saved.elements) ?
+          saved.elements
+        : {}
+
       return res.json({
         page: saved.page,
-        elements: Array.isArray(saved.elements) ? saved.elements : [],
+        elements,
         updatedAt: saved.updatedAt ?? null,
       })
     } catch (e) {
       console.error('[page-config] POST failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save page config.' })
+    }
+  })
+
+  app.post('/api/admin/cms-universal-upload', upload.single('file'), async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+
+    if (!req.file?.buffer?.length) {
+      return res.status(400).json({ error: 'file is required.' })
+    }
+
+    const page = normalizePageKey(req.body?.page ?? '')
+    if (!page) {
+      return res.status(400).json({ error: 'Field "page" is required.' })
+    }
+
+    if (!isS3CmsConfigured()) {
+      return res.status(503).json({ error: 'S3 is not configured; cannot upload media.' })
+    }
+
+    const originalName = req.file.originalname || 'upload.bin'
+    const ext = guessExt(originalName, req.file.mimetype, 'bin')
+    const key = normalizeS3ObjectKey(`universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`)
+    const ct = req.file.mimetype || 'application/octet-stream'
+
+    try {
+      const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
+      return res.json({ url, key })
+    } catch (e) {
+      console.error('[page-config] upload failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
     }
   })
 }

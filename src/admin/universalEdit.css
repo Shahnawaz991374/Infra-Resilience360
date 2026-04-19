@@ -1,0 +1,73 @@
+/* Universal inline CMS — additive; only active under admin universal root in edit mode */
+.r360-admin-universal-root[data-edit-mode='true'] [data-cms-id]:hover {
+  outline: 2px solid #00d4ff;
+  cursor: pointer;
+}
+
+.r360-universal-editor {
+  position: fixed;
+  z-index: 10055;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(480px, calc(100vh - 80px));
+  overflow: auto;
+  padding: 14px;
+  border-radius: 10px;
+  background: rgba(11, 18, 32, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e8eef5;
+  font: 13px/1.45 system-ui, sans-serif;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  overscroll-behavior: contain;
+}
+
+.r360-universal-editor h4 {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.r360-universal-editor label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+
+.r360-universal-editor input[type='text'],
+.r360-universal-editor textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.06);
+  color: inherit;
+  padding: 6px 8px;
+}
+
+.r360-universal-editor textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.r360-universal-editor .row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.r360-universal-editor button {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.r360-universal-editor button.secondary {
+  background: #2a3a4d;
+  color: #e8eef5;
+}
+
+.r360-universal-editor button.primary {
+  background: #1c6ea4;
+  color: #fff;
+}
