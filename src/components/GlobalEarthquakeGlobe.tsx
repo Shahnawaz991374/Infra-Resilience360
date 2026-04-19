@@ -9,6 +9,7 @@ import {
 import { fetchEarthquakeBuildingImpact, type EarthquakeBuildingImpactResponse } from '../services/earthquakeImpactApi'
 import EarthquakeImpactDetails from './EarthquakeImpactDetails'
 import SeismicLogicExplainer from './SeismicLogicExplainer'
+import { CmsText } from './cms/CmsText'
 
 type GlobalEarthquake = {
   id: string
@@ -331,20 +332,31 @@ export default function GlobalEarthquakeGlobe({
     <div ref={containerRef} className={`earthquake-globe-wrap${isFullscreen ? ' earthquake-globe-wrap-fullscreen' : ''}`}>
       <div className="earthquake-monitor-canvas">
         <div className="earthquake-monitor-header">
-          <div className="earthquake-monitor-title">Earthquake Live Monitor</div>
+          <CmsText as="div" className="earthquake-monitor-title" id="globe.monitor.title" fallback="Earthquake Live Monitor" />
           <div className="earthquake-monitor-status">
             <span className="earthquake-live-dot" />
-            <span>Live Data</span>
-            <small>Last Updated: Just Now</small>
+            <CmsText as="span" id="globe.monitor.liveData" fallback="Live Data" />
+            <CmsText as="small" id="globe.monitor.lastUpdated" fallback="Last Updated: Just Now" />
           </div>
           <div className="earthquake-monitor-actions">
-            <button onClick={handleToggleFullscreen}>{isFullscreen ? 'Exit Fullscreen' : 'Fullscreen'}</button>
+            <button type="button" onClick={handleToggleFullscreen}>
+              {isFullscreen ? (
+                <CmsText as="span" id="globe.monitor.exitFullscreen" fallback="Exit Fullscreen" />
+              ) : (
+                <CmsText as="span" id="globe.monitor.fullscreen" fallback="Fullscreen" />
+              )}
+            </button>
             <button
               onClick={() => onRefreshEarthquakes?.()}
               disabled={isRefreshing}
               className="earthquake-refresh-btn"
+              type="button"
             >
-              {isRefreshing ? 'Syncing...' : 'Refresh'}
+              {isRefreshing ? (
+                <CmsText as="span" id="globe.monitor.syncing" fallback="Syncing..." />
+              ) : (
+                <CmsText as="span" id="globe.monitor.refresh" fallback="Refresh" />
+              )}
             </button>
             <button
               type="button"
@@ -353,17 +365,17 @@ export default function GlobalEarthquakeGlobe({
               title="View Seismic Calculation Logic"
               className="logic-formula-btn"
             >
-              🧮 Logic/Formula
+              <CmsText as="span" id="globe.monitor.logicFormula" fallback="🧮 Logic/Formula" />
             </button>
           </div>
         </div>
 
         <div className="earthquake-monitor-body">
           <aside className="earthquake-monitor-left">
-            <div className="earthquake-activity-title">Recent Activity</div>
+            <CmsText as="div" className="earthquake-activity-title" id="globe.activity.title" fallback="Recent Activity" />
             <div className="earthquake-activity-head">
-              <span>Country</span>
-              <span>Magnitude</span>
+              <CmsText as="span" id="globe.activity.colCountry" fallback="Country" />
+              <CmsText as="span" id="globe.activity.colMagnitude" fallback="Magnitude" />
             </div>
             <div className="earthquake-activity-list">
               {earthquakes.slice(0, 8).map((quake) => {
@@ -398,9 +410,23 @@ export default function GlobalEarthquakeGlobe({
                   </button>
                 )
               })}
-              {earthquakes.length === 0 && <p className="earthquake-floating-empty">No global earthquakes available right now.</p>}
+              {earthquakes.length === 0 && (
+                <CmsText
+                  as="p"
+                  className="earthquake-floating-empty"
+                  id="globe.activity.empty"
+                  fallback="No global earthquakes available right now."
+                />
+              )}
             </div>
-            {isCalculatingImpact && <small className="earthquake-impact-loading">Updating Atlas building impact...</small>}
+            {isCalculatingImpact && (
+              <CmsText
+                as="small"
+                className="earthquake-impact-loading"
+                id="globe.activity.updatingImpact"
+                fallback="Updating Atlas building impact..."
+              />
+            )}
           </aside>
 
           <div className="earthquake-monitor-globe-area">
@@ -449,45 +475,52 @@ export default function GlobalEarthquakeGlobe({
               </button>
             </div>
 
-            <div className="earthquake-mini-map">World View</div>
+            <CmsText as="div" className="earthquake-mini-map" id="globe.worldViewLabel" fallback="World View" />
           </div>
         </div>
 
         <div className="earthquake-monitor-foot">
           <div className="earthquake-legend-card">
-            <h5>Magnitude Scale</h5>
+            <CmsText as="h5" id="globe.legend.magnitudeScaleTitle" fallback="Magnitude Scale" />
             <div className="earthquake-legend-row">
               <span className="earthquake-legend-dot quake-mag-tier-low">•</span>
-              <span>M &lt; 4.0</span>
+              <CmsText as="span" id="globe.legend.tierLt4" fallback={'M < 4.0'} />
               <span className="earthquake-legend-dot quake-mag-tier-medium">•</span>
-              <span>4.0 - 5.0</span>
+              <CmsText as="span" id="globe.legend.tier4to5" fallback="4.0 - 5.0" />
               <span className="earthquake-legend-dot quake-mag-tier-high">•</span>
-              <span>5.0 - 6.0</span>
+              <CmsText as="span" id="globe.legend.tier5to6" fallback="5.0 - 6.0" />
               <span className="earthquake-legend-dot quake-mag-tier-veryhigh">•</span>
-              <span>&gt; 6.0</span>
+              <CmsText as="span" id="globe.legend.tierGt6" fallback="> 6.0" />
             </div>
           </div>
           <div className="earthquake-stats-card">
-            <h5>Global Statistics (24h)</h5>
+            <CmsText as="h5" id="globe.stats.title" fallback="Global Statistics (24h)" />
             <div className="earthquake-stats-grid">
               <div>
-                <small>Total Events</small>
+                <CmsText as="small" id="globe.stats.label.totalEvents" fallback="Total Events" />
                 <strong>{earthquakes.length}</strong>
               </div>
               <div>
-                <small>Avg. Magnitude</small>
+                <CmsText as="small" id="globe.stats.label.avgMagnitude" fallback="Avg. Magnitude" />
                 <strong>{averageMagnitude.toFixed(1)}</strong>
               </div>
               <div>
-                <small>Largest</small>
-                <strong>M {maxMagnitude.toFixed(1)}</strong>
+                <CmsText as="small" id="globe.stats.label.largest" fallback="Largest" />
+                <strong>
+                  M {maxMagnitude.toFixed(1)}
+                </strong>
               </div>
               <div>
-                <small>Locations</small>
-                <strong>{countriesCount} Countries</strong>
+                <CmsText as="small" id="globe.stats.label.locations" fallback="Locations" />
+                <strong>
+                  {countriesCount}{' '}
+                  <CmsText as="span" id="globe.stats.countriesWord" fallback="Countries" />
+                </strong>
               </div>
             </div>
-            <small className="earthquake-foot-sync">Synced at {latestSyncLabel}</small>
+            <small className="earthquake-foot-sync">
+              <CmsText as="span" id="globe.stats.syncedPrefix" fallback="Synced at" /> {latestSyncLabel}
+            </small>
           </div>
 
       {/* Logic Explainer Modal */}

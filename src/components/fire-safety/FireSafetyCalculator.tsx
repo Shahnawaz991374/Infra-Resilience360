@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
+import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
+import { getCmsElement } from '../../utils/getCmsElement'
+import { resolveBilingual } from '../../utils/bilingualText'
+import { CmsText } from '../cms/CmsText'
 
 type FireSafetyLabels = AppLocaleStrings['fireSafety']
 
@@ -148,6 +152,13 @@ type FireSafetyCalculatorProps = {
 }
 
 export default function FireSafetyCalculator({ labels }: FireSafetyCalculatorProps) {
+  const cms = usePageConfigElementsContext()
+  const cmsLang = cms?.language ?? 'en'
+  const cmsLine = (id: string, fallback: string) => {
+    const el = getCmsElement(cms?.elements, id)
+    return el?.text ? resolveBilingual(el.text, cmsLang, fallback) : fallback
+  }
+
   const [buildingType, setBuildingType] = useState('')
   const [area, setArea] = useState('')
   const [floors, setFloors] = useState('')
@@ -240,16 +251,16 @@ export default function FireSafetyCalculator({ labels }: FireSafetyCalculatorPro
 
   return (
     <div className="fire-safety-root">
-      <p className="fire-safety-description">{labels.description}</p>
+      <CmsText className="fire-safety-description" id="readiness.fire.description" fallback={labels.description} />
 
       <div className="fire-safety-grid">
         <div className="fire-safety-card">
-          <h4>{labels.buildingInformation}</h4>
+          <CmsText as="h4" id="readiness.fire.buildingInformation" fallback={labels.buildingInformation} />
 
           <label>
-            {labels.buildingType}
+            <CmsText as="span" id="readiness.fire.label.buildingType" fallback={labels.buildingType} />
             <select value={buildingType} onChange={(event) => setBuildingType(event.target.value)}>
-              <option value="">{labels.selectBuildingType}</option>
+              <option value="">{cmsLine('readiness.fire.option.selectBuildingType', labels.selectBuildingType)}</option>
               {BUILDING_TYPE_VALUES.map((value, index) => (
                 <option key={value} value={value}>
                   {labels.buildingTypes[index] ?? value}
@@ -259,42 +270,42 @@ export default function FireSafetyCalculator({ labels }: FireSafetyCalculatorPro
           </label>
 
           <label>
-            {labels.areaSqFt}
+            <CmsText as="span" id="readiness.fire.label.areaSqFt" fallback={labels.areaSqFt} />
             <input type="number" min={1} value={area} onChange={(event) => setArea(event.target.value)} />
           </label>
 
           <label>
-            {labels.numberOfFloors}
+            <CmsText as="span" id="readiness.fire.label.numberOfFloors" fallback={labels.numberOfFloors} />
             <input type="number" min={1} value={floors} onChange={(event) => setFloors(event.target.value)} />
           </label>
 
           <label>
-            {labels.numberOfOccupants}
+            <CmsText as="span" id="readiness.fire.label.numberOfOccupants" fallback={labels.numberOfOccupants} />
             <input type="number" min={1} value={occupants} onChange={(event) => setOccupants(event.target.value)} />
           </label>
 
           <label>
-            {labels.kitchenPresent}
+            <CmsText as="span" id="readiness.fire.label.kitchenPresent" fallback={labels.kitchenPresent} />
             <select value={kitchen} onChange={(event) => setKitchen(event.target.value as 'yes' | 'no')}>
-              <option value="no">{labels.optionNo}</option>
-              <option value="yes">{labels.optionYes}</option>
+              <option value="no">{cmsLine('readiness.fire.option.no', labels.optionNo)}</option>
+              <option value="yes">{cmsLine('readiness.fire.option.yes', labels.optionYes)}</option>
             </select>
           </label>
 
           <label>
-            {labels.electricalLoad}
+            <CmsText as="span" id="readiness.fire.label.electricalLoad" fallback={labels.electricalLoad} />
             <select value={electrical} onChange={(event) => setElectrical(event.target.value as 'low' | 'medium' | 'high')}>
-              <option value="low">{labels.electricalLow}</option>
-              <option value="medium">{labels.electricalMedium}</option>
-              <option value="high">{labels.electricalHigh}</option>
+              <option value="low">{cmsLine('readiness.fire.option.electricalLow', labels.electricalLow)}</option>
+              <option value="medium">{cmsLine('readiness.fire.option.electricalMedium', labels.electricalMedium)}</option>
+              <option value="high">{cmsLine('readiness.fire.option.electricalHigh', labels.electricalHigh)}</option>
             </select>
           </label>
 
           <label>
-            {labels.flammableMaterialsStored}
+            <CmsText as="span" id="readiness.fire.label.flammableMaterialsStored" fallback={labels.flammableMaterialsStored} />
             <select value={flammable} onChange={(event) => setFlammable(event.target.value as 'yes' | 'no')}>
-              <option value="no">{labels.optionNo}</option>
-              <option value="yes">{labels.optionYes}</option>
+              <option value="no">{cmsLine('readiness.fire.option.noFlammable', labels.optionNo)}</option>
+              <option value="yes">{cmsLine('readiness.fire.option.yesFlammable', labels.optionYes)}</option>
             </select>
           </label>
 
@@ -302,10 +313,10 @@ export default function FireSafetyCalculator({ labels }: FireSafetyCalculatorPro
 
           <div className="fire-safety-actions">
             <button type="button" onClick={calculateRisk} disabled={!canCalculate}>
-              {labels.calculateRisk}
+              <CmsText as="span" id="readiness.fire.calculateRisk" fallback={labels.calculateRisk} />
             </button>
             <button type="button" className="secondary" onClick={reset}>
-              {labels.reset}
+              <CmsText as="span" id="readiness.fire.reset" fallback={labels.reset} />
             </button>
           </div>
         </div>
@@ -313,34 +324,34 @@ export default function FireSafetyCalculator({ labels }: FireSafetyCalculatorPro
         <div className="fire-safety-card">
           {result ? (
             <>
-              <h4>{labels.assessmentResult}</h4>
+              <CmsText as="h4" id="readiness.fire.assessmentResult" fallback={labels.assessmentResult} />
               <div className={riskBadgeClass(result.riskLevel)}>
                 <strong>{riskBadgeLabel(labels, result.riskLevel)}</strong>
                 <span>
-                  {labels.scoreLabel} {result.riskScore}
+                  <CmsText as="span" id="readiness.fire.result.scoreLabel" fallback={labels.scoreLabel} /> {result.riskScore}
                 </span>
               </div>
 
               <div className="fire-safety-metric">
-                <span>{labels.requiredFireExtinguishers}</span>
+                <CmsText as="span" id="readiness.fire.result.requiredExtinguishers" fallback={labels.requiredFireExtinguishers} />
                 <strong>{result.extinguishers}</strong>
               </div>
 
-              <h5>{labels.recommendedExtinguisherTypes}</h5>
+              <CmsText as="h5" id="readiness.fire.recommendedExtinguisherTypes" fallback={labels.recommendedExtinguisherTypes} />
               <ul>
                 {result.extinguisherTypes.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
 
-              <h5>{labels.placementGuidelinesHeading}</h5>
+              <CmsText as="h5" id="readiness.fire.placementGuidelinesHeading" fallback={labels.placementGuidelinesHeading} />
               <ul>
                 {result.placementGuidelines.map((item) => (
                   <li key={item}>{item}</li>
                 ))}
               </ul>
 
-              <h5>{labels.recommendedActions}</h5>
+              <CmsText as="h5" id="readiness.fire.recommendedActions" fallback={labels.recommendedActions} />
               <ul>
                 {result.recommendations.map((item) => (
                   <li key={item}>{item}</li>
@@ -348,7 +359,7 @@ export default function FireSafetyCalculator({ labels }: FireSafetyCalculatorPro
               </ul>
             </>
           ) : (
-            <div className="fire-safety-empty">{labels.emptyState}</div>
+            <CmsText className="fire-safety-empty" id="readiness.fire.emptyState" fallback={labels.emptyState} />
           )}
         </div>
       </div>

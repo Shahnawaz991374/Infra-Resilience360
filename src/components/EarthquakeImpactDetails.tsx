@@ -3,6 +3,7 @@ import type { InfrastructureImpactAssessment } from '../services/infrastructureA
 import { formatInfrastructureCount, formatCurrency } from '../services/infrastructureAssessment'
 import { getIntensityColor } from '../services/seismicImpact'
 import SeismicLogicExplainer from './SeismicLogicExplainer'
+import { CmsText } from './cms/CmsText'
 import './EarthquakeImpactDetails.css'
 
 type EarthquakeImpactDetailsProps = {
@@ -44,7 +45,7 @@ export default function EarthquakeImpactDetails({
     <div className="earthquake-impact-overlay">
       <div className="earthquake-impact-modal">
         <div className="earthquake-impact-header">
-          <h2>🌍 Seismic Impact Assessment</h2>
+          <CmsText as="h2" id="impact.modalTitle" fallback="🌍 Seismic Impact Assessment" />
           <div className="earthquake-impact-header-actions">
             <button
               className="logic-button"
@@ -63,18 +64,18 @@ export default function EarthquakeImpactDetails({
         <div className="earthquake-impact-body">
           {/* Overview Section */}
           <section className="earthquake-impact-section">
-            <h3>📊 Event Overview</h3>
+            <CmsText as="h3" id="impact.section.overview" fallback="📊 Event Overview" />
             <div className="earthquake-impact-grid-2">
               <div className="earthquake-impact-stat">
-                <span className="stat-label">Magnitude</span>
+                <CmsText as="span" className="stat-label" id="impact.label.magnitude" fallback="Magnitude" />
                 <span className="stat-value">M {seismicAssessment.magnitude.toFixed(1)}</span>
               </div>
               <div className="earthquake-impact-stat">
-                <span className="stat-label">Depth</span>
+                <CmsText as="span" className="stat-label" id="impact.label.depth" fallback="Depth" />
                 <span className="stat-value">{seismicAssessment.depthKm.toFixed(1)} km</span>
               </div>
               <div className="earthquake-impact-stat">
-                <span className="stat-label">Max Intensity</span>
+                <CmsText as="span" className="stat-label" id="impact.label.maxIntensity" fallback="Max Intensity" />
                 <span
                   className="stat-value"
                   style={{ color: getIntensityColor(seismicAssessment.maxIntensity) }}
@@ -83,7 +84,7 @@ export default function EarthquakeImpactDetails({
                 </span>
               </div>
               <div className="earthquake-impact-stat">
-                <span className="stat-label">Risk Level</span>
+                <CmsText as="span" className="stat-label" id="impact.label.riskLevel" fallback="Risk Level" />
                 <span
                   className="stat-value stat-badge"
                   style={{ backgroundColor: getRiskLevelColor(seismicAssessment.riskLevel) }}
@@ -96,58 +97,68 @@ export default function EarthquakeImpactDetails({
 
           {/* Impact Zones Section */}
           <section className="earthquake-impact-section">
-            <h3>📍 Impact Zones</h3>
+            <CmsText as="h3" id="impact.section.zones" fallback="📍 Impact Zones" />
             <div className="earthquake-impact-zones">
               <div className="impact-zone severe">
                 <div className="zone-header">
-                  <span className="zone-label">🔴 Primary Impact Zone</span>
-                  <span className="zone-desc">Severe Shaking (MMI ≥ 7)</span>
+                  <CmsText as="span" className="zone-label" id="impact.zone.primaryLabel" fallback="🔴 Primary Impact Zone" />
+                  <CmsText as="span" className="zone-desc" id="impact.zone.primaryDesc" fallback="Severe Shaking (MMI ≥ 7)" />
                 </div>
                 <div className="zone-stats">
                   <div>
-                    <strong>Radius:</strong> {seismicAssessment.primaryImpactRadiusKm} km
+                    <CmsText as="strong" id="impact.zone.primary.radiusLabel" fallback="Radius:" />{' '}
+                    {seismicAssessment.primaryImpactRadiusKm} km
                   </div>
                   <div>
-                    <strong>Area:</strong> {seismicAssessment.primaryImpactAreaSqKm.toLocaleString()} km²
+                    <CmsText as="strong" id="impact.zone.primary.areaLabel" fallback="Area:" />{' '}
+                    {seismicAssessment.primaryImpactAreaSqKm.toLocaleString()} km²
                   </div>
                   <div>
-                    <strong>Population:</strong> ~{primaryZone.populationAffected.toLocaleString()}
+                    <CmsText as="strong" id="impact.zone.primary.populationLabel" fallback="Population:" />{' '}
+                    ~{primaryZone.populationAffected.toLocaleString()}
                   </div>
                 </div>
               </div>
 
               <div className="impact-zone moderate">
                 <div className="zone-header">
-                  <span className="zone-label">🟡 Secondary Impact Zone</span>
-                  <span className="zone-desc">Moderate Shaking (MMI 5-7)</span>
+                  <CmsText as="span" className="zone-label" id="impact.zone.secondaryLabel" fallback="🟡 Secondary Impact Zone" />
+                  <CmsText as="span" className="zone-desc" id="impact.zone.secondaryDesc" fallback="Moderate Shaking (MMI 5-7)" />
                 </div>
                 <div className="zone-stats">
                   <div>
-                    <strong>Radius:</strong> {seismicAssessment.secondaryImpactRadiusKm} km
+                    <CmsText as="strong" id="impact.zone.secondary.radiusLabel" fallback="Radius:" />{' '}
+                    {seismicAssessment.secondaryImpactRadiusKm} km
                   </div>
                   <div>
-                    <strong>Area:</strong> {seismicAssessment.secondaryImpactAreaSqKm.toLocaleString()} km²
+                    <CmsText as="strong" id="impact.zone.secondary.areaLabel" fallback="Area:" />{' '}
+                    {seismicAssessment.secondaryImpactAreaSqKm.toLocaleString()} km²
                   </div>
                   <div>
-                    <strong>Population:</strong> ~{secondaryZone.populationAffected.toLocaleString()}
+                    <CmsText as="strong" id="impact.zone.secondary.populationLabel" fallback="Population:" />{' '}
+                    ~{secondaryZone.populationAffected.toLocaleString()}
                   </div>
                 </div>
               </div>
 
               <div className="impact-zone felt">
                 <div className="zone-header">
-                  <span className="zone-label">🟢 Felt Radius</span>
-                  <span className="zone-desc">Perceptible (MMI ≥ 3)</span>
+                  <CmsText as="span" className="zone-label" id="impact.zone.feltLabel" fallback="🟢 Felt Radius" />
+                  <CmsText as="span" className="zone-desc" id="impact.zone.feltDesc" fallback="Perceptible (MMI ≥ 3)" />
                 </div>
                 <div className="zone-stats">
                   <div>
-                    <strong>Radius:</strong> {seismicAssessment.feltRadiusKm} km
+                    <CmsText as="strong" id="impact.zone.felt.radiusLabel" fallback="Radius:" />{' '}
+                    {seismicAssessment.feltRadiusKm} km
                   </div>
                   <div>
-                    <strong>Area:</strong> {seismicAssessment.feltAreaSqKm.toLocaleString()} km²
+                    <CmsText as="strong" id="impact.zone.felt.areaLabel" fallback="Area:" />{' '}
+                    {seismicAssessment.feltAreaSqKm.toLocaleString()} km²
                   </div>
                   <div>
-                    <strong>Total Exposed:</strong> ~{seismicAssessment.estimatedPopulationExposed.toLocaleString()} people
+                    <CmsText as="strong" id="impact.zone.felt.totalExposedLabel" fallback="Total Exposed:" />{' '}
+                    ~{seismicAssessment.estimatedPopulationExposed.toLocaleString()}{' '}
+                    <CmsText as="span" id="impact.zone.felt.peopleWord" fallback="people" />
                   </div>
                 </div>
               </div>
@@ -156,36 +167,38 @@ export default function EarthquakeImpactDetails({
 
           {/* Infrastructure Assessment Section */}
           <section className="earthquake-impact-section">
-            <h3>🏗️ Infrastructure in Affected Area</h3>
-            
+            <CmsText as="h3" id="impact.section.infrastructure" fallback="🏗️ Infrastructure in Affected Area" />
+
             <div className="infrastructure-category">
-              <h4>🏢 Buildings</h4>
+              <CmsText as="h4" id="impact.category.buildings" fallback="🏢 Buildings" />
               <div className="earthquake-impact-grid-3">
                 <div className="infra-stat">
-                  <span className="infra-label">Residential</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.residential" fallback="Residential" />
                   <span className="infra-value">
                     {formatInfrastructureCount(totalInfrastructure.buildings.residential, 'building')}
                   </span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Commercial</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.commercial" fallback="Commercial" />
                   <span className="infra-value">
                     {formatInfrastructureCount(totalInfrastructure.buildings.commercial, 'building')}
                   </span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Industrial</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.industrial" fallback="Industrial" />
                   <span className="infra-value">
                     {formatInfrastructureCount(totalInfrastructure.buildings.industrial, 'building')}
                   </span>
                 </div>
               </div>
               <div className="infra-total">
-                <strong>Total Buildings:</strong> {formatInfrastructureCount(totalInfrastructure.buildings.total, 'building')}
+                <CmsText as="strong" id="impact.infra.totalBuildingsLabel" fallback="Total Buildings:" />{' '}
+                {formatInfrastructureCount(totalInfrastructure.buildings.total, 'building')}
               </div>
               {buildingCountSource && (
                 <div className="infra-total">
-                  <strong>Building Count Source:</strong> {buildingCountSource.source} ({buildingCountSource.method}, {buildingCountSource.confidence} confidence)
+                  <CmsText as="strong" id="impact.infra.buildingCountSourceLabel" fallback="Building Count Source:" />{' '}
+                  {buildingCountSource.source} ({buildingCountSource.method}, {buildingCountSource.confidence} confidence)
                   <span
                     className={`accuracy-mode-badge ${
                       buildingCountSource.accuracyMode === 'WFS exact' ? 'accuracy-mode-badge-exact' : 'accuracy-mode-badge-fallback'
@@ -199,64 +212,64 @@ export default function EarthquakeImpactDetails({
             </div>
 
             <div className="infrastructure-category">
-              <h4>🚗 Transportation</h4>
+              <CmsText as="h4" id="impact.category.transportation" fallback="🚗 Transportation" />
               <div className="earthquake-impact-grid-3">
                 <div className="infra-stat">
-                  <span className="infra-label">Roads</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.roads" fallback="Roads" />
                   <span className="infra-value">{totalInfrastructure.transportation.roadLengthKm.toLocaleString()} km</span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Bridges</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.bridges" fallback="Bridges" />
                   <span className="infra-value">
                     {formatInfrastructureCount(totalInfrastructure.transportation.bridges, 'bridge')}
                   </span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Railways</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.railways" fallback="Railways" />
                   <span className="infra-value">{totalInfrastructure.transportation.railways.lengthKm} km</span>
                 </div>
               </div>
             </div>
 
             <div className="infrastructure-category">
-              <h4>🏥 Critical Facilities</h4>
+              <CmsText as="h4" id="impact.category.criticalFacilities" fallback="🏥 Critical Facilities" />
               <div className="earthquake-impact-grid-3">
                 <div className="infra-stat">
-                  <span className="infra-label">Hospitals</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.hospitals" fallback="Hospitals" />
                   <span className="infra-value">{totalInfrastructure.criticalFacilities.hospitals}</span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Schools</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.schools" fallback="Schools" />
                   <span className="infra-value">{totalInfrastructure.criticalFacilities.schools}</span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Emergency Services</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.emergencyServices" fallback="Emergency Services" />
                   <span className="infra-value">{totalInfrastructure.criticalFacilities.emergencyServices}</span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Power Stations</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.powerStations" fallback="Power Stations" />
                   <span className="infra-value">{totalInfrastructure.criticalFacilities.powerStations}</span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Water Plants</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.waterPlants" fallback="Water Plants" />
                   <span className="infra-value">{totalInfrastructure.criticalFacilities.waterTreatmentPlants}</span>
                 </div>
               </div>
             </div>
 
             <div className="infrastructure-category">
-              <h4>⚡ Utilities</h4>
+              <CmsText as="h4" id="impact.category.utilities" fallback="⚡ Utilities" />
               <div className="earthquake-impact-grid-3">
                 <div className="infra-stat">
-                  <span className="infra-label">Power Lines</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.powerLines" fallback="Power Lines" />
                   <span className="infra-value">{totalInfrastructure.utilities.electricityLines.toLocaleString()} km</span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Water Pipes</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.waterPipes" fallback="Water Pipes" />
                   <span className="infra-value">{totalInfrastructure.utilities.waterPipes.toLocaleString()} km</span>
                 </div>
                 <div className="infra-stat">
-                  <span className="infra-label">Cell Towers</span>
+                  <CmsText as="span" className="infra-label" id="impact.infra.cellTowers" fallback="Cell Towers" />
                   <span className="infra-value">{totalInfrastructure.utilities.communicationTowers}</span>
                 </div>
               </div>
@@ -265,7 +278,7 @@ export default function EarthquakeImpactDetails({
 
           {/* Critical Infrastructure at Risk */}
           <section className="earthquake-impact-section">
-            <h3>⚠️ Critical Infrastructure at Risk</h3>
+            <CmsText as="h3" id="impact.section.criticalAtRisk" fallback="⚠️ Critical Infrastructure at Risk" />
             <div className="critical-infra-alert">
               {criticalInfraAtRisk.map((item, index) => (
                 <div key={index} className="critical-infra-item">
@@ -278,30 +291,32 @@ export default function EarthquakeImpactDetails({
 
           {/* Economic Impact */}
           <section className="earthquake-impact-section">
-            <h3>💰 Estimated Economic Loss</h3>
+            <CmsText as="h3" id="impact.section.economicLoss" fallback="💰 Estimated Economic Loss" />
             <div className="economic-loss-range">
               <div className="loss-estimate">
-                <span className="loss-label">Low Estimate</span>
+                <CmsText as="span" className="loss-label" id="impact.loss.lowLabel" fallback="Low Estimate" />
                 <span className="loss-value">{formatCurrency(estimatedEconomicLoss.low, estimatedEconomicLoss.currency)}</span>
               </div>
               <div className="loss-estimate primary">
-                <span className="loss-label">Medium Estimate</span>
+                <CmsText as="span" className="loss-label" id="impact.loss.mediumLabel" fallback="Medium Estimate" />
                 <span className="loss-value">{formatCurrency(estimatedEconomicLoss.medium, estimatedEconomicLoss.currency)}</span>
               </div>
               <div className="loss-estimate">
-                <span className="loss-label">High Estimate</span>
+                <CmsText as="span" className="loss-label" id="impact.loss.highLabel" fallback="High Estimate" />
                 <span className="loss-value">{formatCurrency(estimatedEconomicLoss.high, estimatedEconomicLoss.currency)}</span>
               </div>
             </div>
-            <p className="economic-disclaimer">
-              *Estimates based on statistical models and global averages. Actual losses may vary significantly based on local
-              construction quality, preparedness, and response effectiveness.
-            </p>
+            <CmsText
+              as="p"
+              className="economic-disclaimer"
+              id="impact.economicDisclaimer"
+              fallback="*Estimates based on statistical models and global averages. Actual losses may vary significantly based on local construction quality, preparedness, and response effectiveness."
+            />
           </section>
 
           {/* Intensity Details */}
           <section className="earthquake-impact-section">
-            <h3>📉 Intensity Attenuation</h3>
+            <CmsText as="h3" id="impact.section.attenuation" fallback="📉 Intensity Attenuation" />
             <div className="intensity-zones-list">
               {seismicAssessment.intensityZones.slice(0, 6).map((zone, index) => (
                 <div key={index} className="intensity-zone-item">
@@ -323,16 +338,23 @@ export default function EarthquakeImpactDetails({
           {/* Disclaimer */}
           <section className="earthquake-impact-disclaimer">
             <p>
-              <strong>Note:</strong> This assessment uses simplified seismic attenuation models and statistical infrastructure density
-              estimates. For precise impact analysis, consult with local seismologists and use region-specific GIS data. Infrastructure
-              counts are approximate and based on global averages.
+              <CmsText
+                as="strong"
+                id="impact.footerNotePrefix"
+                fallback="Note:"
+              />{' '}
+              <CmsText
+                as="span"
+                id="impact.footerNoteBody"
+                fallback="This assessment uses simplified seismic attenuation models and statistical infrastructure density estimates. For precise impact analysis, consult with local seismologists and use region-specific GIS data. Infrastructure counts are approximate and based on global averages."
+              />
             </p>
           </section>
         </div>
 
         <div className="earthquake-impact-footer">
-          <button className="btn-primary" onClick={onClose}>
-            Close Assessment
+          <button className="btn-primary" onClick={onClose} type="button">
+            <CmsText as="span" id="impact.closeButton" fallback="Close Assessment" />
           </button>
         </div>
       </div>

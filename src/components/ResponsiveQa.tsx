@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { CmsText } from './cms/CmsText'
 
 type AuditStatus = 'pass' | 'fail'
 
@@ -143,21 +144,36 @@ function ResponsiveQa() {
   return (
     <div className="qa-shell">
       <header className="qa-header">
-        <h1>Responsive QA Checklist</h1>
+        <CmsText as="h1" id="qa.title" fallback="Responsive QA Checklist" />
         <div className="qa-actions">
-          <button onClick={runAudit} disabled={running}>
-            {running ? 'Running...' : 'Run Again'}
+          <button type="button" onClick={runAudit} disabled={running}>
+            {running ?
+              <CmsText as="span" id="qa.running" fallback="Running..." />
+            : <CmsText as="span" id="qa.runAgain" fallback="Run Again" />}
           </button>
-          <a href={window.location.pathname}>Back to App</a>
+          <a href={window.location.pathname}>
+            <CmsText as="span" id="qa.backToApp" fallback="Back to App" />
+          </a>
         </div>
       </header>
 
-      <p className="qa-note">Auto-checking breakpoints at 360, 430, 768, 1024, and 1280 px.</p>
+      <CmsText
+        as="p"
+        className="qa-note"
+        id="qa.note"
+        fallback="Auto-checking breakpoints at 360, 430, 768, 1024, and 1280 px."
+      />
 
       <div className="qa-summary">
-        <span>Passed: {summary.passed}</span>
-        <span>Failed: {summary.failed}</span>
-        <span>Total: {summary.total}</span>
+        <span>
+          <CmsText as="span" id="qa.passedPrefix" fallback="Passed" />: {summary.passed}
+        </span>
+        <span>
+          <CmsText as="span" id="qa.failedPrefix" fallback="Failed" />: {summary.failed}
+        </span>
+        <span>
+          <CmsText as="span" id="qa.totalPrefix" fallback="Total" />: {summary.total}
+        </span>
       </div>
 
       <div className="qa-list">

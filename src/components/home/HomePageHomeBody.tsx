@@ -1,15 +1,24 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties } from 'react'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
-import type { SectionKey } from '../../types/sectionKeys'
+import type { Language, SectionKey } from '../../types/sectionKeys'
 import { homeCardMeta } from '../../constants/homepageGrid'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
+import { resolveBilingual } from '../../utils/bilingualText'
 import { hexToRgba } from '../../utils/colorMix'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
+import { getCmsElement } from '../../utils/getCmsElement'
+import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
+
+function cardCmsId(key: SectionKey) {
+  return `card.${key}` as const
+}
 
 export type HomePageHomeBodyProps = {
   t: AppLocaleStrings
   homeCardRows: HomeCardRow[]
   navigateToSection: (key: SectionKey | null) => void
+  /** Drives CMS text resolution for bilingual `page_config` payloads. */
+  language?: Language
   editMode?: boolean
   onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
   onAdminFooterClick?: () => void
@@ -20,23 +29,41 @@ export function HomePageHomeBody({
   t,
   homeCardRows,
   navigateToSection,
+  language = 'en',
   editMode,
   onAdminCardClick,
   onAdminFooterClick,
 }: HomePageHomeBodyProps) {
+  const ctx = usePageConfigElementsContext()
+  const homepageElements = ctx?.elements ?? {}
+
   return (
     <>
       <section className="home-card-grid">
         {homeCardRows.map((row) => {
           const key = row.key
-          const title = row.customTitle ?? t.homeCards[key].title
-          const subtitle = row.customSubtitle ?? t.homeCards[key].subtitle
-          const toneClass = row.customColor || row.customBgImage ? '' : homeCardMeta[key].tone
+          const cmsId = cardCmsId(key)
+          const cms = getCmsElement(homepageElements, cmsId)
+
+          const baseTitle = row.customTitle ?? t.homeCards[key].title
+          const baseSubtitle = row.customSubtitle ?? t.homeCards[key].subtitle
+          const title = cms ? resolveBilingual(cms.text, language, baseTitle) : baseTitle
+          const subtitle = cms ? resolveBilingual(cms.placeholder, language, baseSubtitle) : baseSubtitle
+
+          const toneClass =
+            row.customColor || row.customBgImage || cms?.media?.url ? '' : homeCardMeta[key].tone
           const tr = typeof row.transparency === 'number' ? row.transparency : 1
           const sizeClass =
             row.cardSize === 'small' ? 'home-card--sm' : row.cardSize === 'large' ? 'home-card--lg' : ''
           let cardStyle: CSSProperties | undefined
-          if (row.customBgImage) {
+          if (cms?.media?.url) {
+            const u = resolveSectionMediaUrl(cms.media.url)
+            cardStyle = {
+              backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.42), rgba(0,0,0,0.22)), url("${u}")`,
+              backgroundSize: 'cover',
+              backgroundPosition: 'center',
+            }
+          } else if (row.customBgImage) {
             const u = resolveSectionMediaUrl(row.customBgImage)
             cardStyle = {
               backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.42), rgba(0,0,0,0.22)), url("${u}")`,
@@ -56,11 +83,27 @@ export function HomePageHomeBody({
           if (row.shadowEnabled === false) {
             cardStyle = { ...cardStyle, boxShadow: 'none' }
           }
+          if (cms?.styles) {
+            const st = cms.styles
+            cardStyle = {
+              ...cardStyle,
+              ...(st.background ? { background: st.background } : {}),
+              ...(st.backgroundColor ? { backgroundColor: st.backgroundColor } : {}),
+              ...(st.backgroundImage !== undefined && st.backgroundImage !== null ?
+                { backgroundImage: String(st.backgroundImage) }
+              : {}),
+            }
+          }
+
           const rawIcon = row.customIcon
           const iconIsUrl =
             rawIcon &&
             (/^https?:\/\//i.test(rawIcon) || rawIcon.startsWith('/') || rawIcon.startsWith('data:'))
           const copyStyle: CSSProperties | undefined = row.customTextColor ? { color: row.customTextColor } : undefined
+
+          if (import.meta.env.DEV && cms) {
+            console.info('[CMS] Home card (page_config):', cmsId, cms)
+          }
 
           return (
             <button
@@ -69,6 +112,7 @@ export function HomePageHomeBody({
               className={`home-card ${toneClass} ${sizeClass} ${editMode ? 'hp-edit-target' : ''}`.trim()}
               style={cardStyle}
               data-hp-card={key}
+              data-cms-id={cmsId}
               onClick={(e) => {
                 if (editMode && onAdminCardClick) {
                   e.preventDefault()

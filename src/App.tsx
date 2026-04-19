@@ -71,6 +71,10 @@ import { fetchHomepageConfig, type HomepageConfigPayload } from './services/home
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { computeHomePresentation } from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
+import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
+import { CmsText } from './components/cms/CmsText'
+import { PageConfigElementsProvider } from './context/PageConfigElementsContext'
+import { usePageConfigElements } from './hooks/usePageConfigElements'
 import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
 import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
 import {
@@ -4203,8 +4207,24 @@ function App({
     return () => window.removeEventListener('hashchange', onHashChange)
   }, [])
 
+  const pageSlugForCms = sectionKeyToPageSlug(activeSection)
+  const { elements: pageConfigElements, reload: reloadPageConfigElements } = usePageConfigElements(pageSlugForCms)
+  const pageConfigContextValue = useMemo(
+    () => ({
+      pageSlug: pageSlugForCms,
+      elements: pageConfigElements,
+      reload: reloadPageConfigElements,
+      language,
+    }),
+    [pageSlugForCms, pageConfigElements, reloadPageConfigElements, language],
+  )
+
   if (isQaRoute) {
-    return <ResponsiveQa />
+    return (
+      <PageConfigElementsProvider value={pageConfigContextValue}>
+        <ResponsiveQa />
+      </PageConfigElementsProvider>
+    )
   }
 
   const renderSection = () => {
@@ -4221,7 +4241,8 @@ function App({
     if (activeSection === 'bestPractices') {
       return (
         <div className="panel section-panel section-best-practices">
-          <h2>{t.sections.bestPractices}</h2>
+          <CmsSectionHeading fallback={t.sections.bestPractices} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.bestPractices.subtitle} className="section-lead" />
           <div className="inline-controls best-practices-controls">
             <label className="best-practices-label">
               {t.bestPractices.hazardType}
@@ -4270,7 +4291,7 @@ function App({
                     navigateToSection('applyRegion')
                   }}
                 >
-                  {t.bestPractices.constructInRegion}
+                  <CmsText as="span" id="block.bestPracticesConstructInRegion" fallback={t.bestPractices.constructInRegion} />
                 </button>
               </details>
             )
@@ -4278,7 +4299,7 @@ function App({
 
           {bestPracticeVisibleCount < globalPracticeLibrary[bestPracticeHazard].length && (
             <button className="best-practices-load-more" onClick={() => setBestPracticeVisibleCount((value) => value + 2)}>
-              {t.bestPractices.loadMore}
+              <CmsText as="span" id="block.bestPracticesLoadMore" fallback={t.bestPractices.loadMore} />
             </button>
           )}
         </div>
@@ -4295,12 +4316,14 @@ function App({
       return (
         <div className="panel section-panel section-risk-maps risk-zone-dashboard">
           <h2 className="risk-zone-title">
-            {t.sections.riskMaps}
-            <span>{t.riskMap.titleExplore}</span>
+            <CmsText as="span" id="mainTitle" fallback={t.sections.riskMaps} />
+            <span>
+              <CmsText as="span" id="titleExplore" fallback={t.riskMap.titleExplore} />
+            </span>
           </h2>
           <div className="context-split-layout risk-zone-top-grid">
             <aside className="context-left-panel risk-zone-summary-card">
-              <h3>{t.riskMap.selectionSummary}</h3>
+              <CmsText as="h3" id="block.selectionSummary" fallback={t.riskMap.selectionSummary} />
               <p>
                 <strong>{t.riskMap.province}:</strong> {selectedProvince}
               </p>
@@ -4414,7 +4437,7 @@ function App({
 
           {selectedDistrict && (
             <div className="retrofit-model-output risk-card">
-              <h3>{t.riskMap.districtActionPanel}</h3>
+              <CmsText as="h3" id="block.districtActionPanel" fallback={t.riskMap.districtActionPanel} />
               <p>
                 {t.riskMap.districtSelected} <strong>{selectedDistrict}</strong>
               </p>
@@ -4446,7 +4469,7 @@ function App({
           <div className="risk-insights-grid">
             <div className="global-earthquake-panel global-earthquake-alerts-card risk-card risk-earthquake-card">
               <div className="global-earthquake-alerts-head">
-                <h3>{t.riskMap.liveEarthquakeAlerts}</h3>
+                <CmsText as="h3" id="block.liveEarthquakeAlertsTitle" fallback={t.riskMap.liveEarthquakeAlerts} />
               </div>
               <button
                 type="button"
@@ -4460,13 +4483,13 @@ function App({
             <div className="retrofit-model-output risk-card risk-chatbot-card">
               <h3>
                 <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('riskLocalAdvisoryChatbot')} aria-expanded={expandedPanels.riskLocalAdvisoryChatbot}>
-                  <span>{t.riskMap.localAdvisoryChatbot}</span>
+                  <CmsText as="span" id="block.localAdvisoryChatbot" fallback={t.riskMap.localAdvisoryChatbot} />
                   <span>{expandedPanels.riskLocalAdvisoryChatbot ? '▾' : '▸'}</span>
                 </button>
               </h3>
               {expandedPanels.riskLocalAdvisoryChatbot && (
                 <>
-                  <p>{t.riskMap.chatbotHint}</p>
+                  <CmsText id="block.chatbotHint" fallback={t.riskMap.chatbotHint} />
                   <div className="inline-controls">
                     <input
                       type="text"
@@ -4487,8 +4510,12 @@ function App({
                         </p>
                       ))}
                       <div className="inline-controls">
-                        <button onClick={() => void downloadLatestAdvisoryAnswerPdf()}>{t.riskMap.downloadLatestPdf}</button>
-                        <button onClick={() => { void copyLatestAdvisoryAnswer() }}>{t.riskMap.copyAnswer}</button>
+                        <button onClick={() => void downloadLatestAdvisoryAnswerPdf()}>
+                          <CmsText as="span" id="block.riskDownloadLatestPdf" fallback={t.riskMap.downloadLatestPdf} />
+                        </button>
+                        <button onClick={() => { void copyLatestAdvisoryAnswer() }}>
+                          <CmsText as="span" id="block.riskCopyAnswer" fallback={t.riskMap.copyAnswer} />
+                        </button>
                       </div>
                       {advisoryCopyMsg && <p>{advisoryCopyMsg}</p>}
                     </div>
@@ -4518,16 +4545,30 @@ function App({
               aria-expanded={isStructureReviewExpanded}
               aria-controls="structure-review-panel"
             >
-              <span style={{ fontSize: '1.08rem', fontWeight: 700, textAlign: 'left' }}>{t.riskMap.structureReviewTitle}</span>
+              <CmsText
+                as="span"
+                id="block.structureReviewTitle"
+                fallback={t.riskMap.structureReviewTitle}
+                style={{ fontSize: '1.08rem', fontWeight: 700, textAlign: 'left' } satisfies CSSProperties}
+              />
               <span style={{ fontSize: '0.92rem', fontWeight: 700 }}>{isStructureReviewExpanded ? t.riskMap.collapse : t.riskMap.expand}</span>
             </button>
 
             {isStructureReviewExpanded && (
               <div id="structure-review-panel">
-                <p style={{ fontSize: '0.88rem', color: '#dbe6f5', marginTop: 0, marginBottom: '0.9rem' }}>{t.cadReview.intro}</p>
+                <CmsText
+                  id="block.cadReviewIntro"
+                  fallback={t.cadReview.intro}
+                  style={{ fontSize: '0.88rem', color: '#dbe6f5', marginTop: 0, marginBottom: '0.9rem' } satisfies CSSProperties}
+                />
 
                 <div className="cad-step-card" style={{ backgroundColor: '#f8f9ff', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #007bff' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#005fd1', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step1Title}</h4>
+                  <CmsText
+                    as="h4"
+                    id="block.cadStep1Title"
+                    fallback={t.cadReview.step1Title}
+                    style={{ marginTop: 0, marginBottom: '0.3rem', color: '#005fd1', fontSize: '0.95rem', lineHeight: 1.3 } satisfies CSSProperties}
+                  />
                   <p style={{ marginTop: 0, marginBottom: '0.4rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' }}>
                     {t.cadReview.acceptedFiles} <strong>{t.cadReview.fileFormats}</strong>
                   </p>
@@ -4540,7 +4581,12 @@ function App({
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#fff8f0', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #fd7e14' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#c65d00', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step2Title}</h4>
+                  <CmsText
+                    as="h4"
+                    id="block.cadStep2Title"
+                    fallback={t.cadReview.step2Title}
+                    style={{ marginTop: 0, marginBottom: '0.3rem', color: '#c65d00', fontSize: '0.95rem', lineHeight: 1.3 } satisfies CSSProperties}
+                  />
                   <div className="inline-controls" style={{ alignItems: 'stretch', gap: '0.7rem' }}>
                     <label style={{ color: '#1b2430' }}>
                       {t.cadReview.structureType}
@@ -4586,8 +4632,17 @@ function App({
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#f0fff4', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #28a745' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#157347', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step3Title}</h4>
-                  <p style={{ marginTop: 0, marginBottom: '0.35rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' }}>{t.cadReview.step3Lead}</p>
+                  <CmsText
+                    as="h4"
+                    id="block.cadStep3Title"
+                    fallback={t.cadReview.step3Title}
+                    style={{ marginTop: 0, marginBottom: '0.3rem', color: '#157347', fontSize: '0.95rem', lineHeight: 1.3 } satisfies CSSProperties}
+                  />
+                  <CmsText
+                    id="block.cadStep3Lead"
+                    fallback={t.cadReview.step3Lead}
+                    style={{ marginTop: 0, marginBottom: '0.35rem', fontSize: '0.84rem', lineHeight: 1.4, color: '#1b2430' } satisfies CSSProperties}
+                  />
                   <ul style={{ margin: 0, paddingLeft: '1rem', fontSize: '0.85rem', lineHeight: 1.38, color: '#1b2430' }}>
                     <li style={{ color: '#1b2430' }}>{t.cadReview.layerColumns}</li>
                     <li style={{ color: '#1b2430' }}>{t.cadReview.layerBeams}</li>
@@ -4597,7 +4652,12 @@ function App({
                 </div>
 
                 <div className="cad-step-card" style={{ backgroundColor: '#fff3f0', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.85rem', borderLeft: '4px solid #dc3545' }}>
-                  <h4 style={{ marginTop: 0, marginBottom: '0.3rem', color: '#b42318', fontSize: '0.95rem', lineHeight: 1.3 }}>{t.cadReview.step4Title}</h4>
+                  <CmsText
+                    as="h4"
+                    id="block.cadStep4Title"
+                    fallback={t.cadReview.step4Title}
+                    style={{ marginTop: 0, marginBottom: '0.3rem', color: '#b42318', fontSize: '0.95rem', lineHeight: 1.3 } satisfies CSSProperties}
+                  />
                   <ul style={{ margin: 0, paddingLeft: '1rem', fontSize: '0.85rem', lineHeight: 1.38, color: '#1b2430' }}>
                     <li style={{ color: '#1b2430' }}>
                       <strong style={{ color: '#1b2430' }}>{t.cadReview.ruleAc318Label}</strong> {t.cadReview.ruleAc318Desc}
@@ -4651,7 +4711,7 @@ function App({
             )}
           </div>
 
-          <p>{t.riskMap.recommendationFooter}</p>
+          <CmsText id="block.recommendationFooter" fallback={t.riskMap.recommendationFooter} />
         </div>
       )
     }
@@ -4677,8 +4737,8 @@ function App({
       return (
         <div className="panel section-panel section-design-toolkit section-infra-models">
           <div className="design-toolkit-heading">
-            <h2>{t.sections.designToolkit}</h2>
-            <p>{t.designToolkit.tagline}</p>
+            <CmsSectionHeading fallback={t.sections.designToolkit} />
+            <CmsText id="sectionIntro" fallback={t.designToolkit.tagline} />
           </div>
 
           <div className="inline-controls design-toolkit-filters">
@@ -4727,19 +4787,19 @@ function App({
 
           <div className="design-toolkit-summary-strip">
             <div className="design-toolkit-summary-card">
-              <span>{t.designToolkit.seismicZone}</span>
+              <CmsText as="span" id="block.dtSummarySeismicZone" fallback={t.designToolkit.seismicZone} />
               <strong>{designHazardOverlay.seismicZone}/5</strong>
             </div>
             <div className="design-toolkit-summary-card">
-              <span>{t.designToolkit.floodDepth100y}</span>
+              <CmsText as="span" id="block.dtSummaryFloodDepth" fallback={t.designToolkit.floodDepth100y} />
               <strong>{designHazardOverlay.floodDepth100y.toFixed(1)} m</strong>
             </div>
             <div className="design-toolkit-summary-card">
-              <span>{t.designToolkit.liquefactionRisk}</span>
+              <CmsText as="span" id="block.dtSummaryLiquefaction" fallback={t.designToolkit.liquefactionRisk} />
               <strong>{designHazardOverlay.liquefaction}</strong>
             </div>
             <div className="design-toolkit-summary-card">
-              <span>{t.designToolkit.windExposure}</span>
+              <CmsText as="span" id="block.dtSummaryWindExposure" fallback={t.designToolkit.windExposure} />
               <strong>{windExposureLabelDisplay}</strong>
             </div>
           </div>
@@ -4747,7 +4807,7 @@ function App({
           <div className="design-toolkit-grid">
             <div className="design-toolkit-column">
               <div className="retrofit-model-output design-toolkit-card">
-                <h3>{t.designToolkit.recommendedMaterial}</h3>
+                <CmsText as="h3" id="block.recommendedMaterial" fallback={t.designToolkit.recommendedMaterial} />
                 <p>
                   <strong>{materialSuitability.recommendations[0] ?? materialSuitability.recommendations.join(' | ')}</strong>
                 </p>
@@ -4769,7 +4829,7 @@ function App({
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('designSafeShelterCapacityPlanner')} aria-expanded={expandedPanels.designSafeShelterCapacityPlanner}>
-                    <span>{t.designToolkit.safeShelterPlanner}</span>
+                    <CmsText as="span" id="block.safeShelterPlanner" fallback={t.designToolkit.safeShelterPlanner} />
                     <span>{expandedPanels.designSafeShelterCapacityPlanner ? '▾' : '▸'}</span>
                   </button>
                 </h3>
@@ -4820,7 +4880,7 @@ function App({
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('designRecommendedFoundation')} aria-expanded={expandedPanels.designRecommendedFoundation}>
-                    <span>{t.designToolkit.recommendedFoundation}</span>
+                    <CmsText as="span" id="block.recommendedFoundation" fallback={t.designToolkit.recommendedFoundation} />
                     <span>{expandedPanels.designRecommendedFoundation ? '▾' : '▸'}</span>
                   </button>
                 </h3>
@@ -4841,7 +4901,7 @@ function App({
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('windStormGuide')} aria-expanded={expandedPanels.windStormGuide}>
-                    <span>{t.designToolkit.windStormGuide}</span>
+                    <CmsText as="span" id="block.windStormGuide" fallback={t.designToolkit.windStormGuide} />
                     <span>{expandedPanels.windStormGuide ? '▾' : '▸'}</span>
                   </button>
                 </h3>
@@ -4866,7 +4926,7 @@ function App({
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('fieldImplementationChecklist')} aria-expanded={expandedPanels.fieldImplementationChecklist}>
-                    <span>{t.designToolkit.fieldChecklist}</span>
+                    <CmsText as="span" id="block.fieldChecklist" fallback={t.designToolkit.fieldChecklist} />
                     <span>{expandedPanels.fieldImplementationChecklist ? '▾' : '▸'}</span>
                   </button>
                 </h3>
@@ -4882,7 +4942,7 @@ function App({
               <div className="retrofit-model-output design-toolkit-card">
                 <h3>
                   <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('slopeStabilityEstimator')} aria-expanded={expandedPanels.slopeStabilityEstimator}>
-                    <span>{t.designToolkit.slopeStability}</span>
+                    <CmsText as="span" id="block.slopeStability" fallback={t.designToolkit.slopeStability} />
                     <span>{expandedPanels.slopeStabilityEstimator ? '▾' : '▸'}</span>
                   </button>
                 </h3>
@@ -4916,7 +4976,7 @@ function App({
             <div className="design-toolkit-column design-toolkit-column-visual">
               <div className="retrofit-model-output design-toolkit-card design-toolkit-visual-hero">
                 <div className="design-toolkit-visual-media" role="img" aria-label={t.designToolkit.visualBackdropAria} />
-                <h3>{t.designToolkit.regionalSnapshot}</h3>
+                <CmsText as="h3" id="block.regionalSnapshot" fallback={t.designToolkit.regionalSnapshot} />
                 <p>
                   {designCity}, {designProvince} — {t.designToolkit.profileTuned} {designSoilDisplay[designSoilType]}{' '}
                   {t.designToolkit.soilWord} {designHumidityDisplay} {t.designToolkit.humidityWord}
@@ -4932,31 +4992,31 @@ function App({
               </div>
 
               <div className="retrofit-model-output design-toolkit-card">
-                <h3>{t.designToolkit.hazardBalance}</h3>
+                <CmsText as="h3" id="block.hazardBalance" fallback={t.designToolkit.hazardBalance} />
                 <div className="design-toolkit-status-list">
                   <p>
-                    <span>{t.designToolkit.seismicIntensity}</span>
+                    <CmsText as="span" id="block.dtHazardSeismicIntensity" fallback={t.designToolkit.seismicIntensity} />
                     <strong>
                       {t.designToolkit.zonePrefix} {designHazardOverlay.seismicZone}
                     </strong>
                   </p>
                   <p>
-                    <span>{t.designToolkit.floodExposure}</span>
+                    <CmsText as="span" id="block.dtHazardFloodExposure" fallback={t.designToolkit.floodExposure} />
                     <strong>{designHazardOverlay.floodDepth100y.toFixed(1)} m</strong>
                   </p>
                   <p>
-                    <span>{t.designToolkit.liquefaction}</span>
+                    <CmsText as="span" id="block.dtHazardLiquefaction" fallback={t.designToolkit.liquefaction} />
                     <strong>{designHazardOverlay.liquefaction}</strong>
                   </p>
                   <p>
-                    <span>{t.designToolkit.windProfile}</span>
+                    <CmsText as="span" id="block.dtHazardWindProfile" fallback={t.designToolkit.windProfile} />
                     <strong>{windExposureLabelDisplay}</strong>
                   </p>
                 </div>
               </div>
 
               <div className="retrofit-model-output design-toolkit-card">
-                <h3>{t.designToolkit.implementationFocus}</h3>
+                <CmsText as="h3" id="block.implementationFocus" fallback={t.designToolkit.implementationFocus} />
                 <ul>
                   <li>{t.designToolkit.implFocus1}</li>
                   <li>{t.designToolkit.implFocus2}</li>
@@ -4983,12 +5043,14 @@ function App({
     if (activeSection === 'infraModels') {
       return (
         <div className="panel section-panel section-design-toolkit">
-          <h2>{t.sections.infraModels}</h2>
+          <CmsSectionHeading fallback={t.sections.infraModels} />
           <div className="infra-video-panel">
-            <h3>{t.infraModels.overviewTitle}</h3>
-            <p>{t.infraModels.overviewBody}</p>
+            <CmsText as="h3" id="block.overviewTitle" fallback={t.infraModels.overviewTitle} />
+            <CmsText id="block.overviewBody" fallback={t.infraModels.overviewBody} />
             {!showInfraLayoutVideo ? (
-              <button onClick={() => setShowInfraLayoutVideo(true)}>{t.infraModels.playOfficialVideo}</button>
+              <button type="button" onClick={() => setShowInfraLayoutVideo(true)}>
+                <CmsText as="span" id="block.infraPlayOfficialVideo" fallback={t.infraModels.playOfficialVideo} />
+              </button>
             ) : (
               <>
                 <video
@@ -5006,8 +5068,10 @@ function App({
                 >
                   {t.videoUnsupported}
                 </video>
-                <p>{t.infraModels.videoPurpose}</p>
-                <button onClick={() => setShowInfraLayoutVideo(false)}>{t.infraModels.hideVideo}</button>
+                <CmsText id="block.videoPurpose" fallback={t.infraModels.videoPurpose} />
+                <button type="button" onClick={() => setShowInfraLayoutVideo(false)}>
+                  <CmsText as="span" id="block.infraHideVideo" fallback={t.infraModels.hideVideo} />
+                </button>
               </>
             )}
           </div>
@@ -5020,8 +5084,8 @@ function App({
           {infraModelsError && <p>{infraModelsError}</p>}
 
           <div className="retrofit-model-output">
-            <h3>{t.infraModels.researchHeading}</h3>
-            <p>{t.infraModels.researchIntro}</p>
+            <CmsText as="h3" id="block.researchHeading" fallback={t.infraModels.researchHeading} />
+            <CmsText id="block.researchIntro" fallback={t.infraModels.researchIntro} />
             <div className="inline-controls">
               <label>
                 {t.infraModels.infraModelName}
@@ -5056,7 +5120,7 @@ function App({
 
                 {infraResearchResult.sourceLinks.length > 0 && (
                   <>
-                    <h4>{t.infraModels.authenticSources}</h4>
+                    <CmsText as="h4" id="block.authenticSources" fallback={t.infraModels.authenticSources} />
                     <ul>
                       {infraResearchResult.sourceLinks.map((source) => (
                         <li key={source}>
@@ -5069,7 +5133,7 @@ function App({
                   </>
                 )}
 
-                <h4>{t.infraModels.whereUsedGlobally}</h4>
+                <CmsText as="h4" id="block.whereUsedGlobally" fallback={t.infraModels.whereUsedGlobally} />
                 <ul>
                   {infraResearchResult.globalUseCases.map((useCase, index) => (
                     <li key={`${useCase.country}-${useCase.project}-${index}`}>
@@ -5078,21 +5142,21 @@ function App({
                   ))}
                 </ul>
 
-                <h4>{t.infraModels.potentialPakistan}</h4>
+                <CmsText as="h4" id="block.potentialPakistan" fallback={t.infraModels.potentialPakistan} />
                 <ul>
                   {infraResearchResult.pakistanUseCases.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
 
-                <h4>{t.infraModels.modelFeatures}</h4>
+                <CmsText as="h4" id="block.modelFeatures" fallback={t.infraModels.modelFeatures} />
                 <ul>
                   {infraResearchResult.features.map((item) => (
                     <li key={item}>{item}</li>
                   ))}
                 </ul>
 
-                <h4>{t.infraModels.materialsAvailability}</h4>
+                <CmsText as="h4" id="block.materialsAvailability" fallback={t.infraModels.materialsAvailability} />
                 <ul>
                   {infraResearchResult.materials.map((item) => (
                     <li key={`${item.name}-${item.specification}`}>
@@ -5129,7 +5193,7 @@ function App({
 
                 {infraResearchImages.length > 0 && (
                   <>
-                    <h4>{t.infraModels.aiModelViews}</h4>
+                    <CmsText as="h4" id="block.aiModelViews" fallback={t.infraModels.aiModelViews} />
                     <div className="retrofit-defect-list">
                       {infraResearchImages.map((image) => (
                         <article key={image.view} className="retrofit-defect-card">
@@ -5147,7 +5211,7 @@ function App({
 
                 {showStructuralDesignForm && (
                   <div className="retrofit-model-output">
-                    <h4>{t.infraModels.structuralDesignInputs}</h4>
+                    <CmsText as="h4" id="block.structuralDesignInputs" fallback={t.infraModels.structuralDesignInputs} />
                     <div className="inline-controls">
                       <label>
                         {t.infraModels.locationForRates}
@@ -5195,10 +5259,10 @@ function App({
 
                 {structuralDesignReport && (
                   <div className="retrofit-model-output">
-                    <h4>{t.infraModels.generatedStructuralReport}</h4>
+                    <CmsText as="h4" id="block.generatedStructuralReport" fallback={t.infraModels.generatedStructuralReport} />
                     <p>{structuralDesignReport.summary}</p>
 
-                    <h4>{t.infraModels.designAssumptions}</h4>
+                    <CmsText as="h4" id="block.designAssumptions" fallback={t.infraModels.designAssumptions} />
                     <ul>
                       {structuralDesignReport.designAssumptions.map((item) => (
                         <li key={item}>{item}</li>
@@ -5215,56 +5279,56 @@ function App({
                       <strong>{t.infraModels.loadPathLateral}</strong> {structuralDesignReport.loadPathAndLateralSystem}
                     </p>
 
-                    <h4>{t.infraModels.materialSpecifications}</h4>
+                    <CmsText as="h4" id="block.materialSpecifications" fallback={t.infraModels.materialSpecifications} />
                     <ul>
                       {structuralDesignReport.materialSpecifications.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
 
-                    <h4>{t.infraModels.preliminaryMemberSizing}</h4>
+                    <CmsText as="h4" id="block.preliminaryMemberSizing" fallback={t.infraModels.preliminaryMemberSizing} />
                     <ul>
                       {structuralDesignReport.preliminaryMemberSizing.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
 
-                    <h4>{t.infraModels.floodResilienceMeasures}</h4>
+                    <CmsText as="h4" id="block.floodResilienceMeasures" fallback={t.infraModels.floodResilienceMeasures} />
                     <ul>
                       {structuralDesignReport.floodResilienceMeasures.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
 
-                    <h4>{t.infraModels.earthquakeResilienceMeasures}</h4>
+                    <CmsText as="h4" id="block.earthquakeResilienceMeasures" fallback={t.infraModels.earthquakeResilienceMeasures} />
                     <ul>
                       {structuralDesignReport.earthquakeResilienceMeasures.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
 
-                    <h4>{t.infraModels.constructionMaterialsBOQ}</h4>
+                    <CmsText as="h4" id="block.constructionMaterialsBOQ" fallback={t.infraModels.constructionMaterialsBOQ} />
                     <ul>
                       {structuralDesignReport.constructionMaterialsBOQ.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
 
-                    <h4>{t.infraModels.rateAndCostNotes}</h4>
+                    <CmsText as="h4" id="block.rateAndCostNotes" fallback={t.infraModels.rateAndCostNotes} />
                     <ul>
                       {structuralDesignReport.rateAndCostNotes.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
 
-                    <h4>{t.infraModels.codeAndComplianceChecks}</h4>
+                    <CmsText as="h4" id="block.codeAndComplianceChecks" fallback={t.infraModels.codeAndComplianceChecks} />
                     <ul>
                       {structuralDesignReport.codeAndComplianceChecks.map((item) => (
                         <li key={item}>{item}</li>
                       ))}
                     </ul>
 
-                    <h4>{t.infraModels.limitations}</h4>
+                    <CmsText as="h4" id="block.limitations" fallback={t.infraModels.limitations} />
                     <ul>
                       {structuralDesignReport.limitations.map((item) => (
                         <li key={item}>{item}</li>
@@ -5308,7 +5372,7 @@ function App({
               {selectedInfraModel ? (
                 <article key={selectedInfraModel.id} className="infra-model-detail-card">
                   <header className="infra-model-detail-head">
-                    <p>{t.infraModels.modelNameHeading}</p>
+                    <CmsText id="block.modelNameHeading" fallback={t.infraModels.modelNameHeading} />
                     <h3>{selectedInfraModel.title}</h3>
                   </header>
                   <p className="infra-model-detail-description">{selectedInfraModel.description}</p>
@@ -5322,8 +5386,8 @@ function App({
                         />
                       </div>
                       <div className="infra-model-board-wrap infra-model-right-pane">
-                        <p className="infra-model-board-label">{t.infraModels.modelBoardPdf}</p>
-                        <p className="infra-model-board-note">{t.infraModels.modelBoardNote}</p>
+                        <CmsText id="block.modelBoardPdf" className="infra-model-board-label" fallback={t.infraModels.modelBoardPdf} />
+                        <CmsText id="block.modelBoardNote" className="infra-model-board-note" fallback={t.infraModels.modelBoardNote} />
                         <ModelBoardPdfViewer pdfSrc={selectedInfraModelPdfSrc} />
                       </div>
                     </div>
@@ -5340,13 +5404,17 @@ function App({
     if (activeSection === 'applyRegion') {
       return (
         <div className="panel section-panel section-apply">
+          <CmsSectionHeading fallback={t.sections.applyRegion} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.applyRegion.subtitle} className="section-lead" />
             <section className="apply-region-live-card" aria-label={t.applyRegion.ariaLiveLocation}>
                 <div className="apply-region-card-head">
-                <h3>{t.applyRegion.liveLocationTitle}</h3>
-                <p>{t.applyRegion.liveLocationIntro}</p>
+                <CmsText as="h3" id="block.liveLocationTitle" fallback={t.applyRegion.liveLocationTitle} />
+                <CmsText id="block.liveLocationIntro" fallback={t.applyRegion.liveLocationIntro} />
                 </div>
                 <button className="apply-region-refresh-btn" onClick={requestCurrentUserLocation} disabled={isDetectingLocation}>
-                  {isDetectingLocation ? t.applyRegion.detectingLocation : t.applyRegion.refreshLocation}
+                  {isDetectingLocation ?
+                    <CmsText as="span" id="block.applyDetectingLocation" fallback={t.applyRegion.detectingLocation} />
+                  : <CmsText as="span" id="block.applyRefreshLocation" fallback={t.applyRegion.refreshLocation} />}
                 </button>
                 {locationAccessMsg && <p className="apply-region-location-msg">{locationAccessMsg}</p>}
                 {detectedUserLocation && (
@@ -5359,12 +5427,15 @@ function App({
                   </>
                 )}
                 <p className="apply-region-inspection-note">
-                  {t.applyRegion.inspectionAdvice} <strong>{t.applyRegion.stronglyRecommended}</strong>
+                  <CmsText as="span" id="block.applyInspectionAdvice" fallback={t.applyRegion.inspectionAdvice} />{' '}
+                  <strong>
+                    <CmsText as="span" id="block.applyStronglyRecommended" fallback={t.applyRegion.stronglyRecommended} />
+                  </strong>
                 </p>
             </section>
 
             <div className="apply-region-or-divider" aria-hidden="true">
-              <span>{t.applyRegion.orDivider}</span>
+              <CmsText as="span" id="block.applyOrDivider" fallback={t.applyRegion.orDivider} />
             </div>
 
             <div className="apply-region-guidance-actions">
@@ -5376,9 +5447,13 @@ function App({
                   }}
                   disabled={isGeneratingGuidance}
                 >
-                  <span className="apply-region-guidance-btn-main">{t.applyRegion.guidanceGenerateMain}</span>
+                  <span className="apply-region-guidance-btn-main">
+                    <CmsText as="span" id="block.applyGuidanceGenerateMain" fallback={t.applyRegion.guidanceGenerateMain} />
+                  </span>
                   <span className="apply-region-guidance-btn-sub">
-                    {isGeneratingGuidance ? t.applyRegion.preparingWait : t.applyRegion.guidanceGenerateSub}
+                    {isGeneratingGuidance ?
+                      <CmsText as="span" id="block.applyPreparingWait" fallback={t.applyRegion.preparingWait} />
+                    : <CmsText as="span" id="block.applyGuidanceGenerateSub" fallback={t.applyRegion.guidanceGenerateSub} />}
                   </span>
                 </button>
             </div>
@@ -5390,35 +5465,44 @@ function App({
                   {!isUrdu ? (
                     <>
                       <h3>
-                        {t.applyRegion.locationGuidanceEnglishHeading} {applyBestPracticeTitle}
+                        <CmsText as="span" id="block.guidanceHeadingPrefix" fallback={t.applyRegion.locationGuidanceEnglishHeading} />{' '}
+                        {applyBestPracticeTitle}
                       </h3>
                       <p>
-                        <strong>{t.applyRegion.areaLabel}</strong> {applyCity}, {applyProvince} | <strong>{t.applyRegion.hazardLabel}</strong> {applyHazard}
+                        <strong>
+                          <CmsText as="span" id="block.applyAreaLabel" fallback={t.applyRegion.areaLabel} />
+                        </strong>{' '}
+                        {applyCity}, {applyProvince} |{' '}
+                        <strong>
+                          <CmsText as="span" id="block.applyHazardLabel" fallback={t.applyRegion.hazardLabel} />
+                        </strong>{' '}
+                        {applyHazard}
                       </p>
                       <p>{constructionGuidance.summary}</p>
 
-                      <h3>{t.applyRegion.materialsHeading}</h3>
+                      <CmsText as="h3" id="block.materialsHeading" fallback={t.applyRegion.materialsHeading} />
                       <ul>
                         {constructionGuidance.materials.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
 
-                      <h3>{t.applyRegion.safetyChecksHeading}</h3>
+                      <CmsText as="h3" id="block.safetyChecksHeading" fallback={t.applyRegion.safetyChecksHeading} />
                       <ul>
                         {constructionGuidance.safety.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
 
-                      <h3>{t.applyRegion.implementationStepsHeading}</h3>
+                      <CmsText as="h3" id="block.implementationStepsHeading" fallback={t.applyRegion.implementationStepsHeading} />
                       <div className="retrofit-defect-list">
                         {constructionGuidance.steps.map((step, index) => {
                           const image = guidanceStepImages.find((item) => item.stepTitle === step.title) ?? guidanceStepImages[index]
                           return (
                             <article key={`${step.title}-${index}`} className="retrofit-defect-card">
                               <h4>
-                                {t.applyRegion.stepLabel} {index + 1}: {step.title}
+                                <CmsText as="span" id="block.applyStepLabelWordEn" fallback={t.applyRegion.stepLabel} /> {index + 1}:{' '}
+                                {step.title}
                               </h4>
                               <p>{step.description}</p>
                               {image?.imageDataUrl && (
@@ -5441,35 +5525,44 @@ function App({
                   ) : (
                     <>
                       <h3>
-                        {t.applyRegion.guidanceUrduHeading} {applyBestPracticeTitle}
+                        <CmsText as="span" id="block.guidanceHeadingPrefixUr" fallback={t.applyRegion.guidanceUrduHeading} />{' '}
+                        {applyBestPracticeTitle}
                       </h3>
                       <p>
-                        <strong>{t.applyRegion.areaUrdu}</strong> {applyCity}, {applyProvince} | <strong>{t.applyRegion.hazardUrdu}</strong> {applyHazard}
+                        <strong>
+                          <CmsText as="span" id="block.applyAreaUrdu" fallback={t.applyRegion.areaUrdu} />
+                        </strong>{' '}
+                        {applyCity}, {applyProvince} |{' '}
+                        <strong>
+                          <CmsText as="span" id="block.applyHazardUrdu" fallback={t.applyRegion.hazardUrdu} />
+                        </strong>{' '}
+                        {applyHazard}
                       </p>
                       <p>{constructionGuidance.summaryUrdu}</p>
 
-                      <h3>{t.applyRegion.materialsUrdu}</h3>
+                      <CmsText as="h3" id="block.materialsHeadingUr" fallback={t.applyRegion.materialsUrdu} />
                       <ul>
                         {constructionGuidance.materialsUrdu.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
 
-                      <h3>{t.applyRegion.safetyUrdu}</h3>
+                      <CmsText as="h3" id="block.safetyChecksHeadingUr" fallback={t.applyRegion.safetyUrdu} />
                       <ul>
                         {constructionGuidance.safetyUrdu.map((item) => (
                           <li key={item}>{item}</li>
                         ))}
                       </ul>
 
-                      <h3>{t.applyRegion.stepsUrdu}</h3>
+                      <CmsText as="h3" id="block.implementationStepsHeadingUr" fallback={t.applyRegion.stepsUrdu} />
                       <div className="retrofit-defect-list">
                         {constructionGuidance.stepsUrdu.map((step, index) => {
                           const image = guidanceStepImages[index]
                           return (
                             <article key={`${step.title}-${index}-urdu`} className="retrofit-defect-card">
                               <h4>
-                                {t.applyRegion.stepUrdu} {index + 1}: {step.title}
+                                <CmsText as="span" id="block.applyStepLabelWordUr" fallback={t.applyRegion.stepUrdu} /> {index + 1}:{' '}
+                                {step.title}
                               </h4>
                               <p>{step.description}</p>
                               {image?.imageDataUrl && (
@@ -5492,7 +5585,9 @@ function App({
                   )}
                   <div className="inline-controls">
                     <button type="button" onClick={() => { void downloadApplyGuidanceWordReport() }} disabled={isPreparingWordReport}>
-                      {isPreparingWordReport ? t.applyRegion.preparingWordReport : t.applyRegion.downloadWordReport}
+                      {isPreparingWordReport ?
+                        <CmsText as="span" id="block.applyPreparingWordReport" fallback={t.applyRegion.preparingWordReport} />
+                      : <CmsText as="span" id="block.applyDownloadWordReport" fallback={t.applyRegion.downloadWordReport} />}
                     </button>
                   </div>
                   {isGeneratingStepImages && <p>{t.applyRegion.generatingStepImages}</p>}
@@ -5505,14 +5600,15 @@ function App({
     if (activeSection === 'readiness') {
       return (
         <div className="panel section-panel section-readiness">
-          <h2>{t.sections.readiness}</h2>
+          <CmsSectionHeading fallback={t.sections.readiness} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.readiness.subtitle} className="section-lead" />
           <div className="readiness-layout">
             <aside className="readiness-sidebar">
               <section className="readiness-card">
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                   <h3 style={{ margin: 0, flex: 1 }}>
                     <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('selfAssessment')} aria-expanded={expandedPanels.selfAssessment}>
-                      <span>{t.readiness.selfAssessmentTitle}</span>
+                      <CmsText as="span" id="block.selfAssessmentTitle" fallback={t.readiness.selfAssessmentTitle} />
                       <span>{expandedPanels.selfAssessment ? '▾' : '▸'}</span>
                     </button>
                   </h3>
@@ -5532,7 +5628,7 @@ function App({
                     }}
                     aria-label={t.readiness.logicButtonAria}
                   >
-                    {t.readiness.logicBtn}
+                    <CmsText as="span" id="block.readinessLogicBtn" fallback={t.readiness.logicBtn} />
                   </button>
                 </div>
                 {expandedPanels.selfAssessment && (
@@ -5613,7 +5709,12 @@ function App({
                     </div>
                     <div className="readiness-summary-divider" />
                     
-                    <h4 style={{ marginTop: '1.5rem', marginBottom: '1rem', fontSize: '1.1rem', fontWeight: 600 }}>{t.readiness.readinessSummary}</h4>
+                    <CmsText
+                      as="h4"
+                      id="block.readinessSummary"
+                      fallback={t.readiness.readinessSummary}
+                      style={{ marginTop: '1.5rem', marginBottom: '1rem', fontSize: '1.1rem', fontWeight: 600 } satisfies CSSProperties}
+                    />
                     <div className="readiness-gauge-shell" aria-label={`${t.readiness.readinessSummary} ${readinessScore} / 100`}>
                       <div className="readiness-gauge-track">
                         <span className="readiness-gauge-pointer" style={{ transform: `translateX(-50%) rotate(${readinessGaugeAngle - 90}deg)` }} />
@@ -5641,7 +5742,7 @@ function App({
                       onClick={() => togglePanel('fireSafetyCalculator')}
                       aria-expanded={expandedPanels.fireSafetyCalculator}
                     >
-                      <span>{t.readiness.fireSafetyTitle}</span>
+                      <CmsText as="span" id="block.fireSafetyTitle" fallback={t.readiness.fireSafetyTitle} />
                       <span>{expandedPanels.fireSafetyCalculator ? '▾' : '▸'}</span>
                     </button>
                   </h3>
@@ -5661,10 +5762,10 @@ function App({
                     }}
                     aria-label={t.readiness.fireSafetyTitle}
                   >
-                    {t.readiness.logicBtn}
+                    <CmsText as="span" id="block.readinessLogicBtnFire" fallback={t.readiness.logicBtn} />
                   </button>
                 </div>
-                <p className="readiness-fire-caption">{t.readiness.fireCaption}</p>
+                <CmsText id="block.fireCaption" className="readiness-fire-caption" fallback={t.readiness.fireCaption} />
 
                 <div className={`readiness-collapsible-body ${expandedPanels.fireSafetyCalculator ? 'open' : ''}`}>
                   <div className="readiness-collapsible-inner">
@@ -5724,7 +5825,12 @@ function App({
                     borderRadius: '12px 12px 0 0',
                   }}
                 >
-                  <h2 style={{ margin: 0, color: 'white', fontSize: '1.8rem', fontWeight: 700 }}>{t.readiness.logicModalTitle}</h2>
+                  <CmsText
+                    as="h2"
+                    id="logicModal.headerTitle"
+                    fallback={t.readiness.logicModalTitle}
+                    style={{ margin: 0, color: 'white', fontSize: '1.8rem', fontWeight: 700 } satisfies CSSProperties}
+                  />
                   <button
                     onClick={() => setShowReadinessLogicModal(false)}
                     style={{
@@ -5755,17 +5861,42 @@ function App({
                 {/* Content */}
                 <div className="readiness-logic-content" style={{ padding: '2.5rem', fontSize: '1rem', lineHeight: 1.9, color: '#2c3e50' }}>
                   <div style={{ backgroundColor: '#f8f9ff', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #007bff' }}>
-                    <h3 style={{ marginTop: 0, color: '#007bff', fontSize: '1.2rem' }}>{t.readiness.overviewTitle}</h3>
-                    <p style={{ margin: '0.5rem 0 0 0', color: '#34495e', lineHeight: 1.8 }}>{t.readiness.overviewBody}</p>
+                    <CmsText
+                      as="h3"
+                      id="logicModal.overviewTitle"
+                      fallback={t.readiness.overviewTitle}
+                      style={{ marginTop: 0, color: '#007bff', fontSize: '1.2rem' } satisfies CSSProperties}
+                    />
+                    <CmsText
+                      id="logicModal.overviewBody"
+                      fallback={t.readiness.overviewBody}
+                      style={{ margin: '0.5rem 0 0 0', color: '#34495e', lineHeight: 1.8 } satisfies CSSProperties}
+                    />
                   </div>
 
-                  <h3 style={{ marginTop: '2rem', marginBottom: '1rem', color: '#007bff', fontSize: '1.3rem', fontWeight: 700, borderBottom: '3px solid #007bff', paddingBottom: '0.5rem' }}>
-                    {t.readiness.sevenFactors}
-                  </h3>
+                  <CmsText
+                    as="h3"
+                    id="logicModal.sevenFactors"
+                    fallback={t.readiness.sevenFactors}
+                    style={{
+                      marginTop: '2rem',
+                      marginBottom: '1rem',
+                      color: '#007bff',
+                      fontSize: '1.3rem',
+                      fontWeight: 700,
+                      borderBottom: '3px solid #007bff',
+                      paddingBottom: '0.5rem',
+                    } satisfies CSSProperties}
+                  />
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '1.5rem', marginBottom: '2rem' }}>
                     <div style={{ backgroundColor: '#f0f7ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #28a745' }}>
-                      <h4 style={{ marginTop: 0, color: '#28a745', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF1Title}</h4>
+                      <CmsText
+                        as="h4"
+                        id="logicModal.logicF1Title"
+                        fallback={t.readiness.logicF1Title}
+                        style={{ marginTop: 0, color: '#28a745', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                      />
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
                         <li>{t.readiness.logicF1B1}</li>
                         <li>{t.readiness.logicF1B2}</li>
@@ -5775,7 +5906,12 @@ function App({
                     </div>
 
                     <div style={{ backgroundColor: '#fff3f0', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #dc3545' }}>
-                      <h4 style={{ marginTop: 0, color: '#dc3545', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF2Title}</h4>
+                      <CmsText
+                        as="h4"
+                        id="logicModal.logicF2Title"
+                        fallback={t.readiness.logicF2Title}
+                        style={{ marginTop: 0, color: '#dc3545', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                      />
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
                         <li>{t.readiness.logicF2B1}</li>
                         <li>{t.readiness.logicF2B2}</li>
@@ -5784,7 +5920,12 @@ function App({
                     </div>
 
                     <div style={{ backgroundColor: '#f0f8ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #17a2b8' }}>
-                      <h4 style={{ marginTop: 0, color: '#17a2b8', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF3Title}</h4>
+                      <CmsText
+                        as="h4"
+                        id="logicModal.logicF3Title"
+                        fallback={t.readiness.logicF3Title}
+                        style={{ marginTop: 0, color: '#17a2b8', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                      />
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
                         <li>{t.readiness.logicF3B1}</li>
                         <li>{t.readiness.logicF3B2}</li>
@@ -5793,7 +5934,12 @@ function App({
                     </div>
 
                     <div style={{ backgroundColor: '#fff8f0', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #fd7e14' }}>
-                      <h4 style={{ marginTop: 0, color: '#fd7e14', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF4Title}</h4>
+                      <CmsText
+                        as="h4"
+                        id="logicModal.logicF4Title"
+                        fallback={t.readiness.logicF4Title}
+                        style={{ marginTop: 0, color: '#fd7e14', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                      />
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
                         <li>{t.readiness.logicF4B1}</li>
                         <li>{t.readiness.logicF4B2}</li>
@@ -5802,7 +5948,12 @@ function App({
                     </div>
 
                     <div style={{ backgroundColor: '#f0fff4', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #20c997' }}>
-                      <h4 style={{ marginTop: 0, color: '#20c997', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF5Title}</h4>
+                      <CmsText
+                        as="h4"
+                        id="logicModal.logicF5Title"
+                        fallback={t.readiness.logicF5Title}
+                        style={{ marginTop: 0, color: '#20c997', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                      />
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
                         <li>{t.readiness.logicF5B1}</li>
                         <li>{t.readiness.logicF5B2}</li>
@@ -5812,7 +5963,12 @@ function App({
                     </div>
 
                     <div style={{ backgroundColor: '#f8f0ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #6f42c1' }}>
-                      <h4 style={{ marginTop: 0, color: '#6f42c1', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF6Title}</h4>
+                      <CmsText
+                        as="h4"
+                        id="logicModal.logicF6Title"
+                        fallback={t.readiness.logicF6Title}
+                        style={{ marginTop: 0, color: '#6f42c1', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                      />
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
                         <li>{t.readiness.logicF6B1}</li>
                         <li>{t.readiness.logicF6B2}</li>
@@ -5821,7 +5977,12 @@ function App({
                     </div>
 
                     <div style={{ backgroundColor: '#fff0f5', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #e83e8c' }}>
-                      <h4 style={{ marginTop: 0, color: '#e83e8c', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.logicF7Title}</h4>
+                      <CmsText
+                        as="h4"
+                        id="logicModal.logicF7Title"
+                        fallback={t.readiness.logicF7Title}
+                        style={{ marginTop: 0, color: '#e83e8c', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                      />
                       <ul style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50' }}>
                         <li>{t.readiness.logicF7B1}</li>
                         <li>{t.readiness.logicF7B2}</li>
@@ -5831,29 +5992,59 @@ function App({
                   </div>
 
                   <div style={{ backgroundColor: '#f0f4ff', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #007bff' }}>
-                    <h3 style={{ marginTop: 0, marginBottom: '1rem', color: '#007bff', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.riskInterpretation}</h3>
+                    <CmsText
+                      as="h3"
+                      id="logicModal.riskInterpretation"
+                      fallback={t.readiness.riskInterpretation}
+                      style={{ marginTop: 0, marginBottom: '1rem', color: '#007bff', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                    />
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '1rem' }}>
                       <div style={{ backgroundColor: '#d4edda', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #28a745' }}>
-                        <strong style={{ color: '#155724' }}>{t.readiness.logicRisk80Strong}</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#155724', fontSize: '0.95rem' }}>{t.readiness.logicRisk80Desc}</p>
+                        <CmsText as="strong" id="logicModal.risk80Strong" fallback={t.readiness.logicRisk80Strong} style={{ color: '#155724' } satisfies CSSProperties} />
+                        <CmsText
+                          as="p"
+                          id="logicModal.risk80Desc"
+                          fallback={t.readiness.logicRisk80Desc}
+                          style={{ margin: '0.3rem 0 0 0', color: '#155724', fontSize: '0.95rem' } satisfies CSSProperties}
+                        />
                       </div>
                       <div style={{ backgroundColor: '#fff3cd', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #ffc107' }}>
-                        <strong style={{ color: '#856404' }}>{t.readiness.logicRisk60Strong}</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#856404', fontSize: '0.95rem' }}>{t.readiness.logicRisk60Desc}</p>
+                        <CmsText as="strong" id="logicModal.risk60Strong" fallback={t.readiness.logicRisk60Strong} style={{ color: '#856404' } satisfies CSSProperties} />
+                        <CmsText
+                          as="p"
+                          id="logicModal.risk60Desc"
+                          fallback={t.readiness.logicRisk60Desc}
+                          style={{ margin: '0.3rem 0 0 0', color: '#856404', fontSize: '0.95rem' } satisfies CSSProperties}
+                        />
                       </div>
                       <div style={{ backgroundColor: '#f8d7da', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #dc3545' }}>
-                        <strong style={{ color: '#721c24' }}>{t.readiness.logicRisk40Strong}</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>{t.readiness.logicRisk40Desc}</p>
+                        <CmsText as="strong" id="logicModal.risk40Strong" fallback={t.readiness.logicRisk40Strong} style={{ color: '#721c24' } satisfies CSSProperties} />
+                        <CmsText
+                          as="p"
+                          id="logicModal.risk40Desc"
+                          fallback={t.readiness.logicRisk40Desc}
+                          style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' } satisfies CSSProperties}
+                        />
                       </div>
                       <div style={{ backgroundColor: '#f5c6cb', padding: '1rem', borderRadius: '6px', borderLeft: '4px solid #bd2130' }}>
-                        <strong style={{ color: '#721c24' }}>{t.readiness.logicRisk0Strong}</strong>
-                        <p style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' }}>{t.readiness.logicRisk0Desc}</p>
+                        <CmsText as="strong" id="logicModal.risk0Strong" fallback={t.readiness.logicRisk0Strong} style={{ color: '#721c24' } satisfies CSSProperties} />
+                        <CmsText
+                          as="p"
+                          id="logicModal.risk0Desc"
+                          fallback={t.readiness.logicRisk0Desc}
+                          style={{ margin: '0.3rem 0 0 0', color: '#721c24', fontSize: '0.95rem' } satisfies CSSProperties}
+                        />
                       </div>
                     </div>
                   </div>
 
                   <div style={{ backgroundColor: '#f1f3f5', padding: '1.5rem', borderRadius: '8px', marginBottom: '2rem', borderLeft: '5px solid #6c757d' }}>
-                    <h3 style={{ marginTop: 0, color: '#495057', fontSize: '1.1rem', fontWeight: 700 }}>{t.readiness.howItWorks}</h3>
+                    <CmsText
+                      as="h3"
+                      id="logicModal.howItWorks"
+                      fallback={t.readiness.howItWorks}
+                      style={{ marginTop: 0, color: '#495057', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                    />
                     <ol style={{ margin: '0.5rem 0', paddingLeft: '1.5rem', color: '#2c3e50', lineHeight: 1.9 }}>
                       <li>{t.readiness.logicHow1}</li>
                       <li>{t.readiness.logicHow2}</li>
@@ -5864,9 +6055,11 @@ function App({
                   </div>
 
                   <div style={{ backgroundColor: '#e7f5ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #007bff', borderRight: '5px solid #0056b3' }}>
-                    <p style={{ margin: 0, color: '#004085', fontSize: '0.95rem', lineHeight: 1.8 }}>
-                      {t.readiness.disclaimerModal}
-                    </p>
+                    <CmsText
+                      id="logicModal.disclaimerModal"
+                      fallback={t.readiness.disclaimerModal}
+                      style={{ margin: 0, color: '#004085', fontSize: '0.95rem', lineHeight: 1.8 } satisfies CSSProperties}
+                    />
                   </div>
                 </div>
               </div>
@@ -5903,6 +6096,7 @@ function App({
             />
           )}
           <div id="retrofit-page-main" className="retrofit-cms-page" data-r360-cms-page="main">
+            <CmsText id="sectionIntro" fallback="" hideIfEmpty className="section-lead" />
             <div className="retrofit-title-row">
               <h2 {...rf('main', 'title')}>{mergedRetrofit.title}</h2>
             </div>
@@ -6082,7 +6276,7 @@ function App({
                     <p>
                       <strong>{mergedRetrofit.safetyNote}</strong> {item.safetyNote}
                     </p>
-                    <h4>{mergedRetrofit.recommendedGuidance}</h4>
+                    <CmsText as="h4" id="retrofit.guidance.recommendedGuidance" fallback={mergedRetrofit.recommendedGuidance} />
                     <ul>
                       {item.recommendations.map((recommendation) => (
                         <li key={`${item.id}-${recommendation}`}>{recommendation}</li>
@@ -6090,7 +6284,7 @@ function App({
                     </ul>
                     {item.defectFeatures && item.defectFeatures.length > 0 && (
                       <>
-                        <h4>{mergedRetrofit.detectedDamage}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.detectedDamage" fallback={mergedRetrofit.detectedDamage} />
                         <ul>
                           {item.defectFeatures.map((feature, featureIndex) => (
                             <li key={`${item.id}-feature-${featureIndex}`}>
@@ -6105,7 +6299,7 @@ function App({
                     )}
                     {item.structuredGuidance && (
                       <>
-                        <h4>{mergedRetrofit.damageClassTitle}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.damageClassTitle" fallback={mergedRetrofit.damageClassTitle} />
                         <p>
                           <strong>{mergedRetrofit.primary}</strong> {item.structuredGuidance.damageClassification.primary}
                         </p>
@@ -6115,7 +6309,7 @@ function App({
                           ))}
                         </ul>
 
-                        <h4>{mergedRetrofit.severityShortTitle}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.severityShortTitle" fallback={mergedRetrofit.severityShortTitle} />
                         <p>
                           <strong>{mergedRetrofit.level}</strong> {item.structuredGuidance.severity.level}
                         </p>
@@ -6123,14 +6317,14 @@ function App({
                           <strong>{mergedRetrofit.rationale}</strong> {item.structuredGuidance.severity.rationale}
                         </p>
 
-                        <h4>{mergedRetrofit.probableCausesTitle}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.probableCausesTitle" fallback={mergedRetrofit.probableCausesTitle} />
                         <ul>
                           {item.structuredGuidance.probableCauses.map((cause) => (
                             <li key={`${item.id}-cause-${cause}`}>{cause}</li>
                           ))}
                         </ul>
 
-                        <h4>{mergedRetrofit.riskAssessmentTitle}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.riskAssessmentTitle" fallback={mergedRetrofit.riskAssessmentTitle} />
                         <p>
                           <strong>{mergedRetrofit.lifeSafety}</strong> {item.structuredGuidance.risk.lifeSafety}
                         </p>
@@ -6141,7 +6335,7 @@ function App({
                           <strong>{mergedRetrofit.progressionRisk}</strong> {item.structuredGuidance.risk.progressionRisk}
                         </p>
 
-                        <h4>{mergedRetrofit.stepByStepMethods}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.stepByStepMethods" fallback={mergedRetrofit.stepByStepMethods} />
                         {item.structuredGuidance.retrofitMethods.map((method) => (
                           <div key={`${item.id}-method-${method.step}`} style={{ marginBottom: 10 }}>
                             <p>
@@ -6184,14 +6378,14 @@ function App({
                           </div>
                         ))}
 
-                        <h4>{mergedRetrofit.safetyPrecautionsTitle}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.safetyPrecautionsTitle" fallback={mergedRetrofit.safetyPrecautionsTitle} />
                         <ul>
                           {item.structuredGuidance.safetyPrecautions.map((safety) => (
                             <li key={`${item.id}-safety-${safety}`}>{safety}</li>
                           ))}
                         </ul>
 
-                        <h4>{mergedRetrofit.localizedCostTitle}</h4>
+                        <CmsText as="h4" id="retrofit.guidance.localizedCostTitle" fallback={mergedRetrofit.localizedCostTitle} />
                         <p>
                           <strong>{t.designToolkit.province}:</strong> {item.structuredGuidance.localizedCostEstimation.province}
                         </p>
@@ -6301,7 +6495,7 @@ function App({
               {mlEstimate?.engineeringGuidance && (
                 <div className="retrofit-defect-list">
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.damageClassTitle}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.damageClassTitle" fallback={mergedRetrofit.damageClassTitle} />
                     <p>
                       <strong>{mergedRetrofit.primary}</strong> {mlEstimate.engineeringGuidance.damageClassification.primary}
                     </p>
@@ -6324,7 +6518,7 @@ function App({
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.severityLevelTitle}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.severityLevelTitle" fallback={mergedRetrofit.severityLevelTitle} />
                     <p>
                       <strong>{mergedRetrofit.level}</strong> {mlEstimate.engineeringGuidance.severityLevel.level}
                     </p>
@@ -6337,7 +6531,7 @@ function App({
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.probableCausesTitle}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.probableCausesTitle" fallback={mergedRetrofit.probableCausesTitle} />
                     <ul>
                       {mlEstimate.engineeringGuidance.probableCauses.map((item) => (
                         <li key={`cause-${item}`}>{item}</li>
@@ -6346,7 +6540,7 @@ function App({
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.riskAssessmentTitle}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.riskAssessmentTitle" fallback={mergedRetrofit.riskAssessmentTitle} />
                     <p>
                       <strong>{mergedRetrofit.lifeSafety}</strong> {mlEstimate.engineeringGuidance.riskAssessment.lifeSafety}
                     </p>
@@ -6363,7 +6557,7 @@ function App({
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.stepByStepMeasures}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.stepByStepMeasures" fallback={mergedRetrofit.stepByStepMeasures} />
                     {mlEstimate.engineeringGuidance.retrofitMeasures.map((measure) => (
                       <div key={`measure-${measure.step}-${measure.title}`} style={{ marginBottom: 12 }}>
                         <p>
@@ -6419,7 +6613,7 @@ function App({
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.safetyPrecautionsTitle}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.safetyPrecautionsTitle" fallback={mergedRetrofit.safetyPrecautionsTitle} />
                     <ul>
                       {mlEstimate.engineeringGuidance.safetyPrecautions.map((item) => (
                         <li key={`safety-${item}`}>{item}</li>
@@ -6428,7 +6622,7 @@ function App({
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.locationCostTitle}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.locationCostTitle" fallback={mergedRetrofit.locationCostTitle} />
                     <p>
                       <strong>{mergedRetrofit.region}</strong> {mlEstimate.engineeringGuidance.locationBasedCostEstimation.city},{' '}
                       {mlEstimate.engineeringGuidance.locationBasedCostEstimation.region}
@@ -6497,7 +6691,7 @@ function App({
                   </article>
 
                   <article className="retrofit-defect-card">
-                    <h4>{mergedRetrofit.fieldImplementationNotes}</h4>
+                    <CmsText as="h4" id="retrofit.estimate.fieldImplementationNotes" fallback={mergedRetrofit.fieldImplementationNotes} />
                     <ul>
                       {mlEstimate.engineeringGuidance.fieldImplementationNotes.map((item) => (
                         <li key={`field-note-${item}`}>{item}</li>
@@ -6506,7 +6700,9 @@ function App({
                   </article>
                 </div>
               )}
-              <button onClick={() => void downloadRetrofitEstimate()}>{mergedRetrofit.downloadEstimatePdf}</button>
+              <button onClick={() => void downloadRetrofitEstimate()}>
+                <CmsText as="span" id="retrofit.estimate.downloadPdf" fallback={mergedRetrofit.downloadEstimatePdf} />
+              </button>
             </div>
             </div>
           )}
@@ -6519,8 +6715,8 @@ function App({
       return (
         <div className="panel section-panel section-learn">
           <div className="learn-title-wrap">
-            <h2>{t.learn.title}</h2>
-            <p>{t.learn.intro}</p>
+            <CmsSectionHeading fallback={t.learn.title} />
+            <CmsText id="sectionIntro" fallback={t.learn.intro} />
           </div>
 
           {!isLearnVideoVisible && (
@@ -6533,11 +6729,11 @@ function App({
                   <article key={video.id} className="learn-video-card">
                     <h3>
                       <span className="learn-video-icon">{learnVideoIconById[video.id] ?? '🎬'}</span>
-                      <span>{videoTitle}</span>
+                      <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
                     </h3>
-                    <p>{videoSummary}</p>
+                    <CmsText id={`learn.card.${video.id}.summary`} fallback={videoSummary} />
                     <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.fileName)}>
-                      {t.learn.watchVideo}
+                      <CmsText as="span" id={`learn.card.${video.id}.watchBtn`} fallback={t.learn.watchVideo} />
                     </button>
                   </article>
                 )
@@ -6547,10 +6743,11 @@ function App({
 
           {isLearnVideoVisible && activeLearnVideo && (
             <div className="infra-video-panel learn-video-player-panel">
-              <h3>
-                {t.learn.nowPlaying}{' '}
-                {t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}
-              </h3>
+              <CmsText
+                as="h3"
+                id="block.learnPlayerTitle"
+                fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
+              />
               <video
                 key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
                 ref={learnVideoRef}
@@ -6571,9 +6768,15 @@ function App({
                 {t.videoUnsupported}
               </video>
               <div className="learn-video-player-actions">
-                <button onClick={() => setIsLearnVideoVisible(false)}>{t.learn.backToVideos}</button>
-                <button onClick={openLearnVideoFullscreen}>{t.learn.fullScreen}</button>
-                <button onClick={() => setIsLearnVideoVisible(false)}>{t.learn.hideVideo}</button>
+                <button onClick={() => setIsLearnVideoVisible(false)}>
+                  <CmsText as="span" id="block.learnBackToVideos" fallback={t.learn.backToVideos} />
+                </button>
+                <button onClick={openLearnVideoFullscreen}>
+                  <CmsText as="span" id="block.learnFullScreen" fallback={t.learn.fullScreen} />
+                </button>
+                <button onClick={() => setIsLearnVideoVisible(false)}>
+                  <CmsText as="span" id="block.learnHideVideo" fallback={t.learn.hideVideo} />
+                </button>
               </div>
             </div>
           )}
@@ -6584,7 +6787,8 @@ function App({
     if (activeSection === 'pgbc') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.pgbc}</h2>
+          <CmsSectionHeading fallback={t.sections.pgbc} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.pgbc.subtitle} className="section-lead" />
           <BuildingCodesPage
             src={pgbcPortalSrc}
             title={t.portals.pgbcFrameTitle}
@@ -6599,7 +6803,8 @@ function App({
     if (activeSection === 'materialHubs') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.materialHubs}</h2>
+          <CmsSectionHeading fallback={t.sections.materialHubs} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.materialHubs.subtitle} className="section-lead" />
           <MaterialHubsPage
             src={materialHubsPortalSrc}
             title={t.portals.materialHubsFrameTitle}
@@ -6614,7 +6819,8 @@ function App({
     if (activeSection === 'retrofitCalculator') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.retrofitCalculator}</h2>
+          <CmsSectionHeading fallback={t.sections.retrofitCalculator} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.retrofitCalculator.subtitle} className="section-lead" />
           <CostEstimatorPage
             src={retrofitCalculatorPortalSrc}
             title={t.portals.retrofitCalculatorFrameTitle}
@@ -6629,7 +6835,8 @@ function App({
     if (activeSection === 'smartConstruction') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.smartConstruction}</h2>
+          <CmsSectionHeading fallback={t.sections.smartConstruction} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.smartConstruction.subtitle} className="section-lead" />
           <SmartConstructionPage
             src={smartConstructionPortalSrc}
             title={t.portals.smartConstructionFrameTitle}
@@ -6644,7 +6851,8 @@ function App({
     if (activeSection === 'disasterDashboard') {
       return (
         <div className="panel section-panel section-pgbc">
-          <h2>{t.sections.disasterDashboard}</h2>
+          <CmsSectionHeading fallback={t.sections.disasterDashboard} />
+          <CmsText id="sectionIntro" fallback={t.homeCards.disasterDashboard.subtitle} className="section-lead" />
           <DisasterDashboardPage
             src={disasterDashboardIframeSrc}
             title={t.portals.disasterDashboardFrameTitle}
@@ -6659,7 +6867,8 @@ function App({
 
     return (
       <div className="panel section-panel section-settings">
-        <h2>{t.sections.settings}</h2>
+        <CmsSectionHeading fallback={t.sections.settings} />
+        <CmsText id="sectionIntro" fallback={t.homeCards.settings.subtitle} className="section-lead" />
         <label className="switch-row">
           {t.offline}
           <input
@@ -6684,13 +6893,14 @@ function App({
             }}
           />
         </label>
-        <p>{t.settings.backendMode}</p>
-        <p>{t.settings.kioskMode}</p>
+        <CmsText id="block.backendMode" fallback={t.settings.backendMode} />
+        <CmsText id="block.kioskMode" fallback={t.settings.kioskMode} />
       </div>
     )
   }
 
   return (
+    <PageConfigElementsProvider value={pageConfigContextValue}>
     <>
     {!isAdminMode ?
       <PublicPageConfigHydration activeSection={activeSection} uiLanguage={language === 'ur' ? 'ur' : 'en'} />
@@ -6756,14 +6966,24 @@ function App({
               }
             >
               <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
-                {isHomeView ? homeHeroTitleDisplay : t.heroTitle}
+                <CmsText
+                  as="span"
+                  id={isHomeView ? 'hero.title' : 'hero.navbarTitle'}
+                  fallback={isHomeView ? homeHeroTitleDisplay : t.heroTitle}
+                />
               </h1>
               <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
-                {isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
+                <CmsText
+                  as="span"
+                  id={isHomeView ? 'hero.subtitle' : 'hero.navbarSubtitle'}
+                  fallback={isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
+                />
               </p>
             </div>
           ) : (
-            <h1 dir={isUrdu ? 'rtl' : 'ltr'}>{t.appTitle}</h1>
+            <h1 dir={isUrdu ? 'rtl' : 'ltr'}>
+              <CmsText as="span" id="hero.appTitle" fallback={t.appTitle} />
+            </h1>
           )}
         </div>
         <div className="nav-controls">
@@ -6795,6 +7015,7 @@ function App({
         {!activeSection && (
           <HomePageHomeBody
             t={t}
+            language={language}
             homeCardRows={homeCardRows}
             navigateToSection={navigateToSection}
             editMode={isAdminMode && isEditMode}
@@ -6829,6 +7050,7 @@ function App({
       />
     : null}
     </>
+    </PageConfigElementsProvider>
   )
 }
 

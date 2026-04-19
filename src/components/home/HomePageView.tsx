@@ -3,6 +3,7 @@ import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
 import type { RoleOption } from '../../constants/homepageGrid'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
+import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
 
 export type HomePageViewProps = {
@@ -123,10 +124,10 @@ export function HomePageView({
             }
           >
             <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={homeHeroColorStyle}>
-              {homeHeroTitleDisplay}
+              <CmsText as="span" id="hero.title" fallback={homeHeroTitleDisplay} />
             </h1>
             <p className="hero-subtitle" style={homeHeroColorStyle}>
-              {homeHeroSubtitleDisplay}
+              <CmsText as="span" id="hero.subtitle" fallback={homeHeroSubtitleDisplay} />
             </p>
           </div>
         </div>
@@ -160,6 +161,7 @@ export function HomePageView({
       <main>
         <HomePageHomeBody
           t={t}
+          language={language}
           homeCardRows={homeCardRows}
           navigateToSection={navigateToSection}
           editMode={adminEdit}

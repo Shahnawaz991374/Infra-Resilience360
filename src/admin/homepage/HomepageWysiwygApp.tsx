@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { PageConfigElementsProvider } from '../../context/PageConfigElementsContext'
+import { usePageConfigElements } from '../../hooks/usePageConfigElements'
 import { createPortal } from 'react-dom'
 import { appLocale } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
@@ -68,6 +70,17 @@ export function HomepageWysiwygApp() {
   const [pendingCardBgByIndex, setPendingCardBgByIndex] = useState<Record<number, File>>({})
 
   const t = appLocale[language]
+
+  const { elements: homepagePageConfigElements, reload: reloadHomepagePageConfig } = usePageConfigElements('homepage')
+  const homepagePageConfigBundle = useMemo(
+    () => ({
+      pageSlug: 'homepage' as const,
+      elements: homepagePageConfigElements,
+      reload: reloadHomepagePageConfig,
+      language,
+    }),
+    [homepagePageConfigElements, reloadHomepagePageConfig, language],
+  )
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -284,31 +297,33 @@ export function HomepageWysiwygApp() {
       <div className="hp-wysiwyg-canvas">
         {loading ?
           <p style={{ padding: 24, color: '#e8eef5' }}>Loading…</p>
-        : <AdminEditWrapper isEditMode>
-            <Homepage
-              language={language}
-              setLanguage={setLanguage}
-              selectedRole={selectedRole}
-              setSelectedRole={setSelectedRole}
-              roleOptions={roleOptions}
-              isUrdu={language === 'ur'}
-              t={t}
-              homeShellMediaStyle={presentation.homeShellMediaStyle}
-              homeShellThemeVars={presentation.homeShellThemeVars}
-              homeVideoSrc={presentation.homeVideoSrc}
-              homeHeroTitleDisplay={presentation.homeHeroTitleDisplay}
-              homeHeroSubtitleDisplay={presentation.homeHeroSubtitleDisplay}
-              homeHeroColorStyle={presentation.homeHeroColorStyle}
-              homeCardRows={presentation.homeCardRows}
-              isLightweight={false}
-              navigateToSection={navigateToSection}
-              isEditMode
-              onAdminHeroClick={openHero}
-              onAdminFooterClick={openFooter}
-              onAdminBackgroundClick={openPage}
-              onAdminCardClick={openCard}
-            />
-          </AdminEditWrapper>
+        : <PageConfigElementsProvider value={homepagePageConfigBundle}>
+            <AdminEditWrapper isEditMode>
+              <Homepage
+                language={language}
+                setLanguage={setLanguage}
+                selectedRole={selectedRole}
+                setSelectedRole={setSelectedRole}
+                roleOptions={roleOptions}
+                isUrdu={language === 'ur'}
+                t={t}
+                homeShellMediaStyle={presentation.homeShellMediaStyle}
+                homeShellThemeVars={presentation.homeShellThemeVars}
+                homeVideoSrc={presentation.homeVideoSrc}
+                homeHeroTitleDisplay={presentation.homeHeroTitleDisplay}
+                homeHeroSubtitleDisplay={presentation.homeHeroSubtitleDisplay}
+                homeHeroColorStyle={presentation.homeHeroColorStyle}
+                homeCardRows={presentation.homeCardRows}
+                isLightweight={false}
+                navigateToSection={navigateToSection}
+                isEditMode
+                onAdminHeroClick={openHero}
+                onAdminFooterClick={openFooter}
+                onAdminBackgroundClick={openPage}
+                onAdminCardClick={openCard}
+              />
+            </AdminEditWrapper>
+          </PageConfigElementsProvider>
         }
       </div>
 

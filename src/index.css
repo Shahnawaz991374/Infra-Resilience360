@@ -4153,6 +4153,13 @@ video.learn-training-video {
   height: auto;
 }
 
+/* Universal CMS lead line under section h2 (`data-cms-id="sectionIntro"`) */
+.section-panel .section-lead {
+  margin: 0.35rem 0 1rem;
+  opacity: 0.92;
+  line-height: 1.45;
+}
+
 @media (max-width: 900px) {
   .nav-controls button,
   .home-card,

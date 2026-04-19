@@ -20,6 +20,18 @@
   border-bottom: none;
 }
 
+.embedded-earthquake-page__bar [data-cms-id] {
+  margin: 0;
+}
+
+.embedded-earthquake-page__intro {
+  margin: 0 0 10px;
+  padding: 0 4px;
+  font-size: 0.88rem;
+  color: rgba(226, 232, 240, 0.88);
+  line-height: 1.4;
+}
+
 .embedded-earthquake-page__frame-wrap {
   flex: 1 1 auto;
   min-height: 0;
