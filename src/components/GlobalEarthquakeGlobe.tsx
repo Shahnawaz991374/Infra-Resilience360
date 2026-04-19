@@ -69,7 +69,6 @@ export default function GlobalEarthquakeGlobe({
   const globeRef = useRef<any>(null)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [size, setSize] = useState({ width: 760, height: 460 })
-  const [isBlinkOn, setIsBlinkOn] = useState(true)
   const [manualAltitude, setManualAltitude] = useState(1.2)
   const [cameraCenter, setCameraCenter] = useState({ lat: 20, lng: 15 })
   const [selectedImpactAssessment, setSelectedImpactAssessment] = useState<InfrastructureImpactAssessment | null>(null)
@@ -86,6 +85,7 @@ export default function GlobalEarthquakeGlobe({
     const stage = globeStageRef.current
     if (!stage) return
 
+    let resizeRaf = 0
     const updateSize = () => {
       const width = Math.max(560, Math.floor(stage.clientWidth - 12))
       const height = Math.max(360, Math.floor(stage.clientHeight - 12))
@@ -94,9 +94,18 @@ export default function GlobalEarthquakeGlobe({
 
     updateSize()
 
-    const observer = new ResizeObserver(() => updateSize())
+    const observer = new ResizeObserver(() => {
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf)
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0
+        updateSize()
+      })
+    })
     observer.observe(stage)
-    return () => observer.disconnect()
+    return () => {
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf)
+      observer.disconnect()
+    }
   }, [])
 
   useEffect(() => {
@@ -134,16 +143,6 @@ export default function GlobalEarthquakeGlobe({
     )
   }, [earthquakes, selectedEarthquake, focusToken])
 
-  useEffect(() => {
-    if (!selectedEarthquake) return
-
-    const timer = window.setInterval(() => {
-      setIsBlinkOn((value) => !value)
-    }, 420)
-
-    return () => window.clearInterval(timer)
-  }, [selectedEarthquake])
-
   const pointsData = useMemo<GlobePoint[]>(() => {
     return earthquakes.map((quake) => {
       const magnitude = Number.isFinite(quake.magnitude) ? quake.magnitude : 0
@@ -169,11 +168,11 @@ export default function GlobalEarthquakeGlobe({
         lng: selectedEarthquake.lng,
         altitude: 0.24,
         radius: 0.42,
-        color: isBlinkOn ? '#ff1f1f' : '#7f1d1d',
+        color: '#ff2626',
         label: `⚠️ <strong>Selected Earthquake</strong><br/>${formatLabel(selectedEarthquake)}`,
       },
     ]
-  }, [isBlinkOn, selectedEarthquake])
+  }, [selectedEarthquake])
 
   const ringData = useMemo(() => {
     if (!selectedEarthquake) return []
@@ -255,7 +254,11 @@ export default function GlobalEarthquakeGlobe({
         }))
 
       if (!cachedImpact) {
-        buildingImpactCacheRef.current.set(normalizedId, atlasImpact)
+        const m = buildingImpactCacheRef.current
+        m.set(normalizedId, atlasImpact)
+        while (m.size > 48) {
+          m.delete(m.keys().next().value as string)
+        }
       }
 
       setSelectedImpactAssessment(
@@ -427,7 +430,7 @@ export default function GlobalEarthquakeGlobe({
                 ringsData={ringData}
                 ringLat="lat"
                 ringLng="lng"
-                ringColor={() => (isBlinkOn ? '#ff2626' : '#b91c1c')}
+                ringColor={() => '#ff2626'}
                 ringMaxRadius={3.6}
                 ringPropagationSpeed={2.5}
                 ringRepeatPeriod={700}

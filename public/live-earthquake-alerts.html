@@ -1606,6 +1606,15 @@
       let earthquakeAlertThreshold = 5;
       let latestImpactAssessment = null;
       const impactBuildingCache = new Map();
+      const IMPACT_BUILDING_CACHE_MAX = 48;
+
+      function impactBuildingCacheSet(key, value) {
+        impactBuildingCache.set(key, value);
+        while (impactBuildingCache.size > IMPACT_BUILDING_CACHE_MAX) {
+          const oldest = impactBuildingCache.keys().next().value;
+          impactBuildingCache.delete(oldest);
+        }
+      }
       const defaultCenter = { lat: 20, lng: 15 };
       let isAutoRotateEnabled = true;
       let is2DMap = false;
@@ -1852,14 +1861,21 @@
         }
       }
 
+      let resizeGlobeViewportTimer = null;
       function resizeGlobeViewport() {
-        if (!globe) return;
-        const host = document.getElementById('globeViz');
-        if (!host) return;
-        const width = Math.max(320, Math.floor(host.clientWidth));
-        const height = Math.max(280, Math.floor(host.clientHeight));
-        globe.width(width).height(height);
-        positionImpactPopup();
+        if (resizeGlobeViewportTimer) {
+          window.clearTimeout(resizeGlobeViewportTimer);
+        }
+        resizeGlobeViewportTimer = window.setTimeout(() => {
+          resizeGlobeViewportTimer = null;
+          if (!globe) return;
+          const host = document.getElementById('globeViz');
+          if (!host) return;
+          const width = Math.max(320, Math.floor(host.clientWidth));
+          const height = Math.max(280, Math.floor(host.clientHeight));
+          globe.width(width).height(height);
+          positionImpactPopup();
+        }, 120);
       }
 
       function tierClass(m) {
@@ -1952,15 +1968,6 @@
       function markerColorForLayer(magnitude) {
         if (activeGlobeLayer === 'heatmap') return heatmapPointColor(magnitude);
         return toPointColor(magnitude);
-      }
-
-      function ringToneForMagnitude(magnitude) {
-        const mag = Number(magnitude || 0);
-        if (mag >= 6.5) return '#ff293d';
-        if (mag >= 5.5) return '#ff4f33';
-        if (mag >= 4.5) return '#ff9e2f';
-        if (mag >= 3) return '#ffd35a';
-        return '#ffe79a';
       }
 
       const LayerManager = (() => {
@@ -2065,30 +2072,13 @@
         if (selectedEarthquake) {
           return selectedQuakeRings(selectedEarthquake);
         }
-
-        const pulses = [];
-        const source = getVisibleEarthquakes().slice(0, 100);
-
-        source.forEach((eventItem, index) => {
-          const mag = Number(eventItem.mag || 0);
-          const color = ringToneForMagnitude(mag);
-          const pulseCount = mag >= 5 ? 3 : 2;
-
-          for (let ringIndex = 0; ringIndex < pulseCount; ringIndex += 1) {
-            pulses.push({
-              id: `pulse-${eventItem.id}-${index}-${ringIndex}`,
-              lat: eventItem.lat,
-              lng: eventItem.lng,
-              color,
-              maxRadius: Math.max(0.85, Math.min(3.3, 0.75 + mag * 0.36 + ringIndex * 0.32)),
-              speed: Math.max(0.34, Math.min(1.2, 0.36 + mag * 0.08)),
-              period: Math.max(900, 1700 - mag * 95 + ringIndex * 120),
-              opacity: ringIndex === 0 ? 0.62 : ringIndex === 1 ? 0.46 : 0.34,
-            });
-          }
-        });
-
-        return pulses;
+        /**
+         * Do not animate ambient pulse rings for every event — with ~100 quakes × 2–3 rings each,
+         * three-globe runs hundreds of concurrent ring animations and can exhaust the GPU process
+         * (Chromium "Aw, Snap" / STATUS_BREAKPOINT after minutes). Markers alone are enough until
+         * the user selects an event (then selectedQuakeRings provides a small fixed set).
+         */
+        return [];
       }
 
       function setGlobeLayer(mode) {
@@ -2699,11 +2689,11 @@
           const ways = Array.isArray(osmData?.elements)
             ? osmData.elements.filter((el) => el?.type === 'way')
             : [];
-          impactBuildingCache.set(cacheKey, ways);
+          impactBuildingCacheSet(cacheKey, ways);
           return ways;
         } catch (error) {
           console.error('Impact building fetch failed:', error);
-          impactBuildingCache.set(cacheKey, []);
+          impactBuildingCacheSet(cacheKey, []);
           return [];
         }
       }
@@ -2804,7 +2794,18 @@
         popup.classList.add('is-hidden');
       }
 
+      let impactPopupPositionRaf = null;
       function positionImpactPopup() {
+        if (impactPopupPositionRaf) {
+          window.cancelAnimationFrame(impactPopupPositionRaf);
+        }
+        impactPopupPositionRaf = window.requestAnimationFrame(() => {
+          impactPopupPositionRaf = null;
+          positionImpactPopupNow();
+        });
+      }
+
+      function positionImpactPopupNow() {
         if (!globe || !selectedImpactEvent) return;
         const popup = document.getElementById('impactPopup');
         const host = document.getElementById('globeViz');
@@ -3336,7 +3337,10 @@
       loadSubscribers();
       void loadPopulationRaster();
       load();
-      window.setInterval(load, 60000);
+      window.setInterval(() => {
+        if (document.hidden) return;
+        load();
+      }, 60000);
     </script>
   </body>
 </html>

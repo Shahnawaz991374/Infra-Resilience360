@@ -6,6 +6,7 @@ import {
   getCmsType,
   inferCmsType,
   isEditableUiElement,
+  isPortalCmsInput,
 } from './cmsUiPolicy'
 
 /** Stable id from DOM position under root. */
@@ -47,7 +48,10 @@ export function computeStableCmsIdForIframe(iframe: HTMLIFrameElement, el: Eleme
 }
 
 /** Auto-detect all safe UI elements under root. */
-export function collectSafeEditableElements(root: Element): HTMLElement[] {
+export function collectSafeEditableElements(
+  root: Element,
+  opts?: { portalBody?: boolean },
+): HTMLElement[] {
   try {
     const list = root.querySelectorAll(ALLOWED_UI_SELECTOR)
     const out: HTMLElement[] = []
@@ -57,6 +61,14 @@ export function collectSafeEditableElements(root: Element): HTMLElement[] {
       if (!isEditableUiElement(el)) return
       out.push(el)
     })
+    if (opts?.portalBody) {
+      root.querySelectorAll('input, textarea').forEach((el) => {
+        if (!(el instanceof HTMLElement)) return
+        if (!root.contains(el)) return
+        if (!isEditableUiElement(el)) return
+        if (!out.includes(el)) out.push(el)
+      })
+    }
     return out
   } catch {
     return []
@@ -160,6 +172,19 @@ export function extractPayload(el: Element): UniversalElementPayload {
   const cs = defaultView(el).getComputedStyle(el)
   const tag = el.tagName.toLowerCase()
   const base: UniversalElementPayload = { cmsType, tag }
+
+  if (el instanceof HTMLElement && isPortalCmsInput(el)) {
+    const value =
+      el instanceof HTMLTextAreaElement ? el.value : el instanceof HTMLInputElement ? el.value : ''
+    const placeholder = el.getAttribute('placeholder') ?? ''
+    return {
+      ...base,
+      cmsType: 'text-static',
+      text: value,
+      placeholder,
+      styles: pickAllowedStyles(cs, 'text-static'),
+    }
+  }
 
   if (cmsType === 'pdf' && el instanceof HTMLEmbedElement) {
     const src = el.src || el.getAttribute('src') || ''
@@ -318,10 +343,20 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
       clearCmsMediaOnElement(el, cmsType, tag)
     }
 
-    if (cmsType === 'text-static' && p.text !== undefined && canEditElementText(el)) {
-      el.innerText = p.text
-      if (p.styles) applyAllowedStyles(el, p.styles)
-      return
+    if (cmsType === 'text-static') {
+      if (el instanceof HTMLElement && isPortalCmsInput(el)) {
+        if (p.text !== undefined && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
+          el.value = p.text
+        }
+        if (p.placeholder !== undefined) el.setAttribute('placeholder', p.placeholder)
+        if (p.styles) applyAllowedStyles(el, p.styles)
+        return
+      }
+      if (p.text !== undefined && canEditElementText(el)) {
+        el.innerText = p.text
+        if (p.styles) applyAllowedStyles(el, p.styles)
+        return
+      }
     }
 
     if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' || cmsType === 'pdf') {

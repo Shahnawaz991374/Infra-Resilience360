@@ -37,6 +37,8 @@ export type UniversalElementPayload = {
   }
   /** `null` means media explicitly cleared (persisted in Mongo). */
   media?: CmsMediaPayload | null
+  /** Embedded portal iframe: &lt;input&gt; / &lt;textarea&gt; placeholder attribute. */
+  placeholder?: string
 }
 
 export type UniversalEditedByPage = Record<string, Record<string, UniversalElementPayload>>
@@ -54,6 +56,7 @@ export function mergeServerElementOverLocal(
     cmsType: L.cmsType !== undefined ? L.cmsType : server.cmsType,
     tag: L.tag !== undefined ? L.tag : server.tag,
     text: L.text !== undefined ? L.text : server.text,
+    placeholder: L.placeholder !== undefined ? L.placeholder : server.placeholder,
     styles: { ...(server.styles ?? {}), ...(L.styles ?? {}) },
     media:
       L.media === null ?

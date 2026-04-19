@@ -22,6 +22,8 @@ function handleEditModePointerDown(
   setSelectedIframe: (fr: HTMLIFrameElement | null) => void,
   iframe: HTMLIFrameElement | null,
   isEditModeActive: () => boolean,
+  /** Same-origin portal iframe: allow selecting text fields for CMS (parent shell still blocks inputs). */
+  allowPortalInteractiveControls = false,
 ): void {
   if (!isEditModeActive()) return
   if (e.button !== 0) return
@@ -32,7 +34,7 @@ function handleEditModePointerDown(
   if (t.closest('[data-r360-admin-skip-capture="true"]')) return
   if (t.closest('.hp-wysiwyg-pop')) return
   if (t.closest('.hp-edit-target')) return
-  if (t.closest('input, textarea, select, option, label')) return
+  if (!allowPortalInteractiveControls && t.closest('input, textarea, select, option, label')) return
   if (t.closest('.leaflet-container, .leaflet-control')) return
   /** Clicks on the iframe chrome hit the iframe element; do not fall through and select a parent wrapper. */
   if (t instanceof HTMLIFrameElement && t.getAttribute('data-r360-cms-portal') === 'true') return
@@ -121,7 +123,7 @@ function attachIframeEditor(
     const bodyRoot = doc.body
 
     const scanIframe = () => {
-      const els = collectSafeEditableElements(bodyRoot)
+      const els = collectSafeEditableElements(bodyRoot, { portalBody: true })
       for (const el of els) {
         if (!el.hasAttribute('data-cms-id')) {
           el.setAttribute('data-cms-id', computeStableCmsIdForIframe(iframe, el, bodyRoot))
@@ -155,7 +157,15 @@ function attachIframeEditor(
     disposers.push(() => imo.disconnect())
 
     const onIframePointerDown = (e: PointerEvent) => {
-      handleEditModePointerDown(e, bodyRoot, api.setSelected, api.setSelectedIframe, iframe, () => api.isEditModeRef.current)
+      handleEditModePointerDown(
+        e,
+        bodyRoot,
+        api.setSelected,
+        api.setSelectedIframe,
+        iframe,
+        () => api.isEditModeRef.current,
+        true,
+      )
     }
     doc.addEventListener('pointerdown', onIframePointerDown, true)
     disposers.push(() => doc.removeEventListener('pointerdown', onIframePointerDown, true))
@@ -509,7 +519,7 @@ export function AdminEditableWrapper({
         }
       })
     }
-  }, [uni, pageSlug, applySavedToIframeDoc, scheduleIframeAttachAll])
+  }, [uni, pageSlug, applySavedToIframeDoc, scheduleIframeAttachAll, isEditMode])
 
   /** Keep iframe html/body class in sync when toggling edit mode (without full reattach). */
   useEffect(() => {
@@ -521,7 +531,8 @@ export function AdminEditableWrapper({
         /* */
       }
     })
-  }, [isEditMode])
+    if (isEditMode) scheduleIframeAttachAll()
+  }, [isEditMode, scheduleIframeAttachAll])
 
   return (
     <div

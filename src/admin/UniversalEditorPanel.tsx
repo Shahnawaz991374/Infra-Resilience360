@@ -12,7 +12,7 @@ import {
 } from './universalDom'
 import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
-import { canEditElementText, getCmsType } from './cmsUiPolicy'
+import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
 import './universalEdit.css'
 
 type EditorTab = 'content' | 'style' | 'media' | 'layout'
@@ -132,6 +132,7 @@ export function UniversalEditorPanel({
   const textEditable = canEditElementText(element)
 
   const elTag = element.tagName.toLowerCase()
+  const isPortalFormField = useMemo(() => isPortalCmsInput(element), [element])
   const showBgFields =
     cmsType === 'background' ||
     cmsType === 'card' ||
@@ -182,6 +183,7 @@ export function UniversalEditorPanel({
   const [uploadKind, setUploadKind] = useState<string | null>(null)
   const [inlineEditOn, setInlineEditOn] = useState(false)
   const [showResize, setShowResize] = useState(false)
+  const [placeholderText, setPlaceholderText] = useState(() => initial.placeholder ?? '')
 
   const localDebounceRef = useRef<number | null>(null)
 
@@ -201,6 +203,7 @@ export function UniversalEditorPanel({
   useEffect(() => {
     const next = extractPayload(element)
     setText(next.text ?? '')
+    setPlaceholderText(next.placeholder ?? '')
     setBg(next.styles?.backgroundColor ?? '')
     setFg(next.styles?.color ?? '')
     setOpacity(parseFloat(next.styles?.opacity ?? '1') || 1)
@@ -228,14 +231,25 @@ export function UniversalEditorPanel({
     setInlineEditOn(false)
     setShowResize(false)
     setActiveTab(
-      isTagMedia || isSectionLikeBackground || (showButtonChrome && Boolean(iconImg)) ? 'media' : 'style',
+      isPortalFormField ? 'content'
+      : isTagMedia || isSectionLikeBackground || (showButtonChrome && Boolean(iconImg)) ? 'media'
+      : 'style',
     )
     try {
       element.contentEditable = 'false'
     } catch {
       /* */
     }
-  }, [element, cmsType, isTagMedia, isSectionLikeBackground, hasBgVideoTarget, iconImg, showButtonChrome])
+  }, [
+    element,
+    cmsType,
+    isTagMedia,
+    isSectionLikeBackground,
+    hasBgVideoTarget,
+    iconImg,
+    showButtonChrome,
+    isPortalFormField,
+  ])
 
   const buildPatch = useCallback((): UniversalElementPayload => {
     const styles: UniversalElementPayload['styles'] = {
@@ -305,8 +319,12 @@ export function UniversalEditorPanel({
       media,
     }
 
-    if (cmsType === 'text-static' && textEditable) {
-      return { ...base, text }
+    if (cmsType === 'text-static' && (textEditable || isPortalFormField)) {
+      return {
+        ...base,
+        text,
+        ...(isPortalFormField ? { placeholder: placeholderText } : {}),
+      }
     }
     return base
   }, [
@@ -326,6 +344,8 @@ export function UniversalEditorPanel({
     element,
     text,
     textEditable,
+    isPortalFormField,
+    placeholderText,
     isTagMedia,
     elementMediaRemoved,
     elementAssetUrl,
@@ -348,7 +368,7 @@ export function UniversalEditorPanel({
   }, [uni, id, buildPatch, pageSlug, element])
 
   useEffect(() => {
-    if (!inlineEditOn || !textEditable) return
+    if (isPortalFormField || !inlineEditOn || !textEditable) return
     try {
       element.contentEditable = 'true'
       element.focus()
@@ -378,7 +398,7 @@ export function UniversalEditorPanel({
       }
       element.removeEventListener('blur', onBlur)
     }
-  }, [inlineEditOn, textEditable, element, uni, id, cmsType, pageSlug, buildPatch])
+  }, [inlineEditOn, textEditable, element, uni, id, cmsType, pageSlug, buildPatch, isPortalFormField])
 
   const cancelDebouncedFlush = useCallback(() => {
     if (localDebounceRef.current !== null) {
@@ -599,7 +619,7 @@ export function UniversalEditorPanel({
     { id: 'layout', label: 'Layout' },
   ]
 
-  const showContentTab = showButtonChrome || showParagraphChrome
+  const showContentTab = showButtonChrome || showParagraphChrome || isPortalFormField
   const showMediaTab =
     showMediaChrome ||
     isTagMedia ||
@@ -713,7 +733,39 @@ export function UniversalEditorPanel({
       <div className="r360-cms-tab-panel">
         {activeTab === 'content' && showContentTab ?
           <>
-            {(showButtonChrome || showParagraphChrome) && textEditable ?
+            {isPortalFormField ?
+              <>
+                <label>
+                  Field value
+                  <textarea
+                    value={text}
+                    rows={2}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setText(v)
+                      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
+                        element.value = v
+                      }
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+                <label>
+                  Placeholder
+                  <textarea
+                    value={placeholderText}
+                    rows={2}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setPlaceholderText(v)
+                      element.setAttribute('placeholder', v)
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+              </>
+            : null}
+            {!isPortalFormField && (showButtonChrome || showParagraphChrome) && textEditable ?
               <label className="r360-universal-editor-inline-toggle">
                 <input
                   type="checkbox"
@@ -723,7 +775,7 @@ export function UniversalEditorPanel({
                 Edit text on page
               </label>
             : null}
-            {(showButtonChrome || showParagraphChrome) && textEditable && !inlineEditOn ?
+            {!isPortalFormField && (showButtonChrome || showParagraphChrome) && textEditable && !inlineEditOn ?
               <label>
                 Text
                 <textarea
@@ -736,7 +788,7 @@ export function UniversalEditorPanel({
                 />
               </label>
             : null}
-            {(showButtonChrome || showParagraphChrome) && !textEditable ?
+            {!isPortalFormField && (showButtonChrome || showParagraphChrome) && !textEditable ?
               <p className="r360-universal-editor-hint">Nested markup — use Style for appearance.</p>
             : null}
           </>

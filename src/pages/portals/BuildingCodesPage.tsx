@@ -21,7 +21,6 @@ export function BuildingCodesPage({
       className="portal-page-root portal-page-pgbc"
       data-admin-mode={isAdminMode ? 'true' : 'false'}
       data-edit-mode={isEditMode ? 'true' : 'false'}
-      data-r360-admin-skip-capture={isAdminMode && isEditMode ? 'true' : undefined}
     >
       <EmbeddedPortalFrame frameKey="pgbc" src={src} title={title} isUrdu={isUrdu} />
     </div>

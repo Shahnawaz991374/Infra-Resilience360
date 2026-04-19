@@ -23,7 +23,6 @@ export function DisasterDashboardPage({
       className="portal-page-root portal-page-disaster-dashboard"
       data-admin-mode={isAdminMode ? 'true' : 'false'}
       data-edit-mode={isEditMode ? 'true' : 'false'}
-      data-r360-admin-skip-capture={isAdminMode && isEditMode ? 'true' : undefined}
     >
       <EmbeddedPortalFrame
         frameKey="disaster-dashboard"

@@ -107,15 +107,27 @@ export function isInsideEmbeddedPortalIframe(el: Element | null): boolean {
   }
 }
 
+/** Text-like controls inside embedded portal documents (same-origin iframe) that we allow in universal CMS. */
+export function isPortalCmsInput(el: HTMLElement): boolean {
+  if (!isInsideEmbeddedPortalIframe(el)) return false
+  const tag = el.tagName.toLowerCase()
+  if (tag === 'textarea') return true
+  if (tag !== 'input' || !(el instanceof HTMLInputElement)) return false
+  const t = (el.type || 'text').toLowerCase()
+  return t === 'text' || t === 'search' || t === 'email' || t === 'url' || t === 'tel' || t === 'number'
+}
+
 export function getCmsType(el: Element): string {
   const attr = (el.getAttribute('data-cms-type') || '').trim().toLowerCase()
   if (attr && (EDITABLE_TYPES as readonly string[]).includes(attr)) return attr
+  if (el instanceof HTMLElement && isPortalCmsInput(el)) return 'text-static'
   if (el instanceof HTMLElement) return inferCmsType(el)
   return 'container'
 }
 
 export function isBlockedFunctionalSurface(el: Element): boolean {
   try {
+    if (el instanceof HTMLElement && isPortalCmsInput(el)) return false
     if (el.closest('.leaflet-container, .leaflet, .map')) return true
     if (el.matches('canvas') || el.closest('canvas')) return true
     if (el.matches('input, textarea, select, option')) return true
@@ -138,7 +150,12 @@ export function isBlockedFunctionalSurface(el: Element): boolean {
 /** Auto-detected safe UI node: allowed tag, not blocked, not dynamic. */
 export function isEditableUiElement(el: Element | null): el is HTMLElement {
   if (!el || !(el instanceof HTMLElement)) return false
+  if (el.classList.contains('portal-page-root')) return false
   const tag = el.tagName.toLowerCase()
+  if ((tag === 'input' || tag === 'textarea') && isPortalCmsInput(el)) {
+    if (isBlockedFunctionalSurface(el)) return false
+    return true
+  }
   if (!(ALLOWED_UI_TAGS as readonly string[]).includes(tag)) return false
   if (isBlockedFunctionalSurface(el)) return false
   return true

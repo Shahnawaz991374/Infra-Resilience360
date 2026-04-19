@@ -1,9 +1,10 @@
-import { canEditElementText, getCmsType } from './cmsUiPolicy'
+import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
 
 export type EditorUiKind = 'button' | 'paragraph' | 'container' | 'media' | 'footer'
 
 /** Single-element scoped UI: which controls to show for the clicked node only. */
 export function getEditorUiKind(el: HTMLElement): EditorUiKind {
+  if (isPortalCmsInput(el)) return 'paragraph'
   if (el.closest('footer')) return 'footer'
   const tag = el.tagName.toLowerCase()
   if (tag === 'img' || tag === 'video' || tag === 'audio' || tag === 'embed') return 'media'

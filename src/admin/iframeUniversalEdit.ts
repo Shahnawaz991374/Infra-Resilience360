@@ -10,6 +10,11 @@ const IFRAME_EDIT_CSS = `
   outline: 2px solid #00d4ff;
   outline-offset: 2px;
 }
+html.r360-iframe-edit-mode body.r360-iframe-edit-mode [data-cms-id]:hover {
+  outline: 2px solid #00d4ff;
+  outline-offset: 2px;
+  cursor: pointer;
+}
 `
 
 /** Injected once per iframe document so active-scope outline works (no parent stylesheet). */
