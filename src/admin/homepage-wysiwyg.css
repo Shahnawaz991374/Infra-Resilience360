@@ -21,9 +21,19 @@
   font: 14px/1.4 system-ui, sans-serif;
 }
 
-.hp-wysiwyg-toolbar .hp-wys-spacer {
-  flex: 1;
-  min-width: 8px;
+.hp-wysiwyg-toolbar-lead {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: min(100%, 220px);
+}
+
+.hp-wysiwyg-toolbar-actions {
+  margin-left: auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
 }
 
 .hp-wysiwyg-toolbar label {

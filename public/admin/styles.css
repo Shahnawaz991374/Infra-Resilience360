@@ -679,48 +679,6 @@ td.cell-actions {
   border: 1px solid #b0bec5;
 }
 
-/* Homepage Configuration (additive) */
-.homepage-config-block h3 {
-  margin-top: 0;
-}
-
-.homepage-config-form fieldset {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 16px;
-  margin: 0 0 16px;
-}
-
-.homepage-config-form legend {
-  padding: 0 8px;
-  font-weight: 700;
-}
-
-.homepage-cards-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.homepage-card-row {
-  display: grid;
-  gap: 10px;
-  padding-bottom: 14px;
-  border-bottom: 1px solid var(--line);
-}
-
-@media (min-width: 720px) {
-  .homepage-card-row {
-    grid-template-columns: 1fr 1fr;
-    align-items: end;
-  }
-
-  .homepage-card-row .switch-row {
-    grid-column: 1 / -1;
-  }
-}
-
 /* Retrofit Guide CMS */
 .retrofit-cms-actions {
   display: flex;

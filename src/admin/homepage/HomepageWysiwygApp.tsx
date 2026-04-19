@@ -13,6 +13,7 @@ import { computeHomePresentation, type HomeCardRow } from '../../utils/homepageP
 import { roleOptions, type RoleOption } from '../../constants/homepageGrid'
 import { HomePageView } from '../../components/home/HomePageView'
 import { buildApiTargets } from '../../services/apiBase'
+import { AdminEditWrapper } from './AdminEditWrapper'
 
 type EditTarget =
   | { kind: 'hero' }
@@ -216,11 +217,12 @@ export function HomepageWysiwygApp() {
   return (
     <div className="hp-wysiwyg-root">
       <div className="hp-wysiwyg-toolbar">
-        <strong>Homepage editor</strong>
-        <span className="muted" style={{ opacity: 0.85 }}>
-          Click hero, background video, cards, or footer strip to edit
-        </span>
-        <span className="hp-wys-spacer" />
+        <div className="hp-wysiwyg-toolbar-lead">
+          <strong>Homepage editor</strong>
+          <span className="muted" style={{ opacity: 0.85 }}>
+            Click hero, background, cards, or footer strip to edit
+          </span>
+        </div>
         <label>
           Language
           <select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
@@ -238,41 +240,45 @@ export function HomepageWysiwygApp() {
             ))}
           </select>
         </label>
-        <button type="button" className="secondary" disabled={loading} onClick={() => void reload()}>
-          Reload
-        </button>
-        <button type="button" disabled={saving || loading} onClick={() => void saveAll()}>
-          {saving ? 'Saving…' : 'Save homepage'}
-        </button>
-        {toast ? <span style={{ color: toast.includes('fail') ? '#f88' : '#8f8' }}>{toast}</span> : null}
+        <div className="hp-wysiwyg-toolbar-actions">
+          <button type="button" className="secondary" disabled={loading} onClick={() => void reload()}>
+            Reload
+          </button>
+          <button type="button" disabled={saving || loading} onClick={() => void saveAll()}>
+            {saving ? 'Saving…' : 'Save homepage'}
+          </button>
+          {toast ? <span style={{ color: toast.includes('fail') ? '#f88' : '#8f8' }}>{toast}</span> : null}
+        </div>
       </div>
 
       <div className="hp-wysiwyg-canvas">
         {loading ?
           <p style={{ padding: 24, color: '#e8eef5' }}>Loading…</p>
-        : <HomePageView
-            language={language}
-            setLanguage={setLanguage}
-            selectedRole={selectedRole}
-            setSelectedRole={setSelectedRole}
-            roleOptions={roleOptions}
-            isUrdu={language === 'ur'}
-            t={t}
-            homeShellMediaStyle={presentation.homeShellMediaStyle}
-            homeShellThemeVars={presentation.homeShellThemeVars}
-            homeVideoSrc={presentation.homeVideoSrc}
-            homeHeroTitleDisplay={presentation.homeHeroTitleDisplay}
-            homeHeroSubtitleDisplay={presentation.homeHeroSubtitleDisplay}
-            homeHeroColorStyle={presentation.homeHeroColorStyle}
-            homeCardRows={presentation.homeCardRows}
-            isLightweight={false}
-            navigateToSection={navigateToSection}
-            editMode
-            onAdminHeroClick={openHero}
-            onAdminFooterClick={openFooter}
-            onAdminBackgroundClick={openPage}
-            onAdminCardClick={openCard}
-          />
+        : <AdminEditWrapper isEditMode>
+            <HomePageView
+              language={language}
+              setLanguage={setLanguage}
+              selectedRole={selectedRole}
+              setSelectedRole={setSelectedRole}
+              roleOptions={roleOptions}
+              isUrdu={language === 'ur'}
+              t={t}
+              homeShellMediaStyle={presentation.homeShellMediaStyle}
+              homeShellThemeVars={presentation.homeShellThemeVars}
+              homeVideoSrc={presentation.homeVideoSrc}
+              homeHeroTitleDisplay={presentation.homeHeroTitleDisplay}
+              homeHeroSubtitleDisplay={presentation.homeHeroSubtitleDisplay}
+              homeHeroColorStyle={presentation.homeHeroColorStyle}
+              homeCardRows={presentation.homeCardRows}
+              isLightweight={false}
+              navigateToSection={navigateToSection}
+              isEditMode
+              onAdminHeroClick={openHero}
+              onAdminFooterClick={openFooter}
+              onAdminBackgroundClick={openPage}
+              onAdminCardClick={openCard}
+            />
+          </AdminEditWrapper>
         }
       </div>
 

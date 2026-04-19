@@ -22,7 +22,10 @@ export type HomePageViewProps = {
   homeCardRows: HomeCardRow[]
   isLightweight: boolean
   navigateToSection: (key: SectionKey | null) => void
+  /** Inline editing affordances (admin homepage editor only). */
   editMode?: boolean
+  /** Alias for `editMode` — admin editor passes true while public app omits both. */
+  isEditMode?: boolean
   onAdminHeroClick?: () => void
   onAdminFooterClick?: () => void
   onAdminBackgroundClick?: () => void
@@ -50,13 +53,15 @@ export function HomePageView({
   isLightweight,
   navigateToSection,
   editMode,
+  isEditMode,
   onAdminHeroClick,
   onAdminFooterClick,
   onAdminBackgroundClick,
   onAdminCardClick,
 }: HomePageViewProps) {
+  const adminEdit = Boolean(editMode ?? isEditMode)
   const shellOnClick =
-    editMode && onAdminBackgroundClick ?
+    adminEdit && onAdminBackgroundClick ?
       (e: MouseEvent<HTMLDivElement>) => {
         if (e.target === e.currentTarget) onAdminBackgroundClick()
       }
@@ -64,6 +69,7 @@ export function HomePageView({
 
   return (
     <div
+      dir={isUrdu ? 'rtl' : 'ltr'}
       className={`app-shell resilience-bg-shell home-shell ${isLightweight ? 'lightweight' : ''} ${homeVideoSrc ? 'home-over-video' : ''}`}
       style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
       onClick={shellOnClick}
@@ -79,7 +85,7 @@ export function HomePageView({
           autoPlay
           aria-hidden
           onClick={
-            editMode && onAdminBackgroundClick ?
+            adminEdit && onAdminBackgroundClick ?
               (e) => {
                 e.stopPropagation()
                 onAdminBackgroundClick()
@@ -94,11 +100,11 @@ export function HomePageView({
           <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
           <div className="logo-badge">{t.logoText}</div>
           <div
-            className={`hero-title-wrap${editMode ? ' hp-edit-target' : ''}`}
-            role={editMode ? 'button' : undefined}
-            tabIndex={editMode ? 0 : undefined}
+            className={`hero-title-wrap${adminEdit ? ' hp-edit-target' : ''}`}
+            role={adminEdit ? 'button' : undefined}
+            tabIndex={adminEdit ? 0 : undefined}
             onClick={
-              editMode && onAdminHeroClick ?
+              adminEdit && onAdminHeroClick ?
                 (e) => {
                   e.stopPropagation()
                   onAdminHeroClick()
@@ -106,7 +112,7 @@ export function HomePageView({
               : undefined
             }
             onKeyDown={
-              editMode && onAdminHeroClick ?
+              adminEdit && onAdminHeroClick ?
                 (e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
@@ -156,7 +162,7 @@ export function HomePageView({
           t={t}
           homeCardRows={homeCardRows}
           navigateToSection={navigateToSection}
-          editMode={editMode}
+          editMode={adminEdit}
           onAdminCardClick={onAdminCardClick}
           onAdminFooterClick={onAdminFooterClick}
         />

@@ -62,7 +62,7 @@ const SECTION_DEFS = [
   {
     id: 'homepage-config',
     title: 'Homepage Configuration',
-    subtitle: 'Background, colors, hero text, home cards',
+    subtitle: 'Live preview · same as public app · inline edit',
     icon: '🏠',
     mode: 'homepage',
   },
@@ -81,8 +81,8 @@ const escapeHtml = (s) =>
     .replace(/</g, '&lt;')
     .replace(/"/g, '&quot;')
 
-/** React WYSIWYG editor bundle (`admin-homepage.html`), same markup as public home. */
-const renderHomepageSection = async () => {
+/** Loads the React WYSIWYG homepage editor — real `HomePageView` + `HomePageHomeBody`, not legacy forms. */
+const mountHomepageWysiwygIframe = async () => {
   sectionBody.innerHTML = ''
   const iframe = document.createElement('iframe')
   iframe.className = 'hp-wysiwyg-frame'
@@ -1068,7 +1068,7 @@ const renderSection = async (def) => {
     else if (def.mode === 'learn') await renderLearnSection(def)
     else if (def.mode === 'infra') await renderInfraSection(def)
     else if (def.mode === 'disaster') await renderDisasterSection(def)
-    else if (def.mode === 'homepage') await renderHomepageSection()
+    else if (def.mode === 'homepage') await mountHomepageWysiwygIframe()
     else if (def.mode === 'retrofit-cms') await renderRetrofitCms()
   } catch (e) {
     const msg = e instanceof Error ? e.message : 'Failed to load section.'
