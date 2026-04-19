@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
-import { applyPayloadToElement, extractPayload } from './universalDom'
+import { applyPayloadToElement, extractPayload, getBoundingRectInOuterViewport } from './universalDom'
 import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
 import './universalEdit.css'
@@ -9,10 +9,13 @@ import './universalEdit.css'
 export function UniversalEditorPanel({
   element,
   pageSlug,
+  containingIframe,
   onClose,
 }: {
   element: HTMLElement
   pageSlug: string
+  /** When set, `element` lives in this same-origin iframe document. */
+  containingIframe?: HTMLIFrameElement | null
   onClose: () => void
 }) {
   const uni = useUniversalEdit()
@@ -63,7 +66,7 @@ export function UniversalEditorPanel({
 
   useEffect(() => {
     const place = () => {
-      const r = element.getBoundingClientRect()
+      const r = getBoundingRectInOuterViewport(element)
       let left = r.left
       let top = r.bottom + 8
       const w = 380
@@ -109,7 +112,9 @@ export function UniversalEditorPanel({
       aria-label="Universal editor"
       data-r360-admin-skip-capture="true"
     >
-      <h4>Universal edit ({id.slice(0, 12)}…)</h4>
+      <h4>
+        Universal edit ({id.slice(0, 12)}…){containingIframe ? ' · iframe' : ''}
+      </h4>
       {!(element instanceof HTMLImageElement) && !(element instanceof HTMLVideoElement) ?
         <label>
           Text

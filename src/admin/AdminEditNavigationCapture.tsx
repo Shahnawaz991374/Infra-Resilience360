@@ -1,9 +1,9 @@
 import { useEffect } from 'react'
-import { isAdminNavigationBypassActive } from './adminNavigationBypass'
 
 /**
- * In admin edit mode, blocks most in-app navigation (buttons/links) so clicks open editors instead.
- * Excludes: admin bar, floating editor, `.hp-edit-target`, form controls, Leaflet map, bypass window.
+ * Strict edit-mode lock on the main document: blocks buttons, links, and form submit.
+ * Universal CMS selection uses `[data-cms-id]` (excluded). Homepage tiles use `.hp-edit-target` (excluded).
+ * Same-origin iframe documents install their own listeners inside `AdminEditableWrapper`.
  */
 export function AdminEditNavigationCapture() {
   useEffect(() => {
@@ -12,11 +12,8 @@ export function AdminEditNavigationCapture() {
       const el = e.target
       if (!(el instanceof Element)) return
 
-      if (isAdminNavigationBypassActive()) return
-
-      if (el.closest('[data-cms-id]')) return
-
       if (el.closest('.r360-admin-app-shell')) return
+      if (el.closest('.r360-universal-editor')) return
       if (el.closest('.hp-wysiwyg-pop')) return
       if (el.closest('[data-r360-admin-skip-capture="true"]')) return
       if (el.closest('.hp-edit-target')) return
@@ -24,17 +21,34 @@ export function AdminEditNavigationCapture() {
       if (el.closest('[contenteditable="true"]')) return
       if (el.closest('.leaflet-container, .leaflet-control')) return
 
-      const nav =
-        el.closest('button, a[href], [role="button"]') ||
-        (el.matches('button, a[href], [role="button"]') ? el : null)
-      if (!nav) return
+      if (el.closest('[data-cms-id]')) return
 
-      e.preventDefault()
-      e.stopPropagation()
+      const interactive =
+        el.closest(
+          'a[href], button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"]',
+        ) ||
+        (el.matches(
+          'a[href], button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"]',
+        ) ?
+          el
+        : null)
+      if (interactive) {
+        e.preventDefault()
+        e.stopPropagation()
+      }
+    }
+
+    const onSubmitCapture = (ev: Event) => {
+      ev.preventDefault()
+      ev.stopPropagation()
     }
 
     document.addEventListener('pointerdown', onPointerDown, true)
-    return () => document.removeEventListener('pointerdown', onPointerDown, true)
+    document.addEventListener('submit', onSubmitCapture, true)
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown, true)
+      document.removeEventListener('submit', onSubmitCapture, true)
+    }
   }, [])
 
   return null

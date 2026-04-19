@@ -19,7 +19,6 @@ import {
 import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { homeCardMeta } from '../../constants/homepageGrid'
 import { buildApiTargets } from '../../services/apiBase'
-import { allowAdminNavigationBypass } from '../adminNavigationBypass'
 import '../homepage-wysiwyg.css'
 
 export type HomepageAdminEditHandle = {
@@ -590,7 +589,6 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                     <button
                       type="button"
                       onClick={() => {
-                        allowAdminNavigationBypass(1200)
                         setEditTarget(null)
                         if (typeof window !== 'undefined') {
                           window.dispatchEvent(new CustomEvent('r360-admin-navigate-section', { detail: editTarget.route }))

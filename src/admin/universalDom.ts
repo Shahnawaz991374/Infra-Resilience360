@@ -18,12 +18,24 @@ export function computeStableCmsId(el: Element, root: Element): string {
   return `cms_${djb2Hash(raw).toString(16).padStart(8, '0')}`
 }
 
-function djb2Hash(str: string): number {
+export function djb2Hash(str: string): number {
   let hash = 5381
   for (let i = 0; i < str.length; i += 1) {
     hash = (hash * 33) ^ str.charCodeAt(i)
   }
   return hash >>> 0
+}
+
+function defaultView(el: Element): Window & typeof globalThis {
+  return (el.ownerDocument.defaultView ?? window) as Window & typeof globalThis
+}
+
+/** Iframe portals: prefix ids so they never collide with main document on the same page slug. */
+export function computeStableCmsIdForIframe(iframe: HTMLIFrameElement, el: Element, root: Element): string {
+  const base = computeStableCmsId(el, root)
+  const key = iframe.src || iframe.name || 'inline'
+  const prefix = `if${djb2Hash(key).toString(16).padStart(8, '0')}`
+  return `${prefix}_${base.replace(/^cms_/, '')}`
 }
 
 const EDITABLE_SELECTOR =
@@ -57,7 +69,7 @@ export function shouldSkipElement(el: Element, root: Element): boolean {
   if (el.closest('.hp-edit-target')) return true
   if (el.hasAttribute('data-cms-skip')) return true
   if (el === root) return true
-  const st = window.getComputedStyle(el)
+  const st = defaultView(el).getComputedStyle(el)
   if (st.display === 'none' || st.visibility === 'hidden') return true
   const r = el.getBoundingClientRect()
   if (r.width < 2 && r.height < 2 && el.tagName !== 'IMG' && el.tagName !== 'VIDEO') return true
@@ -79,7 +91,7 @@ export function collectEditableElements(root: Element): Element[] {
 }
 
 export function extractPayload(el: Element): UniversalElementPayload {
-  const cs = window.getComputedStyle(el)
+  const cs = defaultView(el).getComputedStyle(el)
   const tag = el.tagName.toLowerCase()
   const bgImage = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : undefined
   let text: string | undefined
@@ -106,6 +118,23 @@ export function extractPayload(el: Element): UniversalElementPayload {
       : el instanceof HTMLVideoElement ? { src: el.currentSrc || el.src }
       : undefined,
   }
+}
+
+/** Map element rect through nested same-origin iframes into the top browsing context viewport. */
+export function getBoundingRectInOuterViewport(el: HTMLElement): DOMRect {
+  const r = el.getBoundingClientRect()
+  let win: Window | null = el.ownerDocument.defaultView
+  let frameEl = win?.frameElement as HTMLElement | null
+  let x = r.left
+  let y = r.top
+  while (frameEl && win) {
+    const fr = frameEl.getBoundingClientRect()
+    x += fr.left
+    y += fr.top
+    win = frameEl.ownerDocument.defaultView
+    frameEl = (win?.frameElement as HTMLElement | null) ?? null
+  }
+  return new DOMRect(x, y, r.width, r.height)
 }
 
 export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayload): void {

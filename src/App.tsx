@@ -1884,12 +1884,13 @@ function App({
   }, [])
 
   const navigateToSection = useCallback(
-    (nextSection: SectionKey | null) => {
+    (nextSection: SectionKey | null, opts?: { bypassEditLock?: boolean }) => {
+      if (isAdminMode && isEditMode && !opts?.bypassEditLock) return
       if (nextSection === activeSection) return
       setSectionHistory((previous) => [...previous, activeSection])
       setActiveSection(nextSection)
     },
-    [activeSection],
+    [activeSection, isAdminMode, isEditMode],
   )
 
   const adminUniversalPage = useAdminUniversalPage()
@@ -1908,7 +1909,7 @@ function App({
     if (!isAdminMode) return
     const fn = (e: Event) => {
       const ce = e as CustomEvent<SectionKey>
-      if (ce.detail) navigateToSection(ce.detail)
+      if (ce.detail) navigateToSection(ce.detail, { bypassEditLock: true })
     }
     window.addEventListener('r360-admin-navigate-section', fn as EventListener)
     return () => window.removeEventListener('r360-admin-navigate-section', fn as EventListener)
