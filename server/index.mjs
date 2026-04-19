@@ -62,7 +62,14 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-const resolvedPort = Number.parseInt(normalizeEnvValue(process.env.PORT ?? process.env.VISION_API_PORT ?? '3000'), 10)
+// Railway / Render inject `PORT`. In production, only `PORT` is used so `VISION_API_PORT` (local dev) cannot override.
+const rawPortEnv =
+  process.env.PORT ??
+  (normalizeEnvValue(process.env.NODE_ENV, 'development').toLowerCase() !== 'production' ?
+    process.env.VISION_API_PORT
+  : undefined) ??
+  '3000'
+const resolvedPort = Number.parseInt(normalizeEnvValue(rawPortEnv), 10)
 const port = Number.isFinite(resolvedPort) && resolvedPort > 0 ? resolvedPort : 3000
 const host = normalizeEnvValue(process.env.HOST, '0.0.0.0')
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
@@ -5113,7 +5120,9 @@ async function startServer() {
   initMongoConnection(mongoUri)
 
   app.listen(port, host, () => {
-    console.log(`Server running on port ${port}`)
+    console.log(
+      `Server listening on http://${host}:${port} (NODE_ENV=${normalizeEnvValue(process.env.NODE_ENV, '') || 'unset'}, PORT env=${process.env.PORT ?? 'unset'})`,
+    )
     if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
       startEarthquakeAlertNotifier()
       console.log('Earthquake alert notifier: enabled')

@@ -15,6 +15,7 @@ ENV NODE_ENV=production
 RUN npm prune --omit=dev
 
 ENV HOST=0.0.0.0
-EXPOSE 3000
+# Match Railway when PORT=10000; runtime always uses process.env.PORT from the platform.
+EXPOSE 10000
 
 CMD ["npm", "start"]
