@@ -1,4 +1,3 @@
-import { adminJsonHeaders } from './adminApi'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 
