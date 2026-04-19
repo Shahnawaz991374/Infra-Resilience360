@@ -1,11 +1,6 @@
-/**
- * Static server for admin-only Railway (or similar) deploys.
- * Run after `npm run build` — serves Vite output from ./dist.
- * Railway: Build `npm run build`, Start `npm run start:admin`
- */
 import express from 'express'
-import { existsSync } from 'node:fs'
 import path from 'node:path'
+import * as fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const app = express()
@@ -13,23 +8,61 @@ const app = express()
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-const distPath = path.join(__dirname, 'dist')
+const distPath = path.resolve(__dirname, 'dist')
 
-app.get('/health', (_req, res) => {
-  res.status(200).type('text/plain').send('ok')
+console.log('=== ADMIN SERVER START ===')
+console.log('Working dir:', process.cwd())
+console.log('Resolved distPath:', distPath)
+
+if (!fs.existsSync(distPath)) {
+  console.error('dist folder NOT FOUND at:', distPath)
+} else {
+  console.log('dist folder found')
+  try {
+    console.log('Files in dist:', fs.readdirSync(distPath))
+  } catch (e) {
+    console.error('Could not list dist:', e)
+  }
+}
+
+app.get('/health', (req, res) => {
+  res.status(200).send('ok')
 })
 
-app.use(express.static(distPath))
+// index: false so GET / does not auto-serve index.html; fallback can prefer admin.html
+app.use(
+  express.static(distPath, {
+    index: false,
+  }),
+)
 
-app.use((req, res) => {
-  const adminHtml = path.join(distPath, 'admin.html')
-  const indexHtml = path.join(distPath, 'index.html')
-  const fallback = existsSync(adminHtml) ? adminHtml : indexHtml
-  res.sendFile(path.resolve(fallback))
+// Express 5: path "*" is invalid; use named wildcard (see path-to-regexp v8)
+app.get('/{*path}', (req, res) => {
+  try {
+    const adminPath = path.join(distPath, 'admin.html')
+    const indexPath = path.join(distPath, 'index.html')
+
+    if (fs.existsSync(adminPath)) {
+      console.log('Serving admin.html for', req.path)
+      return res.sendFile(path.resolve(adminPath))
+    }
+
+    if (fs.existsSync(indexPath)) {
+      console.log('Serving index.html for', req.path)
+      return res.sendFile(path.resolve(indexPath))
+    }
+
+    console.error('No HTML files found in dist')
+    return res.status(500).send('Build files missing')
+  } catch (err) {
+    console.error('Error serving fallback:', err)
+    res.status(500).send('Server error')
+  }
 })
 
 const PORT = Number(process.env.PORT) || 10000
 
 app.listen(PORT, '0.0.0.0', () => {
-  console.log('Admin static server listening on', PORT)
+  console.log(`Admin server running on port ${PORT}`)
+  console.log('PORT env =', process.env.PORT)
 })

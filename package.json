@@ -10,6 +10,7 @@
     "start:admin": "node admin-static-server.mjs",
     "server": "node server/index.mjs",
     "build": "tsc -b && vite build",
+    "build:admin": "vite build",
     "build:pwa": "npm run build",
     "lint": "eslint .",
     "preview": "vite preview",
