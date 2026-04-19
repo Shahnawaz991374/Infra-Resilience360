@@ -62,7 +62,7 @@ import {
   listDistrictsByProvince,
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
-import { buildDisasterDashboardPortalCandidates, openInSystemBrowser } from './utils/portalNavigation'
+import { buildDisasterDashboardPortalCandidates } from './utils/portalNavigation'
 import { appendPortalLangParam } from './utils/appendPortalLangParam'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
@@ -86,6 +86,11 @@ import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
+import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
+import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
+import { DisasterDashboardPage } from './pages/portals/DisasterDashboardPage'
+import { MaterialHubsPage } from './pages/portals/MaterialHubsPage'
+import { SmartConstructionPage } from './pages/portals/SmartConstructionPage'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -6504,19 +6509,12 @@ function App({
       return (
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.pgbc}</h2>
-          <div className="inline-controls">
-            <a href={pgbcPortalSrc} target="_blank" rel="noreferrer">
-              {t.portals.openPgbc}
-            </a>
-          </div>
-          <iframe
-            key={`pgbc-portal-${language}`}
-            lang={isUrdu ? 'ur' : 'en'}
-            title={t.portals.pgbcFrameTitle}
-            className="pgbc-portal-frame"
+          <BuildingCodesPage
             src={pgbcPortalSrc}
-            loading="lazy"
-            referrerPolicy="no-referrer"
+            title={t.portals.pgbcFrameTitle}
+            language={language}
+            isAdminMode={isAdminMode}
+            isEditMode={isEditMode}
           />
         </div>
       )
@@ -6526,19 +6524,12 @@ function App({
       return (
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.materialHubs}</h2>
-          <div className="inline-controls">
-            <a href={materialHubsPortalSrc} target="_blank" rel="noreferrer">
-              {t.portals.openMaterialHubs}
-            </a>
-          </div>
-          <iframe
-            key={`material-hubs-portal-${language}`}
-            lang={isUrdu ? 'ur' : 'en'}
-            title={t.portals.materialHubsFrameTitle}
-            className="pgbc-portal-frame"
+          <MaterialHubsPage
             src={materialHubsPortalSrc}
-            loading="lazy"
-            referrerPolicy="no-referrer"
+            title={t.portals.materialHubsFrameTitle}
+            language={language}
+            isAdminMode={isAdminMode}
+            isEditMode={isEditMode}
           />
         </div>
       )
@@ -6548,19 +6539,12 @@ function App({
       return (
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.retrofitCalculator}</h2>
-          <div className="inline-controls">
-            <a href={retrofitCalculatorPortalSrc} target="_blank" rel="noreferrer">
-              {t.portals.openRetrofitCalculator}
-            </a>
-          </div>
-          <iframe
-            key={`retrofit-calculator-portal-${language}`}
-            lang={isUrdu ? 'ur' : 'en'}
-            title={t.portals.retrofitCalculatorFrameTitle}
-            className="pgbc-portal-frame"
+          <CostEstimatorPage
             src={retrofitCalculatorPortalSrc}
-            loading="lazy"
-            referrerPolicy="no-referrer"
+            title={t.portals.retrofitCalculatorFrameTitle}
+            language={language}
+            isAdminMode={isAdminMode}
+            isEditMode={isEditMode}
           />
         </div>
       )
@@ -6570,19 +6554,12 @@ function App({
       return (
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.smartConstruction}</h2>
-          <div className="inline-controls">
-            <a href={smartConstructionPortalSrc} target="_blank" rel="noreferrer">
-              {t.portals.openSmartConstruction}
-            </a>
-          </div>
-          <iframe
-            key={`smart-construction-portal-${language}`}
-            lang={isUrdu ? 'ur' : 'en'}
-            title={t.portals.smartConstructionFrameTitle}
-            className="pgbc-portal-frame"
+          <SmartConstructionPage
             src={smartConstructionPortalSrc}
-            loading="lazy"
-            referrerPolicy="no-referrer"
+            title={t.portals.smartConstructionFrameTitle}
+            language={language}
+            isAdminMode={isAdminMode}
+            isEditMode={isEditMode}
           />
         </div>
       )
@@ -6592,28 +6569,13 @@ function App({
       return (
         <div className="panel section-panel section-pgbc">
           <h2>{t.sections.disasterDashboard}</h2>
-          <div className="inline-controls">
-            <a
-              href={disasterDashboardIframeSrc}
-              target="_blank"
-              rel="noreferrer"
-              onClick={(event) => {
-                event.preventDefault()
-                void openInSystemBrowser(disasterDashboardIframeSrc)
-              }}
-            >
-              {t.portals.openDisasterDashboard}
-            </a>
-          </div>
-          <iframe
-            key={`disaster-dashboard-portal-${language}`}
-            lang={isUrdu ? 'ur' : 'en'}
-            title={t.portals.disasterDashboardFrameTitle}
-            className="pgbc-portal-frame"
+          <DisasterDashboardPage
             src={disasterDashboardIframeSrc}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={handleDisasterDashboardPortalLoadError}
+            title={t.portals.disasterDashboardFrameTitle}
+            language={language}
+            isAdminMode={isAdminMode}
+            isEditMode={isEditMode}
+            onFrameError={handleDisasterDashboardPortalLoadError}
           />
         </div>
       )
