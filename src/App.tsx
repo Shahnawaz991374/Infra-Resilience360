@@ -1913,6 +1913,12 @@ function App({
   const adminUniversalPage = useAdminUniversalPage()
 
   useEffect(() => {
+    if (import.meta.env.DEV) {
+      console.info(isAdminMode ? 'Admin mode active' : 'User mode active')
+    }
+  }, [isAdminMode])
+
+  useEffect(() => {
     if (!isAdminMode) return
     setSelectedRole('Admin (Full Access)')
   }, [isAdminMode])

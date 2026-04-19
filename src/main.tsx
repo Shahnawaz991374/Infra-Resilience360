@@ -53,7 +53,7 @@ if (!shouldRenderMainAppShell()) {
 
   root.render(
     <StrictMode>
-      <App />
+      <App isAdminMode={false} />
     </StrictMode>,
   )
 }
