@@ -1,3 +1,4 @@
+/** Public + admin `page_config` API (same-origin). No unused imports — `tsc -b` must stay clean for Docker. */
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 
