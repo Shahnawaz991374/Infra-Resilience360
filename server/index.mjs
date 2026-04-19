@@ -382,6 +382,11 @@ app.use((req, res, next) => {
 app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
 app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc')))
 app.use('/material-hubs', express.static(path.join(repoRootDir, 'public', 'material-hubs')))
+/** Standalone portal (synced from `Disaster Dashboard UX Flow`); must not fall through to SPA index.html */
+app.use(
+  '/disaster-dashboard',
+  express.static(path.join(repoRootDir, 'public', 'disaster-dashboard'), { index: 'index.html' }),
+)
 
 /** Set in Railway / .env. Connection happens after HTTP bind so healthchecks can reach the process. */
 const mongoUri = normalizeEnvValue(process.env.MONGODB_URI ?? '')

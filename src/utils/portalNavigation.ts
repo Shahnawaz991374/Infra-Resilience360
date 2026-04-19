@@ -41,10 +41,13 @@ export const buildDisasterDashboardPortalCandidates = (): string[] => {
   // paths: they resolve to the host root and load the wrong document (often the main SPA).
   const packagedCandidates = [`${normalizedBasePath}disaster-dashboard/index.html`]
 
-  const localFileCandidates = [
-    DEFAULT_DISASTER_DASHBOARD_LOCAL_PATH,
-    'F:/Resilience360/Disaster Dashboard UX Flow/index.html',
-  ].map(toFileUrl)
+  // file:// fallbacks only for local file:// debugging; never use on https (production iframe would fail)
+  const localFileCandidates =
+    typeof window !== 'undefined' && window.location.protocol === 'file:'
+      ? [DEFAULT_DISASTER_DASHBOARD_LOCAL_PATH, 'F:/Resilience360/Disaster Dashboard UX Flow/index.html'].map(
+          toFileUrl,
+        )
+      : []
 
   return [...new Set([...packagedCandidates, ...localFileCandidates])]
 }

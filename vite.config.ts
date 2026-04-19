@@ -66,6 +66,8 @@ export default defineConfig({
           /\/retrofit-calculator(?:\/|$)/,
           /\/smart-construction(?:\/|$)/,
           /\/pgbc(?:\/|$)/,
+          // Standalone portal bundle (iframe); do not serve main SPA fallback here
+          /\/disaster-dashboard(?:\/|$)/,
           /\/content(?:\/|$)/,
           /\/api\/content(?:\/|$)/,
         ],
