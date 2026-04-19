@@ -4,6 +4,7 @@ import type { SectionKey } from '../types/sectionKeys'
 const SECTION_TO_SLUG: Record<SectionKey, string> = {
   bestPractices: 'best-practices',
   riskMaps: 'risk-maps',
+  liveEarthquakeMap: 'live-earthquake-map',
   designToolkit: 'design-toolkit',
   infraModels: 'infra-models',
   disasterDashboard: 'disaster-dashboard',

@@ -77,8 +77,7 @@ export function HomePageHomeBody({
                   return
                 }
                 if (key === 'riskMaps') {
-                  const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
-                  window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
+                  navigateToSection('liveEarthquakeMap')
                   return
                 }
                 navigateToSection(key)

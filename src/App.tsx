@@ -91,6 +91,7 @@ import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
 import { DisasterDashboardPage } from './pages/portals/DisasterDashboardPage'
 import { MaterialHubsPage } from './pages/portals/MaterialHubsPage'
 import { SmartConstructionPage } from './pages/portals/SmartConstructionPage'
+import EmbeddedEarthquakePage from './pages/EmbeddedEarthquakePage'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -1291,6 +1292,7 @@ const ADMIN_SECTION_PARAM_ALIASES: Record<string, SectionKey> = {
   'learn-train': 'learn',
   'live-earthquake': 'riskMaps',
   'live-earthquake-alerts': 'riskMaps',
+  'live-earthquake-map': 'liveEarthquakeMap',
   'retrofit-guide': 'retrofit',
   'resilience-models': 'infraModels',
   'resilience-infra-models': 'infraModels',
@@ -1630,6 +1632,7 @@ function App({
   const isLearnView = activeSection === 'learn'
   const isBestPracticesView = activeSection === 'bestPractices' || isApplyRegionView
   const isRiskMapsView = activeSection === 'riskMaps'
+  const isLiveEarthquakeMapView = activeSection === 'liveEarthquakeMap'
   const isReadinessView = activeSection === 'readiness'
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
@@ -4210,6 +4213,10 @@ function App({
       )
     }
 
+    if (activeSection === 'liveEarthquakeMap') {
+      return <EmbeddedEarthquakePage title={t.riskMap.liveEarthquakeAlerts} />
+    }
+
     if (activeSection === 'riskMaps') {
       const layerDisplayLabel =
         mapLayer === 'infraRisk' ? t.riskMap.layerInfraRisk : mapLayer === 'flood' ? t.riskMap.layerFlood : t.riskMap.layerEarthquake
@@ -4372,10 +4379,7 @@ function App({
               <button
                 type="button"
                 className="global-earthquake-launch-btn"
-                onClick={() => {
-                  const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
-                  window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
-                }}
+                onClick={() => navigateToSection('liveEarthquakeMap')}
               >
                 {t.riskMap.viewLiveAlerts}
               </button>
@@ -6617,7 +6621,7 @@ function App({
   return (
     <>
     <div
-      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
+      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
       style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
       onClick={
@@ -6648,11 +6652,11 @@ function App({
           }
         />
       ) : null}
-      <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
+      <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
         <div className="brand">
           <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
           <div className="logo-badge">{t.logoText}</div>
-          {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView ? (
+          {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isLiveEarthquakeMapView ? (
             <div
               className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
               role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}
@@ -6730,7 +6734,7 @@ function App({
           />
         )}
         {!isHomeView && (
-          <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''}`}>
+          <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''}`}>
             <button className="section-back-btn" onClick={navigateBack}>
               {hasPreviousSection ? t.commonBack : t.commonBackToHome}
             </button>

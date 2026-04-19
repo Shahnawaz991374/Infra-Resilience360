@@ -4,6 +4,7 @@ export type Language = 'en' | 'ur'
 export type SectionKey =
   | 'bestPractices'
   | 'riskMaps'
+  | 'liveEarthquakeMap'
   | 'designToolkit'
   | 'infraModels'
   | 'disasterDashboard'

@@ -52,6 +52,8 @@ export const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
 export const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   bestPractices: { icon: '📘', tone: 'tone-a' },
   riskMaps: { icon: '🌍', tone: 'tone-b' },
+  /** In-app embed for live earthquake alerts (not a home-grid tile). */
+  liveEarthquakeMap: { icon: '🌍', tone: 'tone-b' },
   designToolkit: { icon: '🏗️', tone: 'tone-c' },
   infraModels: { icon: '🧱', tone: 'tone-d' },
   disasterDashboard: { icon: '🚨', tone: 'tone-g' },
