@@ -70,6 +70,10 @@ export default defineConfig({
         ],
         runtimeCaching: [
           {
+            urlPattern: /\/api\/(homepage-config|page-config)(?:\?|$)/i,
+            handler: 'NetworkOnly',
+          },
+          {
             urlPattern: /\/api\/content\//i,
             handler: 'NetworkOnly',
           },

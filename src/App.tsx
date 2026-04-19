@@ -71,6 +71,7 @@ import { fetchHomepageConfig, type HomepageConfigPayload } from './services/home
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { computeHomePresentation } from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
+import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
 import {
   HomepageAdminEditLayer,
   type HomepageAdminEditHandle,
@@ -2005,19 +2006,59 @@ function App({
     }
   }, [])
 
+  /** Public app: keep homepage hero/media in sync with Mongo when admins change content (all devices). */
   useEffect(() => {
-    if (activeSection !== null) return
-    const onVisibility = () => {
-      if (document.visibilityState !== 'visible') return
+    if (isAdminMode) return
+    const sync = () => {
       void fetchHomepageConfig()
         .then(setHomepageConfig)
         .catch(() => {
           setHomepageConfig(mergeHomepagePublicPayload(null))
         })
     }
-    document.addEventListener('visibilitychange', onVisibility)
-    return () => document.removeEventListener('visibilitychange', onVisibility)
-  }, [activeSection])
+    const onVis = () => {
+      if (document.visibilityState === 'visible') sync()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('focus', sync)
+    const poll = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      sync()
+    }, 120_000)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('focus', sync)
+      window.clearInterval(poll)
+    }
+  }, [isAdminMode])
+
+  /** Public app: refresh section media manifests after admin uploads (learn videos, infra layout, etc.). */
+  useEffect(() => {
+    if (isAdminMode || activeSection === null) return
+    const sync = () => {
+      void fetchSectionContent(activeSection)
+        .then((data) => {
+          setSectionContentBySection((previous) => ({ ...previous, [activeSection]: data }))
+        })
+        .catch(() => {
+          /* keep cached */
+        })
+    }
+    const onVis = () => {
+      if (document.visibilityState === 'visible') sync()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    window.addEventListener('focus', sync)
+    const poll = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      sync()
+    }, 120_000)
+    return () => {
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('focus', sync)
+      window.clearInterval(poll)
+    }
+  }, [activeSection, isAdminMode])
 
   useEffect(() => {
     if (!activeSection) return
@@ -6621,6 +6662,7 @@ function App({
 
   return (
     <>
+    {!isAdminMode ? <PublicPageConfigHydration activeSection={activeSection} /> : null}
     <div
       className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}

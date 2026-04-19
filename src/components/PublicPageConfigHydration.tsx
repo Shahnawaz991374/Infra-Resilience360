@@ -1,0 +1,124 @@
+import { useCallback, useEffect, useRef } from 'react'
+import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
+import { sectionKeyToPageSlug } from '../admin/sectionPageSlug'
+import { fetchPageConfigRecord } from '../services/pageConfig'
+import { applyPublicPageConfigToDom } from '../services/applyPublicPageConfig'
+import type { UniversalElementPayload } from '../admin/universalEditTypes'
+import type { SectionKey } from '../types/sectionKeys'
+
+const POLL_MS = 120_000
+
+type Props = {
+  activeSection: SectionKey | null
+}
+
+/**
+ * Loads Mongo `page_config` for the current section and applies it to the live DOM on the public app,
+ * including same-origin portal iframes — matching what admins save from edit mode.
+ */
+export function PublicPageConfigHydration({ activeSection }: Props) {
+  const pageSlug = sectionKeyToPageSlug(activeSection)
+  const elementsRef = useRef<Record<string, UniversalElementPayload>>({})
+  const applyTimerRef = useRef<number | null>(null)
+
+  const applyLatest = useCallback(() => {
+    const root = document.getElementById('root')
+    if (!root) return
+    applyPublicPageConfigToDom(root, elementsRef.current)
+  }, [])
+
+  const scheduleApply = useCallback(() => {
+    if (applyTimerRef.current !== null) {
+      window.cancelAnimationFrame(applyTimerRef.current)
+    }
+    applyTimerRef.current = window.requestAnimationFrame(() => {
+      applyTimerRef.current = null
+      applyLatest()
+    })
+  }, [applyLatest])
+
+  const loadFromServer = useCallback(async () => {
+    if (pageSlug === 'homepage') return
+    try {
+      const { elements } = await fetchPageConfigRecord(pageSlug)
+      elementsRef.current = elements ?? {}
+      scheduleApply()
+    } catch {
+      /* keep previous snapshot */
+    }
+  }, [pageSlug, scheduleApply])
+
+  useEffect(() => {
+    void loadFromServer()
+  }, [loadFromServer])
+
+  useEffect(() => {
+    if (pageSlug === 'homepage') return
+
+    const onUpdated = (ev: Event) => {
+      const ce = ev as CustomEvent<{ page?: string }>
+      if (ce.detail?.page && ce.detail.page !== pageSlug) return
+      void loadFromServer()
+    }
+    window.addEventListener(CMS_UPDATED_EVENT, onUpdated as EventListener)
+
+    let ch: BroadcastChannel | null = null
+    try {
+      ch = new BroadcastChannel('r360-page-config')
+      ch.onmessage = () => {
+        void loadFromServer()
+      }
+    } catch {
+      /* */
+    }
+
+    const onVis = () => {
+      if (document.visibilityState === 'visible') void loadFromServer()
+    }
+    document.addEventListener('visibilitychange', onVis)
+    const onFocus = () => {
+      void loadFromServer()
+    }
+    window.addEventListener('focus', onFocus)
+
+    const poll = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      void loadFromServer()
+    }, POLL_MS)
+
+    return () => {
+      window.removeEventListener(CMS_UPDATED_EVENT, onUpdated as EventListener)
+      ch?.close()
+      document.removeEventListener('visibilitychange', onVis)
+      window.removeEventListener('focus', onFocus)
+      window.clearInterval(poll)
+    }
+  }, [pageSlug, loadFromServer])
+
+  useEffect(() => {
+    if (pageSlug === 'homepage') return
+    const root = document.getElementById('root')
+    if (!root) return
+
+    const mo = new MutationObserver(() => {
+      scheduleApply()
+    })
+    mo.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: [
+        'class',
+        'style',
+        'data-cms-type',
+        'data-cms-id',
+        'data-cms-dynamic',
+        'data-dynamic',
+        'data-api',
+      ],
+    })
+    return () => mo.disconnect()
+  }, [pageSlug, scheduleApply])
+
+  return null
+}
