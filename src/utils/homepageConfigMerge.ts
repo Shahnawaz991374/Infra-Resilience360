@@ -1,6 +1,26 @@
 import staticDefaults from '../data/homepageStaticDefaults.json'
 import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 
+/**
+ * Canonical homepage tiles (11). Keep order aligned with `homepageStaticDefaults.json` `cards`.
+ * Public home always shows these tiles; admins customize content/styling only.
+ */
+export const HOMEPAGE_FIXED_CARD_ROUTE_ORDER = [
+  'retrofit',
+  'infraModels',
+  'designToolkit',
+  'smartConstruction',
+  'materialHubs',
+  'pgbc',
+  'bestPractices',
+  'readiness',
+  'learn',
+  'riskMaps',
+  'disasterDashboard',
+] as const
+
+export type HomepageFixedCardRoute = (typeof HOMEPAGE_FIXED_CARD_ROUTE_ORDER)[number]
+
 type StaticFile = typeof staticDefaults
 
 const safeString = (v: unknown) => String(v ?? '').trim()
@@ -109,6 +129,7 @@ function mergeDefaultCardWithMongo(def: HomepageConfigCard, mongo: HomepageConfi
 
 /**
  * Overlay CMS rows onto static defaults (same rules as server GET /api/homepage-config).
+ * Returns only the 11 static default cards; extra rows in storage are ignored.
  */
 export function mergeHomepageCardsWithDefaults(rawMongoCards: unknown): HomepageConfigCard[] {
   const d = staticDefaults as StaticFile
@@ -131,14 +152,6 @@ export function mergeHomepageCardsWithDefaults(rawMongoCards: unknown): Homepage
     return mergeDefaultCardWithMongo(def, m)
   })
 
-  const defaultIds = new Set(defaultCards.map((c) => c.id))
-  const defaultRoutes = new Set(defaultCards.map((c) => c.route))
-  const defaultKeys = new Set(defaultCards.map((c) => canonicalHomepageCardKey(c)))
-  for (const c of mongoCards) {
-    const ck = canonicalHomepageCardKey(c)
-    if (defaultKeys.has(ck) || defaultIds.has(c.id) || defaultRoutes.has(c.route)) continue
-    merged.push(c)
-  }
   return merged
 }
 

@@ -68,7 +68,11 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
-import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
+import {
+  HOMEPAGE_FIXED_CARD_ROUTE_ORDER,
+  mergeHomepagePublicPayload,
+  normalizeHomepageCardRoute,
+} from './utils/homepageConfigMerge'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
 import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdminLayer'
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
@@ -592,45 +596,6 @@ const roleOptions = [
   'Homeowner / Resident',
   'Admin (Full Access)',
 ] as const
-type RoleOption = (typeof roleOptions)[number]
-
-/** Admin: show every home-screen section; no intersection or role-based hiding. */
-const adminFullAccessSectionKeys: SectionKey[] = [
-  'retrofit',
-  'infraModels',
-  'designToolkit',
-  'smartConstruction',
-  'materialHubs',
-  'pgbc',
-  'bestPractices',
-  'readiness',
-  'learn',
-  'riskMaps',
-  'disasterDashboard',
-]
-
-const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
-  'Engineer / Planner': [
-    'retrofit',
-    'infraModels',
-    'designToolkit',
-    'smartConstruction',
-    'materialHubs',
-    'pgbc',
-    'bestPractices',
-  ],
-  'Contractor / Builder': ['retrofit', 'materialHubs', 'smartConstruction', 'bestPractices', 'learn'],
-  'Homeowner / Resident': [
-    'retrofit',
-    'readiness',
-    'smartConstruction',
-    'bestPractices',
-    'learn',
-    'riskMaps',
-    'disasterDashboard',
-  ],
-  'Admin (Full Access)': adminFullAccessSectionKeys,
-}
 
 /** Visual-only metadata; titles/subtitles come from `appLocale` via `t.homeCards`. */
 const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
@@ -1661,16 +1626,21 @@ function App() {
   const isHomeView = !activeSection
   const homeDynamicCards = useMemo(() => {
     if (!homepageConfig?.cards?.length) return null
-    const allowed = new Set(homeSectionKeysByRole[selectedRole])
-    const rows = homepageConfig.cards.filter(
-      (c) =>
-        c.enabled !== false &&
-        c.route &&
-        isHomeSectionKey(c.route) &&
-        allowed.has(c.route as SectionKey),
-    )
+    const fixedOrder = HOMEPAGE_FIXED_CARD_ROUTE_ORDER as readonly string[]
+    const fixedSet = new Set<string>(fixedOrder)
+    const routeRank = (route: string) => {
+      const idx = fixedOrder.indexOf(route)
+      return idx === -1 ? 999 : idx
+    }
+    const rows = homepageConfig.cards
+      .map((c) => ({
+        ...c,
+        route: normalizeHomepageCardRoute(c.route) || String(c.route ?? '').trim(),
+      }))
+      .filter((c) => c.route && isHomeSectionKey(c.route) && fixedSet.has(c.route))
+      .sort((a, b) => routeRank(a.route) - routeRank(b.route))
     return rows.length ? rows : null
-  }, [homepageConfig, selectedRole])
+  }, [homepageConfig])
 
   const homeCardRows = useMemo((): Array<{
     key: SectionKey
@@ -1702,8 +1672,8 @@ function App() {
         shadowEnabled: c.shadow !== false,
       }))
     }
-    return homeSectionKeysByRole[selectedRole].map((key) => ({ key }))
-  }, [homeDynamicCards, selectedRole])
+    return (HOMEPAGE_FIXED_CARD_ROUTE_ORDER as readonly SectionKey[]).map((key) => ({ key }))
+  }, [homeDynamicCards])
 
   const homeShellMediaStyle = useMemo(() => {
     if (!isHomeView) return undefined

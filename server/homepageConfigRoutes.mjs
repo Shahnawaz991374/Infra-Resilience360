@@ -91,7 +91,7 @@ function sanitizeCards(incoming) {
 
 /**
  * Overlay Mongo/CMS card rows onto static defaults: every default card stays present; admin can
- * override fields or set enabled:false. Extra Mongo-only cards are appended after defaults.
+ * override fields or set enabled:false. Only the 11 static default tiles are returned.
  */
 function mergeDefaultCardWithMongo(def, mongo) {
   if (!mongo) return { ...def }
@@ -133,14 +133,6 @@ function mergeHomepageCardsWithDefaults(rawMongoCards) {
     return mergeDefaultCardWithMongo(def, m)
   })
 
-  const defaultIds = new Set(defaultCards.map((c) => c.id))
-  const defaultRoutes = new Set(defaultCards.map((c) => c.route))
-  const defaultKeys = new Set(defaultCards.map((c) => canonicalHomepageCardKey(c)))
-  for (const c of mongoCards) {
-    const ck = canonicalHomepageCardKey(c)
-    if (defaultKeys.has(ck) || defaultIds.has(c.id) || defaultRoutes.has(c.route)) continue
-    merged.push(c)
-  }
   return merged
 }
 

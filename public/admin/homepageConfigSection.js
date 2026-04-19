@@ -30,7 +30,7 @@ function normalizeHomepageCardRoute(route) {
   return s
 }
 
-/** Must match App.tsx adminFullAccessSectionKeys (all 11 home sections). */
+/** Must match `homepageStaticDefaults.json` + App fixed home grid (11 tiles only). */
 const HP_ADMIN_FULL_KEYS = [
   'retrofit',
   'infraModels',
@@ -44,29 +44,6 @@ const HP_ADMIN_FULL_KEYS = [
   'riskMaps',
   'disasterDashboard',
 ]
-
-const HP_KEYS_BY_ROLE = {
-  'Engineer / Planner': [
-    'retrofit',
-    'infraModels',
-    'designToolkit',
-    'smartConstruction',
-    'materialHubs',
-    'pgbc',
-    'bestPractices',
-  ],
-  'Contractor / Builder': ['retrofit', 'materialHubs', 'smartConstruction', 'bestPractices', 'learn'],
-  'Homeowner / Resident': [
-    'retrofit',
-    'readiness',
-    'smartConstruction',
-    'bestPractices',
-    'learn',
-    'riskMaps',
-    'disasterDashboard',
-  ],
-  'Admin (Full Access)': [...HP_ADMIN_FULL_KEYS],
-}
 
 const HP_CARD_META = {
   bestPractices: { icon: '📘', tone: 'tone-a' },
@@ -149,18 +126,6 @@ export function hpNormalizeCard(c) {
   }
 }
 
-function hpCardsForRole(rows, role) {
-  const allowed = new Set(HP_KEYS_BY_ROLE[role] || [])
-  return rows
-    .map((card, globalIndex) => ({ card, globalIndex }))
-    .filter(({ card }) => {
-      if (card.enabled === false) return false
-      const route = normalizeHomepageCardRoute(card.route)
-      if (!route) return false
-      return allowed.has(route)
-    })
-}
-
 function hpCardVisualStyle(card) {
   const tr = card.transparency ?? 1
   const st = {}
@@ -203,9 +168,27 @@ export async function renderHomepageConfigSection({
   }
 
   const snap = cfg.staticSnapshot || {}
-  const initialCardsSnapshot = JSON.parse(JSON.stringify(Array.isArray(cfg.cards) ? cfg.cards : []))
-  let cardRows = Array.isArray(cfg.cards) ? cfg.cards.map((c) => hpNormalizeCard(c)) : []
-  let previewRole = 'Admin (Full Access)'
+  let cardRows = HP_ADMIN_FULL_KEYS.map((route) => {
+    const raw = Array.isArray(cfg.cards) ? cfg.cards.find((c) => normalizeHomepageCardRoute(c.route) === route) : null
+    return hpNormalizeCard(
+      raw || {
+        id: route,
+        route,
+        title: '',
+        subtitle: '',
+        color: '',
+        icon: HP_CARD_META[route]?.icon || '',
+        textColor: '',
+        backgroundImage: '',
+        transparency: 1,
+        size: 'medium',
+        borderRadius: 0,
+        shadow: true,
+        enabled: true,
+      },
+    )
+  })
+  const initialCardsSnapshot = JSON.parse(JSON.stringify(cardRows))
   const pendingIcon = {}
   const pendingBg = {}
   let stagedBackgroundImageFile = null
@@ -238,10 +221,6 @@ export async function renderHomepageConfigSection({
     shift(pendingBg)
   }
 
-  const routeOptionsHtml = HOMEPAGE_CARD_ROUTE_OPTIONS.map(
-    ([value, label]) => `<option value="${escapeHtml(value)}">${escapeHtml(label)}</option>`,
-  ).join('')
-
   const root = document.createElement('div')
   root.className = 'hp-cms-root'
   root.innerHTML = `
@@ -253,15 +232,10 @@ export async function renderHomepageConfigSection({
             <p class="muted hp-cms-lead">This preview matches the public app. <strong>Click</strong> hero text, a card, or <strong>Page</strong> to edit. Save publishes to MongoDB/S3.</p>
           </div>
           <div class="hp-cms-toolbar-actions">
-            <label class="hp-inline"><span title="Role filter (same as app)">Preview as role</span>
-              <select name="previewRole" id="hpPreviewRole">
-                <option>Engineer / Planner</option>
-                <option>Contractor / Builder</option>
-                <option>Homeowner / Resident</option>
-                <option selected>Admin (Full Access)</option>
-              </select>
-            </label>
-            <button type="button" class="secondary" id="hpAddCard">Add card</button>
+            <p class="muted hp-mini" style="margin: 0; max-width: 360px; align-self: center">
+              The public home page always shows these <strong>11</strong> tiles for every role. Customize titles,
+              colors, and media only — routes are fixed.
+            </p>
             <button type="submit" class="hp-save-btn" id="hpSaveBtn">Save homepage</button>
           </div>
         </div>
@@ -311,7 +285,6 @@ export async function renderHomepageConfigSection({
   const mirrorVideo = root.querySelector('#hpMirrorVideo')
   const mirrorHeroTitle = root.querySelector('#hpMirrorHeroTitle')
   const mirrorHeroSub = root.querySelector('#hpMirrorHeroSub')
-  const previewRoleSel = root.querySelector('#hpPreviewRole')
   const saveBtn = root.querySelector('#hpSaveBtn')
   const hiddenBg = root.querySelector('#hpHiddenBg')
   const hiddenVid = root.querySelector('#hpHiddenVid')
@@ -544,8 +517,8 @@ export async function renderHomepageConfigSection({
         <input type="text" data-f="title" value="${escapeHtml(card.title)}" /></label>
       <label class="hp-pop-field"><span>Subtitle</span>
         <input type="text" data-f="subtitle" value="${escapeHtml(card.subtitle)}" placeholder="i18n default" /></label>
-      <label class="hp-pop-field"><span>Route</span>
-        <select data-f="route">${routeOptionsHtml}</select></label>
+      <label class="hp-pop-field"><span>Section (fixed)</span>
+        <input type="text" readonly tabindex="-1" data-f="routeRo" value="${escapeHtml(normalizeHomepageCardRoute(card.route) || card.route)}" /></label>
       <label class="hp-pop-field"><span>Stable id</span>
         <input type="text" data-f="id" value="${escapeHtml(card.id)}" /></label>
       <label class="hp-pop-field"><span>Background color</span>
@@ -572,13 +545,11 @@ export async function renderHomepageConfigSection({
     `,
     )
     const pop = popoverEl
-    pop.querySelector('[data-f="route"]').value = card.route || HOMEPAGE_CARD_ROUTE_OPTIONS[0][0]
     pop.querySelector('[data-f="size"]').value = card.size || 'medium'
 
     const apply = () => {
       card.title = pop.querySelector('[data-f="title"]')?.value ?? ''
       card.subtitle = pop.querySelector('[data-f="subtitle"]')?.value ?? ''
-      card.route = pop.querySelector('[data-f="route"]')?.value ?? ''
       card.id = pop.querySelector('[data-f="id"]')?.value?.trim() || card.route
       card.color = pop.querySelector('[data-f="color"]')?.value ?? ''
       card.textColor = pop.querySelector('[data-f="textColor"]')?.value ?? ''
@@ -626,8 +597,7 @@ export async function renderHomepageConfigSection({
 
   const paintMirrorCards = () => {
     mirrorGrid.innerHTML = ''
-    const list = hpCardsForRole(cardRows, previewRole)
-    list.forEach(({ card, globalIndex: gi }) => {
+    cardRows.forEach((card, gi) => {
       const route = card.route
       const meta = HP_CARD_META[route] || { icon: '▫', tone: 'tone-a' }
       const labels = HP_EN_LABELS[route] || { title: route, subtitle: '' }
@@ -722,39 +692,6 @@ export async function renderHomepageConfigSection({
     applyHeroMirror()
     syncShellBackground()
     paintMirrorCards()
-  }
-
-  previewRoleSel.value = previewRole
-  previewRoleSel.addEventListener('change', () => {
-    previewRole = previewRoleSel.value
-    closePopover()
-    paintMirrorCards()
-  })
-
-  root.querySelector('#hpAddCard').onclick = () => {
-    const r0 = HOMEPAGE_CARD_ROUTE_OPTIONS[0][0]
-    cardRows.push(
-      hpNormalizeCard({
-        id: r0,
-        title: '',
-        subtitle: '',
-        route: r0,
-        color: '#005f73',
-        textColor: '',
-        backgroundImage: '',
-        icon: '',
-        transparency: 1,
-        size: 'medium',
-        borderRadius: 0,
-        shadow: true,
-        enabled: true,
-      }),
-    )
-    initialCardsSnapshot.push({})
-    paintAll()
-    const lastIdx = cardRows.length - 1
-    const lastBtn = mirrorGrid.querySelector(`[data-hp-gi="${lastIdx}"]`)
-    if (lastBtn) openCardPopover(lastBtn, lastIdx)
   }
 
   form.addEventListener('submit', async (event) => {
