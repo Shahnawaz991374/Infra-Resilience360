@@ -1,4 +1,5 @@
 import type { CmsEditableType } from './cmsUiPolicy'
+import { mergeBilingual, type BilingualOrString } from '../utils/bilingualText'
 
 /** Stored under page_config.elements[id]. MongoDB is the source of truth; URLs come from S3 uploads. */
 export type CmsMediaPayload = {
@@ -17,7 +18,8 @@ export type CmsMediaPayload = {
 export type UniversalElementPayload = {
   cmsType?: CmsEditableType | string
   tag?: string
-  text?: string
+  /** Legacy: plain string treated as English-only; prefer `{ en, ur }`. */
+  text?: BilingualOrString
   styles?: {
     backgroundColor?: string
     color?: string
@@ -37,8 +39,8 @@ export type UniversalElementPayload = {
   }
   /** `null` means media explicitly cleared (persisted in Mongo). */
   media?: CmsMediaPayload | null
-  /** Embedded portal iframe: &lt;input&gt; / &lt;textarea&gt; placeholder attribute. */
-  placeholder?: string
+  /** Embedded portal iframe: placeholder (EN/UR; legacy string = EN-only). */
+  placeholder?: BilingualOrString
 }
 
 export type UniversalEditedByPage = Record<string, Record<string, UniversalElementPayload>>
@@ -55,8 +57,9 @@ export function mergeServerElementOverLocal(
   return {
     cmsType: L.cmsType !== undefined ? L.cmsType : server.cmsType,
     tag: L.tag !== undefined ? L.tag : server.tag,
-    text: L.text !== undefined ? L.text : server.text,
-    placeholder: L.placeholder !== undefined ? L.placeholder : server.placeholder,
+    text: L.text !== undefined ? mergeBilingual(L.text, server.text) : server.text,
+    placeholder:
+      L.placeholder !== undefined ? mergeBilingual(L.placeholder, server.placeholder) : server.placeholder,
     styles: { ...(server.styles ?? {}), ...(L.styles ?? {}) },
     media:
       L.media === null ?

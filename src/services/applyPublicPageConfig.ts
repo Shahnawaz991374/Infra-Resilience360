@@ -39,6 +39,7 @@ function collectSameOriginIframes(): HTMLIFrameElement[] {
 export function applyPublicPageConfigToDom(
   root: HTMLElement,
   elements: Record<string, UniversalElementPayload>,
+  lang: 'en' | 'ur' = 'en',
 ): void {
   try {
     const els = collectSafeEditableElements(root)
@@ -51,7 +52,7 @@ export function applyPublicPageConfigToDom(
       try {
         const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
         if (node instanceof HTMLElement && isEditableUiElement(node)) {
-          applyPayloadToElement(node, payload)
+          applyPayloadToElement(node, payload, lang)
         }
       } catch {
         /* */
@@ -73,7 +74,7 @@ export function applyPublicPageConfigToDom(
           try {
             const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
             if (node instanceof HTMLElement && isEditableUiElement(node)) {
-              applyPayloadToElement(node, payload)
+              applyPayloadToElement(node, payload, lang)
             }
           } catch {
             /* */

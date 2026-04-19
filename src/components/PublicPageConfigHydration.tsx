@@ -10,13 +10,15 @@ const POLL_MS = 5_000
 
 type Props = {
   activeSection: SectionKey | null
+  /** App language — selects which stored string is applied to the DOM. */
+  uiLanguage: 'en' | 'ur'
 }
 
 /**
  * Loads Mongo `page_config` for the current section and applies it to the live DOM on the public app,
  * including same-origin portal iframes — matching what admins save from edit mode.
  */
-export function PublicPageConfigHydration({ activeSection }: Props) {
+export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) {
   const pageSlug = sectionKeyToPageSlug(activeSection)
   const elementsRef = useRef<Record<string, UniversalElementPayload>>({})
   const applyTimerRef = useRef<number | null>(null)
@@ -24,8 +26,8 @@ export function PublicPageConfigHydration({ activeSection }: Props) {
   const applyLatest = useCallback(() => {
     const root = document.getElementById('root')
     if (!root) return
-    applyPublicPageConfigToDom(root, elementsRef.current)
-  }, [])
+    applyPublicPageConfigToDom(root, elementsRef.current, uiLanguage)
+  }, [uiLanguage])
 
   const scheduleApply = useCallback(() => {
     if (applyTimerRef.current !== null) {

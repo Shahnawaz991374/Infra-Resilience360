@@ -15,6 +15,7 @@ import { AdminEditableWrapper } from './admin/AdminEditableWrapper'
 import { shouldActivateAdminShell } from './utils/adminMode'
 
 function AdminRoot() {
+  const [cmsUiLanguage, setCmsUiLanguage] = useState<'en' | 'ur'>('en')
   const [mode, setMode] = useState<AdminShellMode>('navigation')
   const [selectedElement, setSelectedElement] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
@@ -95,12 +96,17 @@ function AdminRoot() {
                 syncNotice={syncNotice}
               />
               <div className="r360-admin-app-pad">
-                <AdminEditableWrapper isEditMode={mode === 'edit'} registerUniversalSave={registerUniversalSave}>
+                <AdminEditableWrapper
+                  isEditMode={mode === 'edit'}
+                  registerUniversalSave={registerUniversalSave}
+                  uiLanguage={cmsUiLanguage}
+                >
                   <App
                     isAdminMode
                     isEditMode={mode === 'edit'}
                     registerAdminSave={registerSave}
                     onAdminSelectionChange={setSelectedElement}
+                    reportUiLanguage={setCmsUiLanguage}
                   />
                 </AdminEditableWrapper>
               </div>

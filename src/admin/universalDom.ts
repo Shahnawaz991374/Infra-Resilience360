@@ -1,3 +1,4 @@
+import { migrateToBilingual, resolveBilingual } from '../utils/bilingualText'
 import type { CmsMediaPayload, UniversalElementPayload } from './universalEditTypes'
 import {
   ALLOWED_STYLE_KEYS,
@@ -182,21 +183,38 @@ function clearCmsMediaOnElement(el: HTMLElement, cmsType: string, tag: string): 
   }
 }
 
-export function extractPayload(el: Element): UniversalElementPayload {
+export type ExtractPayloadOptions = {
+  /** Merged draft/server payload to preserve the non-active language when reading DOM. */
+  existing?: UniversalElementPayload
+  /** Which language the DOM currently shows (app language). */
+  uiLang?: 'en' | 'ur'
+}
+
+export function extractPayload(el: Element, opts?: ExtractPayloadOptions): UniversalElementPayload {
   const cmsType = getCmsType(el)
   const cs = defaultView(el).getComputedStyle(el)
   const tag = el.tagName.toLowerCase()
   const base: UniversalElementPayload = { cmsType, tag }
+  const uiLang: 'en' | 'ur' = opts?.uiLang ?? 'en'
+  const existing = opts?.existing
 
   if (el instanceof HTMLElement && isPortalCmsInput(el)) {
     const value =
       el instanceof HTMLTextAreaElement ? el.value : el instanceof HTMLInputElement ? el.value : ''
-    const placeholder = el.getAttribute('placeholder') ?? ''
+    const domPh = el.getAttribute('placeholder') ?? ''
+    const textBi = migrateToBilingual(existing?.text)
+    if (uiLang === 'ur') textBi.ur = value
+    else textBi.en = value
+    const phBi = migrateToBilingual(existing?.placeholder)
+    if (domPh) {
+      if (uiLang === 'ur') phBi.ur = domPh
+      else phBi.en = domPh
+    }
     return {
       ...base,
       cmsType: 'text-static',
-      text: value,
-      placeholder,
+      text: textBi,
+      placeholder: phBi.en || phBi.ur ? phBi : existing?.placeholder,
       styles: pickAllowedStyles(cs, 'text-static'),
     }
   }
@@ -225,10 +243,15 @@ export function extractPayload(el: Element): UniversalElementPayload {
   }
 
   if (cmsType === 'text-static' && el instanceof HTMLElement) {
-    const text = canEditElementText(el) ? String(el.innerText ?? '') : undefined
+    const domText = canEditElementText(el) ? String(el.innerText ?? '') : undefined
+    const textBi = migrateToBilingual(existing?.text)
+    if (domText !== undefined) {
+      if (uiLang === 'ur') textBi.ur = domText
+      else textBi.en = domText
+    }
     return {
       ...base,
-      text,
+      text: textBi,
       styles: pickAllowedStyles(cs, cmsType),
     }
   }
@@ -347,8 +370,9 @@ function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElemen
 
 /**
  * Apply saved UI overrides only — never touches event handlers, href, or React internals.
+ * @param lang Active UI language for bilingual `text` / `placeholder`.
  */
-export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayload): void {
+export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayload, lang: 'en' | 'ur' = 'en'): void {
   try {
     const cmsType = getCmsType(el) || p.cmsType || inferCmsType(el)
     const tag = el.tagName.toLowerCase()
@@ -361,14 +385,16 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
     if (cmsType === 'text-static') {
       if (el instanceof HTMLElement && isPortalCmsInput(el)) {
         if (p.text !== undefined && (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) {
-          el.value = p.text
+          el.value = resolveBilingual(p.text, lang, '')
         }
-        if (p.placeholder !== undefined) el.setAttribute('placeholder', p.placeholder)
+        if (p.placeholder !== undefined) {
+          el.setAttribute('placeholder', resolveBilingual(p.placeholder, lang, ''))
+        }
         if (p.styles) applyAllowedStyles(el, p.styles)
         return
       }
       if (p.text !== undefined && canEditElementText(el)) {
-        el.innerText = p.text
+        el.innerText = resolveBilingual(p.text, lang, '')
         if (p.styles) applyAllowedStyles(el, p.styles)
         return
       }

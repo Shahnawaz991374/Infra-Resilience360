@@ -240,12 +240,17 @@ export function AdminEditableWrapper({
   children,
   isEditMode,
   registerUniversalSave,
+  uiLanguage,
 }: {
   children: ReactNode
   isEditMode: boolean
   registerUniversalSave: (fn: () => Promise<void>) => void
+  /** App language selector — drives which bilingual string is applied to the DOM. */
+  uiLanguage: 'en' | 'ur'
 }) {
   const rootRef = useRef<HTMLDivElement>(null)
+  const uiLanguageRef = useRef(uiLanguage)
+  uiLanguageRef.current = uiLanguage
   const pageCtx = useAdminUniversalPage()
   const pageSlug = pageCtx?.pageSlug ?? 'homepage'
   const uni = useUniversalEdit()
@@ -269,7 +274,9 @@ export function AdminEditableWrapper({
         for (const [eid, payload] of Object.entries(merged)) {
           try {
             const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-            if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+            if (node instanceof HTMLElement && isEditableUiElement(node)) {
+              applyPayloadToElement(node, payload, uiLanguageRef.current)
+            }
           } catch {
             /* */
           }
@@ -282,7 +289,9 @@ export function AdminEditableWrapper({
           for (const [eid, payload] of Object.entries(merged)) {
             try {
               const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-              if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+              if (node instanceof HTMLElement && isEditableUiElement(node)) {
+                applyPayloadToElement(node, payload, uiLanguageRef.current)
+              }
             } catch {
               /* */
             }
@@ -301,9 +310,12 @@ export function AdminEditableWrapper({
       try {
         const map = uni?.editedByPage[pageSlug]
         if (!map || !doc.body) return
+        const lang = uiLanguageRef.current
         for (const [eid, payload] of Object.entries(map)) {
           const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-          if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+          if (node instanceof HTMLElement && isEditableUiElement(node)) {
+            applyPayloadToElement(node, payload, lang)
+          }
         }
       } catch {
         /* */
@@ -387,7 +399,9 @@ export function AdminEditableWrapper({
         for (const [eid, payload] of Object.entries(merged)) {
           try {
             const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-            if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
+            if (node instanceof HTMLElement && isEditableUiElement(node)) {
+              applyPayloadToElement(node, payload, uiLanguageRef.current)
+            }
           } catch {
             /* */
           }
@@ -572,6 +586,10 @@ export function AdminEditableWrapper({
           element={selected}
           pageSlug={pageSlug}
           containingIframe={selectedIframe}
+          uiLanguage={uiLanguage}
+          existingDraft={
+            uni?.editedByPage[pageSlug]?.[selected.getAttribute('data-cms-id') || ''] ?? null
+          }
           onClose={() => {
             setSelected(null)
             setSelectedIframe(null)

@@ -60,6 +60,12 @@
   resize: vertical;
 }
 
+.r360-cms-urdu-input {
+  direction: rtl;
+  text-align: right;
+  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif;
+}
+
 .r360-universal-editor .row {
   display: flex;
   gap: 8px;

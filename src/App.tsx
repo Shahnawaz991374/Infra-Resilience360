@@ -1331,6 +1331,8 @@ export type AppProps = {
   registerAdminSave?: (fn: () => Promise<void>) => void
   /** Reports current inline-edit selection id (e.g. `hero`, `card:retrofit`, `page`) */
   onAdminSelectionChange?: (key: string | null) => void
+  /** Notifies parent (admin shell) of UI language for bilingual CMS apply/extract. */
+  reportUiLanguage?: (lang: 'en' | 'ur') => void
 }
 
 function App({
@@ -1338,6 +1340,7 @@ function App({
   isEditMode = false,
   registerAdminSave,
   onAdminSelectionChange,
+  reportUiLanguage,
 }: AppProps = {}) {
   const appStateSyncHydratedRef = useRef(false)
   const appStateSyncTimerRef = useRef<number | null>(null)
@@ -1582,6 +1585,10 @@ function App({
     document.documentElement.lang = language === 'ur' ? 'ur-PK' : 'en-GB'
     document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr'
   }, [language])
+
+  useEffect(() => {
+    reportUiLanguage?.(language === 'ur' ? 'ur' : 'en')
+  }, [language, reportUiLanguage])
 
   const riskMapUiLabels = useMemo(
     () => ({
@@ -6662,7 +6669,9 @@ function App({
 
   return (
     <>
-    {!isAdminMode ? <PublicPageConfigHydration activeSection={activeSection} /> : null}
+    {!isAdminMode ?
+      <PublicPageConfigHydration activeSection={activeSection} uiLanguage={language === 'ur' ? 'ur' : 'en'} />
+    : null}
     <div
       className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isHomeView && homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
       dir={isUrdu ? 'rtl' : 'ltr'}

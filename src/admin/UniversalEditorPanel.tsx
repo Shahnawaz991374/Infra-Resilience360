@@ -12,6 +12,7 @@ import {
 } from './universalDom'
 import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
+import { migrateToBilingual, type BilingualOrString } from '../utils/bilingualText'
 import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
 import './universalEdit.css'
 
@@ -117,18 +118,25 @@ export function UniversalEditorPanel({
   element,
   pageSlug,
   containingIframe,
+  uiLanguage,
+  existingDraft,
   onClose,
 }: {
   element: HTMLElement
   pageSlug: string
   containingIframe?: HTMLIFrameElement | null
+  uiLanguage: 'en' | 'ur'
+  existingDraft?: UniversalElementPayload | null
   onClose: () => void
 }) {
   const uni = useUniversalEdit()
   const id = element.getAttribute('data-cms-id') || 'unknown'
   const cmsType = getCmsType(element)
   const uiKind: EditorUiKind = getEditorUiKind(element)
-  const initial = useMemo(() => extractPayload(element), [element])
+  const initial = useMemo(
+    () => extractPayload(element, { existing: existingDraft ?? undefined, uiLang: uiLanguage }),
+    [element, uiLanguage, id],
+  )
   const textEditable = canEditElementText(element)
 
   const elTag = element.tagName.toLowerCase()
@@ -147,7 +155,8 @@ export function UniversalEditorPanel({
 
   const [activeTab, setActiveTab] = useState<EditorTab>('style')
 
-  const [text, setText] = useState(initial.text ?? '')
+  const [textEn, setTextEn] = useState(() => migrateToBilingual(initial.text).en)
+  const [textUr, setTextUr] = useState(() => migrateToBilingual(initial.text).ur)
   const [bg, setBg] = useState(initial.styles?.backgroundColor ?? '')
   const [fg, setFg] = useState(initial.styles?.color ?? '')
   const [opacity, setOpacity] = useState(parseFloat(initial.styles?.opacity ?? '1') || 1)
@@ -183,7 +192,8 @@ export function UniversalEditorPanel({
   const [uploadKind, setUploadKind] = useState<string | null>(null)
   const [inlineEditOn, setInlineEditOn] = useState(false)
   const [showResize, setShowResize] = useState(false)
-  const [placeholderText, setPlaceholderText] = useState(() => initial.placeholder ?? '')
+  const [placeholderEn, setPlaceholderEn] = useState(() => migrateToBilingual(initial.placeholder).en)
+  const [placeholderUr, setPlaceholderUr] = useState(() => migrateToBilingual(initial.placeholder).ur)
 
   const localDebounceRef = useRef<number | null>(null)
 
@@ -196,14 +206,20 @@ export function UniversalEditorPanel({
   const iconImg = firstButtonIconImg(element)
 
   useEffect(() => {
-    const snap = cloneUniversalPayload(extractPayload(element))
+    const snap = cloneUniversalPayload(
+      extractPayload(element, { existing: existingDraft ?? undefined, uiLang: uiLanguage }),
+    )
     openSnapshotRef.current = snap
-  }, [element])
+  }, [element, uiLanguage, id])
 
   useEffect(() => {
-    const next = extractPayload(element)
-    setText(next.text ?? '')
-    setPlaceholderText(next.placeholder ?? '')
+    const next = extractPayload(element, { existing: existingDraft ?? undefined, uiLang: uiLanguage })
+    const tx = migrateToBilingual(next.text)
+    setTextEn(tx.en)
+    setTextUr(tx.ur)
+    const ph = migrateToBilingual(next.placeholder)
+    setPlaceholderEn(ph.en)
+    setPlaceholderUr(ph.ur)
     setBg(next.styles?.backgroundColor ?? '')
     setFg(next.styles?.color ?? '')
     setOpacity(parseFloat(next.styles?.opacity ?? '1') || 1)
@@ -249,6 +265,8 @@ export function UniversalEditorPanel({
     iconImg,
     showButtonChrome,
     isPortalFormField,
+    uiLanguage,
+    id,
   ])
 
   const buildPatch = useCallback((): UniversalElementPayload => {
@@ -322,8 +340,8 @@ export function UniversalEditorPanel({
     if (cmsType === 'text-static' && (textEditable || isPortalFormField)) {
       return {
         ...base,
-        text,
-        ...(isPortalFormField ? { placeholder: placeholderText } : {}),
+        text: { en: textEn, ur: textUr },
+        ...(isPortalFormField ? { placeholder: { en: placeholderEn, ur: placeholderUr } } : {}),
       }
     }
     return base
@@ -342,10 +360,12 @@ export function UniversalEditorPanel({
     boxShadow,
     cmsType,
     element,
-    text,
+    textEn,
+    textUr,
     textEditable,
     isPortalFormField,
-    placeholderText,
+    placeholderEn,
+    placeholderUr,
     isTagMedia,
     elementMediaRemoved,
     elementAssetUrl,
@@ -364,8 +384,28 @@ export function UniversalEditorPanel({
     if (!uni || !id) return
     const patch = buildPatch()
     uni.patchElement(pageSlug, id, patch)
-    applyPayloadToElement(element, patch)
-  }, [uni, id, buildPatch, pageSlug, element])
+    applyPayloadToElement(element, patch, uiLanguage)
+  }, [uni, id, buildPatch, pageSlug, element, uiLanguage])
+
+  const patchTextAndSyncDom = useCallback(
+    (partial: { en?: string; ur?: string }) => {
+      if (!uni || !id) return
+      uni.patchElement(pageSlug, id, { text: partial as BilingualOrString })
+      const full = uni.getEditedSnapshot()[pageSlug]?.[id]
+      if (full) applyPayloadToElement(element, full, uiLanguage)
+    },
+    [uni, id, pageSlug, element, uiLanguage],
+  )
+
+  const patchPlaceholderAndSyncDom = useCallback(
+    (partial: { en?: string; ur?: string }) => {
+      if (!uni || !id) return
+      uni.patchElement(pageSlug, id, { placeholder: partial as BilingualOrString })
+      const full = uni.getEditedSnapshot()[pageSlug]?.[id]
+      if (full) applyPayloadToElement(element, full, uiLanguage)
+    },
+    [uni, id, pageSlug, element, uiLanguage],
+  )
 
   useEffect(() => {
     if (isPortalFormField || !inlineEditOn || !textEditable) return
@@ -378,13 +418,15 @@ export function UniversalEditorPanel({
     const onBlur = () => {
       try {
         const t = String(element.innerText ?? '')
-        setText(t)
-        if (uni && id && cmsType === 'text-static') {
-          const patch = buildPatch()
-          patch.text = t
-          uni.patchElement(pageSlug, id, patch)
-          applyPayloadToElement(element, patch)
-        }
+        if (!uni || !id || cmsType !== 'text-static') return
+        uni.patchElement(pageSlug, id, {
+          text: (uiLanguage === 'ur' ? { ur: t } : { en: t }) as unknown as BilingualOrString,
+        })
+        const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+        const m = migrateToBilingual(snap?.text)
+        setTextEn(m.en)
+        setTextUr(m.ur)
+        if (snap) applyPayloadToElement(element, snap, uiLanguage)
       } catch {
         /* */
       }
@@ -398,7 +440,7 @@ export function UniversalEditorPanel({
       }
       element.removeEventListener('blur', onBlur)
     }
-  }, [inlineEditOn, textEditable, element, uni, id, cmsType, pageSlug, buildPatch, isPortalFormField])
+  }, [inlineEditOn, textEditable, element, uni, id, cmsType, pageSlug, uiLanguage, isPortalFormField])
 
   const cancelDebouncedFlush = useCallback(() => {
     if (localDebounceRef.current !== null) {
@@ -446,28 +488,28 @@ export function UniversalEditorPanel({
     }
     if (snap) {
       try {
-        applyPayloadToElement(element, snap)
+        applyPayloadToElement(element, snap, uiLanguage)
         uni.replaceElement(pageSlug, id, snap)
       } catch {
         /* */
       }
     }
     onClose()
-  }, [uni, element, pageSlug, id, onClose])
+  }, [uni, element, pageSlug, id, onClose, uiLanguage])
 
   const handleSave = useCallback(() => {
     if (!uni || saveLockRef.current || uploading) return
     const patch = buildPatch()
     saveLockRef.current = true
     try {
-      applyPayloadToElement(element, patch)
+      applyPayloadToElement(element, patch, uiLanguage)
       uni.replaceElement(pageSlug, id, patch)
       openSnapshotRef.current = cloneUniversalPayload(patch)
       onClose()
     } finally {
       saveLockRef.current = false
     }
-  }, [uni, buildPatch, element, pageSlug, id, onClose, uploading])
+  }, [uni, buildPatch, element, pageSlug, id, onClose, uploading, uiLanguage])
 
   const runUpload = async (file: File, label: string) => {
     setUploading(true)
@@ -502,7 +544,14 @@ export function UniversalEditorPanel({
       : cmsType === 'pdf' ? 'pdf'
       : 'audio'
     uni.patchElement(pageSlug, id, { cmsType, tag: elTag, media: { src: url, type: mt } })
-    applyPayloadToElement(element, extractPayload(element))
+    applyPayloadToElement(
+      element,
+      extractPayload(element, {
+        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
+        uiLang: uiLanguage,
+      }),
+      uiLanguage,
+    )
   }
 
   const onUploadBackgroundImage = async (f: File | undefined) => {
@@ -519,7 +568,14 @@ export function UniversalEditorPanel({
       media: { src: url, type: 'image' },
       styles: { backgroundImage: `url("${url}")` },
     })
-    applyPayloadToElement(element, extractPayload(element))
+    applyPayloadToElement(
+      element,
+      extractPayload(element, {
+        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
+        uiLang: uiLanguage,
+      }),
+      uiLanguage,
+    )
   }
 
   const onUploadBackgroundVideo = async (f: File | undefined) => {
@@ -537,7 +593,14 @@ export function UniversalEditorPanel({
       tag: elTag,
       media: { backgroundVideoSrc: url, type: 'video' },
     })
-    applyPayloadToElement(element, extractPayload(element))
+    applyPayloadToElement(
+      element,
+      extractPayload(element, {
+        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
+        uiLang: uiLanguage,
+      }),
+      uiLanguage,
+    )
   }
 
   const onUploadIcon = async (f: File | undefined) => {
@@ -549,7 +612,14 @@ export function UniversalEditorPanel({
     setIconAssetUrl(url)
     iconImg.src = url
     uni.patchElement(pageSlug, id, { cmsType, tag: elTag, media: { iconSrc: url, type: 'image' } })
-    applyPayloadToElement(element, extractPayload(element))
+    applyPayloadToElement(
+      element,
+      extractPayload(element, {
+        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
+        uiLang: uiLanguage,
+      }),
+      uiLanguage,
+    )
   }
 
   const removeElementMedia = () => {
@@ -563,7 +633,14 @@ export function UniversalEditorPanel({
       element.removeAttribute('src')
     }
     uni.patchElement(pageSlug, id, { media: null })
-    applyPayloadToElement(element, extractPayload(element))
+    applyPayloadToElement(
+      element,
+      extractPayload(element, {
+        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
+        uiLang: uiLanguage,
+      }),
+      uiLanguage,
+    )
   }
 
   const removeBackgroundMedia = () => {
@@ -579,7 +656,14 @@ export function UniversalEditorPanel({
       media: null,
       styles: { backgroundImage: null },
     })
-    applyPayloadToElement(element, extractPayload(element))
+    applyPayloadToElement(
+      element,
+      extractPayload(element, {
+        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
+        uiLang: uiLanguage,
+      }),
+      uiLanguage,
+    )
   }
 
   const removeIcon = () => {
@@ -589,7 +673,14 @@ export function UniversalEditorPanel({
     setIconAssetUrl('')
     iconImg.removeAttribute('src')
     uni.patchElement(pageSlug, id, { media: null })
-    applyPayloadToElement(element, extractPayload(element))
+    applyPayloadToElement(
+      element,
+      extractPayload(element, {
+        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
+        uiLang: uiLanguage,
+      }),
+      uiLanguage,
+    )
   }
 
   const onResizeSized = useCallback(
@@ -736,30 +827,56 @@ export function UniversalEditorPanel({
             {isPortalFormField ?
               <>
                 <label>
-                  Field value
+                  English — field value
                   <textarea
-                    value={text}
+                    value={textEn}
                     rows={2}
+                    dir="ltr"
                     onChange={(e) => {
                       const v = e.target.value
-                      setText(v)
-                      if (element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement) {
-                        element.value = v
-                      }
-                      scheduleLocalFlush()
+                      setTextEn(v)
+                      patchTextAndSyncDom({ en: v })
                     }}
                   />
                 </label>
                 <label>
-                  Placeholder
+                  Urdu — field value
                   <textarea
-                    value={placeholderText}
+                    className="r360-cms-urdu-input"
+                    value={textUr}
                     rows={2}
+                    dir="rtl"
                     onChange={(e) => {
                       const v = e.target.value
-                      setPlaceholderText(v)
-                      element.setAttribute('placeholder', v)
-                      scheduleLocalFlush()
+                      setTextUr(v)
+                      patchTextAndSyncDom({ ur: v })
+                    }}
+                  />
+                </label>
+                <label>
+                  English — placeholder
+                  <textarea
+                    value={placeholderEn}
+                    rows={2}
+                    dir="ltr"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setPlaceholderEn(v)
+                      patchPlaceholderAndSyncDom({ en: v })
+                    }}
+                  />
+                </label>
+                <label>
+                  Urdu — placeholder
+                  <textarea
+                    className="r360-cms-urdu-input"
+                    value={placeholderUr}
+                    rows={2}
+                    dir="rtl"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setPlaceholderUr(v)
+                      patchPlaceholderAndSyncDom({ ur: v })
                     }}
                   />
                 </label>
@@ -776,17 +893,33 @@ export function UniversalEditorPanel({
               </label>
             : null}
             {!isPortalFormField && (showButtonChrome || showParagraphChrome) && textEditable && !inlineEditOn ?
-              <label>
-                Text
-                <textarea
-                  value={text}
-                  onChange={(e) => {
-                    setText(e.target.value)
-                    element.innerText = e.target.value
-                    scheduleLocalFlush()
-                  }}
-                />
-              </label>
+              <>
+                <label>
+                  English
+                  <textarea
+                    value={textEn}
+                    dir="ltr"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setTextEn(v)
+                      patchTextAndSyncDom({ en: v })
+                    }}
+                  />
+                </label>
+                <label>
+                  Urdu
+                  <textarea
+                    className="r360-cms-urdu-input"
+                    value={textUr}
+                    dir="rtl"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setTextUr(v)
+                      patchTextAndSyncDom({ ur: v })
+                    }}
+                  />
+                </label>
+              </>
             : null}
             {!isPortalFormField && (showButtonChrome || showParagraphChrome) && !textEditable ?
               <p className="r360-universal-editor-hint">Nested markup — use Style for appearance.</p>

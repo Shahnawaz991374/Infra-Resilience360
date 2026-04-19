@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { mergeBilingual } from '../utils/bilingualText'
 import {
   mergeServerElementOverLocal,
   type UniversalEditedByPage,
@@ -38,15 +39,25 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
     setEditedByPage((prev) => {
       const pageMap = { ...(prev[page] ?? {}) }
       const cur = pageMap[id] ?? {}
+      const {
+        text: pText,
+        placeholder: pPlaceholder,
+        styles: pStyles,
+        media: pMedia,
+        ...patchRest
+      } = patch
       pageMap[id] = {
         ...cur,
-        ...patch,
-        styles: { ...cur.styles, ...patch.styles },
+        ...patchRest,
+        styles: { ...cur.styles, ...pStyles },
+        text: pText !== undefined ? mergeBilingual(pText, cur.text) : cur.text,
+        placeholder:
+          pPlaceholder !== undefined ? mergeBilingual(pPlaceholder, cur.placeholder) : cur.placeholder,
         media:
-          patch.media === null
+          pMedia === null
             ? null
-            : patch.media !== undefined
-              ? { ...(cur.media ?? {}), ...patch.media }
+            : pMedia !== undefined
+              ? { ...(cur.media ?? {}), ...pMedia }
               : cur.media,
       }
       const nextRoot = { ...prev, [page]: pageMap }
