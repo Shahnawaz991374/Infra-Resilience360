@@ -6,7 +6,7 @@ export type CmsMediaPayload = {
   src?: string
   /** Alias for src (APIs may persist either). */
   url?: string
-  type?: 'image' | 'video' | 'audio'
+  type?: 'image' | 'video' | 'audio' | 'pdf' | 'icon'
   /** Direct child `<video>` only — never inserts nodes. */
   backgroundVideoSrc?: string
   /** Button/link child `<img>` src. */

@@ -168,7 +168,7 @@ export function UniversalEditorPanel({
   /** Raw S3 URL for section/card background image */
   const [backgroundImageUrl, setBackgroundImageUrl] = useState(() => {
     if (elTag === 'button' || elTag === 'a') return ''
-    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') return ''
+    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' || cmsType === 'pdf') return ''
     return cmsMediaPrimaryUrl(initial.media ?? undefined) ?? ''
   })
   const [backgroundVideoUrl, setBackgroundVideoUrl] = useState(initial.media?.backgroundVideoSrc ?? '')
@@ -191,7 +191,7 @@ export function UniversalEditorPanel({
   const showButtonChrome = uiKind === 'button'
   const showParagraphChrome = uiKind === 'paragraph'
   const showMediaChrome = uiKind === 'media'
-  const isTagMedia = cmsType === 'image' || cmsType === 'video' || cmsType === 'audio'
+  const isTagMedia = cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' || cmsType === 'pdf'
   const hasBgVideoTarget = Boolean(directVideoChild(element))
   const iconImg = firstButtonIconImg(element)
 
@@ -261,9 +261,14 @@ export function UniversalEditorPanel({
       if (elementMediaRemoved) {
         media = null
       } else if (elementAssetUrl) {
+        const t: NonNullable<UniversalElementPayload['media']>['type'] =
+          cmsType === 'image' ? 'image'
+          : cmsType === 'video' ? 'video'
+          : cmsType === 'pdf' ? 'pdf'
+          : 'audio'
         media = {
           src: elementAssetUrl,
-          type: cmsType === 'image' ? 'image' : cmsType === 'video' ? 'video' : 'audio',
+          type: t,
         }
       }
     } else if (isSectionLikeBackground) {
@@ -485,6 +490,9 @@ export function UniversalEditorPanel({
     setElementAssetUrl(url)
     if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
       element.src = url
+    } else if (element instanceof HTMLEmbedElement && cmsType === 'pdf') {
+      element.src = url
+      element.type = 'application/pdf'
     }
     scheduleLocalFlush()
   }
@@ -525,6 +533,8 @@ export function UniversalEditorPanel({
     setElementMediaRemoved(true)
     setElementAssetUrl('')
     if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
+      element.removeAttribute('src')
+    } else if (element instanceof HTMLEmbedElement) {
       element.removeAttribute('src')
     }
     scheduleLocalFlush()
@@ -587,6 +597,7 @@ export function UniversalEditorPanel({
       if (elementMediaRemoved || !elementAssetUrl) return 'No media'
       if (cmsType === 'video') return 'Video active'
       if (cmsType === 'audio') return 'Audio active'
+      if (cmsType === 'pdf') return 'PDF active'
       return 'Image active'
     }
     if (isSectionLikeBackground) {
@@ -611,6 +622,16 @@ export function UniversalEditorPanel({
       }
       if (cmsType === 'video') {
         return <video className="r360-cms-media-preview" src={elementAssetUrl} muted playsInline controls />
+      }
+      if (cmsType === 'pdf') {
+        return (
+          <embed
+            className="r360-cms-media-preview"
+            type="application/pdf"
+            src={elementAssetUrl}
+            title="PDF preview"
+          />
+        )
       }
       return <div className="r360-cms-media-audio">Audio file attached</div>
     }
@@ -903,7 +924,7 @@ export function UniversalEditorPanel({
                 <label className="r360-cms-btn-upload">
                   <input
                     type="file"
-                    accept="image/*,video/*,audio/*"
+                    accept="image/*,video/*,audio/*,application/pdf"
                     disabled={uploading}
                     className="r360-cms-file-input"
                     onChange={(e) => void onUploadElementAsset(e.target.files?.[0])}

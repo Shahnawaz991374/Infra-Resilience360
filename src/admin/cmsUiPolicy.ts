@@ -9,6 +9,7 @@ export const EDITABLE_TYPES = [
   'image',
   'video',
   'audio',
+  'pdf',
   'card',
   'container',
   'section',
@@ -33,6 +34,7 @@ export const ALLOWED_UI_TAGS = [
   'img',
   'video',
   'audio',
+  'embed',
 ] as const
 
 /** Safe inline style keys only (presentation). */
@@ -68,6 +70,7 @@ export function inferCmsType(el: HTMLElement): CmsEditableType {
   if (tag === 'img') return 'image'
   if (tag === 'video') return 'video'
   if (tag === 'audio') return 'audio'
+  if (tag === 'embed') return 'pdf'
   if (tag === 'section') return 'section'
   if (['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'p'].includes(tag)) {
     return canEditElementText(el) ? 'text-static' : 'container'

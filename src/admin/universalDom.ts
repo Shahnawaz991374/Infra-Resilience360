@@ -136,6 +136,9 @@ function clearCmsMediaOnElement(el: HTMLElement, cmsType: string, tag: string): 
       el.removeAttribute('src')
     }
   }
+  if (cmsType === 'pdf' && el instanceof HTMLEmbedElement) {
+    el.removeAttribute('src')
+  }
   if (
     cmsType === 'background' ||
     cmsType === 'card' ||
@@ -157,6 +160,15 @@ export function extractPayload(el: Element): UniversalElementPayload {
   const cs = defaultView(el).getComputedStyle(el)
   const tag = el.tagName.toLowerCase()
   const base: UniversalElementPayload = { cmsType, tag }
+
+  if (cmsType === 'pdf' && el instanceof HTMLEmbedElement) {
+    const src = el.src || el.getAttribute('src') || ''
+    return {
+      ...base,
+      media: src ? { src, type: 'pdf' as const } : null,
+      styles: pickAllowedStyles(cs, cmsType),
+    }
+  }
 
   if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
     if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
@@ -312,11 +324,14 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
       return
     }
 
-    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
+    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' || cmsType === 'pdf') {
       const src = cmsMediaPrimaryUrl(m ?? undefined)
       if (m !== null && src) {
         if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
           el.src = src
+        } else if (el instanceof HTMLEmbedElement && cmsType === 'pdf') {
+          el.src = src
+          el.type = 'application/pdf'
         }
       }
       if (p.styles) applyAllowedStyles(el, p.styles)
