@@ -51,6 +51,18 @@ const __dirname = path.dirname(__filename)
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
 dotenv.config()
 
+process.on('uncaughtException', (err) => {
+  console.error('UNCAUGHT EXCEPTION:', err)
+})
+
+process.on('unhandledRejection', (reason) => {
+  console.error('UNHANDLED REJECTION:', reason)
+})
+
+console.log('=== SERVER STARTING ===')
+console.log('NODE_ENV =', process.env.NODE_ENV)
+console.log('PORT (env) =', process.env.PORT)
+
 console.log('🚀 Server restarted - S3 + Mongo config reloaded', new Date().toISOString())
 logAwsStartupConfig()
 
@@ -62,16 +74,8 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-// Railway / Render inject `PORT`. In production, only `PORT` is used so `VISION_API_PORT` (local dev) cannot override.
-const rawPortEnv =
-  process.env.PORT ??
-  (normalizeEnvValue(process.env.NODE_ENV, 'development').toLowerCase() !== 'production' ?
-    process.env.VISION_API_PORT
-  : undefined) ??
-  '3000'
-const resolvedPort = Number.parseInt(normalizeEnvValue(rawPortEnv), 10)
-const port = Number.isFinite(resolvedPort) && resolvedPort > 0 ? resolvedPort : 3000
-const host = normalizeEnvValue(process.env.HOST, '0.0.0.0')
+/** Railway injects `PORT`; default 10000 for local runs without env. */
+const PORT = Number(process.env.PORT) || 10000
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
 const OPENAI_FALLBACK_TO_HUGGINGFACE = !['false', '0', 'no', 'off'].includes(
@@ -346,7 +350,11 @@ app.use((req, _res, next) => {
 })
 
 app.get('/health', (_req, res) => {
-  res.status(200).send('OK')
+  res.status(200).json({
+    status: 'ok',
+    port: process.env.PORT,
+    env: process.env.NODE_ENV,
+  })
 })
 app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
@@ -5116,13 +5124,13 @@ app.use((_req, res) => {
   })
 })
 
-async function startServer() {
+function startServer() {
   initMongoConnection(mongoUri)
 
-  app.listen(port, host, () => {
-    console.log(
-      `Server listening on http://${host}:${port} (NODE_ENV=${normalizeEnvValue(process.env.NODE_ENV, '') || 'unset'}, PORT env=${process.env.PORT ?? 'unset'})`,
-    )
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`🚀 Server running on port ${PORT}`)
+    console.log('PORT env =', process.env.PORT)
+    console.log(`Listening on http://0.0.0.0:${PORT}`)
     if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
       startEarthquakeAlertNotifier()
       console.log('Earthquake alert notifier: enabled')
@@ -5132,7 +5140,4 @@ async function startServer() {
   })
 }
 
-startServer().catch((err) => {
-  console.error('Fatal: failed to start server:', err)
-  process.exit(1)
-})
+startServer()
