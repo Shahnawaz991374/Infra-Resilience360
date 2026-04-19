@@ -2,8 +2,8 @@ import staticDefaults from '../data/homepageStaticDefaults.json'
 import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 
 /**
- * Canonical homepage tiles (11). Keep order aligned with `homepageStaticDefaults.json` `cards`.
- * Public home always shows these tiles; admins customize content/styling only.
+ * Canonical homepage tiles (11). Order matches `homepageStaticDefaults.json` `cards`.
+ * Merged config always includes all 11; the public app filters by role + `enabled`.
  */
 export const HOMEPAGE_FIXED_CARD_ROUTE_ORDER = [
   'retrofit',
@@ -144,15 +144,14 @@ export function mergeHomepageCardsWithDefaults(rawMongoCards: unknown): Homepage
     if (c.route && !mongoByRoute.has(c.route)) mongoByRoute.set(c.route, c)
   }
 
-  const merged = defaultCards.map((def) => {
+  // One merged row per static default (all 11); nothing can be removed at the data layer.
+  return defaultCards.map((def) => {
     const m =
       mongoById.get(canonicalHomepageCardKey(def)) ||
       mongoById.get(def.id) ||
       mongoByRoute.get(def.route)
     return mergeDefaultCardWithMongo(def, m)
   })
-
-  return merged
 }
 
 /**

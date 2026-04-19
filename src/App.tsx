@@ -597,6 +597,47 @@ const roleOptions = [
   'Admin (Full Access)',
 ] as const
 
+type RoleOption = (typeof roleOptions)[number]
+
+/** Admin role: all 11 homepage section tiles are eligible (subject to CMS `enabled`). */
+const adminFullAccessSectionKeys: SectionKey[] = [
+  'retrofit',
+  'infraModels',
+  'designToolkit',
+  'smartConstruction',
+  'materialHubs',
+  'pgbc',
+  'bestPractices',
+  'readiness',
+  'learn',
+  'riskMaps',
+  'disasterDashboard',
+]
+
+/** Which home tiles appear for each navbar role (subset of the 11 default CMS cards). */
+const homeSectionKeysByRole: Record<RoleOption, SectionKey[]> = {
+  'Engineer / Planner': [
+    'retrofit',
+    'infraModels',
+    'designToolkit',
+    'smartConstruction',
+    'materialHubs',
+    'pgbc',
+    'bestPractices',
+  ],
+  'Contractor / Builder': ['retrofit', 'materialHubs', 'smartConstruction', 'bestPractices', 'learn'],
+  'Homeowner / Resident': [
+    'retrofit',
+    'readiness',
+    'smartConstruction',
+    'bestPractices',
+    'learn',
+    'riskMaps',
+    'disasterDashboard',
+  ],
+  'Admin (Full Access)': adminFullAccessSectionKeys,
+}
+
 /** Visual-only metadata; titles/subtitles come from `appLocale` via `t.homeCards`. */
 const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = {
   bestPractices: { icon: '📘', tone: 'tone-a' },
@@ -1628,6 +1669,7 @@ function App() {
     if (!homepageConfig?.cards?.length) return null
     const fixedOrder = HOMEPAGE_FIXED_CARD_ROUTE_ORDER as readonly string[]
     const fixedSet = new Set<string>(fixedOrder)
+    const allowed = new Set(homeSectionKeysByRole[selectedRole])
     const routeRank = (route: string) => {
       const idx = fixedOrder.indexOf(route)
       return idx === -1 ? 999 : idx
@@ -1637,10 +1679,17 @@ function App() {
         ...c,
         route: normalizeHomepageCardRoute(c.route) || String(c.route ?? '').trim(),
       }))
-      .filter((c) => c.route && isHomeSectionKey(c.route) && fixedSet.has(c.route))
+      .filter(
+        (c) =>
+          c.enabled !== false &&
+          c.route &&
+          isHomeSectionKey(c.route) &&
+          fixedSet.has(c.route) &&
+          allowed.has(c.route as SectionKey),
+      )
       .sort((a, b) => routeRank(a.route) - routeRank(b.route))
     return rows.length ? rows : null
-  }, [homepageConfig])
+  }, [homepageConfig, selectedRole])
 
   const homeCardRows = useMemo((): Array<{
     key: SectionKey
@@ -1672,8 +1721,8 @@ function App() {
         shadowEnabled: c.shadow !== false,
       }))
     }
-    return (HOMEPAGE_FIXED_CARD_ROUTE_ORDER as readonly SectionKey[]).map((key) => ({ key }))
-  }, [homeDynamicCards])
+    return homeSectionKeysByRole[selectedRole].map((key) => ({ key }))
+  }, [homeDynamicCards, selectedRole])
 
   const homeShellMediaStyle = useMemo(() => {
     if (!isHomeView) return undefined

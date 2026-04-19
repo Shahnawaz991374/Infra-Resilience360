@@ -328,10 +328,11 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           })
         }
 
-        const cardsSource = body.cards !== undefined ? body.cards : base.cards
-        let cards = sanitizeCards(cardsSource)
-
         const rawBodyCards = Array.isArray(body.cards) ? body.cards : []
+        const cardsSource = body.cards !== undefined ? body.cards : base.cards
+        const incoming = Array.isArray(cardsSource) ? cardsSource : []
+        // Always persist all 11 default tiles; partial payloads are filled from static defaults.
+        let cards = mergeHomepageCardsWithDefaults(sanitizeCards(incoming))
 
         for (let i = 0; i < cards.length; i += 1) {
           const f = byField(`cardIcon_${i}`)
@@ -366,8 +367,6 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             cards[i].backgroundImage = safeString(rawBodyCards[i].backgroundImage)
           }
         }
-
-        cards = mergeHomepageCardsWithDefaults(cards)
 
         const next = {
           docKey: 'singleton',

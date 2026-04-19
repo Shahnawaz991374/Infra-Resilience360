@@ -45,6 +45,42 @@ const HP_ADMIN_FULL_KEYS = [
   'disasterDashboard',
 ]
 
+/** Must stay aligned with `homeSectionKeysByRole` in App.tsx */
+const HP_KEYS_BY_ROLE = {
+  'Engineer / Planner': [
+    'retrofit',
+    'infraModels',
+    'designToolkit',
+    'smartConstruction',
+    'materialHubs',
+    'pgbc',
+    'bestPractices',
+  ],
+  'Contractor / Builder': ['retrofit', 'materialHubs', 'smartConstruction', 'bestPractices', 'learn'],
+  'Homeowner / Resident': [
+    'retrofit',
+    'readiness',
+    'smartConstruction',
+    'bestPractices',
+    'learn',
+    'riskMaps',
+    'disasterDashboard',
+  ],
+  'Admin (Full Access)': [...HP_ADMIN_FULL_KEYS],
+}
+
+function hpCardsForRole(rows, role) {
+  const allowed = new Set(HP_KEYS_BY_ROLE[role] || [])
+  return rows
+    .map((card, globalIndex) => ({ card, globalIndex }))
+    .filter(({ card }) => {
+      if (card.enabled === false) return false
+      const route = normalizeHomepageCardRoute(card.route)
+      if (!route) return false
+      return allowed.has(route)
+    })
+}
+
 const HP_CARD_META = {
   bestPractices: { icon: '📘', tone: 'tone-a' },
   riskMaps: { icon: '🌍', tone: 'tone-b' },
@@ -189,6 +225,7 @@ export async function renderHomepageConfigSection({
     )
   })
   const initialCardsSnapshot = JSON.parse(JSON.stringify(cardRows))
+  let previewRole = 'Admin (Full Access)'
   const pendingIcon = {}
   const pendingBg = {}
   let stagedBackgroundImageFile = null
@@ -232,9 +269,16 @@ export async function renderHomepageConfigSection({
             <p class="muted hp-cms-lead">This preview matches the public app. <strong>Click</strong> hero text, a card, or <strong>Page</strong> to edit. Save publishes to MongoDB/S3.</p>
           </div>
           <div class="hp-cms-toolbar-actions">
-            <p class="muted hp-mini" style="margin: 0; max-width: 360px; align-self: center">
-              The public home page always shows these <strong>11</strong> tiles for every role. Customize titles,
-              colors, and media only — routes are fixed.
+            <label class="hp-inline"><span title="Matches public home visibility">Preview as role</span>
+              <select name="previewRole" id="hpPreviewRole">
+                <option>Engineer / Planner</option>
+                <option>Contractor / Builder</option>
+                <option>Homeowner / Resident</option>
+                <option selected>Admin (Full Access)</option>
+              </select>
+            </label>
+            <p class="muted hp-mini" style="margin: 0; max-width: 320px; align-self: center">
+              All <strong>11</strong> tiles are saved; the app filters by role and <strong>Enabled</strong>. Routes cannot be removed.
             </p>
             <button type="submit" class="hp-save-btn" id="hpSaveBtn">Save homepage</button>
           </div>
@@ -285,6 +329,7 @@ export async function renderHomepageConfigSection({
   const mirrorVideo = root.querySelector('#hpMirrorVideo')
   const mirrorHeroTitle = root.querySelector('#hpMirrorHeroTitle')
   const mirrorHeroSub = root.querySelector('#hpMirrorHeroSub')
+  const previewRoleSel = root.querySelector('#hpPreviewRole')
   const saveBtn = root.querySelector('#hpSaveBtn')
   const hiddenBg = root.querySelector('#hpHiddenBg')
   const hiddenVid = root.querySelector('#hpHiddenVid')
@@ -520,7 +565,7 @@ export async function renderHomepageConfigSection({
       <label class="hp-pop-field"><span>Section (fixed)</span>
         <input type="text" readonly tabindex="-1" data-f="routeRo" value="${escapeHtml(normalizeHomepageCardRoute(card.route) || card.route)}" /></label>
       <label class="hp-pop-field"><span>Stable id</span>
-        <input type="text" data-f="id" value="${escapeHtml(card.id)}" /></label>
+        <input type="text" readonly tabindex="-1" value="${escapeHtml(card.id || card.route)}" /></label>
       <label class="hp-pop-field"><span>Background color</span>
         <input type="color" data-f="color" value="${escapeHtml(/^#/.test(card.color) ? card.color : '#005f73')}" /></label>
       <label class="hp-pop-field"><span>Text color (hex, optional)</span>
@@ -541,7 +586,7 @@ export async function renderHomepageConfigSection({
       <label class="hp-pop-field"><span>Icon upload</span><input type="file" data-f="iconFile" accept="image/*" /></label>
       <label class="hp-pop-field"><span>Card background image</span><input type="file" data-f="bgFile" accept="image/*" /></label>
       <button type="button" class="secondary" data-act="clear-icon">Reset icon</button>
-      <p class="muted hp-mini">To hide this card from the home grid, turn off <strong>Enabled</strong> (defaults stay in config).</p>
+      <p class="muted hp-mini">Turn off <strong>Enabled</strong> to hide this tile on the home page (the row stays in MongoDB). The signed-in role also filters which tiles appear.</p>
     `,
     )
     const pop = popoverEl
@@ -550,7 +595,6 @@ export async function renderHomepageConfigSection({
     const apply = () => {
       card.title = pop.querySelector('[data-f="title"]')?.value ?? ''
       card.subtitle = pop.querySelector('[data-f="subtitle"]')?.value ?? ''
-      card.id = pop.querySelector('[data-f="id"]')?.value?.trim() || card.route
       card.color = pop.querySelector('[data-f="color"]')?.value ?? ''
       card.textColor = pop.querySelector('[data-f="textColor"]')?.value ?? ''
       const tr = Number(pop.querySelector('[data-f="transparency"]')?.value)
@@ -597,7 +641,8 @@ export async function renderHomepageConfigSection({
 
   const paintMirrorCards = () => {
     mirrorGrid.innerHTML = ''
-    cardRows.forEach((card, gi) => {
+    const list = hpCardsForRole(cardRows, previewRole)
+    list.forEach(({ card, globalIndex: gi }) => {
       const route = card.route
       const meta = HP_CARD_META[route] || { icon: '▫', tone: 'tone-a' }
       const labels = HP_EN_LABELS[route] || { title: route, subtitle: '' }
@@ -693,6 +738,13 @@ export async function renderHomepageConfigSection({
     syncShellBackground()
     paintMirrorCards()
   }
+
+  previewRoleSel.value = previewRole
+  previewRoleSel.addEventListener('change', () => {
+    previewRole = previewRoleSel.value
+    closePopover()
+    paintMirrorCards()
+  })
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault()
