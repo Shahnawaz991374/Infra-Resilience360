@@ -127,16 +127,24 @@ const sectionSubtitle = document.getElementById('sectionSubtitle')
 const sectionBody = document.getElementById('sectionBody')
 const dashboardCards = document.getElementById('dashboardCards')
 
+const ADMIN_API_KEY =
+  typeof window !== 'undefined' && window.__R360_ADMIN_API_KEY__ != null
+    ? String(window.__R360_ADMIN_API_KEY__)
+    : 'secure-key'
+
 const jsonHeaders = () => ({
   'Content-Type': 'application/json',
 })
 
 const api = async (url, options = {}) => {
+  const path = String(url)
+  const admin = path.includes('/api/admin/')
   const res = await fetch(url, {
     ...options,
     headers: {
-      ...jsonHeaders(),
+      ...(admin ? { ...jsonHeaders(), 'x-admin-key': ADMIN_API_KEY } : jsonHeaders()),
       ...(options.headers || {}),
+      ...(admin ? { 'x-admin-key': ADMIN_API_KEY } : {}),
     },
     cache: 'no-store',
   })
@@ -148,9 +156,10 @@ const api = async (url, options = {}) => {
 }
 
 const apiForm = async (url, formData, method = 'POST') => {
+  const admin = String(url).includes('/api/admin/')
   const res = await fetch(url, {
     method,
-    headers: {},
+    headers: admin ? { 'x-admin-key': ADMIN_API_KEY } : {},
     body: formData,
     cache: 'no-store',
   })
@@ -1112,7 +1121,12 @@ const runSyncS3 = async (syncBtn) => {
   await runWithFeedback(
     syncBtn,
     async () => {
-      const res = await fetch('/api/admin/sync-s3', { method: 'POST', cache: 'no-store' })
+      const res = await fetch('/api/admin/sync-s3', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': ADMIN_API_KEY },
+        body: '{}',
+      })
       const payload = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(payload.error || `Sync failed: ${res.status}`)
       const n = Number(payload.upserted ?? 0) || 0

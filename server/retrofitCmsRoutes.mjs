@@ -6,6 +6,7 @@ import { RetrofitCmsConfig } from './models/RetrofitCmsConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import { isS3CmsConfigured, normalizeS3ObjectKey, uploadBufferToS3 } from './s3CmsHelpers.mjs'
 import { getRetrofitCmsDefaultsForInsert, loadRetrofitCmsStaticDefaults } from './retrofitCmsStaticDefaults.mjs'
+import { bustS3UrlsInJson } from './cmsMediaLibraryHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -122,7 +123,8 @@ export function registerRetrofitCmsRoutes(app, { requireAdminSession }) {
       }
       await ensureRetrofitCmsSeeded()
       const doc = await RetrofitCmsConfig.findOne({ docKey: 'singleton' }).lean().exec()
-      return res.json(mergePublicPayload(doc))
+      const vTok = doc?.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
+      return res.json(bustS3UrlsInJson(mergePublicPayload(doc), vTok))
     } catch (e) {
       console.error('[retrofit-cms] GET failed:', e)
       return res.json(mergePublicPayload(null))

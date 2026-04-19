@@ -41,12 +41,39 @@ export function inferSectionFromUniversalKey(key) {
   return normalizePageKey(parts[1])
 }
 
+/** Stable cache-bust query for proxied S3 URLs (Mongo `updatedAt` or id). */
+export function withCacheBustUrl(url, versionToken) {
+  if (typeof url !== 'string' || !url.trim()) return url
+  const base = url.split('?')[0]
+  if (!base.includes('/api/media/s3/')) return url
+  const v = versionToken != null ? String(versionToken) : '0'
+  return `${base}?v=${encodeURIComponent(v)}`
+}
+
+/** Deep-walk JSON and add `?v=` to any `/api/media/s3/` string (page payloads, retrofit, homepage). */
+export function bustS3UrlsInJson(val, versionToken) {
+  if (val == null) return val
+  if (typeof val === 'string') {
+    return val.includes('/api/media/s3/') ? withCacheBustUrl(val, versionToken) : val
+  }
+  if (Array.isArray(val)) return val.map((x) => bustS3UrlsInJson(x, versionToken))
+  if (typeof val === 'object') {
+    const o = {}
+    for (const [k, v] of Object.entries(val)) {
+      o[k] = bustS3UrlsInJson(v, versionToken)
+    }
+    return o
+  }
+  return val
+}
+
 export function serializeMediaDoc(doc) {
   if (!doc) return null
   const id = doc._id?.toString?.() ?? ''
+  const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : id || '0'
   return {
     id,
-    url: doc.url,
+    url: withCacheBustUrl(doc.url, vTok),
     type: doc.type,
     section: doc.section,
     s3Key: doc.s3Key,

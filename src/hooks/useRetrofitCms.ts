@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { fetchRetrofitCms } from '../services/retrofitCms'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from '../utils/retrofitCmsMerge'
 import type { RetrofitCmsPayload } from '../types/retrofitCms'
@@ -29,8 +30,15 @@ export function useRetrofitCms(language: 'en' | 'ur', baseRetrofit: Record<strin
     } catch {
       /* */
     }
+    const onCms = (ev: Event) => {
+      const ce = ev as CustomEvent<{ page?: string }>
+      if (ce.detail?.page != null && ce.detail.page !== 'retrofit') return
+      void refetch()
+    }
+    window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
     return () => {
       ch?.close()
+      window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
     }
   }, [refetch])
 

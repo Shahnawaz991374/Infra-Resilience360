@@ -1,4 +1,5 @@
 import { buildApiTargets } from './apiBase'
+import { adminJsonHeaders } from './adminApi'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 
 /** Reconcile S3 `universal-cms/` objects with Mongo `cms_media_library`. */
@@ -13,7 +14,7 @@ export async function postAdminCmsSyncS3(): Promise<{
       const res = await fetch(base, {
         method: 'POST',
         credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminJsonHeaders(),
         body: '{}',
       })
       if (!res.ok) continue
@@ -40,4 +41,32 @@ export async function fetchMediaBySection(section: string): Promise<CmsMediaLibr
     }
   }
   return []
+}
+
+/** Register an uploaded S3 URL in Mongo (idempotent; server merges by `s3Key`). */
+export async function postAdminRegisterMedia(body: {
+  url: string
+  section: string
+  type?: string
+  mime?: string
+}): Promise<boolean> {
+  for (const base of buildApiTargets('/api/admin/media')) {
+    try {
+      const res = await fetch(base, {
+        method: 'POST',
+        credentials: 'include',
+        headers: adminJsonHeaders(),
+        body: JSON.stringify({
+          url: body.url,
+          section: body.section,
+          type: body.type,
+          mime: body.mime,
+        }),
+      })
+      if (res.ok) return true
+    } catch {
+      /* next */
+    }
+  }
+  return false
 }

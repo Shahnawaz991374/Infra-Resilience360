@@ -35,6 +35,7 @@ import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
 import { registerPageConfigRoutes } from './pageConfigRoutes.mjs'
 import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
+import { assertAdminApiKey } from './adminApiKey.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
 import {
   deleteS3ObjectByPublicUrl,
@@ -342,6 +343,16 @@ app.get('/health', (_req, res) => {
 })
 app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
+
+/** Require `x-admin-key` for every `/api/admin/*` route (except OPTIONS). */
+app.use((req, res, next) => {
+  if (req.method === 'OPTIONS') return next()
+  const p = req.path || ''
+  if (!p.startsWith('/api/admin')) return next()
+  if (!assertAdminApiKey(req, res)) return
+  next()
+})
+
 app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
 app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc')))
 app.use('/material-hubs', express.static(path.join(repoRootDir, 'public', 'material-hubs')))

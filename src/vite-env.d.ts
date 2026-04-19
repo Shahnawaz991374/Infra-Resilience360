@@ -6,6 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string
   /** Alias for `VITE_API_BASE_URL` (either may be set in CI/Railway). */
   readonly VITE_API_URL?: string
+  /** Must match server `ADMIN_API_KEY` for `/api/admin/*` requests. */
+  readonly VITE_ADMIN_API_KEY?: string
   readonly [key: string]: string | undefined
 }
 

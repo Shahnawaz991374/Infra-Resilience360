@@ -13,6 +13,8 @@ import { computeHomePresentation, type HomeCardRow } from '../../utils/homepageP
 import { homeCardMeta, roleOptions, type RoleOption } from '../../constants/homepageGrid'
 import { Homepage } from '../../components/home/HomePageView'
 import { buildApiTargets } from '../../services/apiBase'
+import { ADMIN_API_KEY } from '../../services/adminApi'
+import { CMS_UPDATED_EVENT } from '../cmsEditorScope'
 import { AdminEditWrapper } from './AdminEditWrapper'
 
 type EditTarget =
@@ -30,7 +32,12 @@ async function postHomepageForm(fd: FormData): Promise<HomepageConfigPayload> {
   let lastErr = 'Save failed'
   for (const base of buildApiTargets('/api/admin/homepage-config')) {
     try {
-      const res = await fetch(base, { method: 'POST', body: fd, credentials: 'include' })
+      const res = await fetch(base, {
+        method: 'POST',
+        body: fd,
+        credentials: 'include',
+        headers: { 'x-admin-key': ADMIN_API_KEY },
+      })
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
         lastErr = typeof j.error === 'string' ? j.error : lastErr
@@ -220,6 +227,7 @@ export function HomepageWysiwygApp() {
         /* */
       }
       void fetchHomepageConfig().then(setCfg).catch(() => {})
+      window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: 'homepage' } }))
     } catch (e) {
       setToast(e instanceof Error ? e.message : 'Save failed')
     } finally {

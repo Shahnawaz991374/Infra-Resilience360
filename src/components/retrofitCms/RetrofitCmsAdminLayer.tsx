@@ -1,9 +1,11 @@
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ADMIN_API_KEY } from '../../services/adminApi'
+import { CMS_UPDATED_EVENT } from '../../admin/cmsEditorScope'
 import type { RetrofitCmsPageContent, RetrofitCmsPageRecord, RetrofitCmsPayload } from '../../types/retrofitCms'
+import './retrofitCmsAdmin.css'
 
 type MediaField = Exclude<keyof RetrofitCmsPageContent, 'texts'>
-import './retrofitCmsAdmin.css'
 
 const PAGE_ORDER = ['main', 'analysis', 'estimate'] as const
 
@@ -245,7 +247,12 @@ export function RetrofitCmsAdminLayer({
     for (const [name, file] of stagedElementFilesRef.current.entries()) {
       fd.append(name, file)
     }
-    const res = await fetch('/api/admin/cms/retrofit', { method: 'POST', body: fd, credentials: 'include' })
+    const res = await fetch('/api/admin/cms/retrofit', {
+      method: 'POST',
+      body: fd,
+      credentials: 'include',
+      headers: { 'x-admin-key': ADMIN_API_KEY },
+    })
     if (!res.ok) {
       const err = await res.json().catch(() => ({}))
       throw new Error(typeof err.error === 'string' ? err.error : 'Save failed')
@@ -261,13 +268,14 @@ export function RetrofitCmsAdminLayer({
     } catch {
       /* */
     }
+    window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: 'retrofit' } }))
   }, [pagesSnapshot, draftEn, draftUr, draftGlobal, onReload])
 
   const resetAll = useCallback(async () => {
     if (!window.confirm('Reset Retrofit Guide CMS to default static content?')) return
     const res = await fetch('/api/admin/cms/retrofit/reset', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': ADMIN_API_KEY },
       body: '{}',
       credentials: 'include',
     })
@@ -283,6 +291,7 @@ export function RetrofitCmsAdminLayer({
     } catch {
       /* */
     }
+    window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: 'retrofit' } }))
   }, [onReload])
 
   const popover = selected && (

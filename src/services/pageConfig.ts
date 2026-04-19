@@ -1,6 +1,21 @@
 import { buildApiTargets } from './apiBase'
+import { adminJsonHeaders } from './adminApi'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+
+function dedupeCmsMediaLists(
+  a: CmsMediaLibraryItem[] | undefined,
+  b: CmsMediaLibraryItem[] | undefined,
+): CmsMediaLibraryItem[] {
+  const byKey = new Map<string, CmsMediaLibraryItem>()
+  for (const row of [...(a ?? []), ...(b ?? [])]) {
+    if (!row || typeof row !== 'object') continue
+    const k = String(row.id || row.url || '')
+    if (!k) continue
+    if (!byKey.has(k)) byKey.set(k, row)
+  }
+  return [...byKey.values()]
+}
 
 export type PageConfigRecordPayload = {
   page: string
@@ -8,6 +23,8 @@ export type PageConfigRecordPayload = {
   updatedAt: string | null
   /** S3-backed assets registered for this page slug (Mongo media library). */
   mediaLibrary?: CmsMediaLibraryItem[]
+  /** Optional extra media rows from API (`media` + `mediaLibrary` merged). */
+  mergedMedia?: CmsMediaLibraryItem[]
 }
 
 /** Normalize API elements field (legacy array or map). */
@@ -36,12 +53,16 @@ export async function fetchPageConfigRecord(page: string): Promise<PageConfigRec
       if (!res.ok) continue
       const data = (await res.json()) as Record<string, unknown>
       const rawLib = data.mediaLibrary
-      const mediaLibrary = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : undefined
+      const rawExtra = data.media
+      const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
+      const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
+      const mergedMedia = dedupeCmsMediaLists(extra, lib)
       return {
         page: typeof data.page === 'string' ? data.page : page,
         elements: normalizeElementsFromApi(data.elements),
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
-        ...(mediaLibrary !== undefined ? { mediaLibrary } : {}),
+        ...(lib.length ? { mediaLibrary: lib } : {}),
+        ...(mergedMedia.length ? { mergedMedia } : {}),
       }
     } catch {
       /* next */
@@ -55,19 +76,23 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
     try {
       const res = await fetch(base, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: adminJsonHeaders(),
         credentials: 'include',
         body: JSON.stringify({ page: body.page, elements: body.elements }),
       })
       if (!res.ok) continue
       const data = (await res.json()) as Record<string, unknown>
       const rawLib = data.mediaLibrary
-      const mediaLibrary = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : undefined
+      const rawExtra = data.media
+      const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
+      const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
+      const mergedMedia = dedupeCmsMediaLists(extra, lib)
       return {
         page: typeof data.page === 'string' ? data.page : body.page,
         elements: normalizeElementsFromApi(data.elements),
         updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
-        ...(mediaLibrary !== undefined ? { mediaLibrary } : {}),
+        ...(lib.length ? { mediaLibrary: lib } : {}),
+        ...(mergedMedia.length ? { mergedMedia } : {}),
       }
     } catch {
       /* next */

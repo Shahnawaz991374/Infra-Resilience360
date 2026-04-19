@@ -19,6 +19,8 @@ import {
 import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { homeCardMeta } from '../../constants/homepageGrid'
 import { buildApiTargets } from '../../services/apiBase'
+import { ADMIN_API_KEY } from '../../services/adminApi'
+import { CMS_UPDATED_EVENT } from '../cmsEditorScope'
 import '../homepage-wysiwyg.css'
 
 export type HomepageAdminEditHandle = {
@@ -44,7 +46,12 @@ async function postHomepageForm(fd: FormData): Promise<HomepageConfigPayload> {
   let lastErr = 'Save failed'
   for (const base of buildApiTargets('/api/admin/homepage-config')) {
     try {
-      const res = await fetch(base, { method: 'POST', body: fd, credentials: 'include' })
+      const res = await fetch(base, {
+        method: 'POST',
+        body: fd,
+        credentials: 'include',
+        headers: { 'x-admin-key': ADMIN_API_KEY },
+      })
       if (!res.ok) {
         const j = await res.json().catch(() => ({}))
         lastErr = typeof j.error === 'string' ? j.error : lastErr
@@ -244,6 +251,7 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
           /* */
         }
         void fetchHomepageConfig().then(setCfg).catch(() => {})
+        window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: 'homepage' } }))
       } catch {
         /* postHomepageForm throws */
       } finally {

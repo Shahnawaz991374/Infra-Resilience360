@@ -7,6 +7,7 @@ import { HomepageConfig } from './models/HomepageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import { isS3CmsConfigured, normalizeS3ObjectKey, uploadBufferToS3 } from './s3CmsHelpers.mjs'
 import {
+  bustS3UrlsInJson,
   inferMediaTypeFromMime,
   listMediaBySection,
   registerCmsMediaRecord,
@@ -270,7 +271,8 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
       } catch (libErr) {
         console.error('[homepage-config] mediaLibrary load failed:', libErr)
       }
-      return res.json({ ...base, mediaLibrary })
+      const vTok = doc?.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
+      return res.json(bustS3UrlsInJson({ ...base, mediaLibrary }, vTok))
     } catch (e) {
       console.error('[homepage-config] GET failed:', e)
       return res.json({ ...mergePublicPayload(null), mediaLibrary: [] })

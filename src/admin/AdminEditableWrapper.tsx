@@ -427,6 +427,7 @@ export function AdminEditableWrapper({
         if (!map || Object.keys(map).length === 0) continue
         const res = await postAdminPageConfig({ page, elements: map, updatedAt: null })
         if (!res) throw new Error(`page-config save failed for ${page}`)
+        window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page } }))
       }
       try {
         const ch = new BroadcastChannel('r360-page-config')
@@ -435,6 +436,7 @@ export function AdminEditableWrapper({
       } catch {
         /* */
       }
+      window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: {} }))
     } catch (e) {
       console.error('[Admin] Universal page-config save failed:', e)
       throw e

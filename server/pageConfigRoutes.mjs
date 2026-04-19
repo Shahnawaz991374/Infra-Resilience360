@@ -14,6 +14,7 @@ import {
   extractS3KeyFromPublicUrl,
 } from './s3CmsHelpers.mjs'
 import {
+  bustS3UrlsInJson,
   deleteCmsMediaById,
   deleteCmsMediaByPublicUrl,
   inferMediaTypeFromMime,
@@ -102,10 +103,12 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       if (!doc) {
         return res.json({ page, elements: {}, mediaLibrary, updatedAt: null })
       }
-      const elements =
+      const elementsRaw =
         doc.elements && typeof doc.elements === 'object' && !Array.isArray(doc.elements) ?
           doc.elements
         : normalizeElementsPayload(doc.elements)
+      const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
+      const elements = bustS3UrlsInJson(elementsRaw, vTok)
       return res.json({
         page: doc.page,
         elements,

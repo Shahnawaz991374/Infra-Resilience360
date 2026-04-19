@@ -72,6 +72,7 @@ import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { computeHomePresentation } from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
 import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
+import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
 import {
   HomepageAdminEditLayer,
   type HomepageAdminEditHandle,
@@ -2012,6 +2013,22 @@ function App({
       ch?.close()
     }
   }, [])
+
+  /** Public app: refetch homepage config when universal CMS or other admins broadcast `cms-updated`. */
+  useEffect(() => {
+    if (isAdminMode) return
+    const onCms = (ev: Event) => {
+      const ce = ev as CustomEvent<{ page?: string }>
+      if (ce.detail?.page != null && ce.detail.page !== 'homepage') return
+      void fetchHomepageConfig()
+        .then(setHomepageConfig)
+        .catch(() => {
+          setHomepageConfig(mergeHomepagePublicPayload(null))
+        })
+    }
+    window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+    return () => window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+  }, [isAdminMode])
 
   /** Public app: keep homepage hero/media in sync with Mongo when admins change content (all devices). */
   useEffect(() => {
