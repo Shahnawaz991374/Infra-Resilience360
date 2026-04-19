@@ -42,11 +42,23 @@ const HOMEPAGE_ROUTE_ALIASES: Record<string, string> = {
   'resilience-infra-models': 'infraModels',
 }
 
+/** Maps DB/API route strings (any casing, hyphens) to the canonical 11 card route keys. */
+function matchCanonicalHomepageFixedRoute(normalizedLower: string): HomepageFixedCardRoute | undefined {
+  const compact = normalizedLower.replace(/-/g, '')
+  for (const k of HOMEPAGE_FIXED_CARD_ROUTE_ORDER) {
+    const kl = k.toLowerCase()
+    if (kl === normalizedLower || kl === compact) return k
+  }
+  return undefined
+}
+
 export function normalizeHomepageCardRoute(route: unknown): string {
   const s = safeString(route)
   if (!s) return ''
   const lower = s.toLowerCase().replace(/_/g, '-')
   if (HOMEPAGE_ROUTE_ALIASES[lower]) return HOMEPAGE_ROUTE_ALIASES[lower]
+  const fixed = matchCanonicalHomepageFixedRoute(lower)
+  if (fixed) return fixed
   return s
 }
 
