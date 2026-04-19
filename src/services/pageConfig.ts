@@ -72,21 +72,34 @@ export async function fetchPageConfigRecord(page: string): Promise<PageConfigRec
 }
 
 export async function postAdminPageConfig(body: PageConfigRecordPayload): Promise<PageConfigRecordPayload | null> {
+  const payload = { page: body.page, elements: body.elements }
+  if (import.meta.env.DEV) {
+    console.info('[CMS] POST page-config', payload.page, 'element keys:', Object.keys(body.elements ?? {}))
+  }
+  let lastFailure = ''
   for (const base of buildApiTargets('/api/admin/page-config')) {
     try {
       const res = await fetch(base, {
         method: 'POST',
         headers: adminJsonHeaders(),
         credentials: 'include',
-        body: JSON.stringify({ page: body.page, elements: body.elements }),
+        body: JSON.stringify(payload),
       })
-      if (!res.ok) continue
-      const data = (await res.json()) as Record<string, unknown>
+      const text = await res.text()
+      if (!res.ok) {
+        lastFailure = `${res.status} ${text.slice(0, 400)}`
+        console.warn('[CMS] POST /api/admin/page-config failed', base, lastFailure)
+        continue
+      }
+      const data = JSON.parse(text) as Record<string, unknown>
       const rawLib = data.mediaLibrary
       const rawExtra = data.media
       const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
       const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
       const mergedMedia = dedupeCmsMediaLists(extra, lib)
+      if (import.meta.env.DEV) {
+        console.info('[CMS] page-config saved OK', base, 'updatedAt:', data.updatedAt)
+      }
       return {
         page: typeof data.page === 'string' ? data.page : body.page,
         elements: normalizeElementsFromApi(data.elements),
@@ -94,9 +107,13 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
         ...(lib.length ? { mediaLibrary: lib } : {}),
         ...(mergedMedia.length ? { mergedMedia } : {}),
       }
-    } catch {
-      /* next */
+    } catch (e) {
+      lastFailure = e instanceof Error ? e.message : String(e)
+      console.warn('[CMS] POST /api/admin/page-config error', base, lastFailure)
     }
+  }
+  if (lastFailure) {
+    console.error('[CMS] page-config save failed for all API targets:', lastFailure)
   }
   return null
 }

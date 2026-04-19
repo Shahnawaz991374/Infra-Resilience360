@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { CMS_UPDATED_EVENT } from './cmsEditorScope'
-import { fetchPageConfigRecord, postAdminPageConfig } from '../services/pageConfig'
+import { fetchPageConfigRecord, normalizeElementsFromApi, postAdminPageConfig } from '../services/pageConfig'
 import { injectUniversalEditIframeStyles, syncIframeDocumentsEditMode } from './iframeUniversalEdit'
 import { useAdminUniversalPage } from './AdminUniversalPageContext'
 import { UniversalEditorPanel } from './UniversalEditorPanel'
@@ -263,7 +263,7 @@ export function AdminEditableWrapper({
   isEditModeRef.current = isEditMode
 
   const reapplyMergedConfigEverywhere = useCallback(async () => {
-    if (!uni || pageSlug === 'homepage') return
+    if (!uni) return
     try {
       const { elements } = await fetchPageConfigRecord(pageSlug)
       const cur = uni.editedByPage[pageSlug] ?? {}
@@ -384,7 +384,7 @@ export function AdminEditableWrapper({
   }, [pageSlug])
 
   useEffect(() => {
-    if (!uni || pageSlug === 'homepage') return
+    if (!uni) return
     let alive = true
     void (async () => {
       try {
@@ -427,6 +427,7 @@ export function AdminEditableWrapper({
         if (!map || Object.keys(map).length === 0) continue
         const res = await postAdminPageConfig({ page, elements: map, updatedAt: null })
         if (!res) throw new Error(`page-config save failed for ${page}`)
+        uni.mergeServerElements(page, normalizeElementsFromApi(res.elements))
         window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page } }))
       }
       try {

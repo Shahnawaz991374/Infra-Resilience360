@@ -252,8 +252,9 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
         }
         void fetchHomepageConfig().then(setCfg).catch(() => {})
         window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: 'homepage' } }))
-      } catch {
-        /* postHomepageForm throws */
+      } catch (e) {
+        console.error('[CMS] homepage-config save failed:', e)
+        throw e
       } finally {
         saveInFlightRef.current = false
       }

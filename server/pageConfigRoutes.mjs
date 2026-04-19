@@ -187,10 +187,11 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         : normalizeElementsPayload(existing?.elements)
 
       const merged = mergePageElementMaps(prev, incoming)
+      const now = new Date()
 
       const saved = await PageConfig.findOneAndUpdate(
         { page },
-        { $set: { page, elements: merged } },
+        { $set: { page, elements: merged, updatedAt: now } },
         { upsert: true, new: true, runValidators: true },
       )
         .lean()

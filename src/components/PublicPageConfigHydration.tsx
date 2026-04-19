@@ -40,7 +40,6 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
   }, [applyLatest])
 
   const loadFromServer = useCallback(async () => {
-    if (pageSlug === 'homepage') return
     try {
       const { elements } = await fetchPageConfigRecord(pageSlug)
       elementsRef.current = elements ?? {}
@@ -55,8 +54,6 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
   }, [loadFromServer])
 
   useEffect(() => {
-    if (pageSlug === 'homepage') return
-
     const onUpdated = (ev: Event) => {
       const ce = ev as CustomEvent<{ page?: string }>
       if (ce.detail?.page && ce.detail.page !== pageSlug) return
@@ -98,7 +95,6 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
   }, [pageSlug, loadFromServer])
 
   useEffect(() => {
-    if (pageSlug === 'homepage') return
     const root = document.getElementById('root')
     if (!root) return
 
