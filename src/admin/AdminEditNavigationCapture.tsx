@@ -21,7 +21,7 @@ export function AdminEditNavigationCapture() {
       if (el.closest('[contenteditable="true"]')) return
       if (el.closest('.leaflet-container, .leaflet-control')) return
 
-      if (el.closest('[data-cms-id]')) return
+      if (el.closest('[data-cms-editable="true"]')) return
 
       const interactive =
         el.closest(

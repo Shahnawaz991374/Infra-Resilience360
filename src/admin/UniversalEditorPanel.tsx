@@ -4,6 +4,7 @@ import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
 import { applyPayloadToElement, extractPayload, getBoundingRectInOuterViewport } from './universalDom'
 import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
+import { getCmsType } from './cmsUiPolicy'
 import './universalEdit.css'
 
 export function UniversalEditorPanel({
@@ -14,43 +15,71 @@ export function UniversalEditorPanel({
 }: {
   element: HTMLElement
   pageSlug: string
-  /** When set, `element` lives in this same-origin iframe document. */
   containingIframe?: HTMLIFrameElement | null
   onClose: () => void
 }) {
   const uni = useUniversalEdit()
   const id = element.getAttribute('data-cms-id') || 'unknown'
+  const cmsType = getCmsType(element)
   const initial = useMemo(() => extractPayload(element), [element])
 
   const [text, setText] = useState(initial.text ?? '')
   const [bg, setBg] = useState(initial.styles?.backgroundColor ?? '')
   const [fg, setFg] = useState(initial.styles?.color ?? '')
   const [opacity, setOpacity] = useState(parseFloat(initial.styles?.opacity ?? '1') || 1)
+  const [radius, setRadius] = useState(initial.styles?.borderRadius ?? '')
   const [pad, setPad] = useState(initial.styles?.padding ?? '')
   const [mar, setMar] = useState(initial.styles?.margin ?? '')
+  const [bgImage, setBgImage] = useState(initial.styles?.backgroundImage ?? '')
   const [mediaSrc, setMediaSrc] = useState(initial.media?.src ?? '')
   const [pos, setPos] = useState({ left: 16, top: 80 })
   const [uploading, setUploading] = useState(false)
 
   const debounceRef = useRef<number | null>(null)
 
+  useEffect(() => {
+    const next = extractPayload(element)
+    setText(next.text ?? '')
+    setBg(next.styles?.backgroundColor ?? '')
+    setFg(next.styles?.color ?? '')
+    setOpacity(parseFloat(next.styles?.opacity ?? '1') || 1)
+    setRadius(next.styles?.borderRadius ?? '')
+    setPad(next.styles?.padding ?? '')
+    setMar(next.styles?.margin ?? '')
+    setBgImage(next.styles?.backgroundImage ?? '')
+    setMediaSrc(next.media?.src ?? '')
+  }, [element])
+
+  const buildPatch = useCallback((): UniversalElementPayload => {
+    const styles: UniversalElementPayload['styles'] = {
+      backgroundColor: bg || undefined,
+      color: fg || undefined,
+      opacity: String(opacity),
+      borderRadius: radius || undefined,
+      padding: pad || undefined,
+      margin: mar || undefined,
+      backgroundImage: bgImage || undefined,
+    }
+    const base: UniversalElementPayload = {
+      cmsType,
+      tag: element.tagName.toLowerCase(),
+      styles,
+    }
+    if (cmsType === 'text-static') {
+      return { ...base, text, media: undefined }
+    }
+    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
+      return { ...base, media: mediaSrc ? { src: mediaSrc } : undefined }
+    }
+    return { ...base, media: mediaSrc ? { src: mediaSrc } : undefined }
+  }, [cmsType, element, text, bg, fg, opacity, radius, pad, mar, bgImage, mediaSrc])
+
   const flushPatch = useCallback(() => {
     if (!uni || !id) return
-    const patch: UniversalElementPayload = {
-      text,
-      styles: {
-        backgroundColor: bg || undefined,
-        color: fg || undefined,
-        opacity: String(opacity),
-        padding: pad || undefined,
-        margin: mar || undefined,
-      },
-      media: mediaSrc ? { src: mediaSrc } : undefined,
-      tag: element.tagName.toLowerCase(),
-    }
+    const patch = buildPatch()
     uni.patchElement(pageSlug, id, patch)
     applyPayloadToElement(element, patch)
-  }, [uni, id, text, bg, fg, opacity, pad, mar, mediaSrc, pageSlug, element])
+  }, [uni, id, buildPatch, pageSlug, element])
 
   const scheduleFlush = useCallback(() => {
     if (debounceRef.current) window.clearTimeout(debounceRef.current)
@@ -90,10 +119,12 @@ export function UniversalEditorPanel({
       const url = await uploadCmsUniversalMedia(f, pageSlug)
       if (url) {
         setMediaSrc(url)
-        if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement) {
+        if (cmsType === 'background' || cmsType === 'card' || cmsType === 'container' || cmsType === 'section') {
+          const v = `url("${url}")`
+          setBgImage(v)
+          element.style.backgroundImage = v
+        } else if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
           element.src = url
-        } else {
-          element.style.backgroundImage = `url("${url}")`
         }
         scheduleFlush()
       }
@@ -109,15 +140,17 @@ export function UniversalEditorPanel({
       className="r360-universal-editor"
       style={{ left: pos.left, top: pos.top }}
       role="dialog"
-      aria-label="Universal editor"
+      aria-label="UI presentation editor"
       data-r360-admin-skip-capture="true"
     >
       <h4>
-        Universal edit ({id.slice(0, 12)}…){containingIframe ? ' · iframe' : ''}
+        UI edit · {cmsType || '?'} ({id.slice(0, 14)}…){containingIframe ? ' · iframe' : ''}
       </h4>
-      {!(element instanceof HTMLImageElement) && !(element instanceof HTMLVideoElement) ?
+      <p className="r360-universal-editor-hint">Presentation only — no app logic or live data.</p>
+
+      {cmsType === 'text-static' ?
         <label>
-          Text
+          Static text
           <textarea
             value={text}
             onChange={(e) => {
@@ -129,22 +162,84 @@ export function UniversalEditorPanel({
         </label>
       : null}
 
+      {(cmsType === 'background' ||
+        cmsType === 'card' ||
+        cmsType === 'container' ||
+        cmsType === 'section') ?
+        <label>
+          Background image (CSS / URL)
+          <input
+            type="text"
+            value={bgImage.replace(/^url\(["']?|["']?\)$/g, '')}
+            placeholder="url(...) or paste URL"
+            onChange={(e) => {
+              const v = e.target.value.trim()
+              const full = v.startsWith('url(') ? v : v ? `url("${v}")` : ''
+              setBgImage(full)
+              element.style.backgroundImage = full || 'none'
+              scheduleFlush()
+            }}
+          />
+        </label>
+      : null}
+
+      {cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' ?
+        <label>
+          Replace media (S3)
+          <input
+            type="file"
+            accept={
+              cmsType === 'image' ? 'image/*'
+              : cmsType === 'video' ? 'video/*'
+              : 'audio/*'
+            }
+            disabled={uploading}
+            onChange={(e) => void onPickFile(e.target.files?.[0])}
+          />
+        </label>
+      : null}
+
+      {(cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') && mediaSrc ?
+        <label>
+          Media URL
+          <input
+            type="text"
+            value={mediaSrc}
+            onChange={(e) => {
+              setMediaSrc(e.target.value)
+              if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
+                element.src = e.target.value
+              }
+              scheduleFlush()
+            }}
+          />
+        </label>
+      : null}
+
       <div className="row">
         <label>
           BG
-          <input type="color" value={/^#/.test(bg) ? bg : '#000000'} onChange={(e) => {
-            setBg(e.target.value)
-            element.style.backgroundColor = e.target.value
-            scheduleFlush()
-          }} />
+          <input
+            type="color"
+            value={/^#/.test(bg) ? bg : '#000000'}
+            onChange={(e) => {
+              setBg(e.target.value)
+              element.style.backgroundColor = e.target.value
+              scheduleFlush()
+            }}
+          />
         </label>
         <label>
-          Text
-          <input type="color" value={/^#/.test(fg) ? fg : '#ffffff'} onChange={(e) => {
-            setFg(e.target.value)
-            element.style.color = e.target.value
-            scheduleFlush()
-          }} />
+          Text color
+          <input
+            type="color"
+            value={/^#/.test(fg) ? fg : '#ffffff'}
+            onChange={(e) => {
+              setFg(e.target.value)
+              element.style.color = e.target.value
+              scheduleFlush()
+            }}
+          />
         </label>
         <label>
           Opacity
@@ -165,7 +260,19 @@ export function UniversalEditorPanel({
       </div>
 
       <label>
-        Padding (CSS)
+        Border radius
+        <input
+          type="text"
+          value={radius}
+          onChange={(e) => {
+            setRadius(e.target.value)
+            element.style.borderRadius = e.target.value
+            scheduleFlush()
+          }}
+        />
+      </label>
+      <label>
+        Padding
         <input
           type="text"
           value={pad}
@@ -177,7 +284,7 @@ export function UniversalEditorPanel({
         />
       </label>
       <label>
-        Margin (CSS)
+        Margin
         <input
           type="text"
           value={mar}
@@ -188,30 +295,6 @@ export function UniversalEditorPanel({
           }}
         />
       </label>
-
-      <label>
-        Replace image / video (S3)
-        <input
-          type="file"
-          accept="image/*,video/*"
-          disabled={uploading}
-          onChange={(e) => void onPickFile(e.target.files?.[0])}
-        />
-      </label>
-      {(element instanceof HTMLImageElement || element instanceof HTMLVideoElement) && mediaSrc ?
-        <label>
-          Media URL
-          <input
-            type="text"
-            value={mediaSrc}
-            onChange={(e) => {
-              setMediaSrc(e.target.value)
-              element.src = e.target.value
-              scheduleFlush()
-            }}
-          />
-        </label>
-      : null}
 
       <div className="row" style={{ marginTop: 8 }}>
         <button type="button" className="secondary" onClick={onClose}>

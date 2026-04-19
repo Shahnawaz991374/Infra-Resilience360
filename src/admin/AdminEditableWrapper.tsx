@@ -2,9 +2,10 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { fetchPageConfigRecord, postAdminPageConfig } from '../services/pageConfig'
 import { useAdminUniversalPage } from './AdminUniversalPageContext'
 import { UniversalEditorPanel } from './UniversalEditorPanel'
+import { isEditableUiElement } from './cmsUiPolicy'
 import {
   applyPayloadToElement,
-  collectEditableElements,
+  collectMarkedEditableElements,
   computeStableCmsId,
   computeStableCmsIdForIframe,
 } from './universalDom'
@@ -34,7 +35,7 @@ export function AdminEditableWrapper({
     const root = rootRef.current
     if (!root) return
     try {
-      const els = collectEditableElements(root)
+      const els = collectMarkedEditableElements(root)
       for (const el of els) {
         if (!el.hasAttribute('data-cms-id')) {
           el.setAttribute('data-cms-id', computeStableCmsId(el, root))
@@ -58,7 +59,12 @@ export function AdminEditableWrapper({
     if (!root) return
     scanAndAssign()
     const mo = new MutationObserver(() => scheduleScan())
-    mo.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'] })
+    mo.observe(root, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ['class', 'style', 'data-cms-editable', 'data-cms-type', 'data-cms-id', 'data-cms-dynamic'],
+    })
     return () => mo.disconnect()
   }, [scanAndAssign, scheduleScan])
 
@@ -81,7 +87,7 @@ export function AdminEditableWrapper({
         for (const [eid, payload] of Object.entries(elements)) {
           try {
             const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-            if (node instanceof HTMLElement) applyPayloadToElement(node, payload)
+            if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
           } catch {
             /* */
           }
@@ -133,8 +139,8 @@ export function AdminEditableWrapper({
       if (!root.contains(t)) return
       if (t.closest('.r360-admin-app-shell') || t.closest('.r360-universal-editor')) return
       if (t.closest('.hp-edit-target') || t.closest('.hp-wysiwyg-pop')) return
-      const hit = t.closest('[data-cms-id]')
-      if (!(hit instanceof HTMLElement)) return
+      const hit = t.closest('[data-cms-editable="true"]')
+      if (!(hit instanceof HTMLElement) || !isEditableUiElement(hit)) return
       e.preventDefault()
       e.stopPropagation()
       setSelected(hit)
@@ -158,7 +164,7 @@ export function AdminEditableWrapper({
         if (!map || !doc.body) return
         for (const [eid, payload] of Object.entries(map)) {
           const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-          if (node instanceof HTMLElement) applyPayloadToElement(node, payload)
+          if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
         }
       } catch {
         /* */
@@ -184,7 +190,7 @@ export function AdminEditableWrapper({
           const bodyRoot = doc.body
 
           const scanIframe = () => {
-            const els = collectEditableElements(bodyRoot)
+            const els = collectMarkedEditableElements(bodyRoot)
             for (const el of els) {
               if (!el.hasAttribute('data-cms-id')) {
                 el.setAttribute('data-cms-id', computeStableCmsIdForIframe(iframe, el, bodyRoot))
@@ -202,7 +208,7 @@ export function AdminEditableWrapper({
             subtree: true,
             childList: true,
             attributes: true,
-            attributeFilter: ['class', 'style'],
+            attributeFilter: ['class', 'style', 'data-cms-editable', 'data-cms-type', 'data-cms-id', 'data-cms-dynamic'],
           })
           disposers.push(() => imo.disconnect())
 
@@ -211,8 +217,8 @@ export function AdminEditableWrapper({
             const t = e.target
             if (!(t instanceof Element)) return
             if (t.closest('.r360-universal-editor')) return
-            const hit = t.closest('[data-cms-id]')
-            if (!(hit instanceof HTMLElement)) return
+            const hit = t.closest('[data-cms-editable="true"]')
+            if (!(hit instanceof HTMLElement) || !isEditableUiElement(hit)) return
             e.preventDefault()
             e.stopPropagation()
             e.stopImmediatePropagation()
@@ -226,7 +232,7 @@ export function AdminEditableWrapper({
             if (!isEditModeRef.current || e.button !== 0) return
             const el = e.target
             if (!(el instanceof Element)) return
-            if (el.closest('[data-cms-id]')) return
+            if (el.closest('[data-cms-editable="true"]')) return
             if (el.closest('input, textarea, select, option, label')) return
             const nav = el.closest('a[href], button, [role="button"], input[type="submit"], input[type="button"]')
             if (nav) {

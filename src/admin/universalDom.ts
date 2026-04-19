@@ -1,6 +1,7 @@
 import type { UniversalElementPayload } from './universalEditTypes'
+import { ALLOWED_STYLE_KEYS, getCmsType, isEditableUiElement } from './cmsUiPolicy'
 
-/** Stable id from DOM position under root (survives text edits). */
+/** Stable id from DOM position under root (only for UI-marked nodes). */
 export function computeStableCmsId(el: Element, root: Element): string {
   const parts: string[] = []
   let n: Element | null = el
@@ -38,50 +39,15 @@ export function computeStableCmsIdForIframe(iframe: HTMLIFrameElement, el: Eleme
   return `${prefix}_${base.replace(/^cms_/, '')}`
 }
 
-const EDITABLE_SELECTOR =
-  'main,section,div,article,aside,p,h1,h2,h3,h4,h5,h6,span,button,a,label,li,figure,img,video'
-
-export function isSkippableTag(tag: string): boolean {
-  const t = tag.toLowerCase()
-  return (
-    t === 'script' ||
-    t === 'style' ||
-    t === 'noscript' ||
-    t === 'svg' ||
-    t === 'path' ||
-    t === 'defs' ||
-    t === 'g' ||
-    t === 'link' ||
-    t === 'meta' ||
-    t === 'head' ||
-    t === 'html' ||
-    t === 'template' ||
-    t === 'iframe'
-  )
-}
-
-export function shouldSkipElement(el: Element, root: Element): boolean {
-  if (!root.contains(el)) return true
-  if (isSkippableTag(el.tagName)) return true
-  if (el.closest('.r360-admin-app-shell')) return true
-  if (el.closest('.hp-wysiwyg-pop')) return true
-  if (el.closest('.r360-universal-editor')) return true
-  if (el.closest('.hp-edit-target')) return true
-  if (el.hasAttribute('data-cms-skip')) return true
-  if (el === root) return true
-  const st = defaultView(el).getComputedStyle(el)
-  if (st.display === 'none' || st.visibility === 'hidden') return true
-  const r = el.getBoundingClientRect()
-  if (r.width < 2 && r.height < 2 && el.tagName !== 'IMG' && el.tagName !== 'VIDEO') return true
-  return false
-}
-
-export function collectEditableElements(root: Element): Element[] {
+/** Only nodes explicitly marked and passing policy checks. */
+export function collectMarkedEditableElements(root: Element): HTMLElement[] {
   try {
-    const list = root.querySelectorAll(EDITABLE_SELECTOR)
-    const out: Element[] = []
+    const list = root.querySelectorAll('[data-cms-editable="true"]')
+    const out: HTMLElement[] = []
     list.forEach((el) => {
-      if (shouldSkipElement(el, root)) return
+      if (!(el instanceof HTMLElement)) return
+      if (!root.contains(el)) return
+      if (!isEditableUiElement(el)) return
       out.push(el)
     })
     return out
@@ -90,34 +56,72 @@ export function collectEditableElements(root: Element): Element[] {
   }
 }
 
+function pickAllowedStyles(
+  cs: CSSStyleDeclaration,
+  cmsType: string,
+): NonNullable<UniversalElementPayload['styles']> {
+  const raw: Record<string, string> = {
+    backgroundColor: cs.backgroundColor,
+    color: cs.color,
+    opacity: cs.opacity,
+    borderRadius: cs.borderRadius,
+    padding: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`,
+    margin: `${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`,
+    backgroundImage: cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : '',
+  }
+  const out: NonNullable<UniversalElementPayload['styles']> = {}
+  for (const key of ALLOWED_STYLE_KEYS) {
+    const v = raw[key]
+    if (v !== undefined && v !== '') {
+      if (key === 'backgroundImage' && (cmsType === 'background' || cmsType === 'card' || cmsType === 'container' || cmsType === 'section')) {
+        out.backgroundImage = v
+      } else if (key !== 'backgroundImage') {
+        ;(out as Record<string, string>)[key] = v
+      }
+    }
+  }
+  return out
+}
+
 export function extractPayload(el: Element): UniversalElementPayload {
+  const cmsType = getCmsType(el)
   const cs = defaultView(el).getComputedStyle(el)
   const tag = el.tagName.toLowerCase()
-  const bgImage = cs.backgroundImage && cs.backgroundImage !== 'none' ? cs.backgroundImage : undefined
-  let text: string | undefined
-  if (el instanceof HTMLImageElement) {
-    /* image */
-  } else if (el instanceof HTMLVideoElement) {
-    /* video */
-  } else {
-    text = 'innerText' in el ? String((el as HTMLElement).innerText ?? '') : undefined
+  const base: UniversalElementPayload = { cmsType, tag }
+
+  if (cmsType === 'text-static') {
+    const text = 'innerText' in el ? String((el as HTMLElement).innerText ?? '') : undefined
+    return {
+      ...base,
+      text,
+      styles: pickAllowedStyles(cs, cmsType),
+    }
   }
-  return {
-    tag,
-    text,
-    styles: {
-      backgroundColor: cs.backgroundColor,
-      color: cs.color,
-      opacity: cs.opacity,
-      padding: `${cs.paddingTop} ${cs.paddingRight} ${cs.paddingBottom} ${cs.paddingLeft}`,
-      margin: `${cs.marginTop} ${cs.marginRight} ${cs.marginBottom} ${cs.marginLeft}`,
-      backgroundImage: bgImage,
-    },
-    media:
-      el instanceof HTMLImageElement ? { src: el.currentSrc || el.src }
-      : el instanceof HTMLVideoElement ? { src: el.currentSrc || el.src }
-      : undefined,
+
+  if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
+    if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
+      return {
+        ...base,
+        media: { src: el.currentSrc || el.src },
+        styles: { borderRadius: cs.borderRadius },
+      }
+    }
+    return { ...base, styles: pickAllowedStyles(cs, cmsType) }
   }
+
+  if (
+    cmsType === 'background' ||
+    cmsType === 'card' ||
+    cmsType === 'container' ||
+    cmsType === 'section'
+  ) {
+    return {
+      ...base,
+      styles: pickAllowedStyles(cs, cmsType),
+    }
+  }
+
+  return { ...base, styles: pickAllowedStyles(cs, cmsType) }
 }
 
 /** Map element rect through nested same-origin iframes into the top browsing context viewport. */
@@ -137,23 +141,56 @@ export function getBoundingRectInOuterViewport(el: HTMLElement): DOMRect {
   return new DOMRect(x, y, r.width, r.height)
 }
 
+function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElementPayload['styles']>): void {
+  for (const key of ALLOWED_STYLE_KEYS) {
+    const v = styles[key as keyof typeof styles]
+    if (v === undefined || v === '') continue
+    if (key === 'backgroundColor') el.style.backgroundColor = v
+    else if (key === 'color') el.style.color = v
+    else if (key === 'opacity') el.style.opacity = v
+    else if (key === 'borderRadius') el.style.borderRadius = v
+    else if (key === 'padding') el.style.padding = v
+    else if (key === 'margin') el.style.margin = v
+    else if (key === 'backgroundImage' && v !== 'none') el.style.backgroundImage = v
+  }
+}
+
+/**
+ * Apply saved UI overrides only — never touches event handlers or React internals.
+ * Respects `data-cms-type` on the element.
+ */
 export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayload): void {
   try {
-    if (p.text !== undefined && !(el instanceof HTMLImageElement) && !(el instanceof HTMLVideoElement)) {
+    const cmsType = getCmsType(el) || p.cmsType || ''
+
+    if (cmsType === 'text-static' && p.text !== undefined) {
       el.innerText = p.text
+      if (p.styles) applyAllowedStyles(el, p.styles)
+      return
     }
-    const s = p.styles
-    if (s?.backgroundColor) el.style.backgroundColor = s.backgroundColor
-    if (s?.color) el.style.color = s.color
-    if (s?.opacity) el.style.opacity = s.opacity
-    if (s?.padding) el.style.padding = s.padding
-    if (s?.margin) el.style.margin = s.margin
-    if (s?.backgroundImage && s.backgroundImage !== 'none') el.style.backgroundImage = s.backgroundImage
-    const src = p.media?.src
-    if (src) {
-      if (el instanceof HTMLImageElement) el.src = src
-      else if (el instanceof HTMLVideoElement) el.src = src
+
+    if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
+      const src = p.media?.src
+      if (src) {
+        if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
+          el.src = src
+        }
+      }
+      if (p.styles) applyAllowedStyles(el, p.styles)
+      return
     }
+
+    if (
+      cmsType === 'background' ||
+      cmsType === 'card' ||
+      cmsType === 'container' ||
+      cmsType === 'section'
+    ) {
+      if (p.styles) applyAllowedStyles(el, p.styles)
+      return
+    }
+
+    if (p.styles) applyAllowedStyles(el, p.styles)
   } catch {
     /* never break UI */
   }
