@@ -24,7 +24,22 @@ export function usePageConfigElements(page: string) {
       void reload()
     }
     window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
-    return () => window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+
+    /** Admin runs in another tab (`admin.html`); `cms-updated` does not cross tabs — mirror PublicPageConfigHydration. */
+    let ch: BroadcastChannel | null = null
+    try {
+      ch = new BroadcastChannel('r360-page-config')
+      ch.onmessage = () => {
+        void reload()
+      }
+    } catch {
+      /* BroadcastChannel unsupported */
+    }
+
+    return () => {
+      window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+      ch?.close()
+    }
   }, [reload])
 
   return { elements, reload }

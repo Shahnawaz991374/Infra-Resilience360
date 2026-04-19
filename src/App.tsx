@@ -2006,21 +2006,31 @@ function App({
   }, [])
 
   useEffect(() => {
-    let ch: BroadcastChannel | null = null
+    const refetchHome = () => {
+      void fetchHomepageConfig()
+        .then(setHomepageConfig)
+        .catch(() => {
+          setHomepageConfig(mergeHomepagePublicPayload(null))
+        })
+    }
+    let chHome: BroadcastChannel | null = null
+    let chPage: BroadcastChannel | null = null
     try {
-      ch = new BroadcastChannel('r360-homepage')
-      ch.onmessage = () => {
-        void fetchHomepageConfig()
-          .then(setHomepageConfig)
-          .catch(() => {
-            setHomepageConfig(mergeHomepagePublicPayload(null))
-          })
-      }
+      chHome = new BroadcastChannel('r360-homepage')
+      chHome.onmessage = refetchHome
+    } catch {
+      /* BroadcastChannel unsupported */
+    }
+    try {
+      chPage = new BroadcastChannel('r360-page-config')
+      /** Universal CMS sync (`admin.html` → `POST /api/admin/page-config`) notifies other tabs here. */
+      chPage.onmessage = refetchHome
     } catch {
       /* BroadcastChannel unsupported */
     }
     return () => {
-      ch?.close()
+      chHome?.close()
+      chPage?.close()
     }
   }, [])
 

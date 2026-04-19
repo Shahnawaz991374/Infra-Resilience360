@@ -1,6 +1,14 @@
-import { buildApiTargets } from './apiBase'
-import { adminJsonHeaders } from './adminApi'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+
+/** Admin and user app share the same origin — always hit this server. */
+const API = typeof window !== 'undefined' ? window.location.origin : ''
+
+function adminJsonHeaders(): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    'x-admin-key': String(import.meta.env.VITE_ADMIN_API_KEY ?? 'secure-key').trim(),
+  }
+}
 
 /** Reconcile S3 `universal-cms/` objects with Mongo `cms_media_library`. */
 export async function postAdminCmsSyncS3(): Promise<{
@@ -9,38 +17,39 @@ export async function postAdminCmsSyncS3(): Promise<{
   added?: number
   error?: string
 } | null> {
-  for (const base of buildApiTargets('/api/admin/sync-s3')) {
-    try {
-      const res = await fetch(base, {
-        method: 'POST',
-        credentials: 'include',
-        headers: adminJsonHeaders(),
-        body: '{}',
-      })
-      if (!res.ok) continue
-      return (await res.json()) as { ok?: boolean; scanned?: number; added?: number }
-    } catch {
-      /* next */
+  const url = `${API}/api/admin/sync-s3`
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: adminJsonHeaders(),
+      body: '{}',
+    })
+    const text = await res.text()
+    if (!res.ok) {
+      console.error('❌ SAVE FAILED:', res.status, text)
+      return null
     }
+    return JSON.parse(text) as { ok?: boolean; scanned?: number; added?: number }
+  } catch (e) {
+    console.error('[cmsMediaApi] sync-s3 failed:', e)
+    return null
   }
-  return null
 }
 
 /** Public: media library rows for a section (Mongo; same data embedded in GET /api/page-config). */
 export async function fetchMediaBySection(section: string): Promise<CmsMediaLibraryItem[]> {
   const q = encodeURIComponent(section.trim())
   if (!q) return []
-  for (const base of buildApiTargets(`/api/media?section=${q}`)) {
-    try {
-      const res = await fetch(base, { cache: 'no-store' })
-      if (!res.ok) continue
-      const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
-      return Array.isArray(data.items) ? data.items : []
-    } catch {
-      /* next */
-    }
+  const url = `${API}/api/media?section=${q}`
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) return []
+    const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
+    return Array.isArray(data.items) ? data.items : []
+  } catch {
+    return []
   }
-  return []
 }
 
 /** Register an uploaded S3 URL in Mongo (idempotent; server merges by `s3Key`). */
@@ -50,23 +59,27 @@ export async function postAdminRegisterMedia(body: {
   type?: string
   mime?: string
 }): Promise<boolean> {
-  for (const base of buildApiTargets('/api/admin/media')) {
-    try {
-      const res = await fetch(base, {
-        method: 'POST',
-        credentials: 'include',
-        headers: adminJsonHeaders(),
-        body: JSON.stringify({
-          url: body.url,
-          section: body.section,
-          type: body.type,
-          mime: body.mime,
-        }),
-      })
-      if (res.ok) return true
-    } catch {
-      /* next */
-    }
+  const payload = {
+    url: body.url,
+    section: body.section,
+    type: body.type,
+    mime: body.mime,
   }
-  return false
+  console.log('📤 SAVING:', payload)
+
+  const url = `${API}/api/admin/media`
+  const res = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    headers: adminJsonHeaders(),
+    body: JSON.stringify(payload),
+  })
+
+  const text = await res.text()
+  if (!res.ok) {
+    console.error('❌ SAVE FAILED:', res.status, text)
+    return false
+  }
+
+  return true
 }

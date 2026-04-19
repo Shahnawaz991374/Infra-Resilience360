@@ -169,6 +169,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Expected JSON object body.' })
     }
 
+    console.log('📥 RECEIVED SAVE:', body)
+
     const page = normalizePageKey(body.page)
     if (!page) {
       return res.status(400).json({ error: 'Field "page" is required.' })
@@ -196,6 +198,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       )
         .lean()
         .exec()
+
+      console.log('✅ SAVED TO MONGO:', saved)
 
       const elements =
         saved.elements && typeof saved.elements === 'object' && !Array.isArray(saved.elements) ?

@@ -1,7 +1,9 @@
-import { buildApiTargets } from './apiBase'
 import { adminJsonHeaders } from './adminApi'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+
+/** Admin and user app share the same origin — always hit this server. */
+const API = typeof window !== 'undefined' ? window.location.origin : ''
 
 function dedupeCmsMediaLists(
   a: CmsMediaLibraryItem[] | undefined,
@@ -47,73 +49,69 @@ export function normalizeElementsFromApi(raw: unknown): Record<string, Universal
 
 export async function fetchPageConfigRecord(page: string): Promise<PageConfigRecordPayload> {
   const q = encodeURIComponent(page)
-  for (const base of buildApiTargets(`/api/page-config?page=${q}`)) {
-    try {
-      const res = await fetch(base, { cache: 'no-store' })
-      if (!res.ok) continue
-      const data = (await res.json()) as Record<string, unknown>
-      const rawLib = data.mediaLibrary
-      const rawExtra = data.media
-      const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
-      const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
-      const mergedMedia = dedupeCmsMediaLists(extra, lib)
-      return {
-        page: typeof data.page === 'string' ? data.page : page,
-        elements: normalizeElementsFromApi(data.elements),
-        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
-        ...(lib.length ? { mediaLibrary: lib } : {}),
-        ...(mergedMedia.length ? { mergedMedia } : {}),
-      }
-    } catch {
-      /* next */
+  const url = `${API}/api/page-config?page=${q}`
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) return { page, elements: {}, updatedAt: null }
+    const data = (await res.json()) as Record<string, unknown>
+    const rawLib = data.mediaLibrary
+    const rawExtra = data.media
+    const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
+    const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
+    const mergedMedia = dedupeCmsMediaLists(extra, lib)
+    return {
+      page: typeof data.page === 'string' ? data.page : page,
+      elements: normalizeElementsFromApi(data.elements),
+      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+      ...(lib.length ? { mediaLibrary: lib } : {}),
+      ...(mergedMedia.length ? { mergedMedia } : {}),
     }
+  } catch {
+    return { page, elements: {}, updatedAt: null }
   }
-  return { page, elements: {}, updatedAt: null }
 }
 
-export async function postAdminPageConfig(body: PageConfigRecordPayload): Promise<PageConfigRecordPayload | null> {
+export async function postAdminPageConfig(body: PageConfigRecordPayload): Promise<PageConfigRecordPayload> {
   const payload = { page: body.page, elements: body.elements }
-  if (import.meta.env.DEV) {
-    console.info('[CMS] POST page-config', payload.page, 'element keys:', Object.keys(body.elements ?? {}))
+  console.log('📤 SAVING:', payload)
+
+  const url = `${API}/api/admin/page-config`
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-admin-key': String(import.meta.env.VITE_ADMIN_API_KEY ?? 'secure-key').trim(),
+    },
+    credentials: 'include',
+    body: JSON.stringify(payload),
+  })
+
+  const text = await res.text()
+  if (!res.ok) {
+    console.error('❌ SAVE FAILED:', res.status, text)
+    throw new Error('Save failed')
   }
-  let lastFailure = ''
-  for (const base of buildApiTargets('/api/admin/page-config')) {
-    try {
-      const res = await fetch(base, {
-        method: 'POST',
-        headers: adminJsonHeaders(),
-        credentials: 'include',
-        body: JSON.stringify(payload),
-      })
-      const text = await res.text()
-      if (!res.ok) {
-        lastFailure = `${res.status} ${text.slice(0, 400)}`
-        console.warn('[CMS] POST /api/admin/page-config failed', base, lastFailure)
-        continue
-      }
-      const data = JSON.parse(text) as Record<string, unknown>
-      const rawLib = data.mediaLibrary
-      const rawExtra = data.media
-      const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
-      const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
-      const mergedMedia = dedupeCmsMediaLists(extra, lib)
-      if (import.meta.env.DEV) {
-        console.info('[CMS] page-config saved OK', base, 'updatedAt:', data.updatedAt)
-      }
-      return {
-        page: typeof data.page === 'string' ? data.page : body.page,
-        elements: normalizeElementsFromApi(data.elements),
-        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
-        ...(lib.length ? { mediaLibrary: lib } : {}),
-        ...(mergedMedia.length ? { mergedMedia } : {}),
-      }
-    } catch (e) {
-      lastFailure = e instanceof Error ? e.message : String(e)
-      console.warn('[CMS] POST /api/admin/page-config error', base, lastFailure)
-    }
+
+  let data: Record<string, unknown>
+  try {
+    data = JSON.parse(text) as Record<string, unknown>
+  } catch {
+    console.error('❌ SAVE FAILED: invalid JSON', text)
+    throw new Error('Save failed')
   }
-  if (lastFailure) {
-    console.error('[CMS] page-config save failed for all API targets:', lastFailure)
+  const rawLib = data.mediaLibrary
+  const rawExtra = data.media
+  const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
+  const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
+  const mergedMedia = dedupeCmsMediaLists(extra, lib)
+
+  window.dispatchEvent(new Event('cms-updated'))
+
+  return {
+    page: typeof data.page === 'string' ? data.page : body.page,
+    elements: normalizeElementsFromApi(data.elements),
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+    ...(lib.length ? { mediaLibrary: lib } : {}),
+    ...(mergedMedia.length ? { mergedMedia } : {}),
   }
-  return null
 }
