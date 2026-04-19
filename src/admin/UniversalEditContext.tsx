@@ -6,7 +6,11 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type { UniversalEditedByPage, UniversalElementPayload } from './universalEditTypes'
+import {
+  mergeServerElementOverLocal,
+  type UniversalEditedByPage,
+  type UniversalElementPayload,
+} from './universalEditTypes'
 
 type Ctx = {
   editedByPage: UniversalEditedByPage
@@ -58,18 +62,7 @@ export function UniversalEditProvider({ children }: { children: ReactNode }) {
       const cur = prev[page] ?? {}
       const next: Record<string, UniversalElementPayload> = { ...cur }
       for (const [id, payload] of Object.entries(elements)) {
-        const a = cur[id] ?? {}
-        next[id] = {
-          ...a,
-          ...payload,
-          styles: { ...a.styles, ...payload.styles },
-          media:
-            payload.media === null
-              ? null
-              : payload.media !== undefined
-                ? { ...(a.media ?? {}), ...payload.media }
-                : a.media,
-        }
+        next[id] = mergeServerElementOverLocal(cur[id], payload)
       }
       return { ...prev, [page]: next }
     })

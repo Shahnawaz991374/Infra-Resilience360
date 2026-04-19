@@ -9,6 +9,7 @@ export function AdminAppShell({
   onSave,
   saving,
   selectedElement,
+  syncNotice,
 }: {
   mode: AdminShellMode
   onNavigationMode: () => void
@@ -17,6 +18,8 @@ export function AdminAppShell({
   saving?: boolean
   /** Optional label for current edit selection (e.g. `card:retrofit`, `hero`) */
   selectedElement?: string | null
+  /** Brief message after a successful top-bar sync (cleared by caller). */
+  syncNotice?: string | null
 }) {
   return (
     <header className="r360-admin-app-shell" role="banner">
@@ -47,8 +50,13 @@ export function AdminAppShell({
             Edit mode
           </button>
           <button type="button" className="r360-admin-btn primary" disabled={saving} onClick={onSave}>
-            {saving ? 'Saving…' : 'Save'}
+            {saving ? 'Syncing…' : 'Sync'}
           </button>
+          {syncNotice ?
+            <span className="r360-admin-sync-notice" role="status">
+              {syncNotice}
+            </span>
+          : null}
           <a className="r360-admin-app-link" href={import.meta.env.BASE_URL || '/'}>
             View public app
           </a>

@@ -11,6 +11,7 @@ import {
   computeStableCmsId,
   computeStableCmsIdForIframe,
 } from './universalDom'
+import { mergePageLocalWithServer } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
 import './universalEdit.css'
 
@@ -223,10 +224,12 @@ export function AdminEditableWrapper({
     if (!uni || pageSlug === 'homepage') return
     try {
       const { elements } = await fetchPageConfigRecord(pageSlug)
+      const cur = uni.editedByPage[pageSlug] ?? {}
+      const merged = mergePageLocalWithServer(cur, elements)
       uni.mergeServerElements(pageSlug, elements)
       const root = rootRef.current
       if (root) {
-        for (const [eid, payload] of Object.entries(elements)) {
+        for (const [eid, payload] of Object.entries(merged)) {
           try {
             const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
             if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
@@ -239,7 +242,7 @@ export function AdminEditableWrapper({
         try {
           const doc = iframe.contentDocument
           if (!doc?.body) return
-          for (const [eid, payload] of Object.entries(elements)) {
+          for (const [eid, payload] of Object.entries(merged)) {
             try {
               const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
               if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
@@ -340,9 +343,11 @@ export function AdminEditableWrapper({
         scanAndAssign()
         const { elements } = await fetchPageConfigRecord(pageSlug)
         if (!alive || !uni || !rootRef.current) return
+        const cur = uni.editedByPage[pageSlug] ?? {}
+        const merged = mergePageLocalWithServer(cur, elements)
         uni.mergeServerElements(pageSlug, elements)
         const root = rootRef.current
-        for (const [eid, payload] of Object.entries(elements)) {
+        for (const [eid, payload] of Object.entries(merged)) {
           try {
             const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
             if (node instanceof HTMLElement && isEditableUiElement(node)) applyPayloadToElement(node, payload)
@@ -365,7 +370,8 @@ export function AdminEditableWrapper({
     try {
       for (const [page, map] of Object.entries(uni.editedByPage)) {
         if (!map || Object.keys(map).length === 0) continue
-        await postAdminPageConfig({ page, elements: map, updatedAt: null })
+        const res = await postAdminPageConfig({ page, elements: map, updatedAt: null })
+        if (!res) throw new Error(`page-config save failed for ${page}`)
       }
       try {
         const ch = new BroadcastChannel('r360-page-config')
@@ -376,6 +382,7 @@ export function AdminEditableWrapper({
       }
     } catch (e) {
       console.error('[Admin] Universal page-config save failed:', e)
+      throw e
     }
   }, [uni])
 

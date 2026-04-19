@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { CMS_UPDATED_EVENT, getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
-import { postAdminPageConfig } from '../services/pageConfig'
+import { getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
 import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
 import {
   applyPayloadToElement,
@@ -181,7 +180,6 @@ export function UniversalEditorPanel({
   const [pos, setPos] = useState(() => positionFixedEditorNearElement(element))
   const [uploading, setUploading] = useState(false)
   const [uploadKind, setUploadKind] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
   const [inlineEditOn, setInlineEditOn] = useState(false)
   const [showResize, setShowResize] = useState(false)
 
@@ -430,43 +428,19 @@ export function UniversalEditorPanel({
     onClose()
   }, [uni, element, pageSlug, id, onClose])
 
-  const handleSave = useCallback(async () => {
-    if (!uni || saveLockRef.current) return
+  const handleSave = useCallback(() => {
+    if (!uni || saveLockRef.current || uploading) return
     const patch = buildPatch()
-    applyPayloadToElement(element, patch)
-    const prev = uni.editedByPage[pageSlug] ?? {}
-    const elements = { ...prev, [id]: patch }
     saveLockRef.current = true
-    setSaving(true)
     try {
-      await postAdminPageConfig({ page: pageSlug, elements, updatedAt: null })
+      applyPayloadToElement(element, patch)
       uni.replaceElement(pageSlug, id, patch)
       openSnapshotRef.current = cloneUniversalPayload(patch)
-      window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: pageSlug } }))
-      try {
-        const ch = new BroadcastChannel('r360-page-config')
-        ch.postMessage({ type: 'updated', page: pageSlug })
-        ch.close()
-      } catch {
-        /* */
-      }
       onClose()
-    } catch (e) {
-      console.error('[CMS] save failed', e)
-      const snap = openSnapshotRef.current
-      if (snap) {
-        try {
-          applyPayloadToElement(element, snap)
-          uni.replaceElement(pageSlug, id, snap)
-        } catch {
-          /* */
-        }
-      }
     } finally {
-      setSaving(false)
       saveLockRef.current = false
     }
-  }, [uni, buildPatch, element, pageSlug, id, onClose])
+  }, [uni, buildPatch, element, pageSlug, id, onClose, uploading])
 
   const runUpload = async (file: File, label: string) => {
     setUploading(true)
@@ -675,7 +649,6 @@ export function UniversalEditorPanel({
       <p className="r360-universal-editor-hint">
         {containingIframe ? 'Iframe · ' : ''}
         {id.slice(0, 20)}…
-        {saving ? <span className="r360-universal-editor-saving"> · Saving…</span> : null}
       </p>
 
       <div className="r360-cms-tabs" role="tablist">
@@ -1062,7 +1035,7 @@ export function UniversalEditorPanel({
         <button type="button" className="secondary" onClick={handleRevert}>
           Cancel
         </button>
-        <button type="button" className="primary" disabled={saving || !uni || uploading} onClick={() => void handleSave()}>
+        <button type="button" className="primary" disabled={!uni || uploading} onClick={handleSave}>
           Save
         </button>
         <button type="button" className="secondary" onClick={onClose}>

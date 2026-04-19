@@ -9,6 +9,7 @@ import { AdminAppErrorBoundary } from './admin/AdminAppErrorBoundary'
 import { AdminEditStateProvider } from './admin/AdminEditStateContext'
 import { AdminUniversalPageProvider } from './admin/AdminUniversalPageContext'
 import { UniversalEditProvider } from './admin/UniversalEditContext'
+import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
 import { AdminEditableWrapper } from './admin/AdminEditableWrapper'
 import { shouldActivateAdminShell } from './utils/adminMode'
 
@@ -16,9 +17,11 @@ function AdminRoot() {
   const [mode, setMode] = useState<AdminShellMode>('navigation')
   const [selectedElement, setSelectedElement] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [syncNotice, setSyncNotice] = useState<string | null>(null)
   const saveRef = useRef<() => Promise<void>>(async () => {})
   const universalSaveRef = useRef<() => Promise<void>>(async () => {})
   const saveLockRef = useRef(false)
+  const syncNoticeTimerRef = useRef<number | null>(null)
 
   const registerSave = useCallback((fn: () => Promise<void>) => {
     saveRef.current = fn
@@ -42,9 +45,20 @@ function AdminRoot() {
     if (saveLockRef.current) return
     saveLockRef.current = true
     setSaving(true)
+    if (syncNoticeTimerRef.current !== null) {
+      window.clearTimeout(syncNoticeTimerRef.current)
+      syncNoticeTimerRef.current = null
+    }
+    setSyncNotice(null)
     try {
       await saveRef.current()
       await universalSaveRef.current()
+      window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: {} }))
+      setSyncNotice('Synced successfully')
+      syncNoticeTimerRef.current = window.setTimeout(() => {
+        syncNoticeTimerRef.current = null
+        setSyncNotice(null)
+      }, 3500)
     } catch (e) {
       console.error('[Admin] Save failed:', e)
     } finally {
@@ -76,6 +90,7 @@ function AdminRoot() {
                 onSave={onSave}
                 saving={saving}
                 selectedElement={selectedElement}
+                syncNotice={syncNotice}
               />
               <div className="r360-admin-app-pad">
                 <AdminEditableWrapper isEditMode={mode === 'edit'} registerUniversalSave={registerUniversalSave}>

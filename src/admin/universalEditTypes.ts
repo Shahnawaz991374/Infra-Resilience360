@@ -40,3 +40,44 @@ export type UniversalElementPayload = {
 }
 
 export type UniversalEditedByPage = Record<string, Record<string, UniversalElementPayload>>
+
+/**
+ * Merge a Mongo/API element with local draft overlay. Local wins for overlapping fields so
+ * refetches never revert unsynced inline edits.
+ */
+export function mergeServerElementOverLocal(
+  local: UniversalElementPayload | undefined,
+  server: UniversalElementPayload,
+): UniversalElementPayload {
+  const L = local ?? {}
+  return {
+    cmsType: L.cmsType !== undefined ? L.cmsType : server.cmsType,
+    tag: L.tag !== undefined ? L.tag : server.tag,
+    text: L.text !== undefined ? L.text : server.text,
+    styles: { ...(server.styles ?? {}), ...(L.styles ?? {}) },
+    media:
+      L.media === null ?
+        null
+      : L.media !== undefined ?
+        {
+          ...((server.media && typeof server.media === 'object') ? server.media : {}),
+          ...L.media,
+        }
+      : server.media,
+  }
+}
+
+/** Full page map: server keys merged under local; ids only in local are kept. */
+export function mergePageLocalWithServer(
+  localMap: Record<string, UniversalElementPayload>,
+  serverMap: Record<string, UniversalElementPayload>,
+): Record<string, UniversalElementPayload> {
+  const next: Record<string, UniversalElementPayload> = {}
+  for (const [id, sp] of Object.entries(serverMap)) {
+    next[id] = mergeServerElementOverLocal(localMap[id], sp)
+  }
+  for (const [id, lp] of Object.entries(localMap)) {
+    if (next[id] === undefined) next[id] = lp
+  }
+  return next
+}

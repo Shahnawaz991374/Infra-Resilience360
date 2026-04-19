@@ -69,6 +69,12 @@
   flex-wrap: wrap;
 }
 
+.r360-admin-sync-notice {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8fdf9e;
+}
+
 .r360-admin-btn {
   padding: 8px 16px;
   border-radius: 8px;
