@@ -21,6 +21,7 @@ export function CmsText({
     | 'p'
     | 'span'
     | 'div'
+    | 'h1'
     | 'h2'
     | 'h3'
     | 'h4'
