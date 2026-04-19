@@ -41,13 +41,20 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
 
   const loadFromServer = useCallback(async () => {
     try {
-      const { elements } = await fetchPageConfigRecord(pageSlug)
-      elementsRef.current = elements ?? {}
-      scheduleApply()
-    } catch {
-      /* keep previous snapshot */
+      const record = await fetchPageConfigRecord(pageSlug)
+      const elements = record.elements ?? {}
+      elementsRef.current = elements
+      if (import.meta.env.DEV) {
+        console.info('[CMS] LOADED page-config', pageSlug, elements)
+      }
+      applyLatest()
+      if (import.meta.env.DEV) {
+        console.info('[CMS] APPLIED page-config to DOM', pageSlug)
+      }
+    } catch (e) {
+      if (import.meta.env.DEV) console.warn('[CMS] page-config fetch failed', pageSlug, e)
     }
-  }, [pageSlug, scheduleApply])
+  }, [pageSlug, applyLatest])
 
   useEffect(() => {
     void loadFromServer()
@@ -57,6 +64,9 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
     const onUpdated = (ev: Event) => {
       const ce = ev as CustomEvent<{ page?: string }>
       if (ce.detail?.page && ce.detail.page !== pageSlug) return
+      if (import.meta.env.DEV) {
+        console.info('[CMS] cms-updated event, refetching page-config', pageSlug, ev.type)
+      }
       void loadFromServer()
     }
     window.addEventListener(CMS_UPDATED_EVENT, onUpdated as EventListener)

@@ -262,49 +262,6 @@ export function AdminEditableWrapper({
   const isEditModeRef = useRef(isEditMode)
   isEditModeRef.current = isEditMode
 
-  const reapplyMergedConfigEverywhere = useCallback(async () => {
-    if (!uni) return
-    try {
-      const { elements } = await fetchPageConfigRecord(pageSlug)
-      const cur = uni.editedByPage[pageSlug] ?? {}
-      const merged = mergePageLocalWithServer(cur, elements)
-      uni.mergeServerElements(pageSlug, elements)
-      const root = rootRef.current
-      if (root) {
-        for (const [eid, payload] of Object.entries(merged)) {
-          try {
-            const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-            if (node instanceof HTMLElement && isEditableUiElement(node)) {
-              applyPayloadToElement(node, payload, uiLanguageRef.current)
-            }
-          } catch {
-            /* */
-          }
-        }
-      }
-      collectSameOriginIframes().forEach((iframe) => {
-        try {
-          const doc = iframe.contentDocument
-          if (!doc?.body) return
-          for (const [eid, payload] of Object.entries(merged)) {
-            try {
-              const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
-              if (node instanceof HTMLElement && isEditableUiElement(node)) {
-                applyPayloadToElement(node, payload, uiLanguageRef.current)
-              }
-            } catch {
-              /* */
-            }
-          }
-        } catch {
-          /* */
-        }
-      })
-    } catch {
-      /* */
-    }
-  }, [uni, pageSlug])
-
   const applySavedToIframeDoc = useCallback(
     (doc: Document) => {
       try {
@@ -363,6 +320,58 @@ export function AdminEditableWrapper({
       collectSameOriginIframes().forEach((fr) => attachIframeEditor(fr, api))
     })
   }, [uni, pageSlug, applySavedToIframeDoc])
+
+  const reapplyMergedConfigEverywhere = useCallback(async () => {
+    if (!uni) return
+    try {
+      await new Promise<void>((r) => requestAnimationFrame(() => r()))
+      scanAndAssign()
+      const { elements } = await fetchPageConfigRecord(pageSlug)
+      if (import.meta.env.DEV) {
+        console.info('[CMS] Admin refetched page-config', pageSlug, Object.keys(elements ?? {}).length, 'element ids')
+      }
+      const cur = uni.editedByPage[pageSlug] ?? {}
+      const merged = mergePageLocalWithServer(cur, elements)
+      uni.mergeServerElements(pageSlug, elements)
+      const root = rootRef.current
+      if (root) {
+        for (const [eid, payload] of Object.entries(merged)) {
+          try {
+            const node = root.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
+            if (node instanceof HTMLElement && isEditableUiElement(node)) {
+              applyPayloadToElement(node, payload, uiLanguageRef.current)
+            }
+          } catch {
+            /* */
+          }
+        }
+      }
+      collectSameOriginIframes().forEach((iframe) => {
+        try {
+          const doc = iframe.contentDocument
+          if (!doc?.body) return
+          for (const [eid, payload] of Object.entries(merged)) {
+            try {
+              const node = doc.querySelector(`[data-cms-id="${cssEscapeSelector(eid)}"]`)
+              if (node instanceof HTMLElement && isEditableUiElement(node)) {
+                applyPayloadToElement(node, payload, uiLanguageRef.current)
+              }
+            } catch {
+              /* */
+            }
+          }
+        } catch {
+          /* */
+        }
+      })
+      scheduleIframeAttachAll()
+      if (import.meta.env.DEV) {
+        console.info('[CMS] Admin reapplied merged config to DOM', pageSlug)
+      }
+    } catch (e) {
+      if (import.meta.env.DEV) console.warn('[CMS] Admin refetch/reapply failed', pageSlug, e)
+    }
+  }, [uni, pageSlug, scanAndAssign, scheduleIframeAttachAll])
 
   useEffect(() => {
     const root = rootRef.current
@@ -504,6 +513,9 @@ export function AdminEditableWrapper({
     const onCms = (ev: Event) => {
       const ce = ev as CustomEvent<{ page?: string }>
       if (ce.detail?.page && ce.detail.page !== pageSlug) return
+      if (import.meta.env.DEV) {
+        console.info('[CMS] cms-updated in admin, reloading page-config for', pageSlug)
+      }
       void reapplyMergedConfigEverywhere()
     }
     window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
