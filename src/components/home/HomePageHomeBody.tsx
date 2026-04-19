@@ -76,11 +76,6 @@ export function HomePageHomeBody({
                   onAdminCardClick(key, row, e.currentTarget)
                   return
                 }
-                if (key === 'riskMaps') {
-                  const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
-                  window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
-                  return
-                }
                 navigateToSection(key)
               }}
             >

@@ -4373,8 +4373,9 @@ function App({
                 type="button"
                 className="global-earthquake-launch-btn"
                 onClick={() => {
-                  const liveAlertsUrl = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
-                  window.open(liveAlertsUrl, '_blank', 'noopener,noreferrer')
+                  setMapLayer('earthquake')
+                  setShowGlobalEarthquakesOnMap(true)
+                  setGlobalEarthquakeMapFocusToken((v) => v + 1)
                 }}
               >
                 {t.riskMap.viewLiveAlerts}
