@@ -3,7 +3,10 @@
  * `elements` is stored as an object map: { [elementId]: { text, styles, media, ... } }.
  * Media library (`cms_media_library`) indexes every S3 object for discovery & deletes.
  */
+import express from 'express'
 import multer from 'multer'
+
+console.log('pageConfigRoutes loaded')
 import mongoose from 'mongoose'
 import { PageConfig } from './models/PageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
@@ -88,7 +91,9 @@ async function loadMediaLibraryForPage(page) {
 }
 
 export function registerPageConfigRoutes(app, { requireAdminSession }) {
-  app.get('/api/page-config', async (req, res) => {
+  const router = express.Router()
+
+  router.get('/page-config', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
     if (!page) {
@@ -122,7 +127,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   })
 
   /** Public: media library only (Mongo truth; same data embedded in page-config too). */
-  app.get('/api/media', async (req, res) => {
+  router.get('/media', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const section = normalizePageKey(req.query?.section ?? '')
     if (!section) {
@@ -143,7 +148,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   })
 
-  app.post('/api/admin/page-config', async (req, res) => {
+  router.post('/admin/page-config', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
 
@@ -211,7 +216,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   })
 
   /** Register media in Mongo after any S3 upload (or re-link). */
-  app.post('/api/admin/media', async (req, res) => {
+  router.post('/admin/media', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
     if (!isMongoConnected()) {
@@ -252,7 +257,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   })
 
-  app.delete('/api/admin/media/:id', async (req, res) => {
+  router.delete('/admin/media/:id', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
     if (!isMongoConnected()) {
@@ -275,7 +280,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   })
 
   /** Body: `{ "url": "/api/media/s3/..." }` — removes Mongo row and S3 object. */
-  app.delete('/api/admin/media', async (req, res) => {
+  router.delete('/admin/media', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
     if (!isMongoConnected()) {
@@ -305,7 +310,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   })
 
-  app.post('/api/admin/sync-s3', async (req, res) => {
+  router.post('/admin/sync-s3', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
     if (!isMongoConnected()) {
@@ -323,7 +328,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   })
 
-  app.post('/api/admin/cms-universal-upload', upload.single('file'), async (req, res) => {
+  router.post('/admin/cms-universal-upload', upload.single('file'), async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
 
@@ -365,4 +370,6 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
     }
   })
+
+  app.use('/api', router)
 }
