@@ -8,15 +8,16 @@ import {
   isEditableUiElement,
   isPortalCmsInput,
 } from './cmsUiPolicy'
+import { elementIndexInParentSlot, parentElementComposed } from './shadowDomTree'
 
 /** Stable id from DOM position under root. */
 export function computeStableCmsId(el: Element, root: Element): string {
   const parts: string[] = []
   let n: Element | null = el
   while (n && n !== root) {
-    const parentEl: HTMLElement | null = n.parentElement
+    const parentEl = parentElementComposed(n)
     if (!parentEl) break
-    const idx = Array.prototype.indexOf.call(parentEl.children, n)
+    const idx = elementIndexInParentSlot(n)
     const tag = n.tagName.toLowerCase()
     const cls = (n.getAttribute('class') || '').split(/\s+/).slice(0, 2).join('.')
     parts.push(`${tag}:${idx}${cls ? `:${cls}` : ''}`)
@@ -47,12 +48,34 @@ export function computeStableCmsIdForIframe(iframe: HTMLIFrameElement, el: Eleme
   return `${prefix}_${base.replace(/^cms_/, '')}`
 }
 
+function deepCollectPortalNodes(root: Element, out: HTMLElement[]): void {
+  const visit = (el: Element) => {
+    if (el instanceof HTMLElement && isEditableUiElement(el) && !out.includes(el)) {
+      out.push(el)
+    }
+    if (el.shadowRoot) {
+      for (const c of el.shadowRoot.children) {
+        visit(c)
+      }
+    }
+    for (const c of el.children) {
+      visit(c)
+    }
+  }
+  visit(root)
+}
+
 /** Auto-detect all safe UI elements under root. */
 export function collectSafeEditableElements(
   root: Element,
   opts?: { portalBody?: boolean },
 ): HTMLElement[] {
   try {
+    if (opts?.portalBody) {
+      const out: HTMLElement[] = []
+      deepCollectPortalNodes(root, out)
+      return out
+    }
     const list = root.querySelectorAll(ALLOWED_UI_SELECTOR)
     const out: HTMLElement[] = []
     list.forEach((el) => {
@@ -61,14 +84,6 @@ export function collectSafeEditableElements(
       if (!isEditableUiElement(el)) return
       out.push(el)
     })
-    if (opts?.portalBody) {
-      root.querySelectorAll('input, textarea').forEach((el) => {
-        if (!(el instanceof HTMLElement)) return
-        if (!root.contains(el)) return
-        if (!isEditableUiElement(el)) return
-        if (!out.includes(el)) out.push(el)
-      })
-    }
     return out
   } catch {
     return []

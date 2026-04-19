@@ -44,6 +44,34 @@ export const ALLOWED_UI_TAGS = [
   'li',
 ] as const
 
+/** Extra tags allowed only inside same-origin embedded portal iframes (SPAs, tables, typography). */
+const PORTAL_EXTRA_UI_TAGS = new Set([
+  'td',
+  'th',
+  'table',
+  'tbody',
+  'thead',
+  'tfoot',
+  'tr',
+  'caption',
+  'strong',
+  'b',
+  'em',
+  'i',
+  'small',
+  'sub',
+  'sup',
+  'mark',
+  'blockquote',
+  'pre',
+  'code',
+  'figure',
+  'figcaption',
+  'dt',
+  'dd',
+  'dl',
+])
+
 /** Safe inline style keys only (presentation). */
 export const ALLOWED_STYLE_KEYS = [
   'backgroundColor',
@@ -91,6 +119,24 @@ export function inferCmsType(el: HTMLElement): CmsEditableType {
   }
   if (tag === 'span') {
     return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (tag === 'td' || tag === 'th') {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (['strong', 'b', 'em', 'i', 'small', 'sub', 'sup', 'mark'].includes(tag)) {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (tag === 'code' || tag === 'pre' || tag === 'blockquote') {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (tag === 'caption' || tag === 'figcaption') {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (['dt', 'dd'].includes(tag)) {
+    return canEditElementText(el) ? 'text-static' : 'container'
+  }
+  if (['table', 'tbody', 'thead', 'tfoot', 'tr', 'dl', 'figure'].includes(tag)) {
+    return 'container'
   }
   return 'container'
 }
@@ -156,7 +202,10 @@ export function isEditableUiElement(el: Element | null): el is HTMLElement {
     if (isBlockedFunctionalSurface(el)) return false
     return true
   }
-  if (!(ALLOWED_UI_TAGS as readonly string[]).includes(tag)) return false
+  const tagAllowed =
+    (ALLOWED_UI_TAGS as readonly string[]).includes(tag) ||
+    (isInsideEmbeddedPortalIframe(el) && PORTAL_EXTRA_UI_TAGS.has(tag))
+  if (!tagAllowed) return false
   if (isBlockedFunctionalSurface(el)) return false
   return true
 }

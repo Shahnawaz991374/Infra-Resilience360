@@ -13,6 +13,7 @@ import {
 } from './universalDom'
 import { mergePageLocalWithServer } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
+import { isDescendantInComposedTree, parentElementComposed } from './shadowDomTree'
 import './universalEdit.css'
 
 function handleEditModePointerDown(
@@ -27,34 +28,38 @@ function handleEditModePointerDown(
 ): void {
   if (!isEditModeActive()) return
   if (e.button !== 0) return
-  const t = e.target
-  if (!(t instanceof Element)) return
-  if (t.closest('.r360-universal-editor')) return
-  if (t.closest('.r360-admin-app-shell')) return
-  if (t.closest('[data-r360-admin-skip-capture="true"]')) return
-  if (t.closest('.hp-wysiwyg-pop')) return
-  if (t.closest('.hp-edit-target')) return
-  if (!allowPortalInteractiveControls && t.closest('input, textarea, select, option, label')) return
-  if (t.closest('.leaflet-container, .leaflet-control')) return
-  /** Clicks on the iframe chrome hit the iframe element; do not fall through and select a parent wrapper. */
-  if (t instanceof HTMLIFrameElement && t.getAttribute('data-r360-cms-portal') === 'true') return
+  const raw = e.target
+  if (!(raw instanceof Node)) return
+  if (raw instanceof HTMLIFrameElement && raw.getAttribute('data-r360-cms-portal') === 'true') return
 
-  if (!root || !root.contains(t)) return
+  let probe: Element | null = raw instanceof Element ? raw : raw.parentElement
+  if (!probe) return
+  if (probe.closest('.r360-universal-editor')) return
+  if (probe.closest('.r360-admin-app-shell')) return
+  if (probe.closest('[data-r360-admin-skip-capture="true"]')) return
+  if (probe.closest('.hp-wysiwyg-pop')) return
+  if (probe.closest('.hp-edit-target')) return
+  if (!allowPortalInteractiveControls && probe.closest('input, textarea, select, option, label')) return
+  if (probe.closest('.leaflet-container, .leaflet-control')) return
 
-  let node: Element | null = t
-  while (node && root.contains(node)) {
-    if (node instanceof HTMLElement && isEditableUiElement(node)) {
+  if (!root) return
+  if (!isDescendantInComposedTree(root, raw)) return
+
+  let cur: Element | null = probe
+
+  while (cur) {
+    if (cur instanceof HTMLElement && isEditableUiElement(cur)) {
       e.preventDefault()
       e.stopPropagation()
       e.stopImmediatePropagation()
-      setSelected(node)
+      setSelected(cur)
       setSelectedIframe(iframe)
       return
     }
-    node = node.parentElement
+    cur = parentElementComposed(cur)
   }
 
-  const nav = t.closest(
+  const nav = probe.closest(
     'a[href], button, [role="button"], input[type="submit"], input[type="button"], input[type="reset"]',
   )
   if (nav) {
@@ -156,6 +161,25 @@ function attachIframeEditor(
     })
     disposers.push(() => imo.disconnect())
 
+    let resizeRo: ResizeObserver | null = null
+    try {
+      resizeRo = new ResizeObserver(() => {
+        scanIframe()
+        api.applySavedToIframeDoc(doc)
+      })
+      resizeRo.observe(bodyRoot)
+      disposers.push(() => resizeRo?.disconnect())
+    } catch {
+      /* */
+    }
+
+    const periodicScan = window.setInterval(() => {
+      if (!api.isEditModeRef.current) return
+      scanIframe()
+      api.applySavedToIframeDoc(doc)
+    }, 3500)
+    disposers.push(() => window.clearInterval(periodicScan))
+
     const onIframePointerDown = (e: PointerEvent) => {
       handleEditModePointerDown(
         e,
@@ -182,18 +206,19 @@ function attachIframeEditor(
     /** Extra navigation guard: click on links / controls (capture). */
     const onIframeClickCapture = (e: MouseEvent) => {
       if (!api.isEditModeRef.current) return
-      const el = e.target
-      if (!(el instanceof Element)) return
+      const raw = e.target
+      if (!(raw instanceof Node)) return
+      const el = raw instanceof Element ? raw : raw.parentElement
+      if (!el) return
       if (el.closest('.r360-universal-editor')) return
-      const t = el
-      let node: Element | null = t
-      while (node && bodyRoot.contains(node)) {
+      let node: Element | null = el
+      while (node) {
         if (node instanceof HTMLElement && isEditableUiElement(node)) {
           return
         }
-        node = node.parentElement
+        node = parentElementComposed(node)
       }
-      const nav = t.closest('a[href], button, [role="button"], area[href], input[type="submit"], input[type="button"]')
+      const nav = el.closest('a[href], button, [role="button"], area[href], input[type="submit"], input[type="button"]')
       if (nav) {
         e.preventDefault()
         e.stopPropagation()
@@ -447,9 +472,8 @@ export function AdminEditableWrapper({
     if (!isEditMode || !selected) return
     const fn = (e: PointerEvent) => {
       const t = e.target
-      if (!(t instanceof Element)) return
-      if (t.closest('.r360-universal-editor')) return
-      if (selected.contains(t)) return
+      if (t instanceof Element && t.closest('.r360-universal-editor')) return
+      if (t instanceof Node && isDescendantInComposedTree(selected, t)) return
       setSelected(null)
       setSelectedIframe(null)
     }
