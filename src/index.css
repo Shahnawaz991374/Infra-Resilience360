@@ -1906,6 +1906,8 @@ h4 {
   display: grid;
   grid-template-columns: minmax(250px, 25%) minmax(0, 1fr);
   gap: 16px;
+  align-items: start;
+  height: auto;
   border-radius: 16px;
   border: 1px solid rgba(59, 130, 246, 0.38);
   background: linear-gradient(165deg, rgba(17, 24, 39, 0.9) 0%, rgba(17, 24, 39, 0.76) 100%);
@@ -1917,10 +1919,16 @@ h4 {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-height: none;
-  overflow-y: visible;
-  padding-right: 4px;
+  max-height: 70vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-right: 6px;
   border-right: 1px solid rgba(148, 163, 184, 0.28);
+  scrollbar-width: none;
+}
+
+.infra-models-name-list::-webkit-scrollbar {
+  display: none;
 }
 
 .infra-model-name-btn {
@@ -2011,6 +2019,8 @@ h4 {
 
 .infra-model-detail-card {
   margin-top: 0;
+  flex: 1;
+  min-width: 0;
   background: linear-gradient(180deg, rgba(31, 41, 55, 0.94) 0%, rgba(17, 24, 39, 0.9) 100%);
   border: 1px solid rgba(59, 130, 246, 0.35);
   border-radius: 14px;
@@ -4003,7 +4013,7 @@ progress {
   }
 
   .infra-models-name-list {
-    max-height: 42vh;
+    max-height: 50vh;
     border-right: none;
     border-bottom: 1px solid rgba(148, 163, 184, 0.25);
     padding-right: 0;
@@ -4054,7 +4064,7 @@ progress {
   }
 
   .infra-models-name-list {
-    max-height: 42vh;
+    max-height: 50vh;
     border-right: none;
     border-bottom: 1px solid rgba(148, 163, 184, 0.25);
     padding-right: 0;
@@ -4532,7 +4542,6 @@ main,
 .embedded-earthquake-page,
 .embedded-earthquake-page__frame,
 .embedded-earthquake-page__frame-wrap,
-.infra-models-name-list,
 .section-readiness .alerts,
 .global-earthquake-list,
 .earthquake-activity-list,
