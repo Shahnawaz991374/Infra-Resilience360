@@ -66,17 +66,22 @@ html {
   padding: 0;
   width: 100%;
   max-width: 100%;
+  height: auto;
   min-height: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  min-height: -webkit-fill-available;
   background-image: none;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  overflow-x: hidden;
+  overflow-y: auto;
 }
 
 * {
+  box-sizing: border-box;
+}
+
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -89,35 +94,40 @@ body {
   min-width: 0;
   width: 100%;
   max-width: 100%;
+  height: auto;
   min-height: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
-  min-height: -webkit-fill-available;
   background-color: transparent;
   color: var(--white);
   overflow-x: hidden;
+  overflow-y: auto;
   font-size: var(--type-body);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  scrollbar-width: none;
+}
+
+body::-webkit-scrollbar {
+  display: none;
 }
 
 #root {
   width: 100%;
   max-width: 100%;
+  height: auto;
   min-height: 100%;
-  min-height: 100vh;
-  min-height: 100dvh;
   margin: 0;
   padding: 0;
   background-color: transparent;
   overflow-x: hidden;
+  overflow-y: visible;
 }
 
 .page-wrapper {
   position: relative;
   min-height: 100vh;
-  min-height: 100dvh;
-  overflow: hidden;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: visible;
 }
 
 .background-layer {
@@ -151,7 +161,9 @@ body {
   position: relative;
   z-index: 1;
   min-height: 100vh;
-  min-height: 100dvh;
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: visible;
 }
 
 .app-shell {
@@ -160,9 +172,8 @@ body {
   margin: 0;
   padding: clamp(var(--space-2), 1.6vw, var(--space-4));
   padding-top: calc(clamp(var(--space-2), 1.6vw, var(--space-4)) + env(safe-area-inset-top, 0px));
-  min-height: 100%;
   min-height: 100vh;
-  min-height: 100dvh;
+  height: auto;
   background-color: transparent;
   background-image: none;
 }
@@ -783,6 +794,9 @@ main {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 main,
@@ -899,6 +913,36 @@ input[type='radio'] {
 img {
   max-width: 100%;
   height: auto;
+}
+
+video,
+iframe {
+  max-width: 100%;
+}
+
+video {
+  height: auto;
+}
+
+.panel,
+.section-panel,
+.section-card,
+.home-card,
+.learn-video-card,
+.infra-model-name-btn,
+button,
+input,
+select,
+textarea,
+label,
+p,
+h1,
+h2,
+h3,
+h4 {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
 }
 
 .section-risk-maps .inline-controls,
@@ -4340,7 +4384,8 @@ button.r360-page-bg-edit-fab:hover {
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 1024px) {
     .page-wrapper {
-      overflow: hidden;
+      overflow-x: hidden;
+      overflow-y: visible;
     }
 
     video.background-video {
