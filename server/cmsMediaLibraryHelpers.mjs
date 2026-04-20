@@ -78,6 +78,8 @@ export function serializeMediaDoc(doc) {
     mediaType: doc.mediaType || undefined,
     section: doc.section,
     s3Key: doc.s3Key,
+    folder: doc.folder ? String(doc.folder) : undefined,
+    fileName: doc.fileName ? String(doc.fileName) : undefined,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
     isActive: Boolean(doc.isActive),
@@ -96,6 +98,8 @@ export async function registerCmsMediaRecord({
   mediaType,
   isActive,
   source = 'upload',
+  folder = '',
+  fileName = '',
 }) {
   const sec = normalizePageKey(section)
   const canon = normalizeS3ObjectKey(s3Key)
@@ -111,6 +115,9 @@ export async function registerCmsMediaRecord({
       { $set: { isActive: false } },
     )
   }
+  const folderTrim = safeString(folder)
+  const fileNameTrim = safeString(fileName)
+
   const doc = await CmsMediaLibrary.findOneAndUpdate(
     { s3Key: canon },
     {
@@ -121,6 +128,8 @@ export async function registerCmsMediaRecord({
         mediaType: resolvedMediaType,
         isActive: nextIsActive,
         source,
+        folder: folderTrim,
+        fileName: fileNameTrim,
       },
     },
     { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true },

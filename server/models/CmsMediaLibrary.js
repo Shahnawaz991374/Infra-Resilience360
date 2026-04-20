@@ -9,6 +9,10 @@ const cmsMediaLibrarySchema = new mongoose.Schema(
     section: { type: String, required: true, index: true, trim: true },
     url: { type: String, required: true },
     s3Key: { type: String, required: true, unique: true, trim: true },
+    /** e.g. Learn card id slug (`flood-barriers`) for learn-and-train/{folder}/… */
+    folder: { type: String, default: '', trim: true, index: true },
+    /** Original filename for UI catalog matching */
+    fileName: { type: String, default: '', trim: true },
     type: {
       type: String,
       enum: ['image', 'video', 'pdf', 'audio', 'other', 'background'],

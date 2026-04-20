@@ -5,6 +5,8 @@ const contentSchema = new mongoose.Schema(
     section: { type: String, required: true, index: true },
     type: { type: String, required: true },
     title: { type: String, default: '' },
+    /** Original upload filename (Learn catalog matching) */
+    fileName: { type: String, default: '' },
     url: { type: String, required: true },
     folder: { type: String, default: 'general' },
     /** Full S3 object key (for DeleteObject). */

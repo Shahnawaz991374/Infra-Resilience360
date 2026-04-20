@@ -96,11 +96,9 @@ import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdmin
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
-import {
-  buildInfraLayoutPlaybackCandidates,
-  buildLearnVideoPlaybackCandidates,
-  learnVideoMatchesApiItem,
-} from './utils/learnVideoCandidates'
+import { buildInfraLayoutPlaybackCandidates, findLearnVideoMatches } from './utils/learnVideoCandidates'
+import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
+import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
 import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
@@ -912,20 +910,6 @@ const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; ur
 
   const fromTitle = toInfraModelSlug(String(item.title ?? ''))
   return fromTitle
-}
-
-const isValidS3VideoSource = (url: string): boolean => {
-  const u = String(url ?? '').trim()
-  if (!u) return false
-  if (u.includes('amazonaws.com') || u.includes('/api/media/s3/') || /x-amz-signature=/i.test(u)) return true
-  try {
-    const pathOnly = u.split(/[?#]/)[0]
-    if (/\.(mp4|webm|mov|m4v)$/i.test(pathOnly)) return true
-  } catch {
-    /* ignore */
-  }
-  if (/^https?:\/\//i.test(u) && (/cloudfront\.net/i.test(u) || /\.s3[.-]/i.test(u))) return true
-  return false
 }
 
 const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string => {
@@ -1842,25 +1826,29 @@ function App({
       setLearnVideoError(null)
       const selected = learnTrainingVideos.find((video) => video.fileName === fileName) ?? null
       if (!selected) {
-        setLearnVideoError('Video not available.')
+        setLearnVideoError('Video not available: catalog entry missing for this card.')
         return
       }
 
-      const basePath = import.meta.env.BASE_URL
-      const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-      const candidates = buildLearnVideoPlaybackCandidates(
+      const resolved = resolveLearnVideoPlayback(
         selected,
-        normalizedBasePath,
         sectionContentBySection.learn?.videos,
         Date.now(),
         sectionContentBySection.learn?.updatedAt,
-      ).filter(isValidS3VideoSource)
-      const first = candidates[0] ?? ''
+      )
+      const first = resolved.urls[0] ?? ''
       if (import.meta.env.DEV) {
-        console.info('[learn-video] resolved URL', { fileName, candidates: candidates.slice(0, 3), first: first || '(empty)' })
+        console.info('[learn-video] playback resolve', {
+          catalogFileName: selected.fileName,
+          cardId: selected.id,
+          urls: resolved.urls.slice(0, 3),
+          first: first || '(empty)',
+          matchedS3Keys: resolved.matchedItems.map((m) => m.s3Key).slice(0, 3),
+          failureReason: resolved.failureReason,
+        })
       }
       if (!first) {
-        setLearnVideoError('Video not available.')
+        setLearnVideoError(resolved.failureReason ?? 'Video not available.')
         return
       }
 
@@ -1891,29 +1879,22 @@ function App({
 
   const activeLearnVideoSourceCandidates = useMemo(() => {
     if (!activeLearnVideo) return []
-
-    const basePath = import.meta.env.BASE_URL
-    const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-    return buildLearnVideoPlaybackCandidates(
+    const resolved = resolveLearnVideoPlayback(
       activeLearnVideo,
-      normalizedBasePath,
       sectionContentBySection.learn?.videos,
       learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
-    ).filter(isValidS3VideoSource)
+    )
+    return resolved.urls
   }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
 
   const activeLearnMediaItem = useMemo(() => {
     if (!activeLearnVideo) return null
-    const section = sectionContentBySection.learn
-    const videos = section?.videos ?? []
-    const direct = videos.find((item) => learnVideoMatchesApiItem(activeLearnVideo, item))
-    if (direct) return direct
-    const merged = [...videos, ...(section?.images ?? []), ...(section?.audio ?? []), ...(section?.documents ?? [])]
-    if (merged.length === 0) return null
-    return merged.find((item) => learnVideoMatchesApiItem(activeLearnVideo, item)) ?? merged[0]
+    const videos = sectionContentBySection.learn?.videos ?? []
+    const matches = findLearnVideoMatches(activeLearnVideo, videos)
+    return matches[0] ?? null
   }, [activeLearnVideo, sectionContentBySection.learn])
 
   const activeLearnMediaSrc = useMemo(() => {

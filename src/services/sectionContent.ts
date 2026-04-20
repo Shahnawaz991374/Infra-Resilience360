@@ -74,11 +74,46 @@ const toTimestamp = (item: Pick<CmsMediaLibraryItem, 'updatedAt' | 'createdAt'>)
   return 0
 }
 
+function folderSlugFromSegment(segment: string): string {
+  const s = String(segment ?? '')
+    .trim()
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  return s || 'general'
+}
+
+function basenameDecoded(pathStr: string): string {
+  const last = String(pathStr || '')
+    .split(/[?#]/)[0]
+    .split('/')
+    .filter(Boolean)
+    .pop() || ''
+  try {
+    return decodeURIComponent(last)
+  } catch {
+    return last
+  }
+}
+
 const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
+  const section = normalizeSectionKey(String(item.section || ''))
+  const explicit = String(item.folder ?? '').trim()
+  if (explicit) return folderSlugFromSegment(explicit)
+
   const key = String(item.s3Key || '').trim()
   if (key) {
     const parts = key.split('/').filter(Boolean)
     if (parts[0] === 'universal-cms' && parts.length >= 3) return parts[2]
+    if (section === 'learn' && (parts[0] === 'learn-and-train' || parts[0] === 'learn')) {
+      if (parts.length >= 3) return folderSlugFromSegment(parts[1])
+      if (parts.length === 2) {
+        const stem = parts[1].replace(/\.[^.]+$/i, '')
+        return folderSlugFromSegment(stem)
+      }
+    }
   }
   const url = String(item.url || '')
   const m = url.match(/\/universal-cms\/[^/]+\/([^/?#]+)/i)
@@ -120,8 +155,11 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
   const type = resolveLibraryItemType(item)
   const folder = inferFolderFromItem(item)
   const s3Key = String(item.s3Key || '').trim()
-  const fileName = (s3Key.split('/').pop() || '').trim() || undefined
   const rawUrl = String(item.url || '').trim() || String((item as { videoUrl?: string }).videoUrl || '').trim()
+  const explicitFile = String(item.fileName || '').trim()
+  const fileFromKey = s3Key ? basenameDecoded(s3Key) : ''
+  const fileFromUrl = rawUrl ? basenameDecoded(rawUrl) : ''
+  const fileName = explicitFile || fileFromKey || fileFromUrl || undefined
   return {
     id: String(item.id || ''),
     assetId: String(item.id || ''),

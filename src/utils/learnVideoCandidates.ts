@@ -6,11 +6,25 @@ export type LearnVideoLike = {
   fileName: string
 }
 
-/** Alphanumeric-only key for loose folder / filename matching (Mongo uses ObjectIds, not card ids). */
-function compactKey(s: string): string {
+/** Normalize for case-insensitive filename comparison (spaces, unicode). */
+export function normalizeLearnFileName(s: string): string {
   return String(s ?? '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function basenameFromPathOrUrl(pathOrUrl: string): string {
+  const clean = String(pathOrUrl ?? '').split(/[?#]/)[0]
+  const last = clean.split('/').filter(Boolean).pop() || ''
+  try {
+    return decodeURIComponent(last)
+  } catch {
+    return last
+  }
 }
 
 function isVideoLikeItem(item: SectionMediaItem): boolean {
@@ -21,7 +35,7 @@ function isVideoLikeItem(item: SectionMediaItem): boolean {
 }
 
 /**
- * Build filename variants (same rules as App.tsx) for admin/API path matching only.
+ * Build filename variants for admin/API path matching (slugified uploads).
  */
 export const buildLearnVideoFileNameVariants = (fileName: string): string[] => {
   const extensionMatch = /\.([a-z0-9]+)$/i.exec(fileName)
@@ -38,44 +52,84 @@ export const buildLearnVideoFileNameVariants = (fileName: string): string[] => {
   return [...new Set([fileName, slugFileName])]
 }
 
+const folderMatchesCardId = (folder: string, cardId: string): boolean => {
+  const f = normalizeLearnFileName(folder).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  const c = normalizeLearnFileName(cardId).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+  return Boolean(f && c && f === c)
+}
+
+type MatchTier = 'exact-filename' | 'variant-filename' | 'card-folder'
+
+function tierScore(t: MatchTier): number {
+  if (t === 'exact-filename') return 3
+  if (t === 'variant-filename') return 2
+  if (t === 'card-folder') return 1
+  return 0
+}
+
 /**
- * True when a Mongo `SectionMediaItem` row belongs to this catalog card (Mongo id is not the card id).
+ * How a Mongo row maps to a Learn catalog card (strict; no random fuzzy contains).
+ */
+export function matchLearnVideoToItem(video: LearnVideoLike, item: SectionMediaItem): MatchTier | null {
+  if (!item.url?.trim() || !isVideoLikeItem(item)) return null
+
+  const catalogNorm = normalizeLearnFileName(video.fileName)
+  const folder = String(item.folder ?? '').trim()
+
+  if (folder && folderMatchesCardId(folder, video.id)) {
+    return 'card-folder'
+  }
+
+  const nameCandidates = [
+    String(item.fileName ?? '').trim(),
+    String(item.title ?? '').trim(),
+    basenameFromPathOrUrl(item.url),
+    basenameFromPathOrUrl(String(item.s3Key ?? '')),
+  ].filter(Boolean)
+
+  for (const n of nameCandidates) {
+    if (normalizeLearnFileName(n) === catalogNorm) {
+      return 'exact-filename'
+    }
+  }
+
+  const variants = buildLearnVideoFileNameVariants(video.fileName).map((v) => normalizeLearnFileName(v))
+  for (const n of nameCandidates) {
+    const nn = normalizeLearnFileName(n)
+    if (variants.some((v) => v === nn)) {
+      return 'variant-filename'
+    }
+  }
+
+  return null
+}
+
+/**
+ * All Mongo rows that map to this catalog card, best matches first.
+ */
+export function findLearnVideoMatches(video: LearnVideoLike, items: SectionMediaItem[]): SectionMediaItem[] {
+  const scored: { item: SectionMediaItem; tier: MatchTier }[] = []
+  for (const item of items) {
+    const tier = matchLearnVideoToItem(video, item)
+    if (tier) scored.push({ item, tier })
+  }
+  scored.sort((a, b) => tierScore(b.tier) - tierScore(a.tier))
+  const seen = new Set<string>()
+  const out: SectionMediaItem[] = []
+  for (const { item } of scored) {
+    const k = `${item.s3Key ?? ''}|${item.url ?? ''}`
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(item)
+  }
+  return out
+}
+
+/**
+ * @deprecated use matchLearnVideoToItem — kept for any external imports
  */
 export function learnVideoMatchesApiItem(video: LearnVideoLike, item: SectionMediaItem): boolean {
-  if (!item.url || !isVideoLikeItem(item)) return false
-
-  const idKey = compactKey(video.id)
-  const folder = String(item.folder ?? '').toLowerCase()
-  const key = String(item.s3Key ?? '').toLowerCase()
-  const urlPath = String(item.url ?? '')
-    .split(/[?#]/)[0]
-    .toLowerCase()
-
-  const vid = video.id.toLowerCase()
-  if (idKey && compactKey(folder) === idKey) {
-    return true
-  }
-  if (vid && (key.includes(`/${vid}/`) || key.includes(`/${vid}.`) || urlPath.includes(`/${vid}/`) || urlPath.includes(`/${vid}.`))) {
-    return true
-  }
-
-  const vf = String(video.fileName || '').toLowerCase()
-  const variants = buildLearnVideoFileNameVariants(video.fileName).map((v) => v.toLowerCase())
-  const name = String(item.fileName ?? item.title ?? '').toLowerCase()
-  const nameKey = compactKey(item.fileName ?? item.title ?? '')
-  const vfKey = compactKey(video.fileName.replace(/\.[a-z0-9]+$/i, ''))
-
-  if (variants.some((v) => name.includes(v) || urlPath.includes(v) || key.includes(v.replace(/\s/g, '-')))) {
-    return true
-  }
-  if (vfKey.length >= 6 && (nameKey.includes(vfKey) || vfKey.includes(nameKey))) {
-    return true
-  }
-  if (vf && name.includes(vf)) {
-    return true
-  }
-
-  return false
+  return matchLearnVideoToItem(video, item) !== null
 }
 
 /**
@@ -90,12 +144,11 @@ export function buildLearnVideoPlaybackCandidates(
 ): string[] {
   if (!video) return []
 
-  const apiMatches = (apiVideos ?? []).filter((item) => learnVideoMatchesApiItem(video, item))
-  const apiUrls = apiMatches
+  const matches = findLearnVideoMatches(video, apiVideos ?? [])
+  const raw = matches
     .map((item) => resolveSectionMediaUrl(String(item.url ?? '').trim()))
     .filter((u): u is string => Boolean(u))
 
-  const raw = apiUrls.filter((u): u is string => typeof u === 'string' && u.length > 0)
   return [...new Set(raw.map((u) => finalizeRemoteMediaUrl(u, playbackTimestamp, contentUpdatedAt)))]
 }
 

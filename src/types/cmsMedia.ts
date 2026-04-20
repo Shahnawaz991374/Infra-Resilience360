@@ -6,6 +6,10 @@ export type CmsMediaLibraryItem = {
   mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
   section: string
   s3Key: string
+  /** Learn card id slug (e.g. `flood-barriers`) when keyed under learn-and-train/{folder}/… */
+  folder?: string
+  /** Original filename for strict UI catalog matching */
+  fileName?: string
   createdAt: string | null
   updatedAt?: string | null
   isActive?: boolean

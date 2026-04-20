@@ -102,13 +102,15 @@ const mapDocToItem = (doc) => {
     (typeof doc.url === 'string' && doc.url.trim()) ||
     (doc.s3Key ? buildPublicS3HttpUrl(doc.s3Key) : '') ||
     (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3HttpUrl(extractS3KeyFromPublicUrl(doc.url)) : '')
+  const displayFile =
+    String(doc.fileName || '').trim() || String(doc.title || '').trim() || safeFileName(doc.s3Key.split('/').pop())
   return {
     id,
     assetId: String(doc._id),
     url: resolvedUrl,
     kind,
-    title: doc.title || doc.s3Key.split('/').pop() || 'Media',
-    fileName: doc.title || safeFileName(doc.s3Key.split('/').pop()),
+    title: displayFile,
+    fileName: displayFile,
     folder: String(doc.folder ?? ''),
   }
 }
@@ -645,6 +647,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         section,
         type,
         title: title || safeOriginal,
+        fileName: safeOriginal,
         url,
         ...(type === 'image' ? { image: url } : {}),
         ...(type === 'video' ? { video: url } : {}),

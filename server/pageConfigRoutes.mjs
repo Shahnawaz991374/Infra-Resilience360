@@ -154,6 +154,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       const isBackgroundUpload = explicitType === 'background'
       let mediaId = null
       if (isMongoConnected()) {
+        const folderHint = safeString(req.body?.folder || req.body?.targetId || '')
+        const fileNameHint = safeString(req.body?.fileName || originalName)
         const doc = await registerCmsMediaRecord({
           section: page,
           url,
@@ -162,6 +164,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
           mediaType: isBackgroundUpload ? mimeKind : mimeKind,
           isActive: isBackgroundUpload,
           source: 'upload',
+          folder: folderHint,
+          fileName: fileNameHint,
         })
         mediaId = doc?._id?.toString?.() ?? null
       }
@@ -336,6 +340,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     if (!s3Key) {
       return res.status(400).json({ error: 'URL must be an S3-backed media URL (direct or /api/media/s3/...).' })
     }
+    const folderReg = safeString(body?.folder)
+    const fileNameReg = safeString(body?.fileName)
+    if (section === 'learn' && type === 'video') {
+      const pathOnly = url.split(/[?#]/)[0].toLowerCase()
+      if (!/\.(mp4|webm|mov|m4v)$/i.test(pathOnly)) {
+        return res.status(400).json({ error: 'Learn section video URL must end with .mp4, .webm, .mov, or .m4v' })
+      }
+    }
     try {
       const doc = await registerCmsMediaRecord({
         section,
@@ -345,6 +357,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         mediaType,
         isActive,
         source: 'upload',
+        folder: folderReg,
+        fileName: fileNameReg,
       })
       return res.json({ ok: true, item: serializeMediaDoc(doc) })
     } catch (e) {
