@@ -55,6 +55,17 @@
     min-height: min(80vh, 800px);
   }
 
+  .embedded-earthquake-page__bar {
+    font-size: 0.88rem;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  .embedded-earthquake-page__intro {
+    font-size: 0.84rem;
+    overflow-wrap: anywhere;
+  }
+
   .embedded-earthquake-page__frame {
     min-height: min(65vh, 640px);
   }

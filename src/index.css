@@ -3986,6 +3986,61 @@ progress {
   }
 }
 
+@media (max-width: 1024px) {
+  .context-split-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .infra-models-viewer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .infra-models-name-list {
+    max-height: 42vh;
+    border-right: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+    padding-right: 0;
+    padding-bottom: 8px;
+  }
+
+  .section-risk-maps .risk-insights-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .retrofit-action-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .retrofit-action-row button {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .nav-controls,
+  .section-panel .inline-controls {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .nav-controls button {
+    width: 100%;
+    align-self: stretch;
+  }
+
+  .retrofit-action-row button,
+  .retrofit-btn {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .pgbc-portal-frame {
+    min-height: 60vh;
+    height: 60vh;
+  }
+}
+
 @media (max-width: 520px) {
     .section-design-toolkit .design-toolkit-filters {
       grid-template-columns: minmax(0, 1fr);

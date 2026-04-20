@@ -329,3 +329,29 @@
 .r360-universal-editor--structured .r360-universal-editor-header h4 {
   margin: 0;
 }
+
+@media (max-width: 640px) {
+  .r360-universal-editor {
+    width: calc(100vw - 12px);
+    max-height: min(86vh, calc(100dvh - 12px));
+    padding: 10px;
+  }
+
+  .r360-universal-editor-header {
+    flex-wrap: wrap;
+  }
+
+  .r360-universal-editor-actions,
+  .r360-universal-editor--structured .r360-universal-editor-footer {
+    justify-content: stretch;
+  }
+
+  .r360-universal-editor button,
+  .r360-universal-editor .row > * {
+    width: 100%;
+  }
+
+  .r360-cms-tab-panel {
+    padding: 10px;
+  }
+}

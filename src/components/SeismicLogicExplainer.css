@@ -223,3 +223,14 @@
     font-size: 0.75rem;
   }
 }
+
+@media (max-width: 640px) {
+  .logic-explainer-overlay {
+    padding-top: 1rem;
+  }
+
+  .logic-explainer-modal {
+    width: calc(100% - 16px);
+    max-height: 82vh;
+  }
+}

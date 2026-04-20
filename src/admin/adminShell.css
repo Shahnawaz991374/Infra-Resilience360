@@ -122,6 +122,29 @@
   text-decoration: underline;
 }
 
+@media (max-width: 1024px) {
+  .r360-admin-app-shell-inner {
+    max-width: 100%;
+    padding: 10px 12px;
+  }
+
+  .r360-admin-app-selection {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 640px) {
+  .r360-admin-app-actions {
+    width: 100%;
+  }
+
+  .r360-admin-btn {
+    width: 100%;
+  }
+}
+
 /* Floating editor above app chrome (admin bar z-index 10000). */
 body:has(.r360-admin-app-shell) .hp-wysiwyg-pop.hp-wysiwyg-pop--admin {
   z-index: 10050 !important;

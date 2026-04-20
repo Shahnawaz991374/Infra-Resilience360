@@ -158,3 +158,23 @@
   font-size: 12px;
   color: #c5d0dc;
 }
+
+@media (max-width: 1024px) {
+  .hp-wysiwyg-toolbar-actions {
+    margin-left: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .hp-wysiwyg-toolbar {
+    padding: 10px 12px;
+  }
+
+  .hp-wysiwyg-toolbar select,
+  .hp-wysiwyg-toolbar input[type='text'],
+  .hp-wysiwyg-toolbar button {
+    width: 100%;
+    min-width: 0;
+  }
+}

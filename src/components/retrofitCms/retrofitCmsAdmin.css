@@ -131,3 +131,23 @@
 .r360-retrofit-cms-body-offset {
   padding-top: 48px;
 }
+
+@media (max-width: 640px) {
+  .r360-retrofit-cms-toolbar {
+    padding: 8px 10px;
+  }
+
+  .r360-retrofit-cms-toolbar button {
+    width: 100%;
+  }
+
+  .r360-retrofit-cms-popover {
+    width: calc(100vw - 12px);
+    max-height: min(84vh, calc(100dvh - 12px));
+    padding: 10px;
+  }
+
+  .r360-retrofit-cms-popover .r360-pop-row {
+    grid-template-columns: 1fr;
+  }
+}
