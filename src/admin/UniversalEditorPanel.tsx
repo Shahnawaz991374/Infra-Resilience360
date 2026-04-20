@@ -209,6 +209,7 @@ export function UniversalEditorPanel({
   const [pos, setPos] = useState(() => positionFixedEditorNearElement(element))
   const [uploading, setUploading] = useState(false)
   const [uploadKind, setUploadKind] = useState<string | null>(null)
+  const [uploadError, setUploadError] = useState('')
   const [isBgDropOver, setIsBgDropOver] = useState(false)
   const [inlineEditOn, setInlineEditOn] = useState(false)
   const [showResize, setShowResize] = useState(false)
@@ -232,7 +233,6 @@ export function UniversalEditorPanel({
     elTag !== 'button' &&
     elTag !== 'a'
   const effectiveCmsType = isSectionLikeBackground ? 'background' : cmsType
-  const hasBgVideoTarget = Boolean(directVideoChild(element))
   const iconImg = firstButtonIconImg(element)
 
   useEffect(() => {
@@ -301,7 +301,6 @@ export function UniversalEditorPanel({
     cmsType,
     isTagMedia,
     isSectionLikeBackground,
-    hasBgVideoTarget,
     iconImg,
     showButtonChrome,
     isPortalFormField,
@@ -363,7 +362,7 @@ export function UniversalEditorPanel({
         } else {
           styles.backgroundImage = null
         }
-        if (backgroundMode === 'video' && backgroundVideoUrl && hasBgVideoTarget) {
+        if (backgroundMode === 'video' && backgroundVideoUrl) {
           m.backgroundVideoSrc = backgroundVideoUrl
           if (!m.type) m.type = 'video'
         }
@@ -434,7 +433,6 @@ export function UniversalEditorPanel({
     backgroundImageUrl,
     backgroundVideoUrl,
     backgroundMode,
-    hasBgVideoTarget,
     showButtonChrome,
     iconImg,
     iconRemoved,
@@ -583,10 +581,16 @@ export function UniversalEditorPanel({
   ) => {
     setUploading(true)
     setUploadKind(label)
+    setUploadError('')
     try {
       const up = await uploadCmsUniversalMedia(file, pageSlug, registerOptions)
+      if (!up?.url) {
+        setUploadError(`Failed to upload ${label}. Please try again.`)
+      }
       return up?.url ?? null
-    } catch {
+    } catch (error) {
+      const message = error instanceof Error ? error.message : `Failed to upload ${label}. Please try again.`
+      setUploadError(message)
       return null
     } finally {
       setUploading(false)
@@ -655,8 +659,6 @@ export function UniversalEditorPanel({
 
   const onUploadBackgroundVideo = async (f: File | undefined) => {
     if (!f || !uni) return
-    const fv = directVideoChild(element)
-    if (!fv) return
     const url = await runUpload(f, 'background video', {
       type: 'background',
       mediaType: 'video',
@@ -668,12 +670,15 @@ export function UniversalEditorPanel({
     setBgMediaRemoved(false)
     setBackgroundImageUrl('')
     setBackgroundVideoUrl(url)
-    const source = fv.querySelector('source')
-    if (source instanceof HTMLSourceElement) {
-      source.src = url
-      fv.load()
-    } else {
-      fv.src = url
+    const fv = directVideoChild(element)
+    if (fv) {
+      const source = fv.querySelector('source')
+      if (source instanceof HTMLSourceElement) {
+        source.src = url
+        fv.load()
+      } else {
+        fv.src = url
+      }
     }
     element.style.backgroundImage = 'none'
     uni.patchElement(pageSlug, id, {
@@ -963,15 +968,12 @@ export function UniversalEditorPanel({
       if (bgMediaRemoved || (!backgroundImageUrl && !backgroundVideoUrl)) {
         return <div className="r360-cms-media-empty">No media uploaded</div>
       }
-      if (backgroundMode === 'video' && backgroundVideoUrl && hasBgVideoTarget) {
+      if (backgroundMode === 'video' && backgroundVideoUrl) {
         return (
           <video className="r360-cms-media-preview" muted playsInline controls>
             <source src={backgroundVideoUrl} />
           </video>
         )
-      }
-      if (backgroundMode === 'video' && !hasBgVideoTarget && backgroundImageUrl) {
-        return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
       }
       if (backgroundMode === 'image' && backgroundImageUrl) {
         return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
@@ -1491,6 +1493,7 @@ export function UniversalEditorPanel({
               Status: <strong>{mediaStatus()}</strong>
               {uploading && uploadKind ? ` · Uploading ${uploadKind}…` : null}
             </p>
+            {uploadError ? <p className="r360-cms-media-status">{uploadError}</p> : null}
 
             {showMediaChrome || isTagMedia ?
               <div className="r360-cms-media-actions">
@@ -1536,7 +1539,7 @@ export function UniversalEditorPanel({
                       type="radio"
                       name={`r360-bg-type-${id}`}
                       checked={backgroundMode === 'video'}
-                      disabled={uploading || !hasBgVideoTarget}
+                      disabled={uploading}
                       onChange={() => {
                         setBackgroundMode('video')
                         setBackgroundImageUrl('')
@@ -1568,7 +1571,7 @@ export function UniversalEditorPanel({
                   <button
                     type="button"
                     className={backgroundMode === 'video' ? 'primary' : 'secondary'}
-                    disabled={uploading || !hasBgVideoTarget}
+                    disabled={uploading}
                     onClick={() => {
                       setBackgroundMode('video')
                       setBackgroundImageUrl('')
@@ -1585,11 +1588,6 @@ export function UniversalEditorPanel({
                 <p className="r360-cms-media-status">
                   Active Background: <strong>{activeBackgroundLabel}</strong>
                 </p>
-                {!hasBgVideoTarget ?
-                  <p className="r360-cms-media-status">
-                    Video background is not available for this section. Use image background.
-                  </p>
-                : null}
                 <div
                   className={`r360-cms-dropzone ${isBgDropOver ? 'is-over' : ''}`}
                   onDragOver={(e) => {
@@ -1614,18 +1612,16 @@ export function UniversalEditorPanel({
                   />
                   Upload image
                 </label>
-                {hasBgVideoTarget ?
-                  <label className="r360-cms-btn-upload">
-                    <input
-                      type="file"
-                      accept=".mp4,.webm,video/mp4,video/webm"
-                      disabled={uploading || backgroundMode !== 'video'}
-                      className="r360-cms-file-input"
-                      onChange={(e) => void onUploadBackgroundVideo(e.target.files?.[0])}
-                    />
-                    Upload video
-                  </label>
-                : null}
+                <label className="r360-cms-btn-upload">
+                  <input
+                    type="file"
+                    accept=".mp4,.webm,video/mp4,video/webm"
+                    disabled={uploading || backgroundMode !== 'video'}
+                    className="r360-cms-file-input"
+                    onChange={(e) => void onUploadBackgroundVideo(e.target.files?.[0])}
+                  />
+                  Upload video
+                </label>
                 <button type="button" className="secondary" disabled={uploading} onClick={removeBackgroundMedia}>
                   Remove background media
                 </button>

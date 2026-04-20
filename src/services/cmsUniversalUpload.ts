@@ -19,7 +19,7 @@ export async function uploadCmsUniversalMedia(
   file: File,
   pageSlug: string,
   options?: MediaRegisterOptions,
-): Promise<CmsUniversalUploadResult | null> {
+): Promise<CmsUniversalUploadResult> {
   const fd = new FormData()
   fd.append('file', file)
   fd.append('page', pageSlug)
@@ -36,16 +36,15 @@ export async function uploadCmsUniversalMedia(
 
   const text = await res.text()
   if (!res.ok) {
-    console.error('❌ SAVE FAILED:', res.status, text)
-    return null
+    const reason = text || `Upload failed with status ${res.status}.`
+    throw new Error(reason)
   }
 
   let data: { url?: string; mediaId?: string | null }
   try {
     data = JSON.parse(text) as { url?: string; mediaId?: string | null }
   } catch {
-    console.error('❌ SAVE FAILED: invalid JSON', text)
-    return null
+    throw new Error('Upload succeeded but response JSON was invalid.')
   }
 
   if (typeof data.url === 'string' && data.url) {
@@ -64,9 +63,11 @@ export async function uploadCmsUniversalMedia(
       isActive: options?.isActive,
       mime: file.type,
     })
-    if (!ok) return null
+    if (!ok) {
+      throw new Error('Media uploaded to S3 but MongoDB registration failed.')
+    }
     window.dispatchEvent(new Event('cms-updated'))
     return { url: data.url, mediaId: data.mediaId ?? null }
   }
-  return null
+  throw new Error('Upload response did not contain a media URL.')
 }
