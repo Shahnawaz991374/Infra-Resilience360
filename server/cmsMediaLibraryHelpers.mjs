@@ -140,6 +140,26 @@ export async function listAllMedia() {
   return CmsMediaLibrary.find({}).sort({ updatedAt: -1, createdAt: -1 }).lean().exec()
 }
 
+export async function deactivateCmsMediaRecord({
+  section,
+  type,
+  mediaType,
+  url,
+}) {
+  const sec = normalizePageKey(section)
+  if (!sec) return { ok: false, error: 'Invalid section.' }
+  const resolvedType = safeString(type).toLowerCase() || 'background'
+  const resolvedMediaType = safeString(mediaType).toLowerCase()
+  const canonUrl = safeString(url)
+
+  const query = { section: sec, type: resolvedType }
+  if (resolvedMediaType) query.mediaType = resolvedMediaType
+  if (canonUrl) query.url = canonUrl
+
+  const out = await CmsMediaLibrary.updateMany(query, { $set: { isActive: false } }).exec()
+  return { ok: true, modifiedCount: Number(out?.modifiedCount || 0) }
+}
+
 export async function deleteCmsMediaById(rawId) {
   if (!mongoose.isValidObjectId(rawId)) {
     return { ok: false, error: 'Invalid id.' }

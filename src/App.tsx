@@ -4544,8 +4544,37 @@ function App({
     : !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc
     : presentationVideoSrc
   const activeBackgroundType = activeBackgroundLibraryMedia ? inferMediaType(activeBackgroundLibraryMedia) : 'other'
+  const fallbackBackgroundImageMedia = useMemo(() => {
+    const pageAliases = new Set<string>([
+      normalizeMediaSection(pageSlugForCms),
+      normalizeMediaSection(pageSlugForCms.replace(/-/g, '')),
+    ])
+    return backgroundLibraryRows
+      .filter((row) => {
+        const rowType = String(row.type || '').toLowerCase()
+        if (rowType !== 'background') return false
+        if (!pageAliases.has(normalizeMediaSection(row.section))) return false
+        return inferMediaType(row) === 'image' && Boolean(row.url)
+      })
+      .sort((a, b) => toMediaTimestamp(b) - toMediaTimestamp(a))[0] || null
+  }, [backgroundLibraryRows, pageSlugForCms])
+  const [backgroundVideoFailed, setBackgroundVideoFailed] = useState(false)
+  useEffect(() => {
+    setBackgroundVideoFailed(false)
+  }, [activeBackgroundLibraryMedia?.url, pageSlugForCms])
   const homeShellMediaStyle = useMemo(() => {
-    if (activeBackgroundType !== 'image' || !activeBackgroundLibraryMedia?.url) return baseHomeShellMediaStyle
+    if (activeBackgroundType !== 'image' || !activeBackgroundLibraryMedia?.url) {
+      if (backgroundVideoFailed && fallbackBackgroundImageMedia?.url) {
+        return {
+          ...(baseHomeShellMediaStyle ?? {}),
+          backgroundImage: `url("${fallbackBackgroundImageMedia.url}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center center',
+          backgroundRepeat: 'no-repeat',
+        } satisfies CSSProperties
+      }
+      return baseHomeShellMediaStyle
+    }
     return {
       ...(baseHomeShellMediaStyle ?? {}),
       backgroundImage: `url("${activeBackgroundLibraryMedia.url}")`,
@@ -4553,9 +4582,9 @@ function App({
       backgroundPosition: 'center center',
       backgroundRepeat: 'no-repeat',
     } satisfies CSSProperties
-  }, [activeBackgroundType, activeBackgroundLibraryMedia, baseHomeShellMediaStyle])
+  }, [activeBackgroundType, activeBackgroundLibraryMedia, backgroundVideoFailed, fallbackBackgroundImageMedia, baseHomeShellMediaStyle])
   const homeVideoSrc =
-    activeBackgroundType === 'video' && activeBackgroundLibraryMedia?.url ?
+    !backgroundVideoFailed && activeBackgroundType === 'video' && activeBackgroundLibraryMedia?.url ?
       activeBackgroundLibraryMedia.url
     : baseHomeVideoSrc
   const shellBackgroundImage = useMemo(() => {
@@ -7379,6 +7408,10 @@ function App({
             loop
             autoPlay
             onCanPlay={() => setShellBackgroundReady(true)}
+            onError={() => {
+              setBackgroundVideoFailed(true)
+              setShellBackgroundReady(true)
+            }}
           >
             <source src={homeVideoSrc} />
             {t.videoUnsupported}

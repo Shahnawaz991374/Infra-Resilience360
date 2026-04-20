@@ -18,6 +18,7 @@ import {
 } from './s3CmsHelpers.mjs'
 import {
   bustS3UrlsInJson,
+  deactivateCmsMediaRecord,
   deleteCmsMediaById,
   deleteCmsMediaByPublicUrl,
   inferMediaTypeFromMime,
@@ -46,6 +47,13 @@ function guessExt(originalName, mime, fallback) {
   if (m.includes('mp4')) return 'mp4'
   if (m.includes('webm')) return 'webm'
   return fallback
+}
+
+function sanitizeFilename(name) {
+  const base = String(name || '')
+    .split(/[/\\]/)
+    .pop() || 'upload.bin'
+  return base.replace(/[^a-zA-Z0-9._-]+/g, '_')
 }
 
 const inferUploadContextType = (sectionOrPage) => {
@@ -104,6 +112,64 @@ async function loadMediaLibraryForPage(page) {
 
 export function registerPageConfigRoutes(app, { requireAdminSession }) {
   const router = express.Router()
+
+  const handleUniversalUpload = async (req, res) => {
+    if (!req.file?.buffer?.length) {
+      return res.status(400).json({ error: 'file is required.' })
+    }
+
+    const page = normalizePageKey(req.body?.page ?? req.body?.section ?? '')
+    if (!page) {
+      return res.status(400).json({ error: 'Field "page" (or "section") is required.' })
+    }
+
+    if (!isS3CmsConfigured()) {
+      return res.status(503).json({ error: 'S3 is not configured; cannot upload media.' })
+    }
+
+    const originalName = req.file.originalname || 'upload.bin'
+    const ext = guessExt(originalName, req.file.mimetype, 'bin')
+    const contextType = inferUploadContextType(req.body?.contextType || req.body?.section || page)
+    const explicitType = safeString(req.body?.type).toLowerCase()
+    const managedKey = buildManagedS3Key({
+      contextType,
+      contextName: req.body?.modelName || req.body?.disasterType || req.body?.targetId || req.body?.name || req.body?.folder || '',
+      mediaKind: inferMediaKind({ mimeType: req.file.mimetype, explicitType, originalName }),
+      originalName,
+      fallbackSection: page,
+      fallbackId: req.body?.targetId || req.body?.name || '',
+    })
+    const preferredBackgroundKey =
+      explicitType === 'background' ?
+        `resilience360/${page}/background/${Date.now()}_${sanitizeFilename(originalName)}`
+      : ''
+    const key = normalizeS3ObjectKey(
+      preferredBackgroundKey || managedKey || `universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`,
+    )
+    const ct = req.file.mimetype || 'application/octet-stream'
+
+    try {
+      const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
+      const type = inferMediaTypeFromMime(ct)
+      let mediaId = null
+      if (isMongoConnected()) {
+        const doc = await registerCmsMediaRecord({
+          section: page,
+          url,
+          s3Key: key,
+          type,
+          mediaType: type,
+          isActive: false,
+          source: 'upload',
+        })
+        mediaId = doc?._id?.toString?.() ?? null
+      }
+      return res.json({ url, key, mediaId })
+    } catch (e) {
+      console.error('[page-config] upload failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
+    }
+  }
 
   router.get('/page-config', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
@@ -286,6 +352,37 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   })
 
+  /** Deactivate background media in Mongo only (keeps S3 object). */
+  router.post('/admin/media/deactivate', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON body.' })
+      }
+    }
+    const section = normalizePageKey(body?.section)
+    const type = safeString(body?.type || 'background').toLowerCase()
+    const mediaType = safeString(body?.mediaType).toLowerCase()
+    const url = safeString(body?.url)
+    if (!section) {
+      return res.status(400).json({ error: 'Field "section" is required.' })
+    }
+    try {
+      const out = await deactivateCmsMediaRecord({ section, type, mediaType, url })
+      return res.json({ ok: true, ...out })
+    } catch (e) {
+      console.error('[admin/media/deactivate] POST failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to deactivate media.' })
+    }
+  })
+
   router.delete('/admin/media/:id', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
@@ -360,57 +457,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   router.post('/admin/cms-universal-upload', upload.single('file'), async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
+    return handleUniversalUpload(req, res)
+  })
 
-    if (!req.file?.buffer?.length) {
-      return res.status(400).json({ error: 'file is required.' })
-    }
-
-    const page = normalizePageKey(req.body?.page ?? '')
-    if (!page) {
-      return res.status(400).json({ error: 'Field "page" is required.' })
-    }
-
-    if (!isS3CmsConfigured()) {
-      return res.status(503).json({ error: 'S3 is not configured; cannot upload media.' })
-    }
-
-    const originalName = req.file.originalname || 'upload.bin'
-    const ext = guessExt(originalName, req.file.mimetype, 'bin')
-    const contextType = inferUploadContextType(req.body?.contextType || req.body?.section || page)
-    const managedKey = buildManagedS3Key({
-      contextType,
-      contextName: req.body?.modelName || req.body?.disasterType || req.body?.targetId || req.body?.name || req.body?.folder || '',
-      mediaKind: inferMediaKind({ mimeType: req.file.mimetype, explicitType: req.body?.type, originalName }),
-      originalName,
-      fallbackSection: page,
-      fallbackId: req.body?.targetId || req.body?.name || '',
-    })
-    const key = normalizeS3ObjectKey(
-      managedKey || `universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`,
-    )
-    const ct = req.file.mimetype || 'application/octet-stream'
-
-    try {
-      const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
-      const type = inferMediaTypeFromMime(ct)
-      let mediaId = null
-      if (isMongoConnected()) {
-        const doc = await registerCmsMediaRecord({
-          section: page,
-          url,
-          s3Key: key,
-          type,
-          mediaType: type,
-          isActive: false,
-          source: 'upload',
-        })
-        mediaId = doc?._id?.toString?.() ?? null
-      }
-      return res.json({ url, key, mediaId })
-    } catch (e) {
-      console.error('[page-config] upload failed:', e)
-      return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
-    }
+  /** Alias endpoint used by inline editor media flows. */
+  router.post('/upload', upload.single('file'), async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    return handleUniversalUpload(req, res)
   })
 
   app.use('/api', router)

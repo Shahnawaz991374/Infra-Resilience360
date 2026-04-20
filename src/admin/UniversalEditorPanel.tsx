@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
 import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
-import { postAdminRegisterMedia } from '../services/cmsMediaApi'
+import { postAdminDeactivateMedia, postAdminRegisterMedia } from '../services/cmsMediaApi'
 import {
   applyPayloadToElement,
   cloneUniversalPayload,
@@ -775,6 +775,9 @@ export function UniversalEditorPanel({
 
   const removeBackgroundMedia = () => {
     if (!uni) return
+    const imageUrl = backgroundImageUrl
+    const videoUrl = backgroundVideoUrl
+    const section = pageSlug
     cancelDebouncedFlush()
     setBgMediaRemoved(true)
     setBackgroundImageUrl('')
@@ -795,6 +798,34 @@ export function UniversalEditorPanel({
       }),
       uiLanguage,
     )
+    void (async () => {
+      const requests: Promise<boolean>[] = []
+      if (imageUrl) {
+        requests.push(
+          postAdminDeactivateMedia({
+            section,
+            type: 'background',
+            mediaType: 'image',
+            url: imageUrl,
+          }),
+        )
+      }
+      if (videoUrl) {
+        requests.push(
+          postAdminDeactivateMedia({
+            section,
+            type: 'background',
+            mediaType: 'video',
+            url: videoUrl,
+          }),
+        )
+      }
+      if (requests.length === 0) {
+        requests.push(postAdminDeactivateMedia({ section, type: 'background' }))
+      }
+      await Promise.all(requests)
+      window.dispatchEvent(new Event('cms-updated'))
+    })()
   }
 
   const removeIcon = () => {

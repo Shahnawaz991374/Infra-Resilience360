@@ -23,8 +23,10 @@ export async function uploadCmsUniversalMedia(
   const fd = new FormData()
   fd.append('file', file)
   fd.append('page', pageSlug)
+  fd.append('section', pageSlug)
+  if (options?.type) fd.append('type', options.type)
 
-  const url = `${API}/api/admin/cms-universal-upload`
+  const url = `${API}/api/upload`
   const res = await fetch(url, {
     method: 'POST',
     body: fd,
@@ -54,7 +56,7 @@ export async function uploadCmsUniversalMedia(
       : 'image'
     const registerType = options?.type || inferredType
     const registerMediaType = options?.mediaType || (registerType === 'background' ? inferredType : undefined)
-    void postAdminRegisterMedia({
+    const ok = await postAdminRegisterMedia({
       url: data.url,
       section: pageSlug,
       type: registerType,
@@ -62,6 +64,7 @@ export async function uploadCmsUniversalMedia(
       isActive: options?.isActive,
       mime: file.type,
     })
+    if (!ok) return null
     window.dispatchEvent(new Event('cms-updated'))
     return { url: data.url, mediaId: data.mediaId ?? null }
   }

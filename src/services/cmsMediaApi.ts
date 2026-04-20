@@ -100,3 +100,33 @@ export async function postAdminRegisterMedia(body: {
 
   return true
 }
+
+/** Mark media inactive in Mongo while retaining S3 object. */
+export async function postAdminDeactivateMedia(body: {
+  section: string
+  type?: string
+  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+  url?: string
+}): Promise<boolean> {
+  const payload = {
+    section: body.section,
+    type: body.type || 'background',
+    mediaType: body.mediaType,
+    url: body.url,
+  }
+
+  const url = `${API}/api/admin/media/deactivate`
+  const res = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    headers: adminJsonHeaders(),
+    body: JSON.stringify(payload),
+  })
+
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    console.error('❌ DEACTIVATE FAILED:', res.status, text)
+    return false
+  }
+  return true
+}
