@@ -4559,10 +4559,7 @@ main,
 .embedded-earthquake-page__frame-wrap,
 .section-readiness .alerts,
 .global-earthquake-list,
-.earthquake-activity-list,
-.earthquake-globe-wrap,
-.earthquake-monitor-globe-area,
-.earthquake-globe-stage {
+.earthquake-activity-list {
   min-height: 0 !important;
   max-height: none !important;
 }
