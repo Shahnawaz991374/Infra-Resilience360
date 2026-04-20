@@ -66,7 +66,7 @@ import { buildDisasterDashboardPortalCandidates } from './utils/portalNavigation
 import { appendPortalLangParam } from './utils/appendPortalLangParam'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
-import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
+import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { computeHomePresentation, resolveSectionShellBackdrop } from './utils/homepagePresentation'
@@ -858,6 +858,28 @@ const infraModelImageModules = import.meta.glob('./assets/infra-models/*.{jpg,pn
 }) as Record<string, string>
 
 const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+const uniqueInfraLookupKeys = (id: string, title?: string): string[] => {
+  const raw = [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')]
+    .map((v) => String(v || '').trim())
+    .filter(Boolean)
+  return [...new Set(raw)]
+}
+
+const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; url?: string }): string => {
+  const fromId = toInfraModelSlug(String(item.id ?? ''))
+  if (fromId) return fromId
+
+  const url = String(item.url ?? '')
+  const m = url.match(/\/infra-?models\/([^/?#]+)/i)
+  if (m?.[1]) {
+    const fromPath = toInfraModelSlug(decodeURIComponent(m[1]))
+    if (fromPath) return fromPath
+  }
+
+  const fromTitle = toInfraModelSlug(String(item.title ?? ''))
+  return fromTitle
+}
 
 const resolveInfraModelAssetWithExtensions = (
   modules: Record<string, string>,
@@ -1663,15 +1685,17 @@ function App({
     [activeLearnVideoFile],
   )
   const filteredInfraModels = useMemo(
-    () =>
-      infraModels.filter((model) => {
+    () => {
+      const docs = sectionContentBySection.infraModels?.documents ?? []
+      const docKeys = new Set(
+        docs.map((d) => inferInfraModelKeyFromMediaItem({ id: d.id, title: d.title, url: d.url })).filter(Boolean),
+      )
+      return infraModels.filter((model) => {
         if (modelPDFMap[model.title]) return true
-        const docs = sectionContentBySection.infraModels?.documents ?? []
-        return docs.some(
-          (d) =>
-            d.id === model.id || (typeof d.title === 'string' && d.title === model.title),
-        )
-      }),
+        const keys = uniqueInfraLookupKeys(model.id, model.title)
+        return keys.some((k) => docKeys.has(k))
+      })
+    },
     [infraModels, sectionContentBySection.infraModels?.documents],
   )
   const selectedInfraModel = useMemo(
@@ -1679,41 +1703,61 @@ function App({
     [filteredInfraModels, selectedInfraModelId],
   )
 
+  const selectedInfraModelMedia = useMemo(() => {
+    if (!selectedInfraModel) {
+      return {
+        imageItem: null as SectionMediaItem | null,
+        pdfItem: null as SectionMediaItem | null,
+      }
+    }
+    const keys = uniqueInfraLookupKeys(selectedInfraModel.id, selectedInfraModel.title)
+    const images = sectionContentBySection.infraModels?.images ?? []
+    const docs = sectionContentBySection.infraModels?.documents ?? []
+
+    const imageByKey = new Map<string, SectionMediaItem>()
+    for (const im of images) {
+      const k = inferInfraModelKeyFromMediaItem({ id: im.id, title: im.title, url: im.url })
+      if (k) imageByKey.set(k, im)
+    }
+    const docByKey = new Map<string, SectionMediaItem>()
+    for (const d of docs) {
+      const k = inferInfraModelKeyFromMediaItem({ id: d.id, title: d.title, url: d.url })
+      if (k) docByKey.set(k, d)
+    }
+
+    const imageItem = keys.map((k) => imageByKey.get(k)).find(Boolean) ?? null
+    const pdfItem = keys.map((k) => docByKey.get(k)).find(Boolean) ?? null
+    return { imageItem, pdfItem }
+  }, [selectedInfraModel, sectionContentBySection.infraModels])
+
   const selectedInfraModelPdfSrc = useMemo(() => {
     if (!selectedInfraModel) return undefined
-    const updatedAt = sectionContentBySection.infraModels?.updatedAt
-    const pdfToken = stablePlaybackToken(selectedInfraModel.id, updatedAt)
-    const docs = sectionContentBySection.infraModels?.documents ?? []
-    const match = docs.find(
-      (d) =>
-        d.id === selectedInfraModel.id ||
-        (typeof d.title === 'string' && d.title === selectedInfraModel.title),
-    )
+    const match = selectedInfraModelMedia.pdfItem
     if (match?.url) {
-      return finalizeRemoteMediaUrl(
-        resolveSectionMediaUrl(match.url),
-        pdfToken,
-        updatedAt,
+      const updatedAt = sectionContentBySection.infraModels?.updatedAt
+      const pdfToken = stablePlaybackToken(
+        selectedInfraModel.id,
+        `${match.assetId ?? ''}|${match.url}|${updatedAt ?? ''}`,
       )
+      return finalizeRemoteMediaUrl(resolveSectionMediaUrl(match.url), pdfToken, updatedAt)
     }
     const staticPath = modelPDFMap[selectedInfraModel.title]
     if (!staticPath) return undefined
     const base = import.meta.env.BASE_URL
     const normalized = `${base.replace(/\/$/, '')}${staticPath.startsWith('/') ? staticPath : `/${staticPath}`}`
+    const pdfToken = stablePlaybackToken(selectedInfraModel.id, 'static')
     return finalizeRemoteMediaUrl(normalized, pdfToken, undefined)
-  }, [selectedInfraModel, sectionContentBySection.infraModels])
+  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt])
 
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
-    const updatedAt = sectionContentBySection.infraModels?.updatedAt
-    const imgToken = stablePlaybackToken(selectedInfraModel.id, updatedAt)
-    const images = sectionContentBySection.infraModels?.images ?? []
-    const cms = images.find(
-      (im) =>
-        im.id === selectedInfraModel.id ||
-        (typeof im.title === 'string' && im.title === selectedInfraModel.title),
-    )
+    const cms = selectedInfraModelMedia.imageItem
     if (cms?.url?.trim()) {
+      const updatedAt = sectionContentBySection.infraModels?.updatedAt
+      const imgToken = stablePlaybackToken(
+        selectedInfraModel.id,
+        `${cms.assetId ?? ''}|${cms.url}|${updatedAt ?? ''}`,
+      )
       return finalizeRemoteMediaUrl(
         resolveSectionMediaUrl(cms.url),
         imgToken,
@@ -1721,14 +1765,15 @@ function App({
       )
     }
     return selectedInfraModel.imageDataUrl
-  }, [selectedInfraModel, sectionContentBySection.infraModels])
+  }, [selectedInfraModel, selectedInfraModelMedia.imageItem, sectionContentBySection.infraModels?.updatedAt])
 
   const infraModelPdfEmbedKey = useMemo(
-    () =>
-      selectedInfraModel ?
-        `${selectedInfraModel.id}|${sectionContentBySection.infraModels?.updatedAt ?? ''}`
-      : 'none',
-    [selectedInfraModel, sectionContentBySection.infraModels?.updatedAt],
+    () => {
+      if (!selectedInfraModel) return 'none'
+      const match = selectedInfraModelMedia.pdfItem
+      return match ? `${selectedInfraModel.id}|${match.assetId ?? ''}|${match.url}` : `${selectedInfraModel.id}|static`
+    },
+    [selectedInfraModel, selectedInfraModelMedia.pdfItem],
   )
 
   useEffect(() => {
