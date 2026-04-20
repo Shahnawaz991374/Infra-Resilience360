@@ -1644,11 +1644,6 @@ function App({
     const st: CSSProperties = {}
     if (g.backgroundColor) st.backgroundColor = g.backgroundColor
     if (g.textColor) st.color = g.textColor
-    if (g.backgroundImage?.trim()) {
-      st.backgroundImage = `linear-gradient(180deg, rgba(0,0,0,0.1), rgba(0,0,0,0.05)), url("${g.backgroundImage}")`
-      st.backgroundSize = 'cover'
-      st.backgroundPosition = 'center'
-    }
     const tr = typeof g.transparency === 'number' ? g.transparency : 1
     if (tr < 1) st.opacity = tr
     return Object.keys(st).length > 0 ? st : undefined

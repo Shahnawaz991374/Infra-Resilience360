@@ -81,21 +81,7 @@ export function HomePageHomeBody({
           const sizeClass =
             row.cardSize === 'small' ? 'home-card--sm' : row.cardSize === 'large' ? 'home-card--lg' : ''
           let cardStyle: CSSProperties | undefined
-          if (cmsBgUrl) {
-            const u = resolveSectionMediaUrl(cmsBgUrl)
-            cardStyle = {
-              backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.42), rgba(0,0,0,0.22)), url("${u}")`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }
-          } else if (row.customBgImage) {
-            const u = resolveSectionMediaUrl(row.customBgImage)
-            cardStyle = {
-              backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.42), rgba(0,0,0,0.22)), url("${u}")`,
-              backgroundSize: 'cover',
-              backgroundPosition: 'center',
-            }
-          } else if (row.customColor && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(row.customColor.trim())) {
+          if (row.customColor && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(row.customColor.trim())) {
             cardStyle = { background: hexToRgba(row.customColor.trim(), tr) }
           } else if (row.customColor) {
             cardStyle = { background: row.customColor, opacity: tr < 1 ? tr : undefined }
@@ -114,9 +100,6 @@ export function HomePageHomeBody({
               ...cardStyle,
               ...(st.background ? { background: st.background } : {}),
               ...(st.backgroundColor ? { backgroundColor: st.backgroundColor } : {}),
-              ...(st.backgroundImage !== undefined && st.backgroundImage !== null ?
-                { backgroundImage: String(st.backgroundImage) }
-              : {}),
             }
           }
 
