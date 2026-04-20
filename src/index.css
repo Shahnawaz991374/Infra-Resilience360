@@ -242,10 +242,7 @@ body,
 }
 
 .navbar {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
+  display: block;
   margin-bottom: var(--space-4);
   padding: var(--space-3);
   background: rgba(0, 0, 0, 0.15);
@@ -259,20 +256,32 @@ body,
   max-width: 100%;
 }
 
-.navbar-toolbar {
+/* Single top bar: brand left, lang / role / home right (stacks on narrow viewports) */
+.navbar-top {
   display: flex;
-  justify-content: end;
+  flex-direction: row;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: space-between;
+  gap: clamp(8px, 1.8vw, 16px);
   width: 100%;
   min-width: 0;
-  flex-shrink: 0;
+  box-sizing: border-box;
 }
 
-.navbar-brand {
+.navbar-start {
+  flex: 1 1 min(0%, 62%);
+  min-width: min(100%, 10rem);
   display: flex;
   align-items: center;
-  width: 100%;
-  min-width: 0;
+}
+
+.navbar-end {
+  flex: 0 1 auto;
+  min-width: min(100%, 11rem);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
 }
 
 .navbar h1 {
@@ -413,14 +422,13 @@ body,
   box-sizing: border-box;
 }
 
-/* Language / Role / Pakistan Home: compact top toolbar, equal-width cells */
+/* Language / Role / Pakistan Home: compact, equal-width cells inside navbar-end */
 .navbar .nav-toolbar-controls {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(4px, 1.2vw, 8px);
-  width: min(100%, 24rem);
+  width: min(100%, 21rem);
   max-width: 100%;
-  margin-inline-start: auto;
   align-items: end;
   box-sizing: border-box;
 }
@@ -465,6 +473,44 @@ body,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Narrow: stack brand row then controls row — no overlap, full width */
+@media (max-width: 720px) {
+  .navbar-top {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .navbar-start,
+  .navbar-end {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .navbar-end {
+    justify-content: stretch;
+  }
+
+  .brand {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .navbar .nav-toolbar-controls {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .hero-title {
+    font-size: clamp(1.15rem, 1rem + 0.9vw, 1.45rem) !important;
+  }
+
+  .hero-subtitle {
+    font-size: clamp(0.78rem, 0.72rem + 0.35vw, 0.9rem);
+  }
 }
 
 label {
@@ -3907,8 +3953,12 @@ progress {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .navbar {
-    gap: var(--space-2);
+  .navbar-top {
+    gap: 10px 14px;
+  }
+
+  .navbar .nav-toolbar-controls {
+    width: min(100%, 19rem);
   }
 
   .nav-controls:not(.nav-toolbar-controls) {
@@ -3928,13 +3978,7 @@ progress {
   .navbar,
   .home-navbar {
     padding: 10px 12px;
-    gap: 10px;
     margin-bottom: var(--space-3);
-  }
-
-  .brand {
-    width: 100%;
-    max-width: 100%;
   }
 
   .nav-controls:not(.nav-toolbar-controls) {
@@ -4291,8 +4335,11 @@ progress {
   .navbar,
   .home-navbar {
     border-radius: 12px;
-    gap: 8px;
     padding: 8px 10px;
+  }
+
+  .navbar-top {
+    gap: 8px;
   }
 
   .navbar .nav-toolbar-controls {
@@ -4947,8 +4994,8 @@ p {
     width: 100%;
   }
 
-  .navbar,
-  .home-navbar,
+  .navbar-top,
+  .home-navbar .navbar-top,
   .nav-controls {
     gap: 10px;
   }

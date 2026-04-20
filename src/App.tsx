@@ -7457,81 +7457,83 @@ function App({
         </button>
       : null}
       <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
-        <div className="navbar-toolbar">
-          <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
-            <label>
-              {t.language}
-              <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
-                <option value="ur">{t.langOptionPkUrdu}</option>
-                <option value="en">{t.langOptionGbEnglish}</option>
-              </select>
-            </label>
-            <label>
-              {t.navbarRole}
-              <select
-                value={selectedRole}
-                onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-              >
-                {roleOptions.map((role) => (
-                  <option key={role} value={role}>
-                    {t.roles[role]}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button type="button" onClick={() => navigateToSection(null)}>
-              {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
-            </button>
-          </div>
-        </div>
-        <div className="navbar-brand">
-          <div className="brand">
-            <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
-            <div className="logo-badge">{t.logoText}</div>
-            {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isLiveEarthquakeMapView ? (
-              <div
-                className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
-                role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}
-                tabIndex={isAdminMode && isEditMode && isHomeView ? 0 : undefined}
-                onClick={
-                  isAdminMode && isEditMode && isHomeView ?
-                    (e) => {
-                      e.stopPropagation()
-                      homepageAdminEditRef.current?.openHero()
-                    }
-                  : undefined
-                }
-                onKeyDown={
-                  isAdminMode && isEditMode && isHomeView ?
-                    (e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault()
+        <div className="navbar-top">
+          <div className="navbar-start">
+            <div className="brand">
+              <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
+              <div className="logo-badge">{t.logoText}</div>
+              {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isLiveEarthquakeMapView ? (
+                <div
+                  className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
+                  role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}
+                  tabIndex={isAdminMode && isEditMode && isHomeView ? 0 : undefined}
+                  onClick={
+                    isAdminMode && isEditMode && isHomeView ?
+                      (e) => {
+                        e.stopPropagation()
                         homepageAdminEditRef.current?.openHero()
                       }
-                    }
-                  : undefined
-                }
-              >
-                <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
-                  <CmsText
-                    as="span"
-                    id={isHomeView ? 'hero.title' : 'hero.navbarTitle'}
-                    fallback={isHomeView ? homeHeroTitleDisplay : t.heroTitle}
-                  />
+                    : undefined
+                  }
+                  onKeyDown={
+                    isAdminMode && isEditMode && isHomeView ?
+                      (e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault()
+                          homepageAdminEditRef.current?.openHero()
+                        }
+                      }
+                    : undefined
+                  }
+                >
+                  <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
+                    <CmsText
+                      as="span"
+                      id={isHomeView ? 'hero.title' : 'hero.navbarTitle'}
+                      fallback={isHomeView ? homeHeroTitleDisplay : t.heroTitle}
+                    />
+                  </h1>
+                  <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
+                    <CmsText
+                      as="span"
+                      id={isHomeView ? 'hero.subtitle' : 'hero.navbarSubtitle'}
+                      fallback={isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
+                    />
+                  </p>
+                </div>
+              ) : (
+                <h1 dir={isUrdu ? 'rtl' : 'ltr'}>
+                  <CmsText as="span" id="hero.appTitle" fallback={t.appTitle} />
                 </h1>
-                <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
-                  <CmsText
-                    as="span"
-                    id={isHomeView ? 'hero.subtitle' : 'hero.navbarSubtitle'}
-                    fallback={isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
-                  />
-                </p>
-              </div>
-            ) : (
-              <h1 dir={isUrdu ? 'rtl' : 'ltr'}>
-                <CmsText as="span" id="hero.appTitle" fallback={t.appTitle} />
-              </h1>
-            )}
+              )}
+            </div>
+          </div>
+          <div className="navbar-end">
+            <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
+              <label>
+                {t.language}
+                <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+                  <option value="ur">{t.langOptionPkUrdu}</option>
+                  <option value="en">{t.langOptionGbEnglish}</option>
+                </select>
+              </label>
+              <label>
+                {t.navbarRole}
+                <select
+                  value={selectedRole}
+                  onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
+                >
+                  {roleOptions.map((role) => (
+                    <option key={role} value={role}>
+                      {t.roles[role]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" onClick={() => navigateToSection(null)}>
+                {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
+              </button>
+            </div>
           </div>
         </div>
       </header>
