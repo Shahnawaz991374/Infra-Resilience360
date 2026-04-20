@@ -52,19 +52,6 @@ export async function fetchMediaBySection(section: string): Promise<CmsMediaLibr
   }
 }
 
-/** Public: fetch all indexed media rows from Mongo (cross-section). */
-export async function fetchAllMedia(): Promise<CmsMediaLibraryItem[]> {
-  const url = `${API}/api/media`
-  try {
-    const res = await fetch(url, { cache: 'no-store' })
-    if (!res.ok) return []
-    const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
-    return Array.isArray(data.items) ? data.items : []
-  } catch {
-    return []
-  }
-}
-
 /** Register an uploaded S3 URL in Mongo (idempotent; server merges by `s3Key`). */
 export async function postAdminRegisterMedia(body: {
   url: string

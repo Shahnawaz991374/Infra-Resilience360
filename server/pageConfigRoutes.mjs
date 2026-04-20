@@ -9,7 +9,6 @@ import multer from 'multer'
 console.log('pageConfigRoutes loaded')
 import mongoose from 'mongoose'
 import { PageConfig } from './models/PageConfig.js'
-import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import {
   isS3CmsConfigured,
@@ -142,21 +141,21 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   router.get('/media', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const section = normalizePageKey(req.query?.section ?? '')
+    if (!section) {
+      return res.status(400).json({ error: 'Query parameter "section" is required.' })
+    }
     try {
       if (!isMongoConnected()) {
-        return res.json({ section: section || null, items: [] })
+        return res.json({ section, items: [] })
       }
-      const rows =
-        section ?
-          await listMediaBySection(section)
-        : await CmsMediaLibrary.find({}).sort({ createdAt: -1 }).lean().exec()
+      const rows = await listMediaBySection(section)
       return res.json({
-        section: section || null,
+        section,
         items: rows.map((r) => serializeMediaDoc(r)).filter(Boolean),
       })
     } catch (e) {
       console.error('[media] GET failed:', e)
-      return res.json({ section: section || null, items: [] })
+      return res.json({ section, items: [] })
     }
   })
 
