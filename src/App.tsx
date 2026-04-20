@@ -1370,15 +1370,10 @@ function App({
     readAdminDeepLinkSection() ? 'Admin (Full Access)' : 'Engineer / Planner',
   )
   const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
-  const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() => {
-    try {
-      const c = localStorage.getItem('r360-homepage-config')
-      if (c) return mergeHomepagePublicPayload(JSON.parse(c) as Record<string, unknown>)
-    } catch {
-      /* ignore */
-    }
-    return mergeHomepagePublicPayload(null)
-  })
+  const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() =>
+    mergeHomepagePublicPayload(null),
+  )
+  const [homepageConfigReady, setHomepageConfigReady] = useState(false)
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
@@ -2037,9 +2032,15 @@ function App({
     void (async () => {
       try {
         const cfg = await fetchHomepageConfig()
-        if (!cancelled) setHomepageConfig(cfg)
+        if (!cancelled) {
+          setHomepageConfig(cfg)
+          setHomepageConfigReady(true)
+        }
       } catch {
-        if (!cancelled) setHomepageConfig(mergeHomepagePublicPayload(null))
+        if (!cancelled) {
+          setHomepageConfig(mergeHomepagePublicPayload(null))
+          setHomepageConfigReady(true)
+        }
       }
     })()
     return () => {
@@ -4298,9 +4299,13 @@ function App({
   )
 
   const homeShellMediaStyle =
-    !isHomeView && sectionShellOverride ? sectionShellOverride.mediaStyle : presentationShellStyle
+    !homepageConfigReady ? undefined
+    : !isHomeView && sectionShellOverride ? sectionShellOverride.mediaStyle
+    : presentationShellStyle
   const homeVideoSrc =
-    !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc : presentationVideoSrc
+    !homepageConfigReady ? ''
+    : !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc
+    : presentationVideoSrc
 
   if (isQaRoute) {
     return (

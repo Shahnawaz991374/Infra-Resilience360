@@ -69,7 +69,7 @@ html {
   min-height: 100vh;
   min-height: 100dvh;
   min-height: -webkit-fill-available;
-  background-image: url('/app-background.png');
+  background-image: none;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;

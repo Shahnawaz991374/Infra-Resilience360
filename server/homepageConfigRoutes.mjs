@@ -5,7 +5,12 @@
 import multer from 'multer'
 import { HomepageConfig } from './models/HomepageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
-import { isS3CmsConfigured, normalizeS3ObjectKey, uploadBufferToS3 } from './s3CmsHelpers.mjs'
+import {
+  deleteS3ObjectByPublicUrl,
+  isS3CmsConfigured,
+  normalizeS3ObjectKey,
+  uploadBufferToS3,
+} from './s3CmsHelpers.mjs'
 import {
   bustS3UrlsInJson,
   inferMediaTypeFromMime,
@@ -364,6 +369,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           if (!isS3CmsConfigured()) {
             return res.status(503).json({ error: 'S3 is not configured; cannot upload background image.' })
           }
+          const previousBackgroundImage = safeString(base.backgroundImage)
           const ext = guessExt(imgFile.originalname, imgFile.mimetype, 'png')
           const key = normalizeS3ObjectKey(`homepage/background-image-${Date.now()}.${ext}`)
           backgroundImage = await uploadBufferToS3({
@@ -371,6 +377,13 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             buffer: imgFile.buffer,
             contentType: imgFile.mimetype || 'image/png',
           })
+          if (previousBackgroundImage && previousBackgroundImage !== backgroundImage) {
+            try {
+              await deleteS3ObjectByPublicUrl(previousBackgroundImage)
+            } catch (deleteErr) {
+              console.error('[homepage-config] delete old background image failed:', deleteErr)
+            }
+          }
           if (isMongoConnected()) {
             try {
               await registerCmsMediaRecord({
