@@ -173,18 +173,25 @@ export function HomePageView({
           </div>
           <div className="navbar-end">
             <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
-              <label>
-                {t.language}
-                <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+              <label htmlFor="toolbar-lang-select">
+                <span className="nav-toolbar-label-text">{t.language}</span>
+                <select
+                  id="toolbar-lang-select"
+                  value={language}
+                  onChange={(event) => setLanguage(event.target.value as Language)}
+                  aria-label={t.language}
+                >
                   <option value="ur">{t.langOptionPkUrdu}</option>
                   <option value="en">{t.langOptionGbEnglish}</option>
                 </select>
               </label>
-              <label>
-                {t.navbarRole}
+              <label htmlFor="toolbar-role-select">
+                <span className="nav-toolbar-label-text">{t.navbarRole}</span>
                 <select
+                  id="toolbar-role-select"
                   value={selectedRole}
                   onChange={(event) => setSelectedRole(event.target.value as RoleOption)}
+                  aria-label={t.navbarRole}
                 >
                   {roleOptions.map((role) => (
                     <option key={role} value={role}>

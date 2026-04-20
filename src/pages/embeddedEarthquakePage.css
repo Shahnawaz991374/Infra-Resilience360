@@ -1,12 +1,15 @@
-/* In-app embed for public/live-earthquake-alerts.html — scoped only to this view */
-.embedded-earthquake-page {
+/* In-app embed for public/live-earthquake-alerts.html — fills viewport below shell chrome */
+
+.embedded-earthquake-page.panel.section-panel {
   display: flex;
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  min-height: clamp(560px, 78vh, 980px);
-  height: auto;
+  flex: 1 1 auto;
+  min-height: 0;
   max-width: 100%;
+  margin-top: 0;
+  padding-top: 0;
 }
 
 .embedded-earthquake-page__bar {
@@ -26,6 +29,7 @@
 }
 
 .embedded-earthquake-page__intro {
+  flex: 0 0 auto;
   margin: 0 0 10px;
   padding: 0 4px;
   font-size: 0.88rem;
@@ -33,29 +37,38 @@
   line-height: 1.4;
 }
 
+/* Explicit height so iframe gets a real box (percent height works); flex:1 fills section main */
 .embedded-earthquake-page__frame-wrap {
   flex: 1 1 auto;
-  min-height: clamp(520px, 72vh, 920px);
   width: 100%;
+  min-height: min(560px, calc(100dvh - 200px));
+  height: calc(100dvh - 200px);
+  max-height: calc(100dvh - 80px);
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 0 0 8px 8px;
   overflow: hidden;
   background: #0b1220;
+  box-sizing: border-box;
 }
 
 .embedded-earthquake-page__frame {
   display: block;
   width: 100%;
   height: 100%;
-  min-height: clamp(520px, 72vh, 920px);
+  min-height: 100%;
   border: none;
+  vertical-align: top;
+}
+
+@media (max-width: 900px) {
+  .embedded-earthquake-page__frame-wrap {
+    min-height: min(480px, calc(100dvh - 180px));
+    height: calc(100dvh - 180px);
+    max-height: calc(100dvh - 64px);
+  }
 }
 
 @media (max-width: 600px) {
-  .embedded-earthquake-page {
-    min-height: clamp(500px, 74vh, 760px);
-  }
-
   .embedded-earthquake-page__bar {
     font-size: 0.88rem;
     line-height: 1.3;
@@ -67,11 +80,9 @@
     overflow-wrap: anywhere;
   }
 
-  .embedded-earthquake-page__frame {
-    min-height: clamp(460px, 68vh, 720px);
-  }
-
   .embedded-earthquake-page__frame-wrap {
-    min-height: clamp(460px, 68vh, 720px);
+    min-height: min(420px, calc(100dvh - 160px));
+    height: calc(100dvh - 160px);
+    max-height: calc(100dvh - 48px);
   }
 }

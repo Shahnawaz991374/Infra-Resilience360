@@ -429,7 +429,7 @@ body,
   gap: clamp(4px, 1.2vw, 8px);
   width: min(100%, 21rem);
   max-width: 100%;
-  align-items: end;
+  align-items: center;
   box-sizing: border-box;
 }
 
@@ -440,14 +440,25 @@ body,
   box-sizing: border-box;
   overflow-wrap: anywhere;
   word-break: break-word;
-  gap: 2px;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
   font-size: clamp(0.58rem, 1.45vw, 0.72rem);
   font-weight: 600;
 }
 
+.navbar .nav-toolbar-controls .nav-toolbar-label-text {
+  flex: 0 1 auto;
+  max-width: clamp(2.25rem, 16vw, 5rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .navbar .nav-toolbar-controls select {
+  flex: 1 1 0;
   min-width: 0;
-  width: 100%;
+  width: auto;
   max-width: 100%;
   box-sizing: border-box;
   min-height: clamp(1.5rem, 4vw, 1.85rem);
@@ -4002,11 +4013,28 @@ progress {
   .navbar .nav-toolbar-controls {
     width: min(100%, 22rem);
     gap: 6px;
+    align-items: center;
   }
 
   .navbar .nav-toolbar-controls label {
-    gap: 3px;
+    flex-direction: row;
+    align-items: center;
+    gap: 4px;
     font-size: clamp(0.62rem, 1.55vw, 0.76rem);
+  }
+
+  /* One visual row: lang | role | home — hide duplicate label captions (selects use aria-label) */
+  .navbar .nav-toolbar-controls .nav-toolbar-label-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
   }
 
   .navbar .nav-toolbar-controls select,
@@ -4112,6 +4140,12 @@ progress {
   label {
     width: 100%;
     min-width: 0;
+  }
+
+  .navbar .nav-toolbar-controls label {
+    width: auto;
+    min-width: 0;
+    max-width: 100%;
   }
 
   .inline-controls label {
@@ -4508,6 +4542,21 @@ progress {
 .app-shell main {
   min-width: 0;
   width: 100%;
+}
+
+/* Section views: let main grow so embedded pages (e.g. Live Earthquake iframe) can fill height */
+.page-wrapper.page-section .content-layer > .app-shell {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.page-wrapper.page-section .app-shell > main {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .panel,

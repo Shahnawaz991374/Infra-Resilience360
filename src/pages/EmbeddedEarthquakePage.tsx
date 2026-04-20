@@ -2,8 +2,8 @@ import './embeddedEarthquakePage.css'
 import { CmsSectionHeading } from '../components/cms/CmsSectionHeading'
 import { CmsText } from '../components/cms/CmsText'
 
-/** Same-origin static experience previously opened via window.open — embedded in the main shell. */
-const LIVE_EARTHQUAKE_EMBED_SRC = `${import.meta.env.BASE_URL}live-earthquake-alerts.html`
+/** Same-origin static experience — `embed=1` fixes layout inside iframe (avoid outer-viewport `dvh` bugs). */
+const LIVE_EARTHQUAKE_EMBED_SRC = `${import.meta.env.BASE_URL}live-earthquake-alerts.html?embed=1`
 
 type EmbeddedEarthquakePageProps = {
   /** Localized label (e.g. risk map panel title). */

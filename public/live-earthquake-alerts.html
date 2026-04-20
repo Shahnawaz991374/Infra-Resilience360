@@ -3,6 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      try {
+        if (new URLSearchParams(window.location.search).get('embed') === '1') {
+          document.documentElement.classList.add('eq-embed')
+        }
+      } catch (e) {
+        /* ignore */
+      }
+    </script>
     <title>Live Earthquake Alerts</title>
     <style>
       :root {
@@ -1132,6 +1141,67 @@
 
         .stats-grid {
           grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      /* Embedded in Resilience360 shell iframe: use iframe height, not outer viewport (fixes empty map area) */
+      html.eq-embed,
+      html.eq-embed body {
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+      }
+
+      html.eq-embed .page {
+        height: 100%;
+        min-height: 0;
+        max-height: 100%;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        overflow: hidden;
+      }
+
+      html.eq-embed .layout {
+        min-height: 0;
+        overflow: hidden;
+        align-items: stretch;
+      }
+
+      html.eq-embed .left {
+        max-height: 100%;
+        overflow: hidden;
+      }
+
+      html.eq-embed .right {
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+      }
+
+      html.eq-embed .globe-wrap {
+        flex: 1 1 auto;
+        min-height: 200px;
+        height: auto;
+      }
+
+      /* Win over earlier breakpoints: keep iframe-filling layout at all widths when embedded */
+      @media (max-width: 1200px) {
+        html.eq-embed .page {
+          height: 100%;
+          min-height: 0;
+          grid-template-rows: auto minmax(0, 1fr) auto;
+        }
+
+        html.eq-embed .globe-wrap {
+          height: auto;
+          min-height: 220px;
+        }
+      }
+
+      @media (max-width: 640px) {
+        html.eq-embed .globe-wrap {
+          min-height: 180px;
+          height: auto;
         }
       }
     </style>
