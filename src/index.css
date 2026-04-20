@@ -324,6 +324,8 @@ body,
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .ndma-logo {
@@ -360,6 +362,8 @@ body,
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
+  flex: 1 1 12rem;
 }
 
 .hero-title {
@@ -2163,7 +2167,8 @@ h4 {
 .infra-model-board-pdf {
   width: 100%;
   max-width: 100%;
-  min-height: 460px;
+  min-height: min(360px, 52vh);
+  height: min(500px, 72vh);
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.42);
   background: rgba(15, 23, 42, 0.86);
@@ -4066,7 +4071,8 @@ progress {
   }
 
   .infra-model-board-pdf {
-    min-height: 360px;
+    min-height: min(260px, 42vh);
+    height: min(380px, 55vh);
   }
 
   .design-toolkit-heading h2 {
@@ -4650,10 +4656,9 @@ body {
 }
 
 @media (max-width: 768px) {
-  .row,
-  .grid {
+  /* Do not target `.grid` / `.flex` — they collide with Tailwind in embedded tools (smart-house planner). */
+  .row {
     flex-direction: column !important;
-    grid-template-columns: 1fr !important;
   }
 
   button {
@@ -4769,13 +4774,6 @@ p {
     align-items: stretch;
   }
 
-  .row,
-  .grid,
-  .flex {
-    display: flex !important;
-    flex-direction: column !important;
-  }
-
   .buttons,
   .tabs {
     flex-direction: column;
@@ -4819,4 +4817,32 @@ p {
   body {
     font-size: 14px;
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* CMS & admin-driven UI: stay fluid when inline width/height are saved       */
+/* -------------------------------------------------------------------------- */
+[data-cms-id] {
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+@media (max-width: 900px) {
+  .content-layer .panel.section-panel {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+.section-panel pre,
+.section-panel code,
+.dynamic-content pre,
+.dynamic-content code {
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+embed {
+  max-width: 100%;
 }

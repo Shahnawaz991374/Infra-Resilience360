@@ -143,7 +143,6 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
       src={pdfSrc}
       type="application/pdf"
       width="100%"
-      height="500px"
       className="infra-model-board-pdf"
     />
   )
