@@ -80,8 +80,15 @@ export function usePageConfigElements(page: string) {
     const onFocus = () => {
       void reload()
     }
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) void reload()
+    }
     window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      window.removeEventListener('focus', onFocus)
+      window.removeEventListener('pageshow', onPageShow)
+    }
   }, [reload])
 
   return { elements, reload, updatedAt }

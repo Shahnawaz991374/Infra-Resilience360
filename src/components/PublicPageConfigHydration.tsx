@@ -85,11 +85,15 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
     const onVis = () => {
       if (document.visibilityState === 'visible') void loadFromServer()
     }
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) void loadFromServer()
+    }
     document.addEventListener('visibilitychange', onVis)
     const onFocus = () => {
       void loadFromServer()
     }
     window.addEventListener('focus', onFocus)
+    window.addEventListener('pageshow', onPageShow)
 
     lastUpdatedPollRef.current = null
     const checkForUpdates = async () => {
@@ -121,6 +125,7 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
       ch?.close()
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', onFocus)
+      window.removeEventListener('pageshow', onPageShow)
       window.clearInterval(poll)
     }
   }, [pageSlug, loadFromServer])

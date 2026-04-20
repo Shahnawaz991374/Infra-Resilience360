@@ -2064,8 +2064,12 @@ function App({
     const onVis = () => {
       if (document.visibilityState === 'visible') sync()
     }
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) sync()
+    }
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('focus', sync)
+    window.addEventListener('pageshow', onPageShow)
     const poll = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       sync()
@@ -2073,6 +2077,7 @@ function App({
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', sync)
+      window.removeEventListener('pageshow', onPageShow)
       window.clearInterval(poll)
     }
   }, [isAdminMode])
@@ -2092,8 +2097,12 @@ function App({
     const onVis = () => {
       if (document.visibilityState === 'visible') sync()
     }
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted) sync()
+    }
     document.addEventListener('visibilitychange', onVis)
     window.addEventListener('focus', sync)
+    window.addEventListener('pageshow', onPageShow)
     const poll = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       sync()
@@ -2101,6 +2110,7 @@ function App({
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', sync)
+      window.removeEventListener('pageshow', onPageShow)
       window.clearInterval(poll)
     }
   }, [activeSection, isAdminMode])
