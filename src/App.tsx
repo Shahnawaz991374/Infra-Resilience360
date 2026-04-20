@@ -5346,7 +5346,6 @@ function App({
                   <video
                     key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc}
                     className="infra-layout-video"
-                    src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc}
                     controls
                     playsInline
                     preload="metadata"
@@ -5362,6 +5361,7 @@ function App({
                       handleInfraLayoutVideoLoadError(e)
                     }}
                   >
+                    <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc} />
                     {t.videoUnsupported}
                   </video>
                 ) : (activeInfraMediaItem?.type ?? '') === 'image' ? (

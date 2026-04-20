@@ -94,6 +94,15 @@ const inferTypeFromUrl = (url: string): CmsMediaLibraryItem['type'] => {
   return 'other'
 }
 
+const isLikelyMediaUrl = (url: string): boolean => {
+  const u = String(url || '').trim()
+  if (!u) return false
+  if (/^https?:\/\//i.test(u)) return true
+  if (u.startsWith('/api/') || u.startsWith('/content/') || u.startsWith('/media/')) return true
+  if (u.startsWith('/')) return true
+  return false
+}
+
 const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
   const type = item.type || inferTypeFromUrl(item.url)
   const folder = inferFolderFromItem(item)
@@ -120,7 +129,9 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
  */
 function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem[]): SectionContentPayload {
   const aliases = sectionAliases(section)
-  const filtered = rows.filter((item) => aliases.has(normalizeSectionKey(item.section)))
+  const filtered = rows.filter(
+    (item) => aliases.has(normalizeSectionKey(item.section)) && isLikelyMediaUrl(String(item.url || '')),
+  )
   const sorted = [...filtered].sort((a, b) => toTimestamp(b) - toTimestamp(a))
   const latestByGroup = new Map<string, CmsMediaLibraryItem>()
   for (const item of sorted) {
@@ -157,10 +168,16 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
     }
   }
   const latestTs = latest.length > 0 ? toTimestamp(latest[0]) : 0
+  const isInfraModelsSection = aliases.has('inframodels') || aliases.has('infra-models')
+  let normalizedVideos = videos
+  if (isInfraModelsSection) {
+    /** Infra overview video must always come from latest Mongo/S3 upload only. */
+    normalizedVideos = videos.slice(0, 1)
+  }
   return {
     section,
     updatedAt: latestTs > 0 ? new Date(latestTs).toISOString() : undefined,
-    videos,
+    videos: normalizedVideos,
     images,
     documents,
     audio,
