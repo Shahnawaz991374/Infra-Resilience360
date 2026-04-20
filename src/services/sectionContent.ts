@@ -85,13 +85,26 @@ const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
   return m?.[1] ? decodeURIComponent(m[1]) : 'general'
 }
 
-const inferTypeFromUrl = (url: string): CmsMediaLibraryItem['type'] => {
+const inferTypeFromUrl = (url: string): Exclude<CmsMediaLibraryItem['type'], 'background'> => {
   const clean = String(url || '').toLowerCase().split('?')[0]
   if (/\.(mp4|webm|mov|m4v)$/i.test(clean)) return 'video'
   if (/\.(mp3|wav|ogg|aac|m4a)$/i.test(clean)) return 'audio'
   if (/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(clean)) return 'image'
   if (/\.pdf$/i.test(clean)) return 'pdf'
   return 'other'
+}
+
+const resolveLibraryItemType = (
+  item: CmsMediaLibraryItem,
+): Exclude<CmsMediaLibraryItem['type'], 'background'> => {
+  if (item.type === 'background') {
+    const mediaType = String(item.mediaType || '').toLowerCase()
+    if (mediaType === 'image' || mediaType === 'video' || mediaType === 'audio' || mediaType === 'pdf') {
+      return mediaType
+    }
+    return inferTypeFromUrl(item.url)
+  }
+  return item.type || inferTypeFromUrl(item.url)
 }
 
 const isLikelyMediaUrl = (url: string): boolean => {
@@ -104,7 +117,7 @@ const isLikelyMediaUrl = (url: string): boolean => {
 }
 
 const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
-  const type = item.type || inferTypeFromUrl(item.url)
+  const type = resolveLibraryItemType(item)
   const folder = inferFolderFromItem(item)
   const s3Key = String(item.s3Key || '').trim()
   const fileName = (s3Key.split('/').pop() || '').trim() || undefined
@@ -135,7 +148,7 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
   const sorted = [...filtered].sort((a, b) => toTimestamp(b) - toTimestamp(a))
   const latestByGroup = new Map<string, CmsMediaLibraryItem>()
   for (const item of sorted) {
-    const type = item.type || inferTypeFromUrl(item.url)
+    const type = resolveLibraryItemType(item)
     const folder = inferFolderFromItem(item) || 'general'
     const key = `${normalizeSectionKey(item.section)}|${folder.toLowerCase()}|${type}`
     if (!latestByGroup.has(key)) latestByGroup.set(key, item)

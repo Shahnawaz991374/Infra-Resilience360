@@ -1,6 +1,6 @@
 /* Homepage WYSIWYG admin — additive only; does not change public app. */
 .hp-wysiwyg-root {
-  min-height: 100vh;
+  min-height: 100%;
   display: flex;
   flex-direction: column;
   background: #0b1220;
@@ -73,11 +73,11 @@
   flex: 1;
   position: relative;
   padding: 0;
-  overflow: auto;
+  overflow: visible;
 }
 
 .hp-wysiwyg-canvas .app-shell {
-  min-height: 100vh;
+  min-height: 100%;
 }
 
 /* Editable affordance in admin only (HomePageView / HomePageHomeBody) */
