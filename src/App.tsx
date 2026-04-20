@@ -4426,6 +4426,40 @@ function App({
     !homepageConfigReady ? ''
     : !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc
     : presentationVideoSrc
+  const shellBackgroundImage = useMemo(() => {
+    const raw = homeShellMediaStyle?.backgroundImage
+    if (typeof raw !== 'string') return ''
+    const match = raw.match(/url\((['"]?)(.*?)\1\)/i)
+    return match?.[2]?.trim() || ''
+  }, [homeShellMediaStyle])
+  const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
+    if (!homeShellMediaStyle) return {}
+    const next: CSSProperties = { ...homeShellMediaStyle }
+    delete next.backgroundImage
+    delete next.backgroundSize
+    delete next.backgroundPosition
+    delete next.backgroundAttachment
+    delete next.backgroundRepeat
+    return next
+  }, [homeShellMediaStyle])
+  const [shellBackgroundReady, setShellBackgroundReady] = useState(false)
+
+  useEffect(() => {
+    setShellBackgroundReady(false)
+  }, [homeVideoSrc, shellBackgroundImage])
+
+  useEffect(() => {
+    if (!shellBackgroundImage) return
+    const head = document.head
+    const preload = document.createElement('link')
+    preload.rel = 'preload'
+    preload.as = 'image'
+    preload.href = shellBackgroundImage
+    head.appendChild(preload)
+    return () => {
+      head.removeChild(preload)
+    }
+  }, [shellBackgroundImage])
 
   if (isQaRoute) {
     return (
@@ -4545,50 +4579,48 @@ function App({
                 <strong>{t.riskMap.selectedRisk}:</strong> {riskValue}
               </p>
             </aside>
-            <div className="context-main-panel">
-              <div className="inline-controls risk-primary-controls">
-                <label>
-                  {t.riskMap.layer}
-                  <select value={mapLayer} onChange={(event) => setMapLayer(event.target.value as typeof mapLayer)}>
-                    <option value="earthquake">{t.riskMap.layerEarthquake}</option>
-                    <option value="flood">{t.riskMap.layerFlood}</option>
-                    <option value="infraRisk">{t.riskMap.layerInfraRisk}</option>
-                  </select>
+            <div className="inline-controls risk-primary-controls">
+              <label>
+                {t.riskMap.layer}
+                <select value={mapLayer} onChange={(event) => setMapLayer(event.target.value as typeof mapLayer)}>
+                  <option value="earthquake">{t.riskMap.layerEarthquake}</option>
+                  <option value="flood">{t.riskMap.layerFlood}</option>
+                  <option value="infraRisk">{t.riskMap.layerInfraRisk}</option>
+                </select>
+              </label>
+              <label>
+                {t.riskMap.province}
+                <select
+                  value={selectedProvince}
+                  onChange={(event) => {
+                    setSelectedProvince(event.target.value)
+                    setSelectedDistrict(null)
+                  }}
+                >
+                  {Object.keys(provinceRisk).map((province) => (
+                    <option key={province}>{province}</option>
+                  ))}
+                </select>
                 </label>
-                <label>
-                  {t.riskMap.province}
-                  <select
-                    value={selectedProvince}
-                    onChange={(event) => {
-                      setSelectedProvince(event.target.value)
-                      setSelectedDistrict(null)
-                    }}
-                  >
-                    {Object.keys(provinceRisk).map((province) => (
-                      <option key={province}>{province}</option>
-                    ))}
-                  </select>
-                  </label>
-                <label>
-                  {t.riskMap.district}
-                  <select value={selectedDistrict ?? ''} onChange={(event) => setSelectedDistrict(event.target.value || null)}>
-                    <option value="">{t.riskMap.selectDistrict}</option>
-                    {availableMapDistricts.map((district) => (
-                      <option key={district} value={district}>
-                        {district}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t.riskMap.alertWindow}
-                  <select value={alertFilterWindow} onChange={(event) => setAlertFilterWindow(event.target.value as AlertFilterWindow)}>
-                    <option value="24h">{t.riskMap.last24h}</option>
-                    <option value="7d">{t.riskMap.last7d}</option>
-                    <option value="ongoing">{t.riskMap.ongoing}</option>
-                  </select>
-                </label>
-              </div>
+              <label>
+                {t.riskMap.district}
+                <select value={selectedDistrict ?? ''} onChange={(event) => setSelectedDistrict(event.target.value || null)}>
+                  <option value="">{t.riskMap.selectDistrict}</option>
+                  {availableMapDistricts.map((district) => (
+                    <option key={district} value={district}>
+                      {district}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t.riskMap.alertWindow}
+                <select value={alertFilterWindow} onChange={(event) => setAlertFilterWindow(event.target.value as AlertFilterWindow)}>
+                  <option value="24h">{t.riskMap.last24h}</option>
+                  <option value="7d">{t.riskMap.last7d}</option>
+                  <option value="ongoing">{t.riskMap.ongoing}</option>
+                </select>
+              </label>
             </div>
           </div>
           <div className="inline-controls risk-action-controls">
@@ -4711,7 +4743,7 @@ function App({
                   </div>
                   {advisoryError && <p>{advisoryError}</p>}
                   {advisoryMessages.length > 0 && (
-                    <div>
+                    <>
                       {advisoryMessages.slice(-6).map((message, idx) => (
                         <p key={`${message.role}-${idx}`}>
                           <strong>{message.role === 'user' ? t.riskMap.you : t.riskMap.advisor}:</strong> {message.text}
@@ -4726,7 +4758,7 @@ function App({
                         </button>
                       </div>
                       {advisoryCopyMsg && <p>{advisoryCopyMsg}</p>}
-                    </div>
+                    </>
                   )}
                 </>
               )}
@@ -6003,9 +6035,6 @@ function App({
               </section>
 
             </aside>
-
-            <section className="readiness-main-content">
-            </section>
           </div>
 
           {showReadinessLogicModal && (
@@ -7151,9 +7180,8 @@ function App({
       <PublicPageConfigHydration activeSection={activeSection} uiLanguage={language === 'ur' ? 'ur' : 'en'} />
     : null}
     <div
-      className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${homeVideoSrc ? 'home-over-video' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
+      className={`page-wrapper ${isHomeView ? 'page-home' : 'page-section'} ${homeVideoSrc || shellBackgroundImage ? 'has-dynamic-background' : 'no-dynamic-background'}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
-      style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
       onClick={
         isAdminMode && isEditMode && isHomeView ?
           (e: SyntheticEvent<HTMLDivElement>) => {
@@ -7166,31 +7194,38 @@ function App({
         : undefined
       }
     >
-      {homeVideoSrc ? (
-        <video
-          className="home-bg-video"
-          src={homeVideoSrc}
-          preload="metadata"
-          muted
-          playsInline
-          loop
-          autoPlay
-          aria-hidden
-          onClick={
-            isAdminMode && isEditMode && isHomeView ?
-              (e) => {
-                e.stopPropagation()
-                homepageAdminEditRef.current?.openPage()
-              }
-            : isAdminMode && isEditMode && !isHomeView && homepageConfig.backgroundScope === 'global' ?
-              (e) => {
-                e.stopPropagation()
-                homepageAdminEditRef.current?.openPage()
-              }
-            : undefined
-          }
-        />
-      ) : null}
+      <div className="background-layer" aria-hidden>
+        {homeVideoSrc ?
+          <video
+            className="background-media background-video"
+            src={homeVideoSrc}
+            preload="metadata"
+            muted
+            playsInline
+            loop
+            autoPlay
+            onCanPlay={() => setShellBackgroundReady(true)}
+          />
+        : null}
+        {!homeVideoSrc && shellBackgroundImage ?
+          <img
+            className="background-media background-image"
+            src={shellBackgroundImage}
+            alt=""
+            decoding="async"
+            fetchPriority="high"
+            loading="eager"
+            onLoad={() => setShellBackgroundReady(true)}
+            onError={() => setShellBackgroundReady(true)}
+          />
+        : null}
+        <div className={`background-overlay ${shellBackgroundReady ? 'is-ready' : ''}`} style={shellBackgroundOverlayStyle} />
+      </div>
+      <div className="content-layer">
+      <div
+        className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
+        style={{ ...homeShellThemeVars }}
+      >
       {isAdminMode && isEditMode && !isHomeView ?
         <button
           type="button"
@@ -7304,6 +7339,8 @@ function App({
         )}
         {renderSection()}
       </main>
+    </div>
+    </div>
     </div>
     {isAdminMode ?
       <HomepageAdminEditLayer
