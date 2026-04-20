@@ -150,16 +150,17 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
 
     try {
       const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
-      const type = inferMediaTypeFromMime(ct)
+      const mimeKind = inferMediaTypeFromMime(ct)
+      const isBackgroundUpload = explicitType === 'background'
       let mediaId = null
       if (isMongoConnected()) {
         const doc = await registerCmsMediaRecord({
           section: page,
           url,
           s3Key: key,
-          type,
-          mediaType: type,
-          isActive: false,
+          type: isBackgroundUpload ? 'background' : mimeKind,
+          mediaType: isBackgroundUpload ? mimeKind : mimeKind,
+          isActive: isBackgroundUpload,
           source: 'upload',
         })
         mediaId = doc?._id?.toString?.() ?? null

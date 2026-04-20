@@ -68,9 +68,13 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
-import { fetchAllMedia } from './services/cmsMediaApi'
+import { fetchMediaBySection } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
-import { computeHomePresentation, resolveSectionShellBackdrop } from './utils/homepagePresentation'
+import {
+  computeHomePresentation,
+  homepageConfigBackgroundMedia,
+  resolveSectionShellBackdrop,
+} from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
 import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
 import { CmsText } from './components/cms/CmsText'
@@ -4475,22 +4479,10 @@ function App({
     [pageSlugForCms, pageConfigElements, reloadPageConfigElements, language],
   )
 
-  const sectionShellOverride = useMemo(
-    () =>
-      !isHomeView ?
-        resolveSectionShellBackdrop(
-          homepageConfig,
-          pageConfigElements[SHELL_PAGE_BACKGROUND_ID],
-          pageConfigUpdatedAt,
-        )
-      : null,
-    [isHomeView, homepageConfig, pageConfigElements, pageConfigUpdatedAt],
-  )
-
   useEffect(() => {
     let cancelled = false
     const syncBackgroundLibrary = () => {
-      void fetchAllMedia()
+      void fetchMediaBySection(pageSlugForCms)
         .then((rows) => {
           if (cancelled) return
           setBackgroundLibraryRows(Array.isArray(rows) ? rows : [])
@@ -4512,7 +4504,7 @@ function App({
       window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
       window.clearInterval(poll)
     }
-  }, [])
+  }, [pageSlugForCms])
 
   const activeBackgroundLibraryMedia = useMemo(() => {
     const pageAliases = new Set<string>([
@@ -4529,6 +4521,31 @@ function App({
     if (scoped.length === 0) return null
     return scoped.find((item) => item.isActive) || scoped[0]
   }, [backgroundLibraryRows, pageSlugForCms])
+
+  /**
+   * Section backdrop base layer: page_config shell first; then optional homepage global only when
+   * this page has no `cms_media_library` background (so per-section Mongo rows always win).
+   */
+  const sectionShellOverride = useMemo(() => {
+    if (isHomeView) return null
+    const fromElements = resolveSectionShellBackdrop(
+      homepageConfig,
+      pageConfigElements[SHELL_PAGE_BACKGROUND_ID],
+      pageConfigUpdatedAt,
+    )
+    if (fromElements) return fromElements
+    if (activeBackgroundLibraryMedia) return null
+    if (homepageConfig.backgroundScope === 'global') {
+      return homepageConfigBackgroundMedia(homepageConfig)
+    }
+    return null
+  }, [
+    isHomeView,
+    homepageConfig,
+    pageConfigElements,
+    pageConfigUpdatedAt,
+    activeBackgroundLibraryMedia,
+  ])
 
   const baseHomeShellMediaStyle =
     !homepageConfigReady ? undefined

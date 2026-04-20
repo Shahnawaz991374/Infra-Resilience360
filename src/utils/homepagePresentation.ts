@@ -12,7 +12,8 @@ import {
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
 import { resolveBilingual } from './bilingualText'
 
-function homepageConfigBackgroundMedia(
+/** Homepage-only background from `HomepageConfig` (hero shell on the grid view). */
+export function homepageConfigBackgroundMedia(
   homepageConfig: HomepageConfigPayload,
 ): { mediaStyle?: CSSProperties; videoSrc: string } {
   const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
@@ -223,19 +224,19 @@ export function computeHomePresentation(params: {
   }
 }
 
-/** Non-home sections: per-page `shell.pageBackground` wins, else optional global homepage media. */
+/**
+ * Non-home sections: background from `page_config` element `shell.pageBackground` only.
+ * Global homepage spill and per-section `cms_media_library` rows are composed in `App.tsx`
+ * so each route can show its own media without sharing the home hero asset.
+ */
 export function resolveSectionShellBackdrop(
-  homepageConfig: HomepageConfigPayload,
+  _homepageConfig: HomepageConfigPayload,
   pageShellElement: UniversalElementPayload | undefined,
   pageShellUpdatedAt: string | null | undefined,
 ): { mediaStyle?: CSSProperties; videoSrc: string } | null {
   const per = pageShellElementMedia(pageShellElement, pageShellUpdatedAt)
   if (hasPerPageShellMedia(per)) {
     return { mediaStyle: per!.mediaStyle, videoSrc: per!.videoSrc }
-  }
-  if (homepageConfig.backgroundScope === 'global') {
-    const h = homepageConfigBackgroundMedia(homepageConfig)
-    return { mediaStyle: h.mediaStyle, videoSrc: h.videoSrc }
   }
   return null
 }
