@@ -144,6 +144,10 @@ export function HomePageHomeBody({
                   onAdminCardClick(key, row, e.currentTarget)
                   return
                 }
+                e.stopPropagation()
+                if (import.meta.env.DEV) {
+                  console.log('[HomePageHomeBody] card navigate', { key, once: true })
+                }
                 if (key === 'riskMaps') {
                   navigateToSection('liveEarthquakeMap')
                   return

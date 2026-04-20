@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { BookOpen, ChevronDown, ChevronUp, Expand, X } from 'lucide-react';
 import './DisasterGuidance.css';
 import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
@@ -298,12 +298,27 @@ export function DisasterGuidance({
     }
   };
 
+  const handleGuidanceToggleClick = (e: MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (import.meta.env.DEV) {
+      console.log('[DisasterGuidance] view guidance click (once)', { isOpenBefore: isOpen });
+    }
+    setIsOpen((prev) => {
+      const next = !prev;
+      if (import.meta.env.DEV) {
+        console.log('[DisasterGuidance] isOpen state', { from: prev, to: next });
+      }
+      return next;
+    });
+  };
+
   return (
     <section className="dg-card" aria-label={ui.viewGuidance}>
       <button
         type="button"
         className="dg-toggle"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={handleGuidanceToggleClick}
         aria-expanded={isOpen}
         aria-controls="disaster-guidance-content"
       >
@@ -584,31 +599,39 @@ export function DisasterGuidance({
         </div>
       )}
 
-      <div
-        className={`dg-modal ${imageModalOpen ? 'dg-modal-open' : ''}`}
-        role="dialog"
-        aria-modal="true"
-        aria-label={`${disasterName} guidance image fullscreen`}
-        onClick={() => setImageModalOpen(false)}
-      >
-        <button
-          type="button"
-          className="dg-modal-close"
-          onClick={() => setImageModalOpen(false)}
-          aria-label={ui.closeFullscreen}
+      {imageModalOpen ?
+        <div
+          className="dg-modal dg-modal-open"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${disasterName} guidance image fullscreen`}
+          onClick={(event) => {
+            event.stopPropagation();
+            setImageModalOpen(false);
+          }}
         >
-          <X className="h-5 w-5" />
-        </button>
+          <button
+            type="button"
+            className="dg-modal-close"
+            onClick={(event) => {
+              event.stopPropagation();
+              setImageModalOpen(false);
+            }}
+            aria-label={ui.closeFullscreen}
+          >
+            <X className="h-5 w-5" />
+          </button>
 
-        {media.image && (
-          <img
-            src={media.image}
-            alt={`${disasterName} guidance full preview`}
-            className="dg-modal-image"
-            onClick={(event) => event.stopPropagation()}
-          />
-        )}
-      </div>
+          {media.image ?
+            <img
+              src={media.image}
+              alt={`${disasterName} guidance full preview`}
+              className="dg-modal-image"
+              onClick={(event) => event.stopPropagation()}
+            />
+          : null}
+        </div>
+      : null}
     </section>
   );
 }
