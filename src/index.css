@@ -3,7 +3,8 @@
   line-height: 1.5;
   font-weight: 400;
   color: #1d2530;
-  background: transparent;
+  /* Use longhand so `html { background-image: … }` is not reset (shorthand loses to :root specificity). */
+  background-color: transparent;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -61,12 +62,18 @@
 }
 
 html {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  min-height: -webkit-fill-available;
   background-image: url('/app-background.png');
   background-size: cover;
   background-position: center;
-  background-attachment: fixed;
   background-repeat: no-repeat;
-  min-height: 100vh;
+  background-attachment: fixed;
 }
 
 * {
@@ -75,9 +82,14 @@ html {
 
 body {
   margin: 0;
+  padding: 0;
   min-width: 0;
+  width: 100%;
+  min-height: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
-  background: transparent;
+  min-height: -webkit-fill-available;
+  background-color: transparent;
   color: var(--white);
   overflow-x: hidden;
   font-size: var(--type-body);
@@ -85,12 +97,12 @@ body {
 
 #root {
   width: 100%;
+  min-height: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
-  background-image: url('/app-background.png');
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
-  background-repeat: no-repeat;
+  margin: 0;
+  padding: 0;
+  background-color: transparent;
 }
 
 .app-shell {
@@ -98,18 +110,21 @@ body {
   max-width: none;
   margin: 0;
   padding: clamp(var(--space-2), 1.6vw, var(--space-4));
+  min-height: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
-  background-image: url('/app-background.png');
-  background-size: cover;
-  background-position: center;
-  background-attachment: fixed;
-  background-repeat: no-repeat;
+  background-color: transparent;
+  background-image: none;
 }
 
 .resilience-bg-shell {
-  background-image:
-    linear-gradient(180deg, rgba(0, 0, 0, 0.05) 0%, rgba(0, 0, 0, 0.02) 45%, rgba(0, 0, 0, 0.08) 100%),
-    url('/app-background.png');
+  /* Gradient only: base photo comes from `html` (avoids duplicate layers and gap/coverage issues). */
+  background-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.05) 0%,
+    rgba(0, 0, 0, 0.02) 45%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
   background-size: cover;
   background-position: center;
   background-attachment: fixed;
@@ -4183,7 +4198,10 @@ video.home-bg-video {
   position: fixed;
   inset: 0;
   width: 100vw;
+  min-width: 100%;
   height: 100vh;
+  height: 100dvh;
+  min-height: -webkit-fill-available;
   object-fit: cover;
   z-index: 0;
   pointer-events: none;
