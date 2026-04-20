@@ -36,8 +36,23 @@ export function buildLearnVideoPlaybackCandidates(
 ): string[] {
   if (!video) return []
 
-  const apiForId = (apiVideos ?? []).filter((item) => item.id === video.id && item.url)
-  const apiUrls = apiForId
+  const token = String(video.id || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+  const folderTokens = new Set<string>()
+  if (token.includes('flood')) folderTokens.add('flood')
+  if (token.includes('earthquake') || token.includes('eq')) folderTokens.add('earthquake')
+
+  const apiMatches = (apiVideos ?? []).filter((item) => {
+    if (!item.url) return false
+    if (item.id === video.id) return true
+    const folder = String(item.folder ?? '').toLowerCase()
+    const key = String(item.s3Key ?? '').toLowerCase()
+    if ([...folderTokens].some((t) => folder.includes(t) || key.includes(`/${t}/`) || key.includes(t))) return true
+    const name = String(item.fileName ?? item.title ?? '').toLowerCase()
+    return name.includes(String(video.fileName || '').toLowerCase())
+  })
+  const apiUrls = apiMatches
     .map((item) => resolveSectionMediaUrl(item.url))
     .filter((u): u is string => Boolean(u))
 

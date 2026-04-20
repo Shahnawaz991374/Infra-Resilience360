@@ -1867,10 +1867,44 @@ function App({
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
 
+  const activeLearnMediaItem = useMemo(() => {
+    if (!activeLearnVideo) return null
+    const section = sectionContentBySection.learn
+    const merged = [
+      ...(section?.videos ?? []),
+      ...(section?.images ?? []),
+      ...(section?.audio ?? []),
+      ...(section?.documents ?? []),
+    ]
+    if (merged.length === 0) return null
+    const token = String(activeLearnVideo.id || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '')
+    const prefersFlood = token.includes('flood')
+    const prefersEarthquake = token.includes('earthquake') || token.includes('eq')
+    return (
+      merged.find((item) => {
+        const folder = String(item.folder || '').toLowerCase()
+        if (prefersFlood) return folder.includes('flood')
+        if (prefersEarthquake) return folder.includes('earthquake')
+        return false
+      }) ?? merged[0]
+    )
+  }, [activeLearnVideo, sectionContentBySection.learn])
+
+  const activeLearnMediaSrc = useMemo(() => {
+    if (!activeLearnMediaItem?.url) return ''
+    return finalizeRemoteMediaUrl(
+      activeLearnMediaItem.url,
+      learnPlaybackTimestamp,
+      sectionContentBySection.learn?.updatedAt,
+    )
+  }, [activeLearnMediaItem, learnPlaybackTimestamp, sectionContentBySection.learn?.updatedAt])
+
   const infraLayoutVideoSourceCandidates = useMemo(() => {
     const basePath = import.meta.env.BASE_URL
     const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-    const layoutOverride = sectionContentBySection.infraModels?.videos?.find((item) => item.id === 'layout')?.url
+    const layoutOverride = sectionContentBySection.infraModels?.videos?.[0]?.url
     return buildInfraLayoutPlaybackCandidates(
       normalizedBasePath,
       layoutOverride,
@@ -1880,6 +1914,19 @@ function App({
   }, [sectionContentBySection.infraModels, infraPlaybackTimestamp])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
+  const activeInfraMediaItem = useMemo(() => {
+    const section = sectionContentBySection.infraModels
+    if (!section) return null
+    return section.videos[0] ?? section.images[0] ?? section.audio?.[0] ?? section.documents[0] ?? null
+  }, [sectionContentBySection.infraModels])
+  const activeInfraMediaSrc = useMemo(() => {
+    if (!activeInfraMediaItem?.url) return ''
+    return finalizeRemoteMediaUrl(
+      activeInfraMediaItem.url,
+      infraPlaybackTimestamp,
+      sectionContentBySection.infraModels?.updatedAt,
+    )
+  }, [activeInfraMediaItem, infraPlaybackTimestamp, sectionContentBySection.infraModels?.updatedAt])
   const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
   const activeDisasterDashboardPortalSrc =
     disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
@@ -5295,27 +5342,48 @@ function App({
               <>
                 {isInfraLayoutVideoLoading && <p>Loading video...</p>}
                 {infraLayoutVideoError && <p role="alert">{infraLayoutVideoError}</p>}
-                <video
-                  key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc}
-                  className="infra-layout-video"
-                  src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc}
-                  controls
-                  playsInline
-                  preload="metadata"
-                  onLoadStart={() => {
-                    setIsInfraLayoutVideoLoading(true)
-                    setInfraLayoutVideoError(null)
-                  }}
-                  onCanPlay={() => setIsInfraLayoutVideoLoading(false)}
-                  onLoadedData={() => setIsInfraLayoutVideoLoading(false)}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    console.error('VIDEO ERROR:', e.currentTarget.src)
-                    handleInfraLayoutVideoLoadError(e)
-                  }}
-                >
-                  {t.videoUnsupported}
-                </video>
+                {(activeInfraMediaItem?.type ?? 'video') === 'video' ? (
+                  <video
+                    key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc}
+                    className="infra-layout-video"
+                    src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    onLoadStart={() => {
+                      setIsInfraLayoutVideoLoading(true)
+                      setInfraLayoutVideoError(null)
+                    }}
+                    onCanPlay={() => setIsInfraLayoutVideoLoading(false)}
+                    onLoadedData={() => setIsInfraLayoutVideoLoading(false)}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      console.error('VIDEO ERROR:', e.currentTarget.src)
+                      handleInfraLayoutVideoLoadError(e)
+                    }}
+                  >
+                    {t.videoUnsupported}
+                  </video>
+                ) : (activeInfraMediaItem?.type ?? '') === 'image' ? (
+                  <img
+                    className="infra-layout-video"
+                    src={activeInfraMediaSrc}
+                    alt={t.infraModels.overviewTitle}
+                    loading="eager"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                ) : (activeInfraMediaItem?.type ?? '') === 'audio' ? (
+                  <audio className="infra-layout-video" src={activeInfraMediaSrc} controls preload="metadata">
+                    {t.videoUnsupported}
+                  </audio>
+                ) : (
+                  <iframe
+                    className="infra-layout-video"
+                    src={activeInfraMediaSrc}
+                    title={t.infraModels.overviewTitle}
+                    loading="eager"
+                  />
+                )}
                 <CmsText id="block.videoPurpose" fallback={t.infraModels.videoPurpose} />
                 <button
                   type="button"
@@ -7003,31 +7071,52 @@ function App({
                 id="block.learnPlayerTitle"
                 fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
               />
-              <video
-                key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
-                ref={learnVideoRef}
-                className="infra-layout-video learn-training-video"
-                src={activeLearnVideoSrc || learnVideoPlaybackSrc}
-                controls
-                playsInline
-                controlsList="nodownload noplaybackrate noremoteplayback"
-                disablePictureInPicture
-                onContextMenu={(event) => event.preventDefault()}
-                preload="metadata"
-                onLoadStart={() => {
-                  setIsLearnVideoLoading(true)
-                  setLearnVideoError(null)
-                }}
-                onCanPlay={() => setIsLearnVideoLoading(false)}
-                onLoadedData={() => setIsLearnVideoLoading(false)}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                onError={(e) => {
-                  console.error('VIDEO ERROR:', e.currentTarget.src)
-                  handleLearnVideoLoadError(e)
-                }}
-              >
-                {t.videoUnsupported}
-              </video>
+              {(activeLearnMediaItem?.type ?? 'video') === 'video' ? (
+                <video
+                  key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
+                  ref={learnVideoRef}
+                  className="infra-layout-video learn-training-video"
+                  src={activeLearnVideoSrc || learnVideoPlaybackSrc || activeLearnMediaSrc}
+                  controls
+                  playsInline
+                  controlsList="nodownload noplaybackrate noremoteplayback"
+                  disablePictureInPicture
+                  onContextMenu={(event) => event.preventDefault()}
+                  preload="metadata"
+                  onLoadStart={() => {
+                    setIsLearnVideoLoading(true)
+                    setLearnVideoError(null)
+                  }}
+                  onCanPlay={() => setIsLearnVideoLoading(false)}
+                  onLoadedData={() => setIsLearnVideoLoading(false)}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => {
+                    console.error('VIDEO ERROR:', e.currentTarget.src)
+                    handleLearnVideoLoadError(e)
+                  }}
+                >
+                  {t.videoUnsupported}
+                </video>
+              ) : (activeLearnMediaItem?.type ?? '') === 'image' ? (
+                <img
+                  className="infra-layout-video learn-training-video"
+                  src={activeLearnMediaSrc}
+                  alt={activeLearnVideo.title}
+                  loading="eager"
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                />
+              ) : (activeLearnMediaItem?.type ?? '') === 'audio' ? (
+                <audio className="infra-layout-video learn-training-video" src={activeLearnMediaSrc} controls preload="metadata">
+                  {t.videoUnsupported}
+                </audio>
+              ) : (
+                <iframe
+                  className="infra-layout-video learn-training-video"
+                  src={activeLearnMediaSrc}
+                  title={activeLearnVideo.title}
+                  loading="eager"
+                />
+              )}
               {isLearnVideoLoading && <p>Loading video...</p>}
               {learnVideoError && <p role="alert">{learnVideoError}</p>}
               <div className="learn-video-player-actions">

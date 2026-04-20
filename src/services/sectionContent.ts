@@ -1,12 +1,19 @@
 import { Capacitor } from '@capacitor/core'
 
 import { buildApiTargets } from './apiBase'
+import { fetchAllMedia, fetchMediaBySection } from './cmsMediaApi'
+import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 
 export type SectionMediaItem = {
   id: string
   assetId?: string
   url: string
-  kind?: 'video' | 'image' | 'document'
+  kind?: 'video' | 'image' | 'document' | 'audio'
+  type?: 'video' | 'image' | 'pdf' | 'audio' | 'other'
+  section?: string
+  folder?: string
+  s3Key?: string
+  updatedAt?: string
   title?: string
   fileName?: string
 }
@@ -38,6 +45,128 @@ const emptyPayload = (section: string): SectionContentPayload => ({
   images: [],
   documents: [],
 })
+
+const normalizeSectionKey = (raw: string): string =>
+  String(raw ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+
+const sectionAliases = (section: string): Set<string> => {
+  const s = normalizeSectionKey(section)
+  const out = new Set<string>([s])
+  if (s === 'disasterdashboard' || s === 'disaster-dashboard') {
+    out.add('disasterdashboard')
+    out.add('disaster-dashboard')
+  }
+  if (s === 'inframodels' || s === 'infra-models') {
+    out.add('inframodels')
+    out.add('infra-models')
+  }
+  return out
+}
+
+const toTimestamp = (item: Pick<CmsMediaLibraryItem, 'updatedAt' | 'createdAt'>): number => {
+  const updated = Date.parse(String(item.updatedAt || ''))
+  if (Number.isFinite(updated)) return updated
+  const created = Date.parse(String(item.createdAt || ''))
+  if (Number.isFinite(created)) return created
+  return 0
+}
+
+const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
+  const key = String(item.s3Key || '').trim()
+  if (key) {
+    const parts = key.split('/').filter(Boolean)
+    if (parts[0] === 'universal-cms' && parts.length >= 3) return parts[2]
+  }
+  const url = String(item.url || '')
+  const m = url.match(/\/universal-cms\/[^/]+\/([^/?#]+)/i)
+  return m?.[1] ? decodeURIComponent(m[1]) : 'general'
+}
+
+const inferTypeFromUrl = (url: string): CmsMediaLibraryItem['type'] => {
+  const clean = String(url || '').toLowerCase().split('?')[0]
+  if (/\.(mp4|webm|mov|m4v)$/i.test(clean)) return 'video'
+  if (/\.(mp3|wav|ogg|aac|m4a)$/i.test(clean)) return 'audio'
+  if (/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(clean)) return 'image'
+  if (/\.pdf$/i.test(clean)) return 'pdf'
+  return 'other'
+}
+
+const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
+  const type = item.type || inferTypeFromUrl(item.url)
+  const folder = inferFolderFromItem(item)
+  const s3Key = String(item.s3Key || '').trim()
+  const fileName = (s3Key.split('/').pop() || '').trim() || undefined
+  return {
+    id: String(item.id || ''),
+    assetId: String(item.id || ''),
+    url: String(item.url || '').trim(),
+    kind: type === 'pdf' ? 'document' : type === 'audio' ? 'audio' : type === 'image' ? 'image' : 'video',
+    type,
+    section: String(item.section || ''),
+    folder,
+    s3Key: s3Key || undefined,
+    updatedAt: String(item.updatedAt || item.createdAt || '') || undefined,
+    title: fileName,
+    fileName,
+  }
+}
+
+/**
+ * Keep latest upload only per section+folder+type (preferred behavior),
+ * then expose lists sorted newest first.
+ */
+function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem[]): SectionContentPayload {
+  const aliases = sectionAliases(section)
+  const filtered = rows.filter((item) => aliases.has(normalizeSectionKey(item.section)))
+  const sorted = [...filtered].sort((a, b) => toTimestamp(b) - toTimestamp(a))
+  const latestByGroup = new Map<string, CmsMediaLibraryItem>()
+  for (const item of sorted) {
+    const type = item.type || inferTypeFromUrl(item.url)
+    const folder = inferFolderFromItem(item) || 'general'
+    const key = `${normalizeSectionKey(item.section)}|${folder.toLowerCase()}|${type}`
+    if (!latestByGroup.has(key)) latestByGroup.set(key, item)
+  }
+  const latest = [...latestByGroup.values()].sort((a, b) => toTimestamp(b) - toTimestamp(a))
+  const videos: SectionMediaItem[] = []
+  const images: SectionMediaItem[] = []
+  const documents: SectionMediaItem[] = []
+  const audio: SectionMediaItem[] = []
+  const groupedByFolder: Record<string, DisasterFolderMedia> = {}
+
+  for (const raw of latest) {
+    const item = toSectionMediaItem(raw)
+    if (!item.url) continue
+    const folder = item.folder || 'general'
+    if (!groupedByFolder[folder]) groupedByFolder[folder] = {}
+    if (item.type === 'video') {
+      videos.push(item)
+      groupedByFolder[folder].video = item.url
+    } else if (item.type === 'image') {
+      images.push(item)
+      groupedByFolder[folder].image = item.url
+    } else if (item.type === 'audio') {
+      audio.push(item)
+      groupedByFolder[folder].audio = item.url
+    } else if (item.type === 'pdf') {
+      documents.push(item)
+      groupedByFolder[folder].pdf = item.url
+      groupedByFolder[folder].document = item.url
+    }
+  }
+  const latestTs = latest.length > 0 ? toTimestamp(latest[0]) : 0
+  return {
+    section,
+    updatedAt: latestTs > 0 ? new Date(latestTs).toISOString() : undefined,
+    videos,
+    images,
+    documents,
+    audio,
+    groupedByFolder: Object.keys(groupedByFolder).length > 0 ? groupedByFolder : undefined,
+  }
+}
 
 /**
  * Build fetch URLs: canonical `/content/:section` first, then `/api/content/:section`,
@@ -79,6 +208,26 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
     .replace(/[^a-z0-9-]/gi, '')
     .toLowerCase()
   if (!safe) return emptyPayload('')
+
+  /** Preferred: all media from /api/media, then local section/folder filtering + latest-first selection. */
+  try {
+    const all = await fetchAllMedia()
+    if (Array.isArray(all) && all.length > 0) {
+      return buildSectionPayloadFromMedia(safe, all)
+    }
+  } catch {
+    /* fallback paths below */
+  }
+
+  /** Fallback: section-scoped media endpoint (still sorted/latest-filtered locally). */
+  try {
+    const scoped = await fetchMediaBySection(safe)
+    if (Array.isArray(scoped) && scoped.length > 0) {
+      return buildSectionPayloadFromMedia(safe, scoped)
+    }
+  } catch {
+    /* continue to legacy section-content endpoint */
+  }
 
   const targets = buildSectionContentFetchTargets(safe)
   for (const url of targets) {
