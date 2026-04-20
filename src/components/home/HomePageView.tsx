@@ -1,4 +1,4 @@
-import type { CSSProperties, MouseEvent } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
 import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
@@ -71,34 +71,65 @@ export function HomePageView({
         if (e.target === e.currentTarget) onAdminBackgroundClick()
       }
     : undefined
+  const shellBackgroundImage = useMemo(() => {
+    const raw = homeShellMediaStyle?.backgroundImage
+    if (typeof raw !== 'string') return ''
+    const match = raw.match(/url\((['"]?)(.*?)\1\)/i)
+    return match?.[2]?.trim() || ''
+  }, [homeShellMediaStyle])
+  const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
+    if (!homeShellMediaStyle) return {}
+    const next: CSSProperties = { ...homeShellMediaStyle }
+    delete next.backgroundImage
+    delete next.backgroundSize
+    delete next.backgroundPosition
+    delete next.backgroundAttachment
+    delete next.backgroundRepeat
+    return next
+  }, [homeShellMediaStyle])
+  const [shellBackgroundReady, setShellBackgroundReady] = useState(false)
+
+  useEffect(() => {
+    setShellBackgroundReady(false)
+  }, [homeVideoSrc, shellBackgroundImage])
 
   return (
     <div
       dir={isUrdu ? 'rtl' : 'ltr'}
-      className={`app-shell resilience-bg-shell home-shell ${isLightweight ? 'lightweight' : ''} ${homeVideoSrc ? 'home-over-video' : ''}`}
-      style={{ ...homeShellMediaStyle, ...homeShellThemeVars }}
+      className={`page-wrapper page-home ${homeVideoSrc || shellBackgroundImage ? 'has-dynamic-background' : 'no-dynamic-background'}`}
       onClick={shellOnClick}
     >
-      {homeVideoSrc ?
-        <video
-          className="home-bg-video"
-          src={homeVideoSrc}
-          preload="metadata"
-          muted
-          playsInline
-          loop
-          autoPlay
-          aria-hidden
-          onClick={
-            adminEdit && onAdminBackgroundClick ?
-              (e) => {
-                e.stopPropagation()
-                onAdminBackgroundClick()
-              }
-            : undefined
-          }
-        />
-      : null}
+      <div className="background-layer" aria-hidden>
+        {homeVideoSrc ?
+          <video
+            className="background-media background-video"
+            src={homeVideoSrc}
+            preload="metadata"
+            muted
+            playsInline
+            loop
+            autoPlay
+            onCanPlay={() => setShellBackgroundReady(true)}
+          />
+        : null}
+        {!homeVideoSrc && shellBackgroundImage ?
+          <img
+            className="background-media background-image"
+            src={shellBackgroundImage}
+            alt=""
+            loading="eager"
+            decoding="async"
+            onLoad={() => setShellBackgroundReady(true)}
+            onError={() => setShellBackgroundReady(true)}
+          />
+        : null}
+        <div className={`background-overlay ${shellBackgroundReady ? 'is-ready' : ''}`} style={shellBackgroundOverlayStyle} />
+      </div>
+      <div className="content-layer">
+      <div
+        className={`app-shell resilience-bg-shell home-shell ${isLightweight ? 'lightweight' : ''}`}
+        style={{ ...homeShellThemeVars }}
+      >
 
       <header className="navbar home-navbar">
         <div className="brand">
@@ -174,6 +205,8 @@ export function HomePageView({
           onAdminFooterClick={onAdminFooterClick}
         />
       </main>
+      </div>
+      </div>
     </div>
   )
 }
