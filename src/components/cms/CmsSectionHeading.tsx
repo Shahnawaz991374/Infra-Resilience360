@@ -28,7 +28,12 @@ export function CmsSectionHeading({
   const merged = mergeCms(defaultData, el)
   const text = resolveBilingual(merged.text, lang, fallback)
   return (
-    <Comp className={className} data-cms-id={id}>
+    <Comp
+      className={className}
+      dir={lang === 'ur' ? 'rtl' : 'ltr'}
+      style={lang === 'ur' ? { direction: 'rtl', textAlign: 'right' } : undefined}
+      data-cms-id={id}
+    >
       {text}
     </Comp>
   )

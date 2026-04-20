@@ -54,6 +54,7 @@ export function HomePageHomeBody({
 }: HomePageHomeBodyProps) {
   const ctx = usePageConfigElementsContext()
   const homepageElements = ctx?.elements ?? {}
+  const isUrdu = language === 'ur'
 
   return (
     <>
@@ -162,10 +163,15 @@ export function HomePageHomeBody({
                   : (rawIcon || homeCardMeta[key].icon)}
                 </span>
                 <span className="home-card-copy" style={copyStyle}>
-                  <strong>{title}</strong>
+                  <strong dir={isUrdu ? 'rtl' : 'ltr'} style={isUrdu ? { textAlign: 'right' } : undefined}>{title}</strong>
                   <small
+                    dir={isUrdu ? 'rtl' : 'ltr'}
                     style={
-                      row.customTextColor ? { color: row.customTextColor, opacity: 0.88 } : undefined
+                      row.customTextColor ?
+                        { color: row.customTextColor, opacity: 0.88, ...(isUrdu ? { textAlign: 'right' } : {}) }
+                      : isUrdu ?
+                        { textAlign: 'right' }
+                      : undefined
                     }
                   >
                     {subtitle}
@@ -201,11 +207,13 @@ export function HomePageHomeBody({
         }
       >
         <p>
+          <span dir={isUrdu ? 'rtl' : 'ltr'} style={isUrdu ? { display: 'inline-block', textAlign: 'right' } : undefined}>
           {pickFooterLine(footerCms, language, 'taglineBefore', t.footerTaglineBefore)}{' '}
           <strong>{pickFooterLine(footerCms, language, 'taglineStrong', t.footerTaglineStrong)}</strong>{' '}
           {pickFooterLine(footerCms, language, 'taglineAfter', t.footerTaglineAfter)}
+          </span>
         </p>
-        <p style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8 }}>
+        <p dir={isUrdu ? 'rtl' : 'ltr'} style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8, ...(isUrdu ? { textAlign: 'right' } : {}) }}>
           {pickFooterLine(footerCms, language, 'versionLine', t.buildVersion)}
         </p>
         <button

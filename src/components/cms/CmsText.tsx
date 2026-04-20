@@ -48,6 +48,7 @@ export function CmsText({
   }
   const merged = mergeCms(defaultData, el)
   const text = resolveBilingual(merged.text, lang, fallback)
+  const rtlStyle = lang === 'ur' ? ({ direction: 'rtl', textAlign: 'right' as const } satisfies CSSProperties) : undefined
   if (lang === 'ur') {
     const raw = migrateToBilingual(merged.text)
     if (!String(raw.ur || '').trim()) {
@@ -60,7 +61,12 @@ export function CmsText({
   }
   if (hideIfEmpty && !String(text).trim()) return null
   return (
-    <Comp className={className} style={style} data-cms-id={id}>
+    <Comp
+      className={className}
+      style={{ ...(style ?? {}), ...(rtlStyle ?? {}) }}
+      dir={lang === 'ur' ? 'rtl' : 'ltr'}
+      data-cms-id={id}
+    >
       {text}
     </Comp>
   )

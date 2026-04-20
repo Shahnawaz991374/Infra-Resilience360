@@ -330,6 +330,7 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                     <input
                       type="text"
                       dir="rtl"
+                      placeholder="Urdu text"
                       value={toBi(cfg.text.title).ur}
                       onChange={(e) =>
                         updateCfg({
@@ -369,6 +370,7 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                     <input
                       type="text"
                       dir="rtl"
+                      placeholder="Urdu text"
                       value={toBi(cfg.text.subtitle).ur}
                       onChange={(e) =>
                         updateCfg({
@@ -537,6 +539,7 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                     <input
                       type="text"
                       dir="rtl"
+                      placeholder="Urdu text"
                       value={toBi(cardForEdit.title).ur}
                       onChange={(e) =>
                         patchCard(editTarget.route, {
@@ -562,6 +565,7 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                     <input
                       type="text"
                       dir="rtl"
+                      placeholder="Urdu text"
                       value={toBi(cardForEdit.subtitle).ur}
                       onChange={(e) =>
                         patchCard(editTarget.route, {
