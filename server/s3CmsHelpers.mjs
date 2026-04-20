@@ -151,7 +151,14 @@ export async function uploadBufferToS3({ key, buffer, contentType }) {
       ContentType: contentType || 'application/octet-stream',
     }),
   )
-  return buildPublicS3HttpUrl(canonical)
+  const url = buildPublicS3HttpUrl(canonical)
+  try {
+    const { upsertS3MediaFromKey } = await import('./s3MongoSync.mjs')
+    await upsertS3MediaFromKey(canonical)
+  } catch (e) {
+    console.error('[s3-upload] structured sync upsert failed:', e?.message || e)
+  }
+  return url
 }
 
 export async function deleteS3ObjectByKey(key) {

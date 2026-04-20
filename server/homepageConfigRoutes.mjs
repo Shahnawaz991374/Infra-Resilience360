@@ -19,6 +19,7 @@ import {
   serializeMediaDoc,
 } from './cmsMediaLibraryHelpers.mjs'
 import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './homepageStaticDefaults.mjs'
+import { buildHybridSectionPayload } from './s3MongoSync.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const isRecord = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
@@ -342,6 +343,13 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
       await ensureHomepageSingletonSeeded()
       const doc = await HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
       const base = mergePublicPayload(doc)
+      if (!safeString(base.backgroundImage) || !safeString(base.backgroundVideo)) {
+        const hybrid = await buildHybridSectionPayload('homepage')
+        if (hybrid && typeof hybrid === 'object') {
+          if (!safeString(base.backgroundImage) && safeString(hybrid.image)) base.backgroundImage = safeString(hybrid.image)
+          if (!safeString(base.backgroundVideo) && safeString(hybrid.video)) base.backgroundVideo = safeString(hybrid.video)
+        }
+      }
       let mediaLibrary = []
       try {
         const rows = await listMediaBySection('homepage')
@@ -402,7 +410,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           }
           const previousBackgroundImage = safeString(base.backgroundImage)
           const ext = guessExt(imgFile.originalname, imgFile.mimetype, 'png')
-          const key = normalizeS3ObjectKey(`homepage/background-image-${Date.now()}.${ext}`)
+          const key = normalizeS3ObjectKey(`homepage/background-image.${ext}`)
           backgroundImage = await uploadBufferToS3({
             key,
             buffer: imgFile.buffer,
@@ -435,7 +443,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             return res.status(503).json({ error: 'S3 is not configured; cannot upload background video.' })
           }
           const ext = guessExt(vidFile.originalname, vidFile.mimetype, 'mp4')
-          const key = normalizeS3ObjectKey(`homepage/background-video-${Date.now()}.${ext}`)
+          const key = normalizeS3ObjectKey(`homepage/background-video.${ext}`)
           backgroundVideo = await uploadBufferToS3({
             key,
             buffer: vidFile.buffer,

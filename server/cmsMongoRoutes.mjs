@@ -7,6 +7,8 @@ import multer from 'multer'
 import { Content } from './models/Content.js'
 import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
+import { buildHybridSectionPayload, upsertS3MediaFromKey } from './s3MongoSync.mjs'
+import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 
@@ -44,6 +46,15 @@ const inferTypeFromMime = (mime, originalName) => {
   if (m.startsWith('image/') || ['.png', '.jpg', '.jpeg', '.webp', '.gif'].includes(ext)) return 'image'
   if (m === 'application/pdf' || ext === '.pdf') return 'pdf'
   return 'video'
+}
+
+const inferUploadContextType = (section) => {
+  if (section === 'inframodels') return 'model'
+  if (section === 'disasterdashboard') return 'disaster'
+  if (section === 'learn') return 'learn'
+  if (section === 'homepage') return 'homepage'
+  if (section === 'pgbc') return 'pgbc'
+  return ''
 }
 
 const ALLOWED_EXT = new Set([
@@ -422,7 +433,8 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
     try {
       const docs = await Content.find({ section }).sort({ updatedAt: -1 }).lean().exec()
-      const manifest = buildManifestFromDocs(section, docs)
+      const manifest =
+        docs.length > 0 ? buildManifestFromDocs(section, docs) : ((await buildHybridSectionPayload(section)) || buildManifestFromDocs(section, docs))
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Pragma', 'no-cache')
       if (section === 'disasterdashboard') {
@@ -599,7 +611,16 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
 
     const safeOriginal = safeFileName(req.file.originalname)
-    const rawKey = `${section}/${folder}/${Date.now()}-${safeOriginal}`
+    const contextType = inferUploadContextType(section)
+    const managedKey = buildManagedS3Key({
+      contextType,
+      contextName: req.body?.modelName || req.body?.disasterType || req.body?.targetId || req.body?.name || folder,
+      mediaKind: inferMediaKind({ explicitType: type, mimeType: req.file.mimetype, originalName: req.file.originalname }),
+      originalName: req.file.originalname,
+      fallbackSection: section,
+      fallbackId: folder,
+    })
+    const rawKey = managedKey || `${section}/${folder}/${Date.now()}-${safeOriginal}`
     const s3Key = normalizeS3ObjectKey(rawKey)
 
     try {
@@ -634,6 +655,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         s3KeyNormalized: s3Key,
         externalKey,
       })
+      await upsertS3MediaFromKey(s3Key)
       res.status(201).json({
         success: true,
         url,

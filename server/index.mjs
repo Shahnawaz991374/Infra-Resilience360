@@ -44,6 +44,7 @@ import {
   logAwsStartupConfig,
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
+import { syncS3ToMongo } from './s3MongoSync.mjs'
 
 const app = express()
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
@@ -5151,6 +5152,11 @@ function startServer() {
       console.log('Earthquake alert notifier: enabled')
     } else {
       console.log('Earthquake alert notifier: disabled')
+    }
+    if (isS3CmsConfigured()) {
+      void syncS3ToMongo()
+        .then((out) => console.log('[s3-sync] startup sync complete:', out))
+        .catch((err) => console.error('[s3-sync] startup sync failed:', err?.message || err))
     }
   })
 }

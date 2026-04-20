@@ -13,6 +13,8 @@ import {
 } from './dynamicMedia.mjs'
 import { isMongoConnected } from './mongoConnection.mjs'
 import { deleteS3ObjectByPublicUrl, extractS3KeyFromPublicUrl, isS3CmsConfigured, uploadBufferToS3 } from './s3CmsHelpers.mjs'
+import { buildHybridSectionPayload, syncS3ToMongo, upsertS3MediaFromKey } from './s3MongoSync.mjs'
+import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 
 const sanitizeSection = (raw) => {
   const s = String(raw ?? '')
@@ -94,6 +96,15 @@ function mediaTypeToUploadKind(mediaType) {
   if (mediaType === 'image') return 'image'
   if (mediaType === 'video') return 'video'
   return 'document'
+}
+
+function inferUploadContextType(section) {
+  if (section === 'inframodels') return 'model'
+  if (section === 'disasterdashboard') return 'disaster'
+  if (section === 'learn') return 'learn'
+  if (section === 'homepage') return 'homepage'
+  if (section === 'pgbc') return 'pgbc'
+  return ''
 }
 
 function buildContentS3Key({ section, kind, targetId, originalName }) {
@@ -192,6 +203,8 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
           if (docs.length > 0) {
             return buildContentPayloadFromMediaDocs(section, docs)
           }
+          const hybrid = await buildHybridSectionPayload(section)
+          if (hybrid) return hybrid
         }
       } catch (e) {
         console.error('[section-content] Mongo media read failed, falling back to file:', e?.message || e)
@@ -341,8 +354,18 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
 
     if (isS3CmsConfigured()) {
       try {
+        const contextType = inferUploadContextType(section)
+        const managedKey = buildManagedS3Key({
+          contextType,
+          contextName: targetId || title || req.body?.name || req.body?.modelName || req.body?.disasterType,
+          mediaKind: inferMediaKind({ explicitType: mediaType, originalName }),
+          originalName,
+          fallbackSection: section,
+          fallbackId: targetId,
+        })
         actualS3Key =
           customKey ||
+          managedKey ||
           buildContentS3Key({
             section,
             kind: kind === 'audio' ? 'audio' : kind,
@@ -414,7 +437,11 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
               fileName: originalName,
               updatedAt: new Date(),
             }
-            await db.collection(MEDIA_COLLECTION).insertOne(mediaDoc)
+            const upsertFilter = mediaDoc.s3Key ? { section, s3Key: mediaDoc.s3Key } : { section, id: mediaDoc.id }
+            await db.collection(MEDIA_COLLECTION).updateOne(upsertFilter, { $set: mediaDoc }, { upsert: true })
+            if (actualS3Key) {
+              await upsertS3MediaFromKey(actualS3Key)
+            }
             const docs = await db.collection(MEDIA_COLLECTION).find({ section }).toArray()
             const payload = buildContentPayloadFromMediaDocs(section, docs)
             res.status(201).json({ ok: true, item, manifest: payload })
@@ -450,7 +477,8 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     }
     try {
       const result = await syncS3BucketToContent()
-      res.json(result)
+      const structured = await syncS3ToMongo()
+      res.json({ ...result, structured })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Sync failed.'
       res.status(500).json({ error: message })

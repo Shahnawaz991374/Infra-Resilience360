@@ -27,6 +27,7 @@ import {
   serializeMediaDoc,
   syncUniversalCmsPrefixFromS3,
 } from './cmsMediaLibraryHelpers.mjs'
+import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -44,6 +45,16 @@ function guessExt(originalName, mime, fallback) {
   if (m.includes('mp4')) return 'mp4'
   if (m.includes('webm')) return 'webm'
   return fallback
+}
+
+const inferUploadContextType = (sectionOrPage) => {
+  const s = String(sectionOrPage || '').toLowerCase()
+  if (s === 'inframodels' || s === 'infra-models') return 'model'
+  if (s === 'disasterdashboard' || s === 'disaster-dashboard') return 'disaster'
+  if (s === 'learn' || s === 'learn-and-train') return 'learn'
+  if (s === 'homepage') return 'homepage'
+  if (s === 'pgbc') return 'pgbc'
+  return ''
 }
 
 /** Accept legacy array or object map; always return a plain object map. */
@@ -352,7 +363,18 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
 
     const originalName = req.file.originalname || 'upload.bin'
     const ext = guessExt(originalName, req.file.mimetype, 'bin')
-    const key = normalizeS3ObjectKey(`universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`)
+    const contextType = inferUploadContextType(req.body?.contextType || req.body?.section || page)
+    const managedKey = buildManagedS3Key({
+      contextType,
+      contextName: req.body?.modelName || req.body?.disasterType || req.body?.targetId || req.body?.name || req.body?.folder || '',
+      mediaKind: inferMediaKind({ mimeType: req.file.mimetype, explicitType: req.body?.type, originalName }),
+      originalName,
+      fallbackSection: page,
+      fallbackId: req.body?.targetId || req.body?.name || '',
+    })
+    const key = normalizeS3ObjectKey(
+      managedKey || `universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`,
+    )
     const ct = req.file.mimetype || 'application/octet-stream'
 
     try {
