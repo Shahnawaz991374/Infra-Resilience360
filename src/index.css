@@ -74,6 +74,7 @@ html {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  background-attachment: fixed;
 }
 
 * {
@@ -113,47 +114,6 @@ body {
   overflow-x: hidden;
 }
 
-.page-wrapper {
-  position: relative;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow: hidden;
-}
-
-.background-layer {
-  position: absolute;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  background: #0b1422;
-}
-
-.background-media {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-
-.background-overlay {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  opacity: 0.92;
-  transition: opacity 220ms var(--ease-standard);
-}
-
-.background-overlay.is-ready {
-  opacity: 1;
-}
-
-.content-layer {
-  position: relative;
-  z-index: 1;
-  min-height: 100vh;
-  min-height: 100dvh;
-}
-
 .app-shell {
   width: 100%;
   max-width: none;
@@ -168,7 +128,17 @@ body {
 }
 
 .resilience-bg-shell {
-  background: transparent;
+  /* Gradient only: base photo comes from `html` (avoids duplicate layers and gap/coverage issues). */
+  background-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.05) 0%,
+    rgba(0, 0, 0, 0.02) 45%,
+    rgba(0, 0, 0, 0.08) 100%
+  );
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  background-repeat: no-repeat;
   border-radius: clamp(10px, 1.4vw, 20px);
 }
 
@@ -889,6 +859,10 @@ main > *,
   margin-bottom: 0;
 }
 
+.context-main-panel {
+  min-width: 0;
+}
+
 input[type='checkbox'],
 input[type='radio'] {
   width: auto;
@@ -1261,9 +1235,11 @@ img {
   background-image:
     linear-gradient(180deg, rgba(9, 18, 48, 0.08) 0%, rgba(9, 17, 44, 0.08) 100%),
     radial-gradient(circle at 14% 10%, rgba(42, 182, 214, 0.05), transparent 48%),
-    radial-gradient(circle at 88% 12%, rgba(123, 96, 208, 0.05), transparent 45%);
+    radial-gradient(circle at 88% 12%, rgba(123, 96, 208, 0.05), transparent 45%),
+    url('/app-background.png');
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
   background-repeat: no-repeat;
   border: 1px solid rgba(111, 143, 188, 0.38);
   box-shadow: 0 14px 30px rgba(4, 10, 28, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -1415,7 +1391,8 @@ img {
   margin-bottom: 10px;
   border: 1px solid rgba(105, 138, 182, 0.55);
   background:
-    linear-gradient(160deg, rgba(10, 20, 48, 0.6), rgba(10, 16, 40, 0.7));
+    linear-gradient(160deg, rgba(10, 20, 48, 0.6), rgba(10, 16, 40, 0.7)),
+    url('/app-background.png');
   background-size: cover;
   background-position: center;
 }
@@ -1801,9 +1778,11 @@ img {
 .section-infra-models {
   background-image:
     linear-gradient(170deg, rgba(17, 24, 39, 0.08) 0%, rgba(22, 19, 54, 0.08) 100%),
-    radial-gradient(circle at top right, rgba(59, 130, 246, 0.06), transparent 48%);
+    radial-gradient(circle at top right, rgba(59, 130, 246, 0.06), transparent 48%),
+    url('/app-background.png');
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
   background-repeat: no-repeat;
   border-color: rgba(59, 130, 246, 0.38);
   box-shadow: 0 14px 36px rgba(3, 10, 24, 0.48);
@@ -2160,9 +2139,11 @@ img {
   background-image:
     linear-gradient(180deg, rgba(20, 12, 56, 0.08) 0%, rgba(14, 10, 43, 0.08) 100%),
     radial-gradient(circle at 12% 18%, rgba(125, 192, 255, 0.04), transparent 46%),
-    radial-gradient(circle at 85% 86%, rgba(255, 194, 108, 0.04), transparent 45%);
+    radial-gradient(circle at 85% 86%, rgba(255, 194, 108, 0.04), transparent 45%),
+    url('/app-background.png');
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
   background-repeat: no-repeat;
   border: 1px solid rgba(187, 153, 228, 0.42);
   box-shadow: 0 16px 34px rgba(8, 5, 26, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -2557,9 +2538,11 @@ summary {
 .section-best-practices {
   background-image:
     linear-gradient(180deg, rgba(26, 18, 68, 0.08) 0%, rgba(19, 13, 57, 0.08) 100%),
-    radial-gradient(circle at top right, rgba(117, 87, 192, 0.06), transparent 42%);
+    radial-gradient(circle at top right, rgba(117, 87, 192, 0.06), transparent 42%),
+    url('/app-background.png');
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
   background-repeat: no-repeat;
   border: 1px solid rgba(118, 93, 186, 0.46);
   box-shadow: 0 12px 28px rgba(15, 9, 44, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
@@ -3079,9 +3062,11 @@ progress {
 .section-readiness {
   background-image:
     linear-gradient(180deg, rgba(19, 18, 52, 0.08) 0%, rgba(17, 16, 46, 0.08) 100%),
-    radial-gradient(circle at top right, rgba(94, 66, 174, 0.08), transparent 42%);
+    radial-gradient(circle at top right, rgba(94, 66, 174, 0.08), transparent 42%),
+    url('/app-background.png');
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
   background-repeat: no-repeat;
   border: 1px solid rgba(128, 117, 184, 0.46);
   box-shadow: 0 12px 26px rgba(8, 8, 32, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.09);
@@ -3124,9 +3109,14 @@ progress {
   margin: 0 auto;
 }
 
-.readiness-sidebar {
+.readiness-sidebar,
+.readiness-main-content {
   display: grid;
   gap: 14px;
+}
+
+.readiness-main-content:empty {
+  display: none;
 }
 
 .readiness-card {
@@ -3467,6 +3457,9 @@ progress {
   font-size: 0.86rem;
 }
 
+.readiness-main-content {
+  grid-template-rows: auto auto auto auto;
+}
 
 .readiness-image-card img {
   width: 100%;
@@ -3602,7 +3595,8 @@ progress {
     max-width: 100%;
   }
 
-  .readiness-sidebar {
+  .readiness-sidebar,
+  .readiness-main-content {
     grid-template-columns: 1fr;
   }
 
@@ -4117,9 +4111,11 @@ progress {
 .app-shell.resilience-bg-shell.home-shell {
   background-image:
     radial-gradient(circle at 18% 10%, rgba(57, 105, 192, 0.08), transparent 34%),
-    radial-gradient(circle at 85% 83%, rgba(39, 92, 153, 0.1), transparent 42%);
+    radial-gradient(circle at 85% 83%, rgba(39, 92, 153, 0.1), transparent 42%),
+    url('/app-background.png');
   background-size: cover;
   background-position: center;
+  background-attachment: fixed;
   background-repeat: no-repeat;
   border: 1px solid rgba(129, 168, 230, 0.18);
   box-shadow: 0 16px 38px rgba(3, 10, 28, 0.45), inset 0 0 0 1px rgba(255, 255, 255, 0.04);
@@ -4258,11 +4254,28 @@ video.learn-training-video {
   }
 }
 
-/* Homepage config backgrounds are rendered in .background-layer */
-video.background-video,
-img.background-image {
-  position: absolute;
+/* Homepage config: full-bleed background video behind the shell */
+.app-shell.home-over-video {
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell.home-over-video > :not(.home-bg-video) {
+  position: relative;
+  z-index: 1;
+}
+
+video.home-bg-video {
+  position: fixed;
   inset: 0;
+  width: 100vw;
+  min-width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: -webkit-fill-available;
+  object-fit: cover;
+  z-index: 0;
+  pointer-events: none;
 }
 
 img,
@@ -4339,15 +4352,28 @@ button.r360-page-bg-edit-fab:hover {
 /* iOS: fixed backgrounds are unreliable in WebView; keep cover without jank */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 1024px) {
-    .page-wrapper {
+    html {
+      background-attachment: scroll;
+    }
+
+    .resilience-bg-shell {
+      background-attachment: scroll;
+    }
+
+    .app-shell.resilience-bg-shell.home-shell {
+      background-attachment: scroll;
+    }
+
+    .app-shell.home-over-video {
       overflow: hidden;
     }
 
-    video.background-video {
+    video.home-bg-video {
       position: absolute;
       inset: 0;
       width: 100%;
       height: 100%;
+      min-height: 100%;
     }
   }
 }
