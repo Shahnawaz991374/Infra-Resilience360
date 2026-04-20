@@ -2,10 +2,12 @@
 export type CmsMediaLibraryItem = {
   id: string
   url: string
-  type: 'image' | 'video' | 'pdf' | 'audio' | 'other'
+  type: 'image' | 'video' | 'pdf' | 'audio' | 'other' | 'background'
+  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
   section: string
   s3Key: string
   createdAt: string | null
   updatedAt?: string | null
+  isActive?: boolean
   source?: string
 }

@@ -68,6 +68,7 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
+import { fetchAllMedia } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import { computeHomePresentation, resolveSectionShellBackdrop } from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
@@ -99,6 +100,7 @@ import { DisasterDashboardPage } from './pages/portals/DisasterDashboardPage'
 import { MaterialHubsPage } from './pages/portals/MaterialHubsPage'
 import { SmartConstructionPage } from './pages/portals/SmartConstructionPage'
 import EmbeddedEarthquakePage from './pages/EmbeddedEarthquakePage'
+import type { CmsMediaLibraryItem } from './types/cmsMedia'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -220,6 +222,30 @@ type GlobalEarthquake = {
   lat: number
   lng: number
   url: string
+}
+
+function normalizeMediaSection(raw: string): string {
+  return String(raw || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '')
+}
+
+function toMediaTimestamp(item: Pick<CmsMediaLibraryItem, 'updatedAt' | 'createdAt'>): number {
+  const updated = Date.parse(String(item.updatedAt || ''))
+  if (Number.isFinite(updated)) return updated
+  const created = Date.parse(String(item.createdAt || ''))
+  if (Number.isFinite(created)) return created
+  return 0
+}
+
+function inferMediaType(item: CmsMediaLibraryItem): 'image' | 'video' | 'other' {
+  const mediaType = String(item.mediaType || '').toLowerCase()
+  if (mediaType === 'image' || mediaType === 'video') return mediaType
+  const u = String(item.url || '').toLowerCase().split('?')[0]
+  if (/\.(mp4|webm|mov|m4v)$/i.test(u)) return 'video'
+  if (/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(u)) return 'image'
+  return 'other'
 }
 
 type HistoricalDisasterEvent = {
@@ -4438,6 +4464,7 @@ function App({
   }, [])
 
   const pageSlugForCms = sectionKeyToPageSlug(activeSection)
+  const [backgroundLibraryRows, setBackgroundLibraryRows] = useState<CmsMediaLibraryItem[]>([])
   const {
     elements: pageConfigElements,
     reload: reloadPageConfigElements,
@@ -4465,14 +4492,72 @@ function App({
     [isHomeView, homepageConfig, pageConfigElements, pageConfigUpdatedAt],
   )
 
-  const homeShellMediaStyle =
+  useEffect(() => {
+    let cancelled = false
+    const syncBackgroundLibrary = () => {
+      void fetchAllMedia()
+        .then((rows) => {
+          if (cancelled) return
+          setBackgroundLibraryRows(Array.isArray(rows) ? rows : [])
+        })
+        .catch(() => {
+          if (cancelled) return
+          setBackgroundLibraryRows([])
+        })
+    }
+    syncBackgroundLibrary()
+    const onCms = () => syncBackgroundLibrary()
+    window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+    const poll = window.setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      syncBackgroundLibrary()
+    }, 5_000)
+    return () => {
+      cancelled = true
+      window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+      window.clearInterval(poll)
+    }
+  }, [])
+
+  const activeBackgroundLibraryMedia = useMemo(() => {
+    const pageAliases = new Set<string>([
+      normalizeMediaSection(pageSlugForCms),
+      normalizeMediaSection(pageSlugForCms.replace(/-/g, '')),
+    ])
+    const scoped = backgroundLibraryRows
+      .filter((row) => {
+        const rowType = String(row.type || '').toLowerCase()
+        if (rowType !== 'background') return false
+        return pageAliases.has(normalizeMediaSection(row.section))
+      })
+      .sort((a, b) => toMediaTimestamp(b) - toMediaTimestamp(a))
+    if (scoped.length === 0) return null
+    return scoped.find((item) => item.isActive) || scoped[0]
+  }, [backgroundLibraryRows, pageSlugForCms])
+
+  const baseHomeShellMediaStyle =
     !homepageConfigReady ? undefined
     : !isHomeView && sectionShellOverride ? sectionShellOverride.mediaStyle
     : presentationShellStyle
-  const homeVideoSrc =
+  const baseHomeVideoSrc =
     !homepageConfigReady ? ''
     : !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc
     : presentationVideoSrc
+  const activeBackgroundType = activeBackgroundLibraryMedia ? inferMediaType(activeBackgroundLibraryMedia) : 'other'
+  const homeShellMediaStyle = useMemo(() => {
+    if (activeBackgroundType !== 'image' || !activeBackgroundLibraryMedia?.url) return baseHomeShellMediaStyle
+    return {
+      ...(baseHomeShellMediaStyle ?? {}),
+      backgroundImage: `url("${activeBackgroundLibraryMedia.url}")`,
+      backgroundSize: 'cover',
+      backgroundPosition: 'center center',
+      backgroundRepeat: 'no-repeat',
+    } satisfies CSSProperties
+  }, [activeBackgroundType, activeBackgroundLibraryMedia, baseHomeShellMediaStyle])
+  const homeVideoSrc =
+    activeBackgroundType === 'video' && activeBackgroundLibraryMedia?.url ?
+      activeBackgroundLibraryMedia.url
+    : baseHomeVideoSrc
   const shellBackgroundImage = useMemo(() => {
     const raw = homeShellMediaStyle?.backgroundImage
     if (typeof raw !== 'string') return ''
@@ -7288,14 +7373,16 @@ function App({
         {homeVideoSrc ?
           <video
             className="background-media background-video"
-            src={homeVideoSrc}
             preload="metadata"
             muted
             playsInline
             loop
             autoPlay
             onCanPlay={() => setShellBackgroundReady(true)}
-          />
+          >
+            <source src={homeVideoSrc} />
+            {t.videoUnsupported}
+          </video>
         : null}
         {!homeVideoSrc && shellBackgroundImage ?
           <img

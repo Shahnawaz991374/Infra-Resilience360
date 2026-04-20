@@ -103,14 +103,16 @@ export function HomePageView({
         {homeVideoSrc ?
           <video
             className="background-media background-video"
-            src={homeVideoSrc}
             preload="metadata"
             muted
             playsInline
             loop
             autoPlay
             onCanPlay={() => setShellBackgroundReady(true)}
-          />
+          >
+            <source src={homeVideoSrc} />
+            {t.videoUnsupported}
+          </video>
         : null}
         {!homeVideoSrc && shellBackgroundImage ?
           <img

@@ -70,12 +70,16 @@ export async function postAdminRegisterMedia(body: {
   url: string
   section: string
   type?: string
+  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+  isActive?: boolean
   mime?: string
 }): Promise<boolean> {
   const payload = {
     url: body.url,
     section: body.section,
     type: body.type,
+    mediaType: body.mediaType,
+    isActive: body.isActive,
     mime: body.mime,
   }
   console.log('📤 SAVING:', payload)

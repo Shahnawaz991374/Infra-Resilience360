@@ -8,9 +8,18 @@ function adminKeyHeader(): Record<string, string> {
 }
 
 export type CmsUniversalUploadResult = { url: string; mediaId?: string | null }
+type MediaRegisterOptions = {
+  type?: 'image' | 'video' | 'audio' | 'pdf' | 'other' | 'background'
+  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+  isActive?: boolean
+}
 
 /** Upload media for universal inline CMS; registers row in Mongo `cms_media_library`. */
-export async function uploadCmsUniversalMedia(file: File, pageSlug: string): Promise<CmsUniversalUploadResult | null> {
+export async function uploadCmsUniversalMedia(
+  file: File,
+  pageSlug: string,
+  options?: MediaRegisterOptions,
+): Promise<CmsUniversalUploadResult | null> {
   const fd = new FormData()
   fd.append('file', file)
   fd.append('page', pageSlug)
@@ -38,16 +47,19 @@ export async function uploadCmsUniversalMedia(file: File, pageSlug: string): Pro
   }
 
   if (typeof data.url === 'string' && data.url) {
+    const inferredType =
+      file.type?.startsWith('video') ? 'video'
+      : file.type?.startsWith('audio') ? 'audio'
+      : file.type === 'application/pdf' ? 'pdf'
+      : 'image'
+    const registerType = options?.type || inferredType
+    const registerMediaType = options?.mediaType || (registerType === 'background' ? inferredType : undefined)
     void postAdminRegisterMedia({
       url: data.url,
       section: pageSlug,
-      type: file.type?.startsWith('video')
-        ? 'video'
-        : file.type?.startsWith('audio')
-          ? 'audio'
-          : file.type === 'application/pdf'
-            ? 'pdf'
-            : 'image',
+      type: registerType,
+      mediaType: registerMediaType,
+      isActive: options?.isActive,
       mime: file.type,
     })
     window.dispatchEvent(new Event('cms-updated'))

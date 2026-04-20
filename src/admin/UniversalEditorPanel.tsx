@@ -17,6 +17,7 @@ import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
 import './universalEdit.css'
 
 type EditorTab = 'content' | 'style' | 'media' | 'layout'
+type BgMediaMode = 'image' | 'video'
 
 function directVideoChild(el: HTMLElement): HTMLVideoElement | null {
   const v = el.querySelector(':scope > video')
@@ -199,6 +200,9 @@ export function UniversalEditorPanel({
     return cmsMediaPrimaryUrl(initial.media ?? undefined) ?? ''
   })
   const [backgroundVideoUrl, setBackgroundVideoUrl] = useState(initial.media?.backgroundVideoSrc ?? '')
+  const [backgroundMode, setBackgroundMode] = useState<BgMediaMode>(
+    initial.media?.backgroundVideoSrc ? 'video' : 'image',
+  )
   const [iconAssetUrl, setIconAssetUrl] = useState(initial.media?.iconSrc ?? '')
 
   const [elementMediaRemoved, setElementMediaRemoved] = useState(initial.media === null)
@@ -265,6 +269,7 @@ export function UniversalEditorPanel({
     setElementAssetUrl(isTagMedia ? primary : '')
     setBackgroundImageUrl(isSectionLikeBackground ? primary : '')
     setBackgroundVideoUrl(m?.backgroundVideoSrc ?? '')
+    setBackgroundMode(m?.backgroundVideoSrc ? 'video' : 'image')
     setIconAssetUrl(m?.iconSrc ?? '')
 
     setElementMediaRemoved(m === null && isTagMedia)
@@ -343,12 +348,14 @@ export function UniversalEditorPanel({
         styles.backgroundImage = null
       } else {
         const m: NonNullable<Exclude<UniversalElementPayload['media'], null>> = {}
-        if (backgroundImageUrl) {
+        if (backgroundMode === 'image' && backgroundImageUrl) {
           m.src = backgroundImageUrl
           m.type = 'image'
           styles.backgroundImage = `url("${backgroundImageUrl}")`
+        } else {
+          styles.backgroundImage = null
         }
-        if (backgroundVideoUrl && hasBgVideoTarget) {
+        if (backgroundMode === 'video' && backgroundVideoUrl && hasBgVideoTarget) {
           m.backgroundVideoSrc = backgroundVideoUrl
           if (!m.type) m.type = 'video'
         }
@@ -418,6 +425,7 @@ export function UniversalEditorPanel({
     bgMediaRemoved,
     backgroundImageUrl,
     backgroundVideoUrl,
+    backgroundMode,
     hasBgVideoTarget,
     showButtonChrome,
     iconImg,
@@ -556,11 +564,19 @@ export function UniversalEditorPanel({
     }
   }, [uni, buildPatch, element, pageSlug, id, onClose, uploading, uiLanguage])
 
-  const runUpload = async (file: File, label: string) => {
+  const runUpload = async (
+    file: File,
+    label: string,
+    registerOptions?: {
+      type?: 'image' | 'video' | 'audio' | 'pdf' | 'other' | 'background'
+      mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+      isActive?: boolean
+    },
+  ) => {
     setUploading(true)
     setUploadKind(label)
     try {
-      const up = await uploadCmsUniversalMedia(file, pageSlug)
+      const up = await uploadCmsUniversalMedia(file, pageSlug, registerOptions)
       return up?.url ?? null
     } catch {
       return null
@@ -601,11 +617,17 @@ export function UniversalEditorPanel({
 
   const onUploadBackgroundImage = async (f: File | undefined) => {
     if (!f || !uni) return
-    const url = await runUpload(f, 'background')
+    const url = await runUpload(f, 'background image', {
+      type: 'background',
+      mediaType: 'image',
+      isActive: true,
+    })
     if (!url) return
     cancelDebouncedFlush()
+    setBackgroundMode('image')
     setBgMediaRemoved(false)
     setBackgroundImageUrl(url)
+    setBackgroundVideoUrl('')
     element.style.backgroundImage = `url("${url}")`
     uni.patchElement(pageSlug, id, {
       cmsType,
@@ -627,16 +649,30 @@ export function UniversalEditorPanel({
     if (!f || !uni) return
     const fv = directVideoChild(element)
     if (!fv) return
-    const url = await runUpload(f, 'video')
+    const url = await runUpload(f, 'background video', {
+      type: 'background',
+      mediaType: 'video',
+      isActive: true,
+    })
     if (!url) return
     cancelDebouncedFlush()
+    setBackgroundMode('video')
     setBgMediaRemoved(false)
+    setBackgroundImageUrl('')
     setBackgroundVideoUrl(url)
-    fv.src = url
+    const source = fv.querySelector('source')
+    if (source instanceof HTMLSourceElement) {
+      source.src = url
+      fv.load()
+    } else {
+      fv.src = url
+    }
+    element.style.backgroundImage = 'none'
     uni.patchElement(pageSlug, id, {
       cmsType,
       tag: elTag,
       media: { backgroundVideoSrc: url, type: 'video' },
+      styles: { backgroundImage: null },
     })
     applyPayloadToElement(
       element,
@@ -694,6 +730,7 @@ export function UniversalEditorPanel({
     setBgMediaRemoved(true)
     setBackgroundImageUrl('')
     setBackgroundVideoUrl('')
+    setBackgroundMode('image')
     element.style.backgroundImage = 'none'
     const fv = directVideoChild(element)
     if (fv) fv.removeAttribute('src')
@@ -831,14 +868,14 @@ export function UniversalEditorPanel({
       if (bgMediaRemoved || (!backgroundImageUrl && !backgroundVideoUrl)) {
         return <div className="r360-cms-media-empty">No media uploaded</div>
       }
-      if (backgroundVideoUrl && hasBgVideoTarget) {
+      if (backgroundMode === 'video' && backgroundVideoUrl && hasBgVideoTarget) {
         return (
           <video className="r360-cms-media-preview" muted playsInline controls>
             <source src={backgroundVideoUrl} />
           </video>
         )
       }
-      if (backgroundImageUrl) {
+      if (backgroundMode === 'image' && backgroundImageUrl) {
         return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
       }
     }
@@ -1377,11 +1414,39 @@ export function UniversalEditorPanel({
 
             {isSectionLikeBackground ?
               <div className="r360-cms-media-actions">
+                <div className="row">
+                  <button
+                    type="button"
+                    className={backgroundMode === 'image' ? 'primary' : 'secondary'}
+                    disabled={uploading}
+                    onClick={() => {
+                      setBackgroundMode('image')
+                      setBackgroundVideoUrl('')
+                      element.style.backgroundImage = backgroundImageUrl ? `url("${backgroundImageUrl}")` : 'none'
+                      scheduleLocalFlush()
+                    }}
+                  >
+                    Image
+                  </button>
+                  <button
+                    type="button"
+                    className={backgroundMode === 'video' ? 'primary' : 'secondary'}
+                    disabled={uploading || !hasBgVideoTarget}
+                    onClick={() => {
+                      setBackgroundMode('video')
+                      setBackgroundImageUrl('')
+                      element.style.backgroundImage = 'none'
+                      scheduleLocalFlush()
+                    }}
+                  >
+                    Video
+                  </button>
+                </div>
                 <label className="r360-cms-btn-upload">
                   <input
                     type="file"
-                    accept="image/*"
-                    disabled={uploading}
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    disabled={uploading || backgroundMode !== 'image'}
                     className="r360-cms-file-input"
                     onChange={(e) => void onUploadBackgroundImage(e.target.files?.[0])}
                   />
@@ -1391,8 +1456,8 @@ export function UniversalEditorPanel({
                   <label className="r360-cms-btn-upload">
                     <input
                       type="file"
-                      accept="video/*"
-                      disabled={uploading}
+                      accept=".mp4,.webm,video/mp4,video/webm"
+                      disabled={uploading || backgroundMode !== 'video'}
                       className="r360-cms-file-input"
                       onChange={(e) => void onUploadBackgroundVideo(e.target.files?.[0])}
                     />
