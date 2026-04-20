@@ -881,6 +881,19 @@ const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; ur
   return fromTitle
 }
 
+const isValidS3VideoSource = (url: string): boolean => {
+  const u = String(url ?? '').trim()
+  if (!u) return false
+  return u.includes('amazonaws.com') || u.includes('/api/media/s3/') || /x-amz-signature=/i.test(u)
+}
+
+const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string => {
+  if (!isValidS3VideoSource(src)) return 'Invalid video source.'
+  if (mediaErrorCode === 2) return 'Failed to load video from server.'
+  if (mediaErrorCode === 4) return 'Access denied or expired link.'
+  return 'Video not available or failed to load.'
+}
+
 const resolveInfraModelAssetWithExtensions = (
   modules: Record<string, string>,
   directory: string,
@@ -1543,6 +1556,10 @@ function App({
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
   const [learnVideoMediaRetry, setLearnVideoMediaRetry] = useState(0)
   const [infraLayoutMediaRetry, setInfraLayoutMediaRetry] = useState(0)
+  const [learnVideoError, setLearnVideoError] = useState<string | null>(null)
+  const [infraLayoutVideoError, setInfraLayoutVideoError] = useState<string | null>(null)
+  const [isLearnVideoLoading, setIsLearnVideoLoading] = useState(false)
+  const [isInfraLayoutVideoLoading, setIsInfraLayoutVideoLoading] = useState(false)
   const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
   const retrofitSectionRef = useRef<HTMLDivElement | null>(null)
@@ -1784,11 +1801,39 @@ function App({
       pdf: selectedInfraModelPdfSrc?.slice(0, 160),
     })
   }, [selectedInfraModelId, selectedInfraModelHeroImageSrc, selectedInfraModelPdfSrc])
-  const openLearnVideoPlayer = useCallback((fileName: string) => {
-    setActiveLearnVideoFile(fileName)
-    setLearnVideoSourceIndex(0)
-    setIsLearnVideoVisible(true)
-  }, [])
+  const openLearnVideoPlayer = useCallback(
+    (fileName: string) => {
+      setLearnVideoError(null)
+      const selected = learnTrainingVideos.find((video) => video.fileName === fileName) ?? null
+      if (!selected) {
+        setLearnVideoError('Video not available.')
+        return
+      }
+
+      const basePath = import.meta.env.BASE_URL
+      const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
+      const candidates = buildLearnVideoPlaybackCandidates(
+        selected,
+        normalizedBasePath,
+        sectionContentBySection.learn?.videos,
+        Date.now(),
+        sectionContentBySection.learn?.updatedAt,
+      ).filter(isValidS3VideoSource)
+      const first = candidates[0] ?? ''
+      console.log('Video URL:', first)
+      if (!first) {
+        setLearnVideoError('Video not available.')
+        return
+      }
+
+      setActiveLearnVideoFile(fileName)
+      setLearnVideoPlaybackSrc(first)
+      setLearnVideoSourceIndex(0)
+      setIsLearnVideoLoading(true)
+      setIsLearnVideoVisible(true)
+    },
+    [learnTrainingVideos, sectionContentBySection.learn?.updatedAt, sectionContentBySection.learn?.videos],
+  )
 
   const learnPlaybackTimestamp = useMemo(
     () => Date.now(),
@@ -1817,7 +1862,7 @@ function App({
       sectionContentBySection.learn?.videos,
       learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
-    )
+    ).filter(isValidS3VideoSource)
   }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
@@ -1831,7 +1876,7 @@ function App({
       layoutOverride,
       infraPlaybackTimestamp,
       sectionContentBySection.infraModels?.updatedAt,
-    )
+    ).filter(isValidS3VideoSource)
   }, [sectionContentBySection.infraModels, infraPlaybackTimestamp])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
@@ -1880,11 +1925,16 @@ function App({
   const handleLearnVideoLoadError = useCallback(
     (event: SyntheticEvent<HTMLVideoElement>) => {
       const el = event.currentTarget
+      const src = el?.currentSrc || el?.src || ''
+      const message = getVideoFailureMessage(src, el?.error?.code)
+      setLearnVideoError(message)
       console.error('[learn-video] playback error', {
-        currentSrc: el?.currentSrc,
+        currentSrc: src,
         errorCode: el?.error?.code,
         errorMessage: el?.error?.message,
+        uiMessage: message,
       })
+      setIsLearnVideoLoading(false)
       setLearnVideoSourceIndex((previous) => {
         if (activeLearnVideoSourceCandidates.length === 0) {
           return 0
@@ -1901,11 +1951,16 @@ function App({
 
   const handleInfraLayoutVideoLoadError = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
     const el = event.currentTarget
+    const src = el?.currentSrc || el?.src || ''
+    const message = getVideoFailureMessage(src, el?.error?.code)
+    setInfraLayoutVideoError(message)
     console.error('[infra-layout-video] playback error', {
-      currentSrc: el?.currentSrc,
+      currentSrc: src,
       errorCode: el?.error?.code,
       errorMessage: el?.error?.message,
+      uiMessage: message,
     })
+    setIsInfraLayoutVideoLoading(false)
     setInfraLayoutVideoSourceIndex((previous) => {
       if (infraLayoutVideoSourceCandidates.length === 0) {
         return 0
@@ -1916,6 +1971,20 @@ function App({
       }
       return previous + 1
     })
+  }, [infraLayoutVideoSourceCandidates])
+
+  const openInfraLayoutVideo = useCallback(() => {
+    setInfraLayoutVideoError(null)
+    const first = infraLayoutVideoSourceCandidates[0] ?? ''
+    console.log('Video URL:', first)
+    if (!first || !isValidS3VideoSource(first)) {
+      setInfraLayoutVideoError('Invalid video source.')
+      return
+    }
+    setInfraLayoutPlaybackSrc(first)
+    setInfraLayoutVideoSourceIndex(0)
+    setIsInfraLayoutVideoLoading(true)
+    setShowInfraLayoutVideo(true)
   }, [infraLayoutVideoSourceCandidates])
 
   const handleDisasterDashboardPortalLoadError = useCallback(() => {
@@ -1933,9 +2002,12 @@ function App({
     if (!isLearnVideoVisible || activeLearnVideoSourceCandidates.length === 0) {
       setLearnVideoPlaybackSrc('')
       setLearnVideoSourceIndex(0)
+      setIsLearnVideoLoading(false)
       return
     }
 
+    setLearnVideoError(null)
+    setIsLearnVideoLoading(true)
     setLearnVideoSourceIndex(0)
     setLearnVideoPlaybackSrc(activeLearnVideoSourceCandidates[0] ?? '')
   }, [activeLearnVideoSourceCandidates, isLearnVideoVisible])
@@ -1944,9 +2016,12 @@ function App({
     if (!showInfraLayoutVideo) {
       setInfraLayoutPlaybackSrc('')
       setInfraLayoutVideoSourceIndex(0)
+      setIsInfraLayoutVideoLoading(false)
       return
     }
 
+    setInfraLayoutVideoError(null)
+    setIsInfraLayoutVideoLoading(true)
     setInfraLayoutVideoSourceIndex(0)
     setInfraLayoutPlaybackSrc(infraLayoutVideoSourceCandidates[0] ?? '')
   }, [infraLayoutVideoSourceCandidates, showInfraLayoutVideo])
@@ -5181,11 +5256,13 @@ function App({
             <CmsText as="h3" id="block.overviewTitle" fallback={t.infraModels.overviewTitle} />
             <CmsText id="block.overviewBody" fallback={t.infraModels.overviewBody} />
             {!showInfraLayoutVideo ? (
-              <button type="button" onClick={() => setShowInfraLayoutVideo(true)}>
+              <button type="button" onClick={openInfraLayoutVideo}>
                 <CmsText as="span" id="block.infraPlayOfficialVideo" fallback={t.infraModels.playOfficialVideo} />
               </button>
             ) : (
               <>
+                {isInfraLayoutVideoLoading && <p>Loading video...</p>}
+                {infraLayoutVideoError && <p role="alert">{infraLayoutVideoError}</p>}
                 <video
                   key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc}
                   className="infra-layout-video"
@@ -5193,6 +5270,12 @@ function App({
                   controls
                   playsInline
                   preload="metadata"
+                  onLoadStart={() => {
+                    setIsInfraLayoutVideoLoading(true)
+                    setInfraLayoutVideoError(null)
+                  }}
+                  onCanPlay={() => setIsInfraLayoutVideoLoading(false)}
+                  onLoadedData={() => setIsInfraLayoutVideoLoading(false)}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
                     console.error('VIDEO ERROR:', e.currentTarget.src)
@@ -5202,11 +5285,19 @@ function App({
                   {t.videoUnsupported}
                 </video>
                 <CmsText id="block.videoPurpose" fallback={t.infraModels.videoPurpose} />
-                <button type="button" onClick={() => setShowInfraLayoutVideo(false)}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowInfraLayoutVideo(false)
+                    setIsInfraLayoutVideoLoading(false)
+                    setInfraLayoutVideoError(null)
+                  }}
+                >
                   <CmsText as="span" id="block.infraHideVideo" fallback={t.infraModels.hideVideo} />
                 </button>
               </>
             )}
+            {!showInfraLayoutVideo && infraLayoutVideoError && <p role="alert">{infraLayoutVideoError}</p>}
           </div>
           <button onClick={loadResilienceInfraModels} disabled={isLoadingInfraModels}>
             {isLoadingInfraModels ? t.infraModels.loadMoreGenerating : t.infraModels.loadMore}
@@ -6873,6 +6964,7 @@ function App({
               })}
             </div>
           )}
+          {!isLearnVideoVisible && learnVideoError && <p role="alert">{learnVideoError}</p>}
 
           {isLearnVideoVisible && activeLearnVideo && (
             <div className="infra-video-panel learn-video-player-panel">
@@ -6892,6 +6984,12 @@ function App({
                 disablePictureInPicture
                 onContextMenu={(event) => event.preventDefault()}
                 preload="metadata"
+                onLoadStart={() => {
+                  setIsLearnVideoLoading(true)
+                  setLearnVideoError(null)
+                }}
+                onCanPlay={() => setIsLearnVideoLoading(false)}
+                onLoadedData={() => setIsLearnVideoLoading(false)}
                 style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                 onError={(e) => {
                   console.error('VIDEO ERROR:', e.currentTarget.src)
@@ -6900,14 +6998,28 @@ function App({
               >
                 {t.videoUnsupported}
               </video>
+              {isLearnVideoLoading && <p>Loading video...</p>}
+              {learnVideoError && <p role="alert">{learnVideoError}</p>}
               <div className="learn-video-player-actions">
-                <button onClick={() => setIsLearnVideoVisible(false)}>
+                <button
+                  onClick={() => {
+                    setIsLearnVideoVisible(false)
+                    setIsLearnVideoLoading(false)
+                    setLearnVideoError(null)
+                  }}
+                >
                   <CmsText as="span" id="block.learnBackToVideos" fallback={t.learn.backToVideos} />
                 </button>
                 <button onClick={openLearnVideoFullscreen}>
                   <CmsText as="span" id="block.learnFullScreen" fallback={t.learn.fullScreen} />
                 </button>
-                <button onClick={() => setIsLearnVideoVisible(false)}>
+                <button
+                  onClick={() => {
+                    setIsLearnVideoVisible(false)
+                    setIsLearnVideoLoading(false)
+                    setLearnVideoError(null)
+                  }}
+                >
                   <CmsText as="span" id="block.learnHideVideo" fallback={t.learn.hideVideo} />
                 </button>
               </div>
