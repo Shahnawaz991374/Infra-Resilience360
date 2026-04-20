@@ -549,20 +549,3 @@
     display: none;
   }
 }
-
-/* System responsive enforcement */
-.earthquake-impact-modal {
-  width: min(100%, 500px);
-  max-width: 100%;
-  height: auto;
-}
-
-.earthquake-impact-body {
-  overflow-y: visible;
-}
-
-@media (max-width: 768px) {
-  .earthquake-impact-modal {
-    width: 100%;
-  }
-}
