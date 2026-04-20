@@ -257,6 +257,8 @@ body,
   position: relative;
   z-index: 2;
   isolation: isolate;
+  overflow-x: clip;
+  max-width: 100%;
 }
 
 .navbar h1 {
@@ -389,10 +391,46 @@ body,
   display: flex;
   align-items: flex-end;
   justify-content: flex-end;
+  align-content: flex-end;
   gap: 10px 12px;
   flex-wrap: wrap;
   min-width: 0;
   max-width: 100%;
+  box-sizing: border-box;
+}
+
+/* Language / Role / Pakistan Home: stay inside header card; no fixed widths */
+.navbar .nav-controls {
+  flex: 0 1 auto;
+}
+
+.navbar .nav-controls label {
+  min-width: 0;
+  max-width: min(100%, 22rem);
+  flex: 0 1 auto;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.navbar .nav-controls select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  min-height: 2.35rem;
+  line-height: 1.25;
+}
+
+.navbar .nav-controls button {
+  min-width: 0;
+  width: auto;
+  max-width: min(100%, 20rem);
+  align-self: flex-end;
+  box-sizing: border-box;
+  min-height: 2.35rem;
+  line-height: 1.25;
+  white-space: normal;
 }
 
 label {
@@ -3835,6 +3873,30 @@ progress {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .navbar {
+    column-gap: var(--space-3);
+    row-gap: var(--space-2);
+  }
+
+  .nav-controls {
+    gap: 8px 10px;
+  }
+
+  .navbar .nav-controls label {
+    max-width: min(100%, 18rem);
+  }
+
+  .navbar .nav-controls select,
+  .navbar .nav-controls button {
+    padding: 8px 10px;
+    min-height: 2.2rem;
+    font-size: clamp(0.86rem, 0.82rem + 0.2vw, 0.95rem);
+  }
+
+  .navbar .nav-controls label {
+    font-size: clamp(0.8rem, 0.76rem + 0.18vw, 0.9rem);
+  }
+
   .hero-title {
     font-size: clamp(1.38rem, 1.05rem + 1.05vw, 1.9rem) !important;
   }
@@ -3847,9 +3909,10 @@ progress {
 @media (max-width: 900px) {
   .navbar,
   .home-navbar {
-    padding: 12px;
+    padding: 10px 12px;
     grid-template-columns: 1fr;
-    row-gap: var(--space-3);
+    row-gap: 10px;
+    margin-bottom: var(--space-3);
   }
 
   .brand {
@@ -3865,17 +3928,33 @@ progress {
     align-items: stretch;
     flex-direction: column;
     align-content: stretch;
+    gap: 8px;
   }
 
   .nav-controls label {
     flex: 0 0 auto;
     width: 100%;
     min-width: 0;
+    max-width: 100%;
   }
 
-  .nav-controls button {
-    align-self: stretch;
+  .navbar .nav-controls label {
+    max-width: 100%;
+    gap: 4px;
+    font-size: clamp(0.78rem, 0.74rem + 0.35vw, 0.88rem);
+  }
+
+  .navbar .nav-controls select,
+  .navbar .nav-controls button {
+    min-height: 2.35rem;
+    padding: 6px 10px;
+    font-size: clamp(0.84rem, 0.8rem + 0.35vw, 0.94rem);
+  }
+
+  .navbar .nav-controls button {
     width: 100%;
+    max-width: 100%;
+    align-self: stretch;
   }
 
   .card-grid {
@@ -4190,7 +4269,23 @@ progress {
   .navbar,
   .home-navbar {
     border-radius: 12px;
-    gap: 10px;
+    gap: 8px;
+    padding: 8px 10px;
+  }
+
+  .navbar .nav-controls {
+    gap: 6px;
+  }
+
+  .navbar .nav-controls select,
+  .navbar .nav-controls button {
+    min-height: 2.2rem;
+    padding: 5px 8px;
+    font-size: 0.86rem;
+  }
+
+  .navbar .nav-controls label {
+    font-size: 0.76rem;
   }
 
   .hero-title {
@@ -4805,8 +4900,16 @@ p {
     width: 100%;
   }
 
-  select,
-  button {
+  select:not(.navbar select):not(.home-navbar select),
+  button:not(.navbar button):not(.home-navbar button) {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .navbar select,
+  .home-navbar select,
+  .navbar button,
+  .home-navbar button {
     width: 100%;
     max-width: 100%;
   }
@@ -4823,7 +4926,7 @@ p {
   .navbar,
   .home-navbar,
   .nav-controls {
-    gap: 12px;
+    gap: 10px;
   }
 
   .title,
