@@ -1246,15 +1246,15 @@
 .earthquake-floating-table-body,
 .global-earthquake-list,
 .earthquake-activity-list {
-  overflow-y: visible;
+  overflow-y: auto;
 }
 
 .earthquake-globe-wrap {
-  overflow-x: visible;
+  overflow-x: auto;
 }
 
 .warning-map-panel {
-  overflow: visible;
+  overflow: hidden;
 }
 
 .warning-main-map {

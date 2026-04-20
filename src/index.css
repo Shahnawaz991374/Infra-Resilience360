@@ -4561,19 +4561,26 @@ body {
   overflow-y: auto;
 }
 
-.panel,
+/* Keep container overflow controlled so absolutely-positioned internals
+   do not inflate page height and create empty trailing scroll area. */
+.panel {
+  overflow: hidden;
+}
+
 .warning-map-panel,
 .retrofit-preview-wrap,
 .design-toolkit-visual-hero,
-.earthquake-floating-table,
 .embedded-earthquake-page__frame-wrap {
-  overflow: visible;
+  overflow: hidden;
 }
 
-.retrofit-action-row,
+.retrofit-action-row {
+  overflow-x: auto;
+}
+
 .earthquake-globe-wrap,
 .logic-formula {
-  overflow-x: visible !important;
+  overflow-x: auto;
 }
 
 @media (max-width: 768px) {
