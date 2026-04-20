@@ -11,9 +11,15 @@ const cmsMediaLibrarySchema = new mongoose.Schema(
     s3Key: { type: String, required: true, unique: true, trim: true },
     type: {
       type: String,
-      enum: ['image', 'video', 'pdf', 'audio', 'other'],
+      enum: ['image', 'video', 'pdf', 'audio', 'other', 'background'],
       default: 'other',
     },
+    mediaType: {
+      type: String,
+      enum: ['image', 'video', 'pdf', 'audio', 'other'],
+      default: undefined,
+    },
+    isActive: { type: Boolean, default: false, index: true },
     source: { type: String, enum: ['upload', 'sync'], default: 'upload' },
   },
   { timestamps: true, collection: 'cms_media_library' },

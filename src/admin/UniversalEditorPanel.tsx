@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
 import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
+import { postAdminRegisterMedia } from '../services/cmsMediaApi'
 import {
   applyPayloadToElement,
   cloneUniversalPayload,
@@ -212,6 +213,7 @@ export function UniversalEditorPanel({
   const [pos, setPos] = useState(() => positionFixedEditorNearElement(element))
   const [uploading, setUploading] = useState(false)
   const [uploadKind, setUploadKind] = useState<string | null>(null)
+  const [isBgDropOver, setIsBgDropOver] = useState(false)
   const [inlineEditOn, setInlineEditOn] = useState(false)
   const [showResize, setShowResize] = useState(false)
   const [placeholderEn, setPlaceholderEn] = useState(() => migrateToBilingual(initial.placeholder).en)
@@ -684,6 +686,53 @@ export function UniversalEditorPanel({
     )
   }
 
+  const activateExistingBackground = useCallback(
+    async (mode: BgMediaMode, url: string) => {
+      if (!url) return
+      const ok = await postAdminRegisterMedia({
+        url,
+        section: pageSlug,
+        type: 'background',
+        mediaType: mode,
+        isActive: true,
+      })
+      if (ok) window.dispatchEvent(new Event('cms-updated'))
+    },
+    [pageSlug],
+  )
+
+  const validateBackgroundUploadFile = useCallback((file: File, mode: BgMediaMode) => {
+    const name = String(file.name || '').toLowerCase()
+    const mime = String(file.type || '').toLowerCase()
+    if (mode === 'image') {
+      return (
+        mime.startsWith('image/') &&
+        (name.endsWith('.jpg') || name.endsWith('.jpeg') || name.endsWith('.png') || name.endsWith('.webp'))
+      )
+    }
+    return (
+      mime.startsWith('video/') &&
+      (name.endsWith('.mp4') || name.endsWith('.webm'))
+    )
+  }, [])
+
+  const handleBackgroundDrop = useCallback(
+    (e: React.DragEvent<HTMLDivElement>) => {
+      e.preventDefault()
+      e.stopPropagation()
+      setIsBgDropOver(false)
+      if (uploading) return
+      const file = e.dataTransfer?.files?.[0]
+      if (!file || !validateBackgroundUploadFile(file, backgroundMode)) return
+      if (backgroundMode === 'image') {
+        void onUploadBackgroundImage(file)
+        return
+      }
+      void onUploadBackgroundVideo(file)
+    },
+    [backgroundMode, onUploadBackgroundImage, onUploadBackgroundVideo, uploading, validateBackgroundUploadFile],
+  )
+
   const onUploadIcon = async (f: File | undefined) => {
     if (!f || !iconImg || !uni) return
     const url = await runUpload(f, 'icon')
@@ -836,6 +885,15 @@ export function UniversalEditorPanel({
     }
     return ''
   }
+
+  const activeBackgroundLabel =
+    isSectionLikeBackground ?
+      bgMediaRemoved || (!backgroundImageUrl && !backgroundVideoUrl) ? 'None'
+      : backgroundMode === 'video' && backgroundVideoUrl ? 'Video'
+      : backgroundImageUrl ? 'Image'
+      : backgroundVideoUrl ? 'Video'
+      : 'None'
+    : 'None'
 
   const renderMediaPreview = () => {
     if (isTagMedia) {
@@ -1415,6 +1473,42 @@ export function UniversalEditorPanel({
             {isSectionLikeBackground ?
               <div className="r360-cms-media-actions">
                 <div className="row">
+                  <label className="r360-cms-bg-type-toggle">
+                    <input
+                      type="radio"
+                      name={`r360-bg-type-${id}`}
+                      checked={backgroundMode === 'image'}
+                      disabled={uploading}
+                      onChange={() => {
+                        setBackgroundMode('image')
+                        setBackgroundVideoUrl('')
+                        element.style.backgroundImage = backgroundImageUrl ? `url("${backgroundImageUrl}")` : 'none'
+                        if (backgroundImageUrl) {
+                          void activateExistingBackground('image', backgroundImageUrl)
+                        }
+                        scheduleLocalFlush()
+                      }}
+                    />
+                    Image
+                  </label>
+                  <label className="r360-cms-bg-type-toggle">
+                    <input
+                      type="radio"
+                      name={`r360-bg-type-${id}`}
+                      checked={backgroundMode === 'video'}
+                      disabled={uploading || !hasBgVideoTarget}
+                      onChange={() => {
+                        setBackgroundMode('video')
+                        setBackgroundImageUrl('')
+                        element.style.backgroundImage = 'none'
+                        if (backgroundVideoUrl) {
+                          void activateExistingBackground('video', backgroundVideoUrl)
+                        }
+                        scheduleLocalFlush()
+                      }}
+                    />
+                    Video
+                  </label>
                   <button
                     type="button"
                     className={backgroundMode === 'image' ? 'primary' : 'secondary'}
@@ -1423,6 +1517,9 @@ export function UniversalEditorPanel({
                       setBackgroundMode('image')
                       setBackgroundVideoUrl('')
                       element.style.backgroundImage = backgroundImageUrl ? `url("${backgroundImageUrl}")` : 'none'
+                      if (backgroundImageUrl) {
+                        void activateExistingBackground('image', backgroundImageUrl)
+                      }
                       scheduleLocalFlush()
                     }}
                   >
@@ -1436,11 +1533,31 @@ export function UniversalEditorPanel({
                       setBackgroundMode('video')
                       setBackgroundImageUrl('')
                       element.style.backgroundImage = 'none'
+                      if (backgroundVideoUrl) {
+                        void activateExistingBackground('video', backgroundVideoUrl)
+                      }
                       scheduleLocalFlush()
                     }}
                   >
                     Video
                   </button>
+                </div>
+                <p className="r360-cms-media-status">
+                  Active Background: <strong>{activeBackgroundLabel}</strong>
+                </p>
+                <div
+                  className={`r360-cms-dropzone ${isBgDropOver ? 'is-over' : ''}`}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    if (!uploading) setIsBgDropOver(true)
+                  }}
+                  onDragLeave={(e) => {
+                    e.preventDefault()
+                    setIsBgDropOver(false)
+                  }}
+                  onDrop={handleBackgroundDrop}
+                >
+                  Drag and drop {backgroundMode === 'image' ? 'JPG/PNG/WEBP' : 'MP4/WEBM'} background here
                 </div>
                 <label className="r360-cms-btn-upload">
                   <input

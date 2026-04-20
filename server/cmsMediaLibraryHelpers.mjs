@@ -75,10 +75,12 @@ export function serializeMediaDoc(doc) {
     id,
     url: withCacheBustUrl(doc.url, vTok),
     type: doc.type,
+    mediaType: doc.mediaType || undefined,
     section: doc.section,
     s3Key: doc.s3Key,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
+    isActive: Boolean(doc.isActive),
     source: doc.source,
   }
 }
@@ -86,13 +88,41 @@ export function serializeMediaDoc(doc) {
 /**
  * Register or refresh a media row after S3 upload (Mongo = source of truth for “what exists”).
  */
-export async function registerCmsMediaRecord({ section, url, s3Key, type, source = 'upload' }) {
+export async function registerCmsMediaRecord({
+  section,
+  url,
+  s3Key,
+  type,
+  mediaType,
+  isActive,
+  source = 'upload',
+}) {
   const sec = normalizePageKey(section)
   const canon = normalizeS3ObjectKey(s3Key)
   if (!sec || !url || !canon) return null
+  const resolvedType = type || 'other'
+  const resolvedMediaType =
+    resolvedType === 'background' ? (mediaType && mediaType !== 'other' ? mediaType : inferMediaTypeFromFilename(canon))
+    : undefined
+  const nextIsActive = resolvedType === 'background' ? Boolean(isActive) : false
+  if (resolvedType === 'background' && nextIsActive) {
+    await CmsMediaLibrary.updateMany(
+      { section: sec, type: 'background', s3Key: { $ne: canon } },
+      { $set: { isActive: false } },
+    )
+  }
   const doc = await CmsMediaLibrary.findOneAndUpdate(
     { s3Key: canon },
-    { $set: { section: sec, url, type: type || 'other', source } },
+    {
+      $set: {
+        section: sec,
+        url,
+        type: resolvedType,
+        mediaType: resolvedMediaType,
+        isActive: nextIsActive,
+        source,
+      },
+    },
     { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true },
   )
     .lean()
@@ -103,7 +133,11 @@ export async function registerCmsMediaRecord({ section, url, s3Key, type, source
 export async function listMediaBySection(section) {
   const sec = normalizePageKey(section)
   if (!sec) return []
-  return CmsMediaLibrary.find({ section: sec }).sort({ createdAt: -1 }).lean().exec()
+  return CmsMediaLibrary.find({ section: sec }).sort({ updatedAt: -1, createdAt: -1 }).lean().exec()
+}
+
+export async function listAllMedia() {
+  return CmsMediaLibrary.find({}).sort({ updatedAt: -1, createdAt: -1 }).lean().exec()
 }
 
 export async function deleteCmsMediaById(rawId) {

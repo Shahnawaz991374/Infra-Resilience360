@@ -21,6 +21,7 @@ import {
   deleteCmsMediaById,
   deleteCmsMediaByPublicUrl,
   inferMediaTypeFromMime,
+  listAllMedia,
   listMediaBySection,
   normalizePageKey,
   registerCmsMediaRecord,
@@ -141,12 +142,15 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   router.get('/media', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const section = normalizePageKey(req.query?.section ?? '')
-    if (!section) {
-      return res.status(400).json({ error: 'Query parameter "section" is required.' })
-    }
     try {
       if (!isMongoConnected()) {
-        return res.json({ section, items: [] })
+        return res.json(section ? { section, items: [] } : { items: [] })
+      }
+      if (!section) {
+        const rows = await listAllMedia()
+        return res.json({
+          items: rows.map((r) => serializeMediaDoc(r)).filter(Boolean),
+        })
       }
       const rows = await listMediaBySection(section)
       return res.json({
@@ -249,8 +253,15 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const url = safeString(body?.url)
     const section = normalizePageKey(body?.section)
     const typeRaw = safeString(body?.type).toLowerCase()
+    const mediaTypeRaw = safeString(body?.mediaType).toLowerCase()
     const type =
-      ['image', 'video', 'pdf', 'audio', 'other'].includes(typeRaw) ? typeRaw : inferMediaTypeFromMime(body?.mime)
+      ['image', 'video', 'pdf', 'audio', 'other', 'background'].includes(typeRaw) ? typeRaw
+      : inferMediaTypeFromMime(body?.mime)
+    const mediaType =
+      ['image', 'video', 'pdf', 'audio', 'other'].includes(mediaTypeRaw) ? mediaTypeRaw
+      : type === 'background' ? inferMediaTypeFromMime(body?.mime)
+      : undefined
+    const isActive = body?.isActive === true || String(body?.isActive).toLowerCase() === 'true'
     if (!url || !section) {
       return res.status(400).json({ error: 'Fields "url" and "section" are required.' })
     }
@@ -264,6 +275,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         url,
         s3Key,
         type,
+        mediaType,
+        isActive,
         source: 'upload',
       })
       return res.json({ ok: true, item: serializeMediaDoc(doc) })
@@ -387,6 +400,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
           url,
           s3Key: key,
           type,
+          mediaType: type,
+          isActive: false,
           source: 'upload',
         })
         mediaId = doc?._id?.toString?.() ?? null
