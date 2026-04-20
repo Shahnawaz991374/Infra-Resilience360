@@ -6,7 +6,7 @@ import { applyPublicPageConfigToDom } from '../services/applyPublicPageConfig'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { SectionKey } from '../types/sectionKeys'
 
-const CMS_POLL_MS = 3_000
+const CMS_POLL_MS = 10_000
 
 type Props = {
   activeSection: SectionKey | null
@@ -106,10 +106,11 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
         const data = (await res.json()) as { updatedAt?: string | null }
         const updatedAt =
           data?.updatedAt != null ? String(data.updatedAt) : null
-        console.log('📡 CMS SYNC CHECK:', updatedAt)
         if (!updatedAt) return
         if (lastUpdatedPollRef.current !== null && updatedAt !== lastUpdatedPollRef.current) {
-          console.log('🌍 Cross-device CMS update detected')
+          if (import.meta.env.DEV) {
+            console.log('[cms] page-config updatedAt changed → refetch', pageSlug, updatedAt)
+          }
           void loadFromServer()
         }
         lastUpdatedPollRef.current = updatedAt

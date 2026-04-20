@@ -1856,7 +1856,9 @@ function App({
         sectionContentBySection.learn?.updatedAt,
       ).filter(isValidS3VideoSource)
       const first = candidates[0] ?? ''
-      console.log('Video URL:', first)
+      if (import.meta.env.DEV) {
+        console.info('[learn-video] resolved URL', { fileName, candidates: candidates.slice(0, 3), first: first || '(empty)' })
+      }
       if (!first) {
         setLearnVideoError('Video not available.')
         return
@@ -2045,7 +2047,9 @@ function App({
   const openInfraLayoutVideo = useCallback(() => {
     setInfraLayoutVideoError(null)
     const first = infraLayoutVideoSourceCandidates[0] ?? ''
-    console.log('Video URL:', first)
+    if (import.meta.env.DEV) {
+      console.info('[infra-layout-video] resolved URL', first || '(empty)')
+    }
     if (!first || !isValidS3VideoSource(first)) {
       setInfraLayoutVideoError('Invalid video source.')
       return
@@ -2337,7 +2341,7 @@ function App({
     const poll = window.setInterval(() => {
       if (document.visibilityState !== 'visible') return
       sync()
-    }, 5_000)
+    }, 12_000)
     return () => {
       document.removeEventListener('visibilitychange', onVis)
       window.removeEventListener('focus', sync)
@@ -4620,6 +4624,9 @@ function App({
 
   useEffect(() => {
     if (!shellBackgroundImage) return
+    const path = shellBackgroundImage.split(/[?#]/)[0].toLowerCase()
+    if (/\.(mp4|webm|mov|m4v)(\?|$)/.test(path)) return
+    if (!/\.(png|jpe?g|webp|gif|svg|avif|bmp)(\?|$)/.test(path)) return
     const head = document.head
     const preload = document.createElement('link')
     preload.rel = 'preload'
@@ -4627,7 +4634,11 @@ function App({
     preload.href = shellBackgroundImage
     head.appendChild(preload)
     return () => {
-      head.removeChild(preload)
+      try {
+        head.removeChild(preload)
+      } catch {
+        /* already removed */
+      }
     }
   }, [shellBackgroundImage])
 
@@ -7157,6 +7168,12 @@ function App({
     }
 
     if (activeSection === 'learn') {
+      const combinedLearnPlaybackSrc = (
+        activeLearnVideoSrc ||
+        learnVideoPlaybackSrc ||
+        activeLearnMediaSrc ||
+        ''
+      ).trim()
       return (
         <div className="panel section-panel section-learn">
           <div className="learn-title-wrap">
@@ -7194,33 +7211,35 @@ function App({
                 id="block.learnPlayerTitle"
                 fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
               />
-              {(activeLearnMediaItem?.type ?? 'video') === 'video' ? (
-                <video
-                  key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
-                  ref={learnVideoRef}
-                  className="infra-layout-video learn-training-video"
-                  src={activeLearnVideoSrc || learnVideoPlaybackSrc || activeLearnMediaSrc}
-                  controls
-                  playsInline
-                  controlsList="nodownload noplaybackrate noremoteplayback"
-                  disablePictureInPicture
-                  onContextMenu={(event) => event.preventDefault()}
-                  preload="metadata"
-                  onLoadStart={() => {
-                    setIsLearnVideoLoading(true)
-                    setLearnVideoError(null)
-                  }}
-                  onCanPlay={() => setIsLearnVideoLoading(false)}
-                  onLoadedData={() => setIsLearnVideoLoading(false)}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    console.error('VIDEO ERROR:', e.currentTarget.src)
-                    handleLearnVideoLoadError(e)
-                  }}
-                >
-                  {t.videoUnsupported}
-                </video>
-              ) : (activeLearnMediaItem?.type ?? '') === 'image' ? (
+              {(activeLearnMediaItem?.type ?? 'video') === 'video' ?
+                combinedLearnPlaybackSrc ?
+                  <video
+                    key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
+                    ref={learnVideoRef}
+                    className="infra-layout-video learn-training-video"
+                    src={combinedLearnPlaybackSrc}
+                    controls
+                    playsInline
+                    controlsList="nodownload noplaybackrate noremoteplayback"
+                    disablePictureInPicture
+                    onContextMenu={(event) => event.preventDefault()}
+                    preload="metadata"
+                    onLoadStart={() => {
+                      setIsLearnVideoLoading(true)
+                      setLearnVideoError(null)
+                    }}
+                    onCanPlay={() => setIsLearnVideoLoading(false)}
+                    onLoadedData={() => setIsLearnVideoLoading(false)}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    onError={(e) => {
+                      console.error('VIDEO ERROR:', e.currentTarget.src)
+                      handleLearnVideoLoadError(e)
+                    }}
+                  >
+                    {t.videoUnsupported}
+                  </video>
+                : <p role="alert">{learnVideoError || 'Video URL unavailable. Upload or sync media for this section in admin.'}</p>
+              : (activeLearnMediaItem?.type ?? '') === 'image' ? (
                 <img
                   className="infra-layout-video learn-training-video"
                   src={activeLearnMediaSrc}

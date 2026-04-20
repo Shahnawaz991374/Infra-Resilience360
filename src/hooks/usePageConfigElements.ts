@@ -3,7 +3,8 @@ import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { fetchPageConfigRecord } from '../services/pageConfig'
 
-const CMS_POLL_MS = 3_000
+/** Longer interval reduces noise and server load; updates still arrive via events/BroadcastChannel. */
+const CMS_POLL_MS = 10_000
 
 /**
  * Loads Mongo `page_config.elements` for a single `page` slug and refetches on `cms-updated`.
@@ -60,10 +61,11 @@ export function usePageConfigElements(page: string) {
         const data = (await res.json()) as { updatedAt?: string | null }
         const updatedAt =
           data?.updatedAt != null ? String(data.updatedAt) : null
-        console.log('📡 CMS SYNC CHECK:', updatedAt)
         if (!updatedAt) return
         if (lastUpdatedRef.current !== null && updatedAt !== lastUpdatedRef.current) {
-          console.log('🌍 Cross-device CMS update detected')
+          if (import.meta.env.DEV) {
+            console.log('[cms] page-config updatedAt changed → reload', updatedAt)
+          }
           void reload()
         }
         lastUpdatedRef.current = updatedAt

@@ -121,10 +121,11 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
   const folder = inferFolderFromItem(item)
   const s3Key = String(item.s3Key || '').trim()
   const fileName = (s3Key.split('/').pop() || '').trim() || undefined
+  const rawUrl = String(item.url || '').trim() || String((item as { videoUrl?: string }).videoUrl || '').trim()
   return {
     id: String(item.id || ''),
     assetId: String(item.id || ''),
-    url: String(item.url || '').trim(),
+    url: rawUrl,
     kind: type === 'pdf' ? 'document' : type === 'audio' ? 'audio' : type === 'image' ? 'image' : 'video',
     type,
     section: String(item.section || ''),
@@ -146,14 +147,31 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
     (item) => aliases.has(normalizeSectionKey(item.section)) && isLikelyMediaUrl(String(item.url || '')),
   )
   const sorted = [...filtered].sort((a, b) => toTimestamp(b) - toTimestamp(a))
-  const latestByGroup = new Map<string, CmsMediaLibraryItem>()
-  for (const item of sorted) {
-    const type = resolveLibraryItemType(item)
-    const folder = inferFolderFromItem(item) || 'general'
-    const key = `${normalizeSectionKey(item.section)}|${folder.toLowerCase()}|${type}`
-    if (!latestByGroup.has(key)) latestByGroup.set(key, item)
+  const isLearnSection = aliases.has('learn')
+
+  /** Learn catalogue: keep every distinct video row (per `s3Key` / URL), not one winner per folder. */
+  let latest: CmsMediaLibraryItem[]
+  if (isLearnSection) {
+    const seen = new Set<string>()
+    latest = sorted.filter((item) => {
+      const type = resolveLibraryItemType(item)
+      if (type !== 'video') return false
+      const k = String(item.s3Key || '').trim() || String(item.url || '').split('?')[0]
+      if (!k) return false
+      if (seen.has(k)) return false
+      seen.add(k)
+      return true
+    })
+  } else {
+    const latestByGroup = new Map<string, CmsMediaLibraryItem>()
+    for (const item of sorted) {
+      const type = resolveLibraryItemType(item)
+      const folder = inferFolderFromItem(item) || 'general'
+      const key = `${normalizeSectionKey(item.section)}|${folder.toLowerCase()}|${type}`
+      if (!latestByGroup.has(key)) latestByGroup.set(key, item)
+    }
+    latest = [...latestByGroup.values()].sort((a, b) => toTimestamp(b) - toTimestamp(a))
   }
-  const latest = [...latestByGroup.values()].sort((a, b) => toTimestamp(b) - toTimestamp(a))
   const videos: SectionMediaItem[] = []
   const images: SectionMediaItem[] = []
   const documents: SectionMediaItem[] = []
