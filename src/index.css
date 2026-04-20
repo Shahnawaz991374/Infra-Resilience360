@@ -68,6 +68,7 @@ html {
   max-width: 100%;
   height: auto;
   min-height: 100%;
+  background: none;
   background-image: none;
   background-size: cover;
   background-position: center;
@@ -96,6 +97,7 @@ body {
   max-width: 100%;
   height: auto;
   min-height: 100%;
+  background: none;
   background-color: transparent;
   color: var(--white);
   overflow-x: hidden;
@@ -131,11 +133,12 @@ body::-webkit-scrollbar {
 }
 
 .background-layer {
-  position: absolute;
+  position: fixed;
   inset: 0;
-  z-index: 0;
+  z-index: -1;
   overflow: hidden;
-  background: #0b1422;
+  background: transparent;
+  pointer-events: none;
 }
 
 .background-media {
@@ -143,6 +146,7 @@ body::-webkit-scrollbar {
   height: 100%;
   object-fit: cover;
   display: block;
+  background: transparent;
 }
 
 .background-overlay {
@@ -159,7 +163,7 @@ body::-webkit-scrollbar {
 
 .content-layer {
   position: relative;
-  z-index: 1;
+  z-index: 0;
   min-height: 100vh;
   height: auto;
   overflow-x: hidden;
@@ -4374,6 +4378,34 @@ button.r360-page-bg-edit-fab:hover {
   max-width: 100%;
   object-fit: contain;
   vertical-align: middle;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Background audit hardening: keep a single page-level background only       */
+/* -------------------------------------------------------------------------- */
+.content-layer .panel,
+.content-layer .section-panel,
+.content-layer .section-card,
+.content-layer .home-card,
+.content-layer .glass-card,
+.content-layer .alerts,
+.content-layer .readiness-card,
+.content-layer .retrofit-model-output,
+.content-layer .retrofit-ai-guidance,
+.content-layer .infra-model-detail-card,
+.content-layer .infra-model-name-btn,
+.content-layer .learn-video-card,
+.content-layer .section-best-practices,
+.content-layer .section-risk-maps,
+.content-layer .section-warning,
+.content-layer .section-design-toolkit,
+.content-layer .section-infra-models,
+.content-layer .section-retrofit,
+.content-layer .section-readiness,
+.content-layer .section-learn,
+.content-layer .section-apply-region {
+  background: transparent !important;
+  background-image: none !important;
 }
 
 /* -------------------------------------------------------------------------- */

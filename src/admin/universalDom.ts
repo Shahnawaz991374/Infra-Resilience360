@@ -129,12 +129,7 @@ function pickAllowedStyles(
     height: cs.height,
     boxShadow: cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : '',
   }
-  const canUseBgLayers =
-    cmsType === 'background' ||
-    cmsType === 'card' ||
-    cmsType === 'container' ||
-    cmsType === 'section' ||
-    cmsType === 'text-static'
+  const canUseBgLayers = cmsType === 'background'
   const out: NonNullable<UniversalElementPayload['styles']> = {}
   for (const key of ALLOWED_STYLE_KEYS) {
     const v = raw[key]
@@ -177,12 +172,7 @@ function clearCmsMediaOnElement(el: HTMLElement, cmsType: string, tag: string): 
   if (cmsType === 'pdf' && el instanceof HTMLEmbedElement) {
     el.removeAttribute('src')
   }
-  if (
-    cmsType === 'background' ||
-    cmsType === 'card' ||
-    cmsType === 'container' ||
-    cmsType === 'section'
-  ) {
+  if (cmsType === 'background') {
     el.style.backgroundImage = 'none'
     const fv = firstDirectVideoChild(el)
     if (fv) fv.removeAttribute('src')
@@ -266,14 +256,7 @@ export function extractPayload(el: Element, opts?: ExtractPayloadOptions): Unive
     }
   }
 
-  if (
-    (cmsType === 'background' ||
-      cmsType === 'card' ||
-      cmsType === 'container' ||
-      cmsType === 'section') &&
-    tag !== 'button' &&
-    tag !== 'a'
-  ) {
+  if (cmsType === 'background' && tag !== 'button' && tag !== 'a') {
     const styles = pickAllowedStyles(cs, cmsType)
     const payload: UniversalElementPayload = {
       ...base,
@@ -433,14 +416,7 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
       return
     }
 
-    if (
-      (cmsType === 'background' ||
-        cmsType === 'card' ||
-        cmsType === 'container' ||
-        cmsType === 'section') &&
-      tag !== 'button' &&
-      tag !== 'a'
-    ) {
+    if (cmsType === 'background' && tag !== 'button' && tag !== 'a') {
       if (p.styles) applyAllowedStyles(el, p.styles)
       if (m === null) {
         el.style.backgroundImage = 'none'

@@ -154,10 +154,7 @@ export function UniversalEditorPanel({
   const elTag = element.tagName.toLowerCase()
   const isPortalFormField = useMemo(() => isPortalCmsInput(element), [element])
   const showBgFields =
-    cmsType === 'background' ||
-    cmsType === 'card' ||
-    cmsType === 'container' ||
-    cmsType === 'section'
+    cmsType === 'background'
   /** Background image/video on blocks — not button/link (those use icon-only media). */
   const isSectionLikeBackground =
     showBgFields && elTag !== 'button' && elTag !== 'a'
