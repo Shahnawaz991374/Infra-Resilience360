@@ -65,6 +65,7 @@ html {
   margin: 0;
   padding: 0;
   width: 100%;
+  max-width: 100%;
   min-height: 100%;
   min-height: 100vh;
   min-height: 100dvh;
@@ -88,6 +89,7 @@ body {
   padding-bottom: env(safe-area-inset-bottom, 0px);
   min-width: 0;
   width: 100%;
+  max-width: 100%;
   min-height: 100%;
   min-height: 100vh;
   min-height: 100dvh;
@@ -102,12 +104,14 @@ body {
 
 #root {
   width: 100%;
+  max-width: 100%;
   min-height: 100%;
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0;
   padding: 0;
   background-color: transparent;
+  overflow-x: hidden;
 }
 
 .app-shell {
@@ -4219,6 +4223,44 @@ video.home-bg-video {
   pointer-events: none;
 }
 
+img,
+iframe,
+video {
+  max-width: 100%;
+}
+
+/* Narrow viewports: prevent min-width controls from forcing horizontal scroll */
+@media (max-width: 768px) {
+  .section-back-btn,
+  .best-practices-back-row .section-back-btn,
+  .apply-region-back-row .section-back-btn,
+  .learn-back-row .section-back-btn,
+  .risk-maps-back-row .section-back-btn,
+  .apply-region-refresh-btn,
+  .learn-enroll-btn {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .inline-controls label,
+  .section-design-toolkit .design-toolkit-compact-controls label,
+  .section-risk-maps .risk-primary-controls label {
+    min-width: 0;
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  .design-toolkit-grid,
+  .section-risk-maps .risk-zone-top-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .apply-region-guidance-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /** Admin: jump to universal CMS `shell.pageBackground` for the active section */
 button.r360-page-bg-edit-fab {
   position: fixed;
@@ -4265,6 +4307,18 @@ button.r360-page-bg-edit-fab:hover {
 
     .app-shell.resilience-bg-shell.home-shell {
       background-attachment: scroll;
+    }
+
+    .app-shell.home-over-video {
+      overflow: hidden;
+    }
+
+    video.home-bg-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      min-height: 100%;
     }
   }
 }

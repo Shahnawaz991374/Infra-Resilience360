@@ -92,8 +92,8 @@ export default function GlobalEarthquakeGlobe({
 
     let resizeRaf = 0
     const updateSize = () => {
-      const width = Math.max(560, Math.floor(stage.clientWidth - 12))
-      const height = Math.max(360, Math.floor(stage.clientHeight - 12))
+      const width = Math.max(280, Math.floor(stage.clientWidth - 12))
+      const height = Math.max(260, Math.floor(stage.clientHeight - 12))
       setSize({ width, height })
     }
 
