@@ -92,7 +92,7 @@ import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofit
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
-import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './utils/sectionMediaUrl'
+import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
 import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
 import { DisasterDashboardPage } from './pages/portals/DisasterDashboardPage'
@@ -121,12 +121,19 @@ const modelPDFMap: Record<string, string> = {
   'Timber Frame with Lath and Plaster': '/assets/models/timber-frame-lath-plaster.pdf',
 }
 
-const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({ pdfSrc }: { pdfSrc: string | undefined }) {
+const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
+  pdfSrc,
+  embedKey,
+}: {
+  pdfSrc: string | undefined
+  /** Remount embed only when model or CMS document version changes — not on unrelated re-renders. */
+  embedKey: string
+}) {
   if (!pdfSrc) return null
 
   return (
     <embed
-      key={pdfSrc}
+      key={embedKey}
       src={pdfSrc}
       type="application/pdf"
       width="100%"
@@ -1677,13 +1684,10 @@ function App({
     [filteredInfraModels, selectedInfraModelId],
   )
 
-  const infraDocCacheTs = useMemo(
-    () => Date.now(),
-    [selectedInfraModel?.id, sectionContentBySection.infraModels?.updatedAt, activeSection],
-  )
-
   const selectedInfraModelPdfSrc = useMemo(() => {
     if (!selectedInfraModel) return undefined
+    const updatedAt = sectionContentBySection.infraModels?.updatedAt
+    const pdfToken = stablePlaybackToken(selectedInfraModel.id, updatedAt)
     const docs = sectionContentBySection.infraModels?.documents ?? []
     const match = docs.find(
       (d) =>
@@ -1693,16 +1697,53 @@ function App({
     if (match?.url) {
       return finalizeRemoteMediaUrl(
         resolveSectionMediaUrl(match.url),
-        infraDocCacheTs,
-        sectionContentBySection.infraModels?.updatedAt,
+        pdfToken,
+        updatedAt,
       )
     }
     const staticPath = modelPDFMap[selectedInfraModel.title]
     if (!staticPath) return undefined
     const base = import.meta.env.BASE_URL
     const normalized = `${base.replace(/\/$/, '')}${staticPath.startsWith('/') ? staticPath : `/${staticPath}`}`
-    return finalizeRemoteMediaUrl(normalized, infraDocCacheTs, undefined)
-  }, [selectedInfraModel, sectionContentBySection.infraModels, infraDocCacheTs])
+    return finalizeRemoteMediaUrl(normalized, pdfToken, undefined)
+  }, [selectedInfraModel, sectionContentBySection.infraModels])
+
+  const selectedInfraModelHeroImageSrc = useMemo(() => {
+    if (!selectedInfraModel) return ''
+    const updatedAt = sectionContentBySection.infraModels?.updatedAt
+    const imgToken = stablePlaybackToken(selectedInfraModel.id, updatedAt)
+    const images = sectionContentBySection.infraModels?.images ?? []
+    const cms = images.find(
+      (im) =>
+        im.id === selectedInfraModel.id ||
+        (typeof im.title === 'string' && im.title === selectedInfraModel.title),
+    )
+    if (cms?.url?.trim()) {
+      return finalizeRemoteMediaUrl(
+        resolveSectionMediaUrl(cms.url),
+        imgToken,
+        updatedAt,
+      )
+    }
+    return selectedInfraModel.imageDataUrl
+  }, [selectedInfraModel, sectionContentBySection.infraModels])
+
+  const infraModelPdfEmbedKey = useMemo(
+    () =>
+      selectedInfraModel ?
+        `${selectedInfraModel.id}|${sectionContentBySection.infraModels?.updatedAt ?? ''}`
+      : 'none',
+    [selectedInfraModel, sectionContentBySection.infraModels?.updatedAt],
+  )
+
+  useEffect(() => {
+    if (!import.meta.env.DEV || !selectedInfraModelId) return
+    console.log('[infra-models] selection', {
+      id: selectedInfraModelId,
+      image: selectedInfraModelHeroImageSrc?.slice(0, 160),
+      pdf: selectedInfraModelPdfSrc?.slice(0, 160),
+    })
+  }, [selectedInfraModelId, selectedInfraModelHeroImageSrc, selectedInfraModelPdfSrc])
   const openLearnVideoPlayer = useCallback((fileName: string) => {
     setActiveLearnVideoFile(fileName)
     setLearnVideoSourceIndex(0)
@@ -5422,7 +5463,7 @@ function App({
                     <div className="infra-model-side-by-side">
                       <div className="infra-model-left-pane">
                         <img
-                          src={selectedInfraModel.imageDataUrl}
+                          src={selectedInfraModelHeroImageSrc}
                           alt={`${selectedInfraModel.title} AI visual`}
                           className="retrofit-preview infra-model-preview-image"
                         />
@@ -5430,7 +5471,7 @@ function App({
                       <div className="infra-model-board-wrap infra-model-right-pane">
                         <CmsText id="block.modelBoardPdf" className="infra-model-board-label" fallback={t.infraModels.modelBoardPdf} />
                         <CmsText id="block.modelBoardNote" className="infra-model-board-note" fallback={t.infraModels.modelBoardNote} />
-                        <ModelBoardPdfViewer pdfSrc={selectedInfraModelPdfSrc} />
+                        <ModelBoardPdfViewer pdfSrc={selectedInfraModelPdfSrc} embedKey={infraModelPdfEmbedKey} />
                       </div>
                     </div>
                   </div>

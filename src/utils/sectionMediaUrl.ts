@@ -17,6 +17,17 @@ export function resolveSectionMediaUrl(maybeRelative: string): string {
  * Cache-bust remote media (admin `cv` + playback `t`) for WebView/APK.
  * Same rules as training videos.
  */
+/** Stable numeric token for `t=` cache-busting — avoids new URL on every render / poll when content did not change. */
+export function stablePlaybackToken(id: string, updatedAt?: string): number {
+  const base = `${id}|${updatedAt ?? ''}`
+  let h = 2166136261
+  for (let i = 0; i < base.length; i++) {
+    h ^= base.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h >>> 0) || 1
+}
+
 export function finalizeRemoteMediaUrl(
   url: string,
   playbackTimestamp: number,
