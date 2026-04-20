@@ -22,11 +22,13 @@
 
       html,
       body {
-        height: 100%;
+        height: auto;
+        min-height: 100%;
       }
 
       .page {
-        height: 100vh;
+        min-height: 100dvh;
+        height: auto;
         display: grid;
         grid-template-rows: auto 1fr auto;
         background:
@@ -322,7 +324,7 @@
 
       .layout {
         display: grid;
-        grid-template-columns: 370px 1fr;
+        grid-template-columns: minmax(280px, 370px) minmax(0, 1fr);
         gap: 14px;
         padding: 14px;
         min-height: 0;
@@ -343,7 +345,7 @@
 
       .left-tabs {
         display: grid;
-        grid-template-columns: 1fr 1fr;
+        grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
         gap: 6px;
         margin: 0 2px 10px;
       }
@@ -930,7 +932,7 @@
 
       .footer {
         display: grid;
-        grid-template-columns: 370px 1fr;
+        grid-template-columns: minmax(280px, 370px) minmax(0, 1fr);
         gap: 14px;
         padding: 0 14px 14px;
       }
@@ -1009,6 +1011,127 @@
         .impact-popup {
           width: min(290px, calc(100% - 16px));
           max-height: min(58vh, 360px);
+        }
+      }
+
+      @media (max-width: 900px) {
+        .header {
+          flex-wrap: wrap;
+          align-items: stretch;
+        }
+
+        .title {
+          width: 100%;
+          font-size: clamp(1.3rem, 3.8vw, 1.9rem);
+        }
+
+        .status {
+          width: fit-content;
+          max-width: 100%;
+        }
+
+        .actions {
+          width: 100%;
+          justify-content: flex-start;
+        }
+
+        .btn {
+          flex: 1 1 160px;
+          min-height: 40px;
+        }
+
+        .btn.formula {
+          flex: 0 0 40px;
+          width: 40px;
+          height: 40px;
+        }
+
+        .tools {
+          top: auto;
+          bottom: 14px;
+          right: 10px;
+          transform: none;
+          flex-direction: row;
+          flex-wrap: wrap;
+          justify-content: flex-end;
+          gap: 8px;
+          max-width: min(300px, calc(100% - 20px));
+          padding: 0;
+        }
+
+        .tool {
+          width: 38px;
+          height: 38px;
+          border-radius: 8px;
+        }
+
+        .mini {
+          display: none;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .layout {
+          padding: 10px;
+          gap: 10px;
+        }
+
+        .footer {
+          padding: 0 10px 10px;
+          gap: 10px;
+        }
+
+        .left {
+          padding: 8px;
+        }
+
+        .left h2 {
+          font-size: clamp(1.1rem, 4vw, 1.4rem);
+          margin-bottom: 6px;
+        }
+
+        .events,
+        .locations-list {
+          max-height: none;
+        }
+
+        .event {
+          flex-direction: column;
+          align-items: stretch;
+        }
+
+        .event .meta,
+        .mag {
+          width: 100%;
+        }
+
+        .mag {
+          min-width: 0;
+          text-align: left;
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 8px;
+        }
+
+        .place {
+          max-width: 100%;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+
+        .globe-wrap {
+          min-height: 300px;
+          height: min(58vh, 380px);
+          padding: 8px;
+        }
+
+        .map2d {
+          inset: 8px;
+        }
+
+        .stats-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
         }
       }
     </style>
@@ -1203,6 +1326,9 @@
       const PAKISTAN_BUILDING_QUERY = `[out:json];\nway["building"](23,60,37,77);\nout body;\n>;\nout skel qt;`;
       const MAX_PAKISTAN_BUILDINGS = 2500;
       const MAX_IMPACT_QUERY_RADIUS_METERS = 180000;
+      const LIVE_REFRESH_MS = 60000;
+      const LIVE_FETCH_TIMEOUT_MS = 16000;
+      const MAX_FETCH_RETRIES = 3;
 
       function eqLang() {
         try {
@@ -1626,6 +1752,12 @@
       let populationServiceModule = null;
       let populationDataLoaded = false;
       let loadingPopulation = false;
+      let refreshTimer = null;
+      let refreshRetryTimer = null;
+      let refreshInFlight = false;
+      let pendingRefreshReason = '';
+      let consecutiveLoadFailures = 0;
+      let lastGoodFeatures = [];
 
       const populationDensityMap = {
         Karachi: 24000,
@@ -2424,7 +2556,10 @@
             `&minmagnitude=0` +
             `&limit=500`;
 
-          const res = await fetch(queryUrl, { cache: 'no-store' });
+          const controller = new AbortController();
+          const timeoutId = window.setTimeout(() => controller.abort(), LIVE_FETCH_TIMEOUT_MS);
+          const res = await fetch(queryUrl, { cache: 'no-store', signal: controller.signal });
+          window.clearTimeout(timeoutId);
           if (!res.ok) {
             throw new Error(`USGS query failed (${res.status})`);
           }
@@ -2444,7 +2579,12 @@
           };
         } catch (err) {
           console.error('Fetch error:', err);
-          throw err;
+          try {
+            return await fetchEarth3DArcGisSource();
+          } catch (fallbackErr) {
+            console.error('Fallback fetch error:', fallbackErr);
+            throw fallbackErr;
+          }
         }
       }
 
@@ -3066,6 +3206,7 @@
         const statsGrid = document.getElementById('statsGrid');
         const updatedAt = document.getElementById('updatedAt');
         const sourceMeta = document.getElementById('sourceMeta');
+        if (!eventsEl || !statsGrid || !updatedAt) return;
         const glb = ensureGlobe();
 
         const items = data.slice(0, 200);
@@ -3166,15 +3307,58 @@
         }
       }
 
-      async function load() {
+      async function load(reason = 'poll') {
+        if (refreshInFlight) {
+          pendingRefreshReason = reason;
+          return;
+        }
+
+        refreshInFlight = true;
         try {
-          const { features, sourceLabel } = await fetchEarthquakes();
+          let payload = null;
+          for (let attempt = 0; attempt < MAX_FETCH_RETRIES; attempt += 1) {
+            try {
+              payload = await fetchEarthquakes();
+              break;
+            } catch (error) {
+              if (attempt >= MAX_FETCH_RETRIES - 1) throw error;
+              await new Promise((resolve) => window.setTimeout(resolve, 700 * (attempt + 1)));
+            }
+          }
+
+          const safeFeatures = Array.isArray(payload?.features) ? payload.features : [];
+          const sourceLabel = String(payload?.sourceLabel || eqT('sourceLive'));
           window.__sourceLabel = sourceLabel;
-          render(features);
+          render(safeFeatures);
+          if (safeFeatures.length > 0) {
+            lastGoodFeatures = safeFeatures;
+          }
+          consecutiveLoadFailures = 0;
           await triggerAlertDispatch();
-        } catch {
+        } catch (error) {
+          console.error('Live refresh failed:', error);
+          consecutiveLoadFailures += 1;
           window.__sourceLabel = eqT('sourceUnavailable');
-          render([]);
+          if (lastGoodFeatures.length > 0) {
+            render(lastGoodFeatures);
+          } else {
+            render([]);
+          }
+
+          if (!refreshRetryTimer) {
+            const retryDelay = Math.min(10000, 1500 * consecutiveLoadFailures);
+            refreshRetryTimer = window.setTimeout(() => {
+              refreshRetryTimer = null;
+              void load('retry');
+            }, retryDelay);
+          }
+        } finally {
+          refreshInFlight = false;
+          if (pendingRefreshReason) {
+            const nextReason = pendingRefreshReason;
+            pendingRefreshReason = '';
+            void load(nextReason);
+          }
         }
       }
 
@@ -3209,7 +3393,7 @@
         });
 
         refreshBtn.addEventListener('click', () => {
-          load();
+          void load('manual');
         });
 
         layerToggleController = LayerToggleButton(layerToggleBtn);
@@ -3336,11 +3520,11 @@
       bindControls();
       loadSubscribers();
       void loadPopulationRaster();
-      load();
-      window.setInterval(() => {
+      void load('initial');
+      refreshTimer = window.setInterval(() => {
         if (document.hidden) return;
-        load();
-      }, 60000);
+        void load('poll');
+      }, LIVE_REFRESH_MS);
     </script>
   </body>
 </html>
