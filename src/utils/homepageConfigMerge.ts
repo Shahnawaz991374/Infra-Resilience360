@@ -7,6 +7,7 @@ import type {
   HomepageFooterConfig,
   HomepageFooterLocaleBlock,
 } from '../types/homepageConfig'
+import { type BilingualOrString, resolveBilingual } from './bilingualText'
 
 /**
  * Canonical homepage tiles (11). Order matches `homepageStaticDefaults.json` `cards`.
@@ -31,6 +32,18 @@ export type HomepageFixedCardRoute = (typeof HOMEPAGE_FIXED_CARD_ROUTE_ORDER)[nu
 type StaticFile = typeof staticDefaults
 
 const safeString = (v: unknown) => String(v ?? '').trim()
+const isRecord = (v: unknown): v is Record<string, unknown> =>
+  Boolean(v) && typeof v === 'object' && !Array.isArray(v)
+
+function normalizeBilingual(v: unknown): BilingualOrString {
+  if (isRecord(v) && ('en' in v || 'ur' in v)) {
+    return {
+      en: safeString(v.en),
+      ur: safeString(v.ur),
+    }
+  }
+  return safeString(v)
+}
 
 const HOMEPAGE_ROUTE_ALIASES: Record<string, string> = {
   'disaster-dashboard': 'disasterDashboard',
@@ -103,11 +116,11 @@ function sanitizeCards(incoming: unknown) {
       const idRaw = safeString(c?.id)
       const row: HomepageConfigCard = {
         id: normalizeHomepageCardRoute(idRaw) || idRaw || route,
-        title: safeString(c?.title),
+        title: normalizeBilingual(c?.title),
         color: safeString(c?.color),
         icon: safeString(c?.icon),
         route,
-        subtitle: safeString(c?.subtitle),
+        subtitle: normalizeBilingual(c?.subtitle),
         textColor: safeString(c?.textColor),
         backgroundImage: safeString(c?.backgroundImage),
         transparency: clamp01(c?.transparency),
@@ -216,12 +229,14 @@ export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null |
   const text = (o.text && typeof o.text === 'object' ? o.text : {}) as Record<string, unknown>
   const snap = base.staticSnapshot || { heroTitle: '', heroSubtitle: '' }
 
-  const titleDb = text.title !== undefined ? safeString(text.title) : ''
-  const subtitleDb = text.subtitle !== undefined ? safeString(text.subtitle) : ''
+  const titleDb = text.title !== undefined ? normalizeBilingual(text.title) : ''
+  const subtitleDb = text.subtitle !== undefined ? normalizeBilingual(text.subtitle) : ''
 
   const hero = {
-    title: titleDb || safeString(snap.heroTitle) || '',
-    subtitle: subtitleDb || safeString(snap.heroSubtitle) || '',
+    title:
+      resolveBilingual(titleDb, 'en', '').trim() ? titleDb : safeString(snap.heroTitle) || '',
+    subtitle:
+      resolveBilingual(subtitleDb, 'en', '').trim() ? subtitleDb : safeString(snap.heroSubtitle) || '',
   }
 
   let mediaLibrary: CmsMediaLibraryItem[] | undefined

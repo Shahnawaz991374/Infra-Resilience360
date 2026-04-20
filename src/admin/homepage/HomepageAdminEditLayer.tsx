@@ -25,6 +25,7 @@ import { homeCardMeta } from '../../constants/homepageGrid'
 import { sameOriginApiBase } from '../../services/cmsApiOrigin'
 import { ADMIN_API_KEY } from '../../services/adminApi'
 import { CMS_UPDATED_EVENT } from '../cmsEditorScope'
+import { migrateToBilingual } from '../../utils/bilingualText'
 import '../homepage-wysiwyg.css'
 
 export type HomepageAdminEditHandle = {
@@ -86,6 +87,7 @@ function selectionKey(t: EditTarget | null): string | null {
 
 export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, HomepageAdminEditLayerProps>(
   function HomepageAdminEditLayer({ cfg, setCfg, isEditMode, registerSave, onSelectionChange }, ref) {
+    const toBi = (v: unknown) => migrateToBilingual(v)
     const [editTarget, setEditTarget] = useState<EditTarget | null>(null)
     const [popPos, setPopPos] = useState<{ left: number; top: number }>({ left: 16, top: 72 })
     const popAnchorRef = useRef<HTMLElement | null>(null)
@@ -305,27 +307,79 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                 <>
                   <h4>Hero text</h4>
                   <label>
-                    Title
+                    Title (English)
                     <input
                       type="text"
-                      value={cfg.text.title}
+                      value={toBi(cfg.text.title).en}
                       onChange={(e) =>
                         updateCfg({
-                          text: { ...cfg.text, title: e.target.value },
-                          hero: { ...cfg.hero, title: e.target.value },
+                          text: {
+                            ...cfg.text,
+                            title: { ...toBi(cfg.text.title), en: e.target.value },
+                          },
+                          hero: {
+                            ...cfg.hero,
+                            title: { ...toBi(cfg.hero.title), en: e.target.value },
+                          },
                         })
                       }
                     />
                   </label>
                   <label>
-                    Subtitle
+                    Title (Urdu)
                     <input
                       type="text"
-                      value={cfg.text.subtitle}
+                      dir="rtl"
+                      value={toBi(cfg.text.title).ur}
                       onChange={(e) =>
                         updateCfg({
-                          text: { ...cfg.text, subtitle: e.target.value },
-                          hero: { ...cfg.hero, subtitle: e.target.value },
+                          text: {
+                            ...cfg.text,
+                            title: { ...toBi(cfg.text.title), ur: e.target.value },
+                          },
+                          hero: {
+                            ...cfg.hero,
+                            title: { ...toBi(cfg.hero.title), ur: e.target.value },
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Subtitle (English)
+                    <input
+                      type="text"
+                      value={toBi(cfg.text.subtitle).en}
+                      onChange={(e) =>
+                        updateCfg({
+                          text: {
+                            ...cfg.text,
+                            subtitle: { ...toBi(cfg.text.subtitle), en: e.target.value },
+                          },
+                          hero: {
+                            ...cfg.hero,
+                            subtitle: { ...toBi(cfg.hero.subtitle), en: e.target.value },
+                          },
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Subtitle (Urdu)
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={toBi(cfg.text.subtitle).ur}
+                      onChange={(e) =>
+                        updateCfg({
+                          text: {
+                            ...cfg.text,
+                            subtitle: { ...toBi(cfg.text.subtitle), ur: e.target.value },
+                          },
+                          hero: {
+                            ...cfg.hero,
+                            subtitle: { ...toBi(cfg.hero.subtitle), ur: e.target.value },
+                          },
                         })
                       }
                     />
@@ -482,19 +536,53 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                 <>
                   <h4>Card · {editTarget.route}</h4>
                   <label>
-                    Title
+                    Title (English)
                     <input
                       type="text"
-                      value={cardForEdit.title}
-                      onChange={(e) => patchCard(editTarget.route, { title: e.target.value })}
+                      value={toBi(cardForEdit.title).en}
+                      onChange={(e) =>
+                        patchCard(editTarget.route, {
+                          title: { ...toBi(cardForEdit.title), en: e.target.value },
+                        })
+                      }
                     />
                   </label>
                   <label>
-                    Subtitle
+                    Title (Urdu)
                     <input
                       type="text"
-                      value={cardForEdit.subtitle}
-                      onChange={(e) => patchCard(editTarget.route, { subtitle: e.target.value })}
+                      dir="rtl"
+                      value={toBi(cardForEdit.title).ur}
+                      onChange={(e) =>
+                        patchCard(editTarget.route, {
+                          title: { ...toBi(cardForEdit.title), ur: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Subtitle (English)
+                    <input
+                      type="text"
+                      value={toBi(cardForEdit.subtitle).en}
+                      onChange={(e) =>
+                        patchCard(editTarget.route, {
+                          subtitle: { ...toBi(cardForEdit.subtitle), en: e.target.value },
+                        })
+                      }
+                    />
+                  </label>
+                  <label>
+                    Subtitle (Urdu)
+                    <input
+                      type="text"
+                      dir="rtl"
+                      value={toBi(cardForEdit.subtitle).ur}
+                      onChange={(e) =>
+                        patchCard(editTarget.route, {
+                          subtitle: { ...toBi(cardForEdit.subtitle), ur: e.target.value },
+                        })
+                      }
                     />
                   </label>
                   <label>

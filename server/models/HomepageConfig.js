@@ -21,13 +21,13 @@ const footerSchema = new mongoose.Schema(
 const cardSchema = new mongoose.Schema(
   {
     id: { type: String, default: '' },
-    title: { type: String, default: '' },
+    title: { type: mongoose.Schema.Types.Mixed, default: '' },
     /** Card background (hex or CSS); mirrors app `customColor`. */
     color: { type: String, default: '' },
     icon: { type: String, default: '' },
     route: { type: String, default: '' },
     /** Optional per-card subtitle (falls back to i18n when empty). */
-    subtitle: { type: String, default: '' },
+    subtitle: { type: mongoose.Schema.Types.Mixed, default: '' },
     /** Optional text color for card title + subtitle. */
     textColor: { type: String, default: '' },
     /** Per-card background image URL (S3 or path). */
@@ -61,8 +61,8 @@ const homepageConfigSchema = new mongoose.Schema(
       text: { type: String, default: '' },
     },
     text: {
-      title: { type: String, default: '' },
-      subtitle: { type: String, default: '' },
+      title: { type: mongoose.Schema.Types.Mixed, default: '' },
+      subtitle: { type: mongoose.Schema.Types.Mixed, default: '' },
     },
     cards: { type: [cardSchema], default: [] },
   },

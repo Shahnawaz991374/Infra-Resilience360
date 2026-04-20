@@ -10,6 +10,7 @@ import {
   normalizeHomepageCardRoute,
 } from './homepageConfigMerge'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
+import { resolveBilingual } from './bilingualText'
 
 function homepageConfigBackgroundMedia(
   homepageConfig: HomepageConfigPayload,
@@ -155,8 +156,8 @@ export function computeHomePresentation(params: {
       homeCardRows.push({
         key: c.route as SectionKey,
         cardId: c.id?.trim() || undefined,
-        customTitle: c.title?.trim() || undefined,
-        customSubtitle: (c.subtitle && String(c.subtitle).trim()) || undefined,
+        customTitle: resolveBilingual(c.title, language, '').trim() || undefined,
+        customSubtitle: resolveBilingual(c.subtitle, language, '').trim() || undefined,
         customColor: c.color?.trim() || undefined,
         customIcon: c.icon?.trim() || undefined,
         customTextColor: c.textColor?.trim() || undefined,
@@ -185,17 +186,17 @@ export function computeHomePresentation(params: {
   const homeHeroTitleDisplay = !isHomeView ?
       ''
     : (() => {
-        const cms = homepageConfig.text?.title?.trim()
+        const cms = resolveBilingual(homepageConfig.text?.title, language, '').trim()
         if (cms) return cms
-        return language === 'ur' ? t.heroTitle : homepageConfig.hero?.title?.trim() || t.heroTitle
+        return resolveBilingual(homepageConfig.hero?.title, language, t.heroTitle).trim() || t.heroTitle
       })()
 
   const homeHeroSubtitleDisplay = !isHomeView ?
       ''
     : (() => {
-        const cms = homepageConfig.text?.subtitle?.trim()
+        const cms = resolveBilingual(homepageConfig.text?.subtitle, language, '').trim()
         if (cms) return cms
-        return language === 'ur' ? t.heroSubtitle : homepageConfig.hero?.subtitle?.trim() || t.heroSubtitle
+        return resolveBilingual(homepageConfig.hero?.subtitle, language, t.heroSubtitle).trim() || t.heroSubtitle
       })()
 
   const homeShellThemeVars: CSSProperties | undefined = !isHomeView ?

@@ -21,6 +21,33 @@ import {
 import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './homepageStaticDefaults.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
+const isRecord = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
+
+function normalizeBilingual(v) {
+  if (isRecord(v) && ('en' in v || 'ur' in v)) {
+    return {
+      en: safeString(v.en),
+      ur: safeString(v.ur),
+    }
+  }
+  if (typeof v === 'string') return { en: safeString(v), ur: '' }
+  return { en: '', ur: '' }
+}
+
+function mergeBilingualValue(incoming, fallback) {
+  const base = normalizeBilingual(fallback)
+  if (incoming === undefined || incoming === null) return base
+  if (typeof incoming === 'string') {
+    const s = safeString(incoming)
+    return s ? { en: s, ur: base.ur } : base
+  }
+  if (isRecord(incoming)) {
+    const en = incoming.en !== undefined ? safeString(incoming.en) : base.en
+    const ur = incoming.ur !== undefined ? safeString(incoming.ur) : base.ur
+    return { en, ur }
+  }
+  return base
+}
 
 /** Mongo/admin sometimes store kebab-case; app + home grid use camelCase SectionKey. */
 const HOMEPAGE_ROUTE_ALIASES = {
@@ -83,11 +110,11 @@ function sanitizeCards(incoming) {
       const idRaw = safeString(c?.id)
       const out = {
         id: normalizeHomepageRoute(idRaw) || idRaw || route,
-        title: safeString(c?.title),
+        title: mergeBilingualValue(c?.title, ''),
         color: safeString(c?.color),
         icon: safeString(c?.icon),
         route,
-        subtitle: safeString(c?.subtitle),
+        subtitle: mergeBilingualValue(c?.subtitle, ''),
         textColor: safeString(c?.textColor),
         backgroundImage: safeString(c?.backgroundImage),
         transparency: clamp01(c?.transparency),
@@ -113,6 +140,12 @@ function mergeDefaultCardWithMongo(def, mongo) {
     if (k === 'id' || k === 'route') continue
     const v = mongo[k]
     if (v === undefined || v === null) continue
+    if (k === 'title' || k === 'subtitle') {
+      const merged = mergeBilingualValue(v, out[k])
+      if (!merged.en.trim() && !merged.ur.trim()) continue
+      out[k] = merged
+      continue
+    }
     if (typeof v === 'string' && skipEmptyOverwrite.includes(k) && !v.trim()) continue
     out[k] = v
   }
@@ -195,14 +228,20 @@ function mergePublicPayload(raw) {
   const o = raw && typeof raw === 'object' ? raw : {}
   const cards = mergeHomepageCardsWithDefaults(o.cards)
 
-  const titleDb = o.text && o.text.title !== undefined ? safeString(o.text.title) : ''
-  const subtitleDb = o.text && o.text.subtitle !== undefined ? safeString(o.text.subtitle) : ''
+  const titleDb = mergeBilingualValue(o.text?.title, '')
+  const subtitleDb = mergeBilingualValue(o.text?.subtitle, '')
   const snap = d.staticSnapshot || {}
 
   /** Resolved hero for display when DB omits copy (EN uses snapshot; Ur handled in app via i18n when text empty). */
   const hero = {
-    title: titleDb || safeString(snap.heroTitle) || '',
-    subtitle: subtitleDb || safeString(snap.heroSubtitle) || '',
+    title: {
+      en: titleDb.en || safeString(snap.heroTitle) || '',
+      ur: titleDb.ur || '',
+    },
+    subtitle: {
+      en: subtitleDb.en || safeString(snap.heroSubtitle) || '',
+      ur: subtitleDb.ur || '',
+    },
   }
 
   const backgroundScope = o.backgroundScope === 'global' ? 'global' : 'home'
@@ -254,19 +293,11 @@ function mergeText(base, incoming) {
   const b = base?.text || {}
   const i = incoming?.text || {}
   const h = incoming?.hero && typeof incoming.hero === 'object' ? incoming.hero : {}
+  const titleSrc = h.title !== undefined ? h.title : i.title !== undefined ? i.title : b.title
+  const subtitleSrc = h.subtitle !== undefined ? h.subtitle : i.subtitle !== undefined ? i.subtitle : b.subtitle
   return {
-    title:
-      h.title !== undefined
-        ? safeString(h.title)
-        : i.title !== undefined
-          ? safeString(i.title)
-          : safeString(b.title),
-    subtitle:
-      h.subtitle !== undefined
-        ? safeString(h.subtitle)
-        : i.subtitle !== undefined
-          ? safeString(i.subtitle)
-          : safeString(b.subtitle),
+    title: mergeBilingualValue(titleSrc, ''),
+    subtitle: mergeBilingualValue(subtitleSrc, ''),
   }
 }
 

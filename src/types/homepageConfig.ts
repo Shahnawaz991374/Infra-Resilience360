@@ -1,4 +1,5 @@
 import type { CmsMediaLibraryItem } from './cmsMedia'
+import type { BilingualOrString } from '../utils/bilingualText'
 
 /** Where homepage-config background media applies: home grid only, or every app section. */
 export type HomepageBackgroundScope = 'home' | 'global'
@@ -18,13 +19,13 @@ export type HomepageFooterConfig = {
 
 export type HomepageConfigCard = {
   id: string
-  title: string
+  title: BilingualOrString
   /** Card background color (hex/CSS); mirrors CMS “background color”. */
   color: string
   icon: string
   route: string
   /** Per-card subtitle; empty uses i18n `homeCards[route].subtitle`. */
-  subtitle: string
+  subtitle: BilingualOrString
   /** Optional title + subtitle color. */
   textColor: string
   /** Optional full-bleed card background image URL. */
@@ -49,9 +50,9 @@ export type HomepageConfigPayload = {
   backgroundScope: HomepageBackgroundScope
   colors: { primary: string; secondary: string; text: string }
   /** Raw CMS fields (may be empty to mean “use i18n” for title/subtitle). */
-  text: { title: string; subtitle: string }
+  text: { title: BilingualOrString; subtitle: BilingualOrString }
   /** Resolved hero strings (snapshot fallback when `text` is empty). */
-  hero: { title: string; subtitle: string }
+  hero: { title: BilingualOrString; subtitle: BilingualOrString }
   /** Optional footer lines; use `en` / `ur` blocks; empty fields fall back to locale files. */
   footer: HomepageFooterConfig
   cards: HomepageConfigCard[]

@@ -193,9 +193,6 @@ export function RetrofitCmsAdminLayer({
     return () => document.removeEventListener('click', onDoc)
   }, [selected, closePopover])
 
-  const draftForLang = language === 'ur' ? draftUr : draftEn
-  const setDraftForLang = language === 'ur' ? setDraftUr : setDraftEn
-
   const pagesSnapshot = useMemo(() => draftPages, [draftPages])
 
   const updateElementStyle = useCallback(
@@ -312,9 +309,10 @@ export function RetrofitCmsAdminLayer({
         <ElementPopover
           pageId={selected.pageId}
           cmsKey={selected.key}
-          language={language}
-          draftForLang={draftForLang}
-          setDraftForLang={setDraftForLang}
+          draftEn={draftEn}
+          draftUr={draftUr}
+          setDraftEn={setDraftEn}
+          setDraftUr={setDraftUr}
           pages={pagesSnapshot}
           updateElementStyle={updateElementStyle}
           updateContent={updateContent}
@@ -467,9 +465,10 @@ function GlobalPopover({
 function ElementPopover({
   pageId,
   cmsKey,
-  language,
-  draftForLang,
-  setDraftForLang,
+  draftEn,
+  draftUr,
+  setDraftEn,
+  setDraftUr,
   pages,
   updateElementStyle,
   updateContent,
@@ -481,9 +480,10 @@ function ElementPopover({
 }: {
   pageId: string
   cmsKey: string
-  language: 'en' | 'ur'
-  draftForLang: Record<string, string>
-  setDraftForLang: React.Dispatch<React.SetStateAction<Record<string, string>>>
+  draftEn: Record<string, string>
+  draftUr: Record<string, string>
+  setDraftEn: React.Dispatch<React.SetStateAction<Record<string, string>>>
+  setDraftUr: React.Dispatch<React.SetStateAction<Record<string, string>>>
   pages: RetrofitCmsPageRecord[]
   updateElementStyle: (pageId: string, key: string, patch: Record<string, unknown>) => void
   updateContent: (pageId: string, field: MediaField, key: string, value: string) => void
@@ -504,7 +504,8 @@ function ElementPopover({
     }
   }, [pages, pageId])
   const st = readElStyle(page, cmsKey)
-  const textVal = draftForLang[cmsKey] ?? ''
+  const textValEn = draftEn[cmsKey] ?? ''
+  const textValUr = draftUr[cmsKey] ?? ''
 
   const fieldName = (kind: 'Image' | 'Video' | 'Audio') =>
     `element${kind}__${pageId.replace(/[^a-z0-9_-]/gi, '_')}__${cmsKey.replace(/[^a-z0-9_-]/gi, '_')}`
@@ -514,15 +515,15 @@ function ElementPopover({
   return (
     <>
       <h4>
-        Edit: <code>{cmsKey}</code> ({language})
+        Edit: <code>{cmsKey}</code>
       </h4>
       <label>
-        Title / label text
+        Title / label text (English)
         <input
           type="text"
-          value={textVal}
+          value={textValEn}
           onChange={(e) =>
-            setDraftForLang((prev) => ({
+            setDraftEn((prev) => ({
               ...prev,
               [cmsKey]: e.target.value,
             }))
@@ -530,11 +531,38 @@ function ElementPopover({
         />
       </label>
       <label>
-        Longer content (optional)
-        <textarea
-          value={draftForLang[`${cmsKey}__body`] ?? ''}
+        Title / label text (Urdu)
+        <input
+          type="text"
+          dir="rtl"
+          value={textValUr}
           onChange={(e) =>
-            setDraftForLang((prev) => ({
+            setDraftUr((prev) => ({
+              ...prev,
+              [cmsKey]: e.target.value,
+            }))
+          }
+        />
+      </label>
+      <label>
+        Longer content (optional, English)
+        <textarea
+          value={draftEn[`${cmsKey}__body`] ?? ''}
+          onChange={(e) =>
+            setDraftEn((prev) => ({
+              ...prev,
+              [`${cmsKey}__body`]: e.target.value,
+            }))
+          }
+        />
+      </label>
+      <label>
+        Longer content (optional, Urdu)
+        <textarea
+          dir="rtl"
+          value={draftUr[`${cmsKey}__body`] ?? ''}
+          onChange={(e) =>
+            setDraftUr((prev) => ({
               ...prev,
               [`${cmsKey}__body`]: e.target.value,
             }))
