@@ -155,11 +155,7 @@ export function UniversalEditorPanel({
 
   const elTag = element.tagName.toLowerCase()
   const isPortalFormField = useMemo(() => isPortalCmsInput(element), [element])
-  const showBgFields =
-    cmsType === 'background'
-  /** Background image/video on blocks — not button/link (those use icon-only media). */
-  const isSectionLikeBackground =
-    showBgFields && elTag !== 'button' && elTag !== 'a'
+  const showBgFields = cmsType === 'background'
 
   const openSnapshotRef = useRef<UniversalElementPayload | null>(null)
   const saveLockRef = useRef(false)
@@ -226,6 +222,16 @@ export function UniversalEditorPanel({
   const showParagraphChrome = uiKind === 'paragraph'
   const showMediaChrome = uiKind === 'media'
   const isTagMedia = cmsType === 'image' || cmsType === 'video' || cmsType === 'audio' || cmsType === 'pdf'
+  /** Background image/video on section/card-like blocks — not button/link or direct media tags. */
+  const isSectionLikeBackground =
+    !isTagMedia &&
+    !showButtonChrome &&
+    !showParagraphChrome &&
+    !isPortalFormField &&
+    (showContainerChrome || showBgFields) &&
+    elTag !== 'button' &&
+    elTag !== 'a'
+  const effectiveCmsType = isSectionLikeBackground ? 'background' : cmsType
   const hasBgVideoTarget = Boolean(directVideoChild(element))
   const iconImg = firstButtonIconImg(element)
 
@@ -376,7 +382,7 @@ export function UniversalEditorPanel({
     }
 
     const base: UniversalElementPayload = {
-      cmsType,
+      cmsType: effectiveCmsType,
       tag: element.tagName.toLowerCase(),
       styles,
       media,
@@ -412,7 +418,7 @@ export function UniversalEditorPanel({
     width,
     height,
     boxShadow,
-    cmsType,
+    effectiveCmsType,
     element,
     textEn,
     textUr,
@@ -606,7 +612,7 @@ export function UniversalEditorPanel({
       : cmsType === 'video' ? 'video'
       : cmsType === 'pdf' ? 'pdf'
       : 'audio'
-    uni.patchElement(pageSlug, id, { cmsType, tag: elTag, media: { src: url, type: mt } })
+    uni.patchElement(pageSlug, id, { cmsType: effectiveCmsType, tag: elTag, media: { src: url, type: mt } })
     applyPayloadToElement(
       element,
       extractPayload(element, {
@@ -632,7 +638,7 @@ export function UniversalEditorPanel({
     setBackgroundVideoUrl('')
     element.style.backgroundImage = `url("${url}")`
     uni.patchElement(pageSlug, id, {
-      cmsType,
+      cmsType: effectiveCmsType,
       tag: elTag,
       media: { src: url, type: 'image' },
       styles: { backgroundImage: `url("${url}")` },
@@ -671,7 +677,7 @@ export function UniversalEditorPanel({
     }
     element.style.backgroundImage = 'none'
     uni.patchElement(pageSlug, id, {
-      cmsType,
+      cmsType: effectiveCmsType,
       tag: elTag,
       media: { backgroundVideoSrc: url, type: 'video' },
       styles: { backgroundImage: null },
@@ -741,7 +747,7 @@ export function UniversalEditorPanel({
     setIconRemoved(false)
     setIconAssetUrl(url)
     iconImg.src = url
-    uni.patchElement(pageSlug, id, { cmsType, tag: elTag, media: { iconSrc: url, type: 'image' } })
+    uni.patchElement(pageSlug, id, { cmsType: effectiveCmsType, tag: elTag, media: { iconSrc: url, type: 'image' } })
     applyPayloadToElement(
       element,
       extractPayload(element, {
@@ -963,6 +969,9 @@ export function UniversalEditorPanel({
             <source src={backgroundVideoUrl} />
           </video>
         )
+      }
+      if (backgroundMode === 'video' && !hasBgVideoTarget && backgroundImageUrl) {
+        return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
       }
       if (backgroundMode === 'image' && backgroundImageUrl) {
         return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
@@ -1576,6 +1585,11 @@ export function UniversalEditorPanel({
                 <p className="r360-cms-media-status">
                   Active Background: <strong>{activeBackgroundLabel}</strong>
                 </p>
+                {!hasBgVideoTarget ?
+                  <p className="r360-cms-media-status">
+                    Video background is not available for this section. Use image background.
+                  </p>
+                : null}
                 <div
                   className={`r360-cms-dropzone ${isBgDropOver ? 'is-over' : ''}`}
                   onDragOver={(e) => {
