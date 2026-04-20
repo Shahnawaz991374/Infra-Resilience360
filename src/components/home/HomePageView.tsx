@@ -134,64 +134,68 @@ export function HomePageView({
       >
 
       <header className="navbar home-navbar">
-        <div className="brand">
-          <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
-          <div className="logo-badge">{t.logoText}</div>
-          <div
-            className={`hero-title-wrap${adminEdit ? ' hp-edit-target' : ''}`}
-            role={adminEdit ? 'button' : undefined}
-            tabIndex={adminEdit ? 0 : undefined}
-            onClick={
-              adminEdit && onAdminHeroClick ?
-                (e) => {
-                  e.stopPropagation()
-                  onAdminHeroClick()
-                }
-              : undefined
-            }
-            onKeyDown={
-              adminEdit && onAdminHeroClick ?
-                (e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    onAdminHeroClick()
-                  }
-                }
-              : undefined
-            }
-          >
-            <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={homeHeroColorStyle}>
-              <CmsText as="span" id="hero.title" fallback={homeHeroTitleDisplay} />
-            </h1>
-            <p className="hero-subtitle" style={homeHeroColorStyle}>
-              <CmsText as="span" id="hero.subtitle" fallback={homeHeroSubtitleDisplay} />
-            </p>
+        <div className="navbar-toolbar">
+          <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
+            <label>
+              {t.language}
+              <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
+                <option value="ur">{t.langOptionPkUrdu}</option>
+                <option value="en">{t.langOptionGbEnglish}</option>
+              </select>
+            </label>
+            <label>
+              {t.navbarRole}
+              <select
+                value={selectedRole}
+                onChange={(event) => setSelectedRole(event.target.value as RoleOption)}
+              >
+                {roleOptions.map((role) => (
+                  <option key={role} value={role}>
+                    {t.roles[role as keyof typeof t.roles]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button type="button" onClick={() => navigateToSection(null)}>
+              {t.pakistanHome}
+            </button>
           </div>
         </div>
-        <div className="nav-controls">
-          <label>
-            {t.language}
-            <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
-              <option value="ur">{t.langOptionPkUrdu}</option>
-              <option value="en">{t.langOptionGbEnglish}</option>
-            </select>
-          </label>
-          <label>
-            {t.navbarRole}
-            <select
-              value={selectedRole}
-              onChange={(event) => setSelectedRole(event.target.value as RoleOption)}
+        <div className="navbar-brand">
+          <div className="brand">
+            <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
+            <div className="logo-badge">{t.logoText}</div>
+            <div
+              className={`hero-title-wrap${adminEdit ? ' hp-edit-target' : ''}`}
+              role={adminEdit ? 'button' : undefined}
+              tabIndex={adminEdit ? 0 : undefined}
+              onClick={
+                adminEdit && onAdminHeroClick ?
+                  (e) => {
+                    e.stopPropagation()
+                    onAdminHeroClick()
+                  }
+                : undefined
+              }
+              onKeyDown={
+                adminEdit && onAdminHeroClick ?
+                  (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      onAdminHeroClick()
+                    }
+                  }
+                : undefined
+              }
             >
-              {roleOptions.map((role) => (
-                <option key={role} value={role}>
-                  {t.roles[role as keyof typeof t.roles]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={() => navigateToSection(null)}>
-            {t.pakistanHome}
-          </button>
+              <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={homeHeroColorStyle}>
+                <CmsText as="span" id="hero.title" fallback={homeHeroTitleDisplay} />
+              </h1>
+              <p className="hero-subtitle" style={homeHeroColorStyle}>
+                <CmsText as="span" id="hero.subtitle" fallback={homeHeroSubtitleDisplay} />
+              </p>
+            </div>
+          </div>
         </div>
       </header>
 
