@@ -96,7 +96,11 @@ import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdmin
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
-import { buildInfraLayoutPlaybackCandidates, buildLearnVideoPlaybackCandidates } from './utils/learnVideoCandidates'
+import {
+  buildInfraLayoutPlaybackCandidates,
+  buildLearnVideoPlaybackCandidates,
+  learnVideoMatchesApiItem,
+} from './utils/learnVideoCandidates'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
 import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
@@ -913,7 +917,15 @@ const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; ur
 const isValidS3VideoSource = (url: string): boolean => {
   const u = String(url ?? '').trim()
   if (!u) return false
-  return u.includes('amazonaws.com') || u.includes('/api/media/s3/') || /x-amz-signature=/i.test(u)
+  if (u.includes('amazonaws.com') || u.includes('/api/media/s3/') || /x-amz-signature=/i.test(u)) return true
+  try {
+    const pathOnly = u.split(/[?#]/)[0]
+    if (/\.(mp4|webm|mov|m4v)$/i.test(pathOnly)) return true
+  } catch {
+    /* ignore */
+  }
+  if (/^https?:\/\//i.test(u) && (/cloudfront\.net/i.test(u) || /\.s3[.-]/i.test(u))) return true
+  return false
 }
 
 const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string => {
@@ -1894,26 +1906,12 @@ function App({
   const activeLearnMediaItem = useMemo(() => {
     if (!activeLearnVideo) return null
     const section = sectionContentBySection.learn
-    const merged = [
-      ...(section?.videos ?? []),
-      ...(section?.images ?? []),
-      ...(section?.audio ?? []),
-      ...(section?.documents ?? []),
-    ]
+    const videos = section?.videos ?? []
+    const direct = videos.find((item) => learnVideoMatchesApiItem(activeLearnVideo, item))
+    if (direct) return direct
+    const merged = [...videos, ...(section?.images ?? []), ...(section?.audio ?? []), ...(section?.documents ?? [])]
     if (merged.length === 0) return null
-    const token = String(activeLearnVideo.id || '')
-      .toLowerCase()
-      .replace(/[^a-z0-9-]/g, '')
-    const prefersFlood = token.includes('flood')
-    const prefersEarthquake = token.includes('earthquake') || token.includes('eq')
-    return (
-      merged.find((item) => {
-        const folder = String(item.folder || '').toLowerCase()
-        if (prefersFlood) return folder.includes('flood')
-        if (prefersEarthquake) return folder.includes('earthquake')
-        return false
-      }) ?? merged[0]
-    )
+    return merged.find((item) => learnVideoMatchesApiItem(activeLearnVideo, item)) ?? merged[0]
   }, [activeLearnVideo, sectionContentBySection.learn])
 
   const activeLearnMediaSrc = useMemo(() => {
