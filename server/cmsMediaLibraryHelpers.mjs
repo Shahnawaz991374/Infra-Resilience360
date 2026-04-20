@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import {
-  buildPublicS3MediaUrl,
+  buildPublicS3HttpUrl,
   deleteS3ObjectByKey,
   extractS3KeyFromPublicUrl,
   listAllObjectKeysUnderPrefix,
@@ -45,16 +45,16 @@ export function inferSectionFromUniversalKey(key) {
 export function withCacheBustUrl(url, versionToken) {
   if (typeof url !== 'string' || !url.trim()) return url
   const base = url.split('?')[0]
-  if (!base.includes('/api/media/s3/')) return url
+  if (!extractS3KeyFromPublicUrl(base)) return url
   const v = versionToken != null ? String(versionToken) : '0'
   return `${base}?v=${encodeURIComponent(v)}`
 }
 
-/** Deep-walk JSON and add `?v=` to any `/api/media/s3/` string (page payloads, retrofit, homepage). */
+/** Deep-walk JSON and add `?v=` to any S3-backed URL string (page payloads, retrofit, homepage). */
 export function bustS3UrlsInJson(val, versionToken) {
   if (val == null) return val
   if (typeof val === 'string') {
-    return val.includes('/api/media/s3/') ? withCacheBustUrl(val, versionToken) : val
+    return extractS3KeyFromPublicUrl(val) ? withCacheBustUrl(val, versionToken) : val
   }
   if (Array.isArray(val)) return val.map((x) => bustS3UrlsInJson(x, versionToken))
   if (typeof val === 'object') {
@@ -142,7 +142,7 @@ export async function syncUniversalCmsPrefixFromS3() {
     const canon = normalizeS3ObjectKey(key)
     const existing = await CmsMediaLibrary.findOne({ s3Key: canon }).lean().exec()
     if (existing) continue
-    const url = buildPublicS3MediaUrl(canon)
+    const url = buildPublicS3HttpUrl(canon)
     const type = inferMediaTypeFromFilename(canon)
     try {
       await CmsMediaLibrary.findOneAndUpdate(

@@ -4,7 +4,7 @@ import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { Content } from './models/Content.js'
 import { isMongoConnected } from './mongoConnection.mjs'
 import {
-  buildPublicS3MediaUrl,
+  buildPublicS3HttpUrl,
   extractS3KeyFromPublicUrl,
   getS3Client,
   getS3CmsConfig,
@@ -103,6 +103,56 @@ function mapTypeToManifestKind(type) {
   return 'document'
 }
 
+function inferS3KeyFromDoc(sectionNorm, doc) {
+  const direct = normalizeS3ObjectKey(String(doc?.s3Key || '').trim())
+  if (direct) return direct
+
+  const fromUrl = extractS3KeyFromPublicUrl(doc?.url)
+  if (fromUrl) return normalizeS3ObjectKey(fromUrl)
+
+  const section = String(sectionNorm || doc?.section || '').toLowerCase()
+  const folder = folderSlugFromSegment(doc?.folder || doc?.id || 'default')
+  const fileBase = String(doc?.fileName || doc?.title || doc?.id || 'file').trim() || 'file'
+  const ext =
+    /\.(mp4|webm|mov|m4a|mp3|wav|png|jpg|jpeg|webp|gif|pdf)$/i.exec(fileBase)?.[0]?.toLowerCase() ||
+    (doc?.type === 'video' ? '.mp4'
+    : doc?.type === 'audio' ? '.m4a'
+    : doc?.type === 'image' ? '.jpeg'
+    : doc?.type === 'pdf' ? '.pdf'
+    : '.bin')
+  const stem = fileBase
+    .replace(/\.[^.]+$/, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9-_]+/g, '-')
+    .replace(/^-+|-+$/g, '') || 'file'
+
+  if (section === 'inframodels') {
+    if (doc?.type === 'image') return `resilient-infra-models/${folder}/image${ext === '.bin' ? '.jpeg' : ext}`
+    if (doc?.type === 'video') return `resilient-infra-models/${folder}/video${ext === '.bin' ? '.mp4' : ext}`
+    if (doc?.type === 'pdf') return `resilient-infra-models/${folder}/model.pdf`
+  }
+  if (section === 'disasterdashboard') {
+    if (doc?.type === 'video') return `disaster-dashboard/${folder}/video.mp4`
+    if (doc?.type === 'audio') return `disaster-dashboard/${folder}/audio.m4a`
+    if (doc?.type === 'image') return `disaster-dashboard/${folder}/image${ext === '.bin' ? '.jpeg' : ext}`
+  }
+  if (section === 'learn') return `learn-and-train/${stem}${ext === '.bin' ? '.mp4' : ext}`
+  if (section === 'homepage') {
+    if (doc?.type === 'video') return 'homepage/background-video.mp4'
+    if (doc?.type === 'image') return 'homepage/background-image.png'
+  }
+  if (section === 'pgbc') return `PGBC/${stem}${ext === '.bin' ? '.pdf' : ext}`
+  return ''
+}
+
+function resolveDocUrlWithFallback(sectionNorm, doc) {
+  const existing = String(doc?.url || '').trim()
+  if (existing) return existing
+  const key = inferS3KeyFromDoc(sectionNorm, doc)
+  if (!key) return ''
+  return buildPublicS3HttpUrl(key)
+}
+
 /**
  * Build GET /api/content/:section payload from media documents.
  */
@@ -130,7 +180,7 @@ export function buildContentPayloadFromMediaDocs(sectionNorm, docs) {
               : d.type === 'pdf'
                 ? 'pdf'
                 : 'document'
-      payload[folder][slot] = d.url
+      payload[folder][slot] = resolveDocUrlWithFallback(sectionNorm, d)
     }
     return payload
   }
@@ -143,7 +193,7 @@ export function buildContentPayloadFromMediaDocs(sectionNorm, docs) {
     const item = {
       id: String(d.id || d.playbackId || d.assetId),
       assetId: d.assetId,
-      url: d.url,
+      url: resolveDocUrlWithFallback(sectionNorm, d),
       kind: mapTypeToManifestKind(d.type),
       title: d.title || d.fileName || '',
       fileName: d.fileName || '',
@@ -301,7 +351,7 @@ export async function syncS3BucketToContent() {
 
       const fileName = path.basename(cleanKey)
       const type = detectMediaTypeFromFileName(fileName)
-      const url = buildPublicS3MediaUrl(cleanKey)
+      const url = buildPublicS3HttpUrl(cleanKey)
 
       const existing = await findExistingContentDoc(cleanKey, rawKey, inferred)
 
@@ -319,6 +369,10 @@ export async function syncS3BucketToContent() {
         type,
         title: inferred.title || fileName,
         url,
+        ...(type === 'image' ? { image: url } : {}),
+        ...(type === 'video' ? { video: url } : {}),
+        ...(type === 'pdf' ? { pdf: url } : {}),
+        ...(type === 'audio' ? { audio: url } : {}),
         folder: inferred.folder ?? 'general',
         s3Key: cleanKey,
         s3KeyNormalized: cleanKey,

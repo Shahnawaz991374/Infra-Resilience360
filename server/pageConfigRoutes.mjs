@@ -245,7 +245,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
     const s3Key = extractS3KeyFromPublicUrl(url)
     if (!s3Key) {
-      return res.status(400).json({ error: 'URL must be an app-proxied S3 media URL (/api/media/s3/...).' })
+      return res.status(400).json({ error: 'URL must be an S3-backed media URL (direct or /api/media/s3/...).' })
     }
     try {
       const doc = await registerCmsMediaRecord({

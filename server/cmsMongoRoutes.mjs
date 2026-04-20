@@ -2,7 +2,7 @@
  * MongoDB-backed section manifests + S3 upload/delete for admin CMS.
  */
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
-import { deleteS3ObjectByKey, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
+import { buildPublicS3HttpUrl, deleteS3ObjectByKey, extractS3KeyFromPublicUrl, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 import multer from 'multer'
 import { Content } from './models/Content.js'
 import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
@@ -30,12 +30,6 @@ const safeFileName = (name) => {
   const base = String(name ?? 'file').split(/[/\\]/).pop() || 'file'
   return base.replace(/[^\w.\-()+ ]/g, '_').slice(0, 200)
 }
-
-const buildPublicUrlFromKey = (key) =>
-  `/api/media/s3/${String(key)
-    .split('/')
-    .map((p) => encodeURIComponent(p))
-    .join('/')}`
 
 const pathExt = (name) => {
   const i = String(name).lastIndexOf('.')
@@ -93,10 +87,14 @@ const mapDocToItem = (doc) => {
   else if (doc.type === 'pdf') kind = 'document'
   else if (doc.type === 'audio') kind = 'audio'
   else if (doc.type === 'video') kind = 'video'
+  const resolvedUrl =
+    (typeof doc.url === 'string' && doc.url.trim()) ||
+    (doc.s3Key ? buildPublicS3HttpUrl(doc.s3Key) : '') ||
+    (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3HttpUrl(extractS3KeyFromPublicUrl(doc.url)) : '')
   return {
     id,
     assetId: String(doc._id),
-    url: doc.url,
+    url: resolvedUrl,
     kind,
     title: doc.title || doc.s3Key.split('/').pop() || 'Media',
     fileName: doc.title || safeFileName(doc.s3Key.split('/').pop()),
@@ -107,13 +105,17 @@ const mapDocToItem = (doc) => {
 /** Rich item for nested disaster buckets (Mongo Content = source of truth). */
 function mapDisasterMediaItem(doc) {
   const id = String(doc._id)
+  const resolvedUrl =
+    (typeof doc.url === 'string' && doc.url.trim()) ||
+    (doc.s3Key ? buildPublicS3HttpUrl(doc.s3Key) : '') ||
+    (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3HttpUrl(extractS3KeyFromPublicUrl(doc.url)) : '')
   return {
     id,
     assetId: id,
     section: 'disasterdashboard',
     type: doc.type,
     title: doc.title || safeFileName(String(doc.s3Key || '').split('/').pop()) || 'Media',
-    url: doc.url,
+    url: resolvedUrl,
     s3Key: doc.s3Key,
     s3KeyNormalized: normalizeS3ObjectKey(String(doc.s3Key || '')),
     folder: String(doc.folder ?? '').toLowerCase(),
@@ -615,7 +617,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       return
     }
 
-    const url = buildPublicUrlFromKey(s3Key)
+    const url = buildPublicS3HttpUrl(s3Key)
 
     try {
       const doc = await Content.create({
@@ -623,6 +625,10 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         type,
         title: title || safeOriginal,
         url,
+        ...(type === 'image' ? { image: url } : {}),
+        ...(type === 'video' ? { video: url } : {}),
+        ...(type === 'pdf' ? { pdf: url } : {}),
+        ...(type === 'audio' ? { audio: url } : {}),
         folder,
         s3Key,
         s3KeyNormalized: s3Key,

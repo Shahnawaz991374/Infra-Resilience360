@@ -1,6 +1,7 @@
 import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
+const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com'
 
 export function getS3CmsConfig() {
   const bucket = normalize(process.env.S3_MEDIA_BUCKET)
@@ -82,17 +83,57 @@ export function buildPublicS3MediaUrl(key) {
   return `/api/media/s3/${segments.join('/')}`
 }
 
+/** Canonical direct/public S3 URL for a key (used as Mongo source-of-truth URL). */
+export function buildPublicS3HttpUrl(key) {
+  const canonical = normalizeS3ObjectKey(key)
+  const base = normalize(process.env.S3_PUBLIC_BASE_URL) || DEFAULT_S3_PUBLIC_BASE
+  const trimmed = base.replace(/\/+$/, '')
+  const encodedKey = canonical
+    .split('/')
+    .filter(Boolean)
+    .map((s) => encodeURIComponent(s))
+    .join('/')
+  return `${trimmed}/${encodedKey}`
+}
+
 export function extractS3KeyFromPublicUrl(url) {
   const u = String(url ?? '')
   const marker = '/api/media/s3/'
   const i = u.indexOf(marker)
-  if (i === -1) return null
-  const pathPart = u.slice(i + marker.length).split('?')[0]
-  try {
-    return decodeURIComponent(pathPart)
-  } catch {
-    return null
+  if (i !== -1) {
+    const pathPart = u.slice(i + marker.length).split('?')[0]
+    try {
+      return normalizeS3ObjectKey(decodeURIComponent(pathPart))
+    } catch {
+      return null
+    }
   }
+
+  const directBase = (normalize(process.env.S3_PUBLIC_BASE_URL) || DEFAULT_S3_PUBLIC_BASE).replace(/\/+$/, '')
+  if (u.startsWith(`${directBase}/`)) {
+    const pathPart = u.slice(directBase.length + 1).split('?')[0]
+    try {
+      return normalizeS3ObjectKey(decodeURIComponent(pathPart))
+    } catch {
+      return null
+    }
+  }
+
+  try {
+    const parsed = new URL(u)
+    const bucket = normalize(process.env.S3_MEDIA_BUCKET).toLowerCase()
+    const host = parsed.host.toLowerCase()
+    const isS3Host = host.includes('amazonaws.com')
+    const referencesConfiguredBucket = bucket ? host.includes(bucket) : true
+    if (isS3Host && referencesConfiguredBucket) {
+      const pathPart = parsed.pathname.replace(/^\/+/, '')
+      if (!pathPart) return null
+      return normalizeS3ObjectKey(decodeURIComponent(pathPart))
+    }
+  } catch {
+    /* ignore non-URL */
+  }
+  return null
 }
 
 export async function uploadBufferToS3({ key, buffer, contentType }) {
@@ -110,7 +151,7 @@ export async function uploadBufferToS3({ key, buffer, contentType }) {
       ContentType: contentType || 'application/octet-stream',
     }),
   )
-  return buildPublicS3MediaUrl(canonical)
+  return buildPublicS3HttpUrl(canonical)
 }
 
 export async function deleteS3ObjectByKey(key) {

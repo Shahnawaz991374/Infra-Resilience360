@@ -404,6 +404,10 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
               type: mediaType,
               title: title || fileName,
               url: publicUrl,
+              ...(mediaType === 'image' ? { image: publicUrl } : {}),
+              ...(mediaType === 'video' ? { video: publicUrl } : {}),
+              ...(mediaType === 'pdf' ? { pdf: publicUrl } : {}),
+              ...(mediaType === 'audio' ? { audio: publicUrl } : {}),
               folder: folderSlug,
               s3Key: actualS3Key || extractS3KeyFromPublicUrl(publicUrl) || null,
               id: String(playbackId || assetId),
@@ -489,7 +493,7 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
             })
             if (existing) {
               const url = String(existing.url || '')
-              if (url.includes('/api/media/s3/')) {
+              if (extractS3KeyFromPublicUrl(url)) {
                 await deleteS3ObjectByPublicUrl(url)
               } else {
                 const fn = path.basename(String(url).split('?')[0])
@@ -529,7 +533,7 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
       }
 
       const url = String(removed.url || '')
-      if (url.includes('/api/media/s3/')) {
+      if (extractS3KeyFromPublicUrl(url)) {
         await deleteS3ObjectByPublicUrl(url)
       } else {
         const fn = removed.url ? path.basename(String(removed.url).split('?')[0]) : ''
