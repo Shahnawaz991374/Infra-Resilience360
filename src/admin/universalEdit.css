@@ -45,7 +45,8 @@
 }
 
 .r360-universal-editor input[type='text'],
-.r360-universal-editor textarea {
+.r360-universal-editor textarea,
+.r360-universal-editor select {
   width: 100%;
   box-sizing: border-box;
   border-radius: 6px;
@@ -220,6 +221,22 @@
   overflow: auto;
   flex: 1;
   min-height: 0;
+}
+
+.r360-cms-palette {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin: 2px 0 10px;
+}
+
+.r360-cms-palette-btn {
+  width: 100%;
+  min-height: 24px;
+  border-radius: 6px !important;
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  box-shadow: none !important;
+  padding: 0 !important;
 }
 
 .r360-universal-editor--structured .r360-universal-editor-footer {

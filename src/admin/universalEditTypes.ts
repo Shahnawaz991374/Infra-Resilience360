@@ -33,6 +33,15 @@ export type UniversalElementPayload = {
     background?: string
     fontSize?: string
     fontWeight?: string
+    fontFamily?: string
+    fontStyle?: string
+    textDecoration?: string
+    textAlign?: string
+    lineHeight?: string
+    letterSpacing?: string
+    textShadow?: string
+    backdropFilter?: string
+    border?: string
     width?: string
     height?: string
     boxShadow?: string

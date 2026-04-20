@@ -46,6 +46,18 @@ function parseRadiusPx(r: string): number {
   return Number.isFinite(n) ? Math.min(64, Math.max(0, n)) : 0
 }
 
+function parseBoxFour(v: string): { top: string; right: string; bottom: string; left: string } {
+  const p = String(v || '')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+  if (p.length === 0) return { top: '', right: '', bottom: '', left: '' }
+  if (p.length === 1) return { top: p[0], right: p[0], bottom: p[0], left: p[0] }
+  if (p.length === 2) return { top: p[0], right: p[1], bottom: p[0], left: p[1] }
+  if (p.length === 3) return { top: p[0], right: p[1], bottom: p[2], left: p[1] }
+  return { top: p[0], right: p[1], bottom: p[2], left: p[3] }
+}
+
 function EditorResizeHandle({
   element,
   onSized,
@@ -165,6 +177,15 @@ export function UniversalEditorPanel({
   const [mar, setMar] = useState(initial.styles?.margin ?? '')
   const [fontSize, setFontSize] = useState(initial.styles?.fontSize ?? '')
   const [fontWeight, setFontWeight] = useState(initial.styles?.fontWeight ?? '')
+  const [fontFamily, setFontFamily] = useState(initial.styles?.fontFamily ?? '')
+  const [fontStyle, setFontStyle] = useState(initial.styles?.fontStyle ?? '')
+  const [textDecoration, setTextDecoration] = useState(initial.styles?.textDecoration ?? '')
+  const [textAlign, setTextAlign] = useState(initial.styles?.textAlign ?? '')
+  const [lineHeight, setLineHeight] = useState(initial.styles?.lineHeight ?? '')
+  const [letterSpacing, setLetterSpacing] = useState(initial.styles?.letterSpacing ?? '')
+  const [textShadow, setTextShadow] = useState(initial.styles?.textShadow ?? '')
+  const [backdropFilter, setBackdropFilter] = useState(initial.styles?.backdropFilter ?? '')
+  const [border, setBorder] = useState(initial.styles?.border ?? '')
   const [width, setWidth] = useState(initial.styles?.width ?? '')
   const [height, setHeight] = useState(initial.styles?.height ?? '')
   const [bgGradient, setBgGradient] = useState(initial.styles?.background ?? '')
@@ -228,6 +249,15 @@ export function UniversalEditorPanel({
     setMar(next.styles?.margin ?? '')
     setFontSize(next.styles?.fontSize ?? '')
     setFontWeight(next.styles?.fontWeight ?? '')
+    setFontFamily(next.styles?.fontFamily ?? '')
+    setFontStyle(next.styles?.fontStyle ?? '')
+    setTextDecoration(next.styles?.textDecoration ?? '')
+    setTextAlign(next.styles?.textAlign ?? '')
+    setLineHeight(next.styles?.lineHeight ?? '')
+    setLetterSpacing(next.styles?.letterSpacing ?? '')
+    setTextShadow(next.styles?.textShadow ?? '')
+    setBackdropFilter(next.styles?.backdropFilter ?? '')
+    setBorder(next.styles?.border ?? '')
     setWidth(next.styles?.width ?? '')
     setHeight(next.styles?.height ?? '')
     setBgGradient(next.styles?.background ?? '')
@@ -280,6 +310,15 @@ export function UniversalEditorPanel({
       background: bgGradient || undefined,
       fontSize: fontSize || undefined,
       fontWeight: fontWeight || undefined,
+      fontFamily: fontFamily || undefined,
+      fontStyle: fontStyle || undefined,
+      textDecoration: textDecoration || undefined,
+      textAlign: textAlign || undefined,
+      lineHeight: lineHeight || undefined,
+      letterSpacing: letterSpacing || undefined,
+      textShadow: textShadow || undefined,
+      backdropFilter: backdropFilter || undefined,
+      border: border || undefined,
       width: width || undefined,
       height: height || undefined,
       boxShadow: boxShadow || undefined,
@@ -355,6 +394,15 @@ export function UniversalEditorPanel({
     bgGradient,
     fontSize,
     fontWeight,
+    fontFamily,
+    fontStyle,
+    textDecoration,
+    textAlign,
+    lineHeight,
+    letterSpacing,
+    textShadow,
+    backdropFilter,
+    border,
     width,
     height,
     boxShadow,
@@ -702,6 +750,24 @@ export function UniversalEditorPanel({
   const bgColorPicker = /^#/.test(bg) ? bg : '#000000'
   const fgColorPicker = /^#/.test(fg) ? fg : '#ffffff'
   const radiusPx = parseRadiusPx(radius)
+  const padParts = useMemo(() => parseBoxFour(pad), [pad])
+  const marParts = useMemo(() => parseBoxFour(mar), [mar])
+
+  const setPaddingSide = (side: 'top' | 'right' | 'bottom' | 'left', value: string) => {
+    const next = { ...padParts, [side]: value }
+    const joined = [next.top, next.right, next.bottom, next.left].map((x) => x || '0px').join(' ')
+    setPad(joined)
+    element.style.padding = joined
+    scheduleLocalFlush()
+  }
+
+  const setMarginSide = (side: 'top' | 'right' | 'bottom' | 'left', value: string) => {
+    const next = { ...marParts, [side]: value }
+    const joined = [next.top, next.right, next.bottom, next.left].map((x) => x || '0px').join(' ')
+    setMar(joined)
+    element.style.margin = joined
+    scheduleLocalFlush()
+  }
 
   const tabs: { id: EditorTab; label: string }[] = [
     { id: 'content', label: 'Content' },
@@ -746,7 +812,11 @@ export function UniversalEditorPanel({
         return <img className="r360-cms-media-preview" src={elementAssetUrl} alt="" />
       }
       if (cmsType === 'video') {
-        return <video className="r360-cms-media-preview" src={elementAssetUrl} muted playsInline controls />
+        return (
+          <video className="r360-cms-media-preview" muted playsInline controls>
+            <source src={elementAssetUrl} />
+          </video>
+        )
       }
       if (cmsType === 'pdf') {
         return (
@@ -765,7 +835,11 @@ export function UniversalEditorPanel({
         return <div className="r360-cms-media-empty">No media uploaded</div>
       }
       if (backgroundVideoUrl && hasBgVideoTarget) {
-        return <video className="r360-cms-media-preview" src={backgroundVideoUrl} muted playsInline controls />
+        return (
+          <video className="r360-cms-media-preview" muted playsInline controls>
+            <source src={backgroundVideoUrl} />
+          </video>
+        )
       }
       if (backgroundImageUrl) {
         return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
@@ -993,6 +1067,22 @@ export function UniversalEditorPanel({
                 </label>
               : null}
             </div>
+            <div className="r360-cms-palette">
+              {['#0f172a', '#1c6ea4', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#f8fafc'].map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  className="r360-cms-palette-btn"
+                  style={{ backgroundColor: c }}
+                  title={`Set background ${c}`}
+                  onClick={() => {
+                    setBg(c)
+                    element.style.backgroundColor = c
+                    scheduleLocalFlush()
+                  }}
+                />
+              ))}
+            </div>
             <label>
               Opacity
               <input
@@ -1044,6 +1134,25 @@ export function UniversalEditorPanel({
                   />
                 </label>
                 <label>
+                  Font family
+                  <select
+                    value={fontFamily || ''}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setFontFamily(v)
+                      element.style.fontFamily = v || 'inherit'
+                      scheduleLocalFlush()
+                    }}
+                  >
+                    <option value="">Default</option>
+                    <option value="Inter, Segoe UI, Tahoma, sans-serif">Inter / Segoe</option>
+                    <option value="Arial, Helvetica, sans-serif">Arial</option>
+                    <option value="Georgia, serif">Georgia</option>
+                    <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                    <option value="'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif">Noto Urdu</option>
+                  </select>
+                </label>
+                <label>
                   Weight
                   <select
                     value={fontWeight || ''}
@@ -1062,6 +1171,105 @@ export function UniversalEditorPanel({
                   </select>
                 </label>
               </div>
+            : null}
+            {(showButtonChrome || showParagraphChrome) ?
+              <div className="row">
+                <label>
+                  Style
+                  <select
+                    value={fontStyle || ''}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setFontStyle(v)
+                      element.style.fontStyle = v || 'normal'
+                      scheduleLocalFlush()
+                    }}
+                  >
+                    <option value="">Normal</option>
+                    <option value="italic">Italic</option>
+                  </select>
+                </label>
+                <label>
+                  Decoration
+                  <select
+                    value={textDecoration || ''}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setTextDecoration(v)
+                      element.style.textDecoration = v || 'none'
+                      scheduleLocalFlush()
+                    }}
+                  >
+                    <option value="">None</option>
+                    <option value="underline">Underline</option>
+                  </select>
+                </label>
+                <label>
+                  Align
+                  <select
+                    value={textAlign || ''}
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setTextAlign(v)
+                      element.style.textAlign = (v || 'initial') as CSSStyleDeclaration['textAlign']
+                      scheduleLocalFlush()
+                    }}
+                  >
+                    <option value="">Default</option>
+                    <option value="left">Left</option>
+                    <option value="center">Center</option>
+                    <option value="right">Right</option>
+                  </select>
+                </label>
+              </div>
+            : null}
+            {(showButtonChrome || showParagraphChrome) ?
+              <div className="row">
+                <label>
+                  Line height
+                  <input
+                    type="text"
+                    value={lineHeight}
+                    placeholder="e.g. 1.5"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setLineHeight(v)
+                      element.style.lineHeight = v
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+                <label>
+                  Letter spacing
+                  <input
+                    type="text"
+                    value={letterSpacing}
+                    placeholder="e.g. 0.02em"
+                    onChange={(e) => {
+                      const v = e.target.value
+                      setLetterSpacing(v)
+                      element.style.letterSpacing = v
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </label>
+              </div>
+            : null}
+            {(showButtonChrome || showParagraphChrome) ?
+              <label>
+                Text shadow
+                <input
+                  type="text"
+                  value={textShadow}
+                  placeholder="e.g. 0 1px 2px rgba(0,0,0,.3)"
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setTextShadow(v)
+                    element.style.textShadow = v
+                    scheduleLocalFlush()
+                  }}
+                />
+              </label>
             : null}
             <label>
               Border radius
@@ -1091,10 +1299,24 @@ export function UniversalEditorPanel({
             </label>
             {(showContainerChrome || showButtonChrome || showMediaChrome) ?
               <label>
-                Shadow
+                Shadow preset
+                <select
+                  value={boxShadow}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setBoxShadow(v)
+                    element.style.boxShadow = v || 'none'
+                    scheduleLocalFlush()
+                  }}
+                >
+                  <option value="">None</option>
+                  <option value="0 4px 12px rgba(0,0,0,0.18)">Soft</option>
+                  <option value="0 8px 20px rgba(0,0,0,0.28)">Medium</option>
+                  <option value="0 14px 30px rgba(0,0,0,0.4)">Strong</option>
+                </select>
                 <input
                   type="text"
-                  placeholder="e.g. 0 4px 12px rgba(0,0,0,0.25)"
+                  placeholder="Custom shadow"
                   value={boxShadow}
                   onChange={(e) => {
                     const v = e.target.value
@@ -1103,6 +1325,27 @@ export function UniversalEditorPanel({
                     scheduleLocalFlush()
                   }}
                 />
+              </label>
+            : null}
+            {(showContainerChrome || showButtonChrome || showMediaChrome) ?
+              <label className="r360-universal-editor-inline-toggle">
+                <input
+                  type="checkbox"
+                  checked={Boolean(backdropFilter)}
+                  onChange={(e) => {
+                    const enabled = e.target.checked
+                    const next = enabled ? 'blur(12px)' : ''
+                    setBackdropFilter(next)
+                    ;(element.style as CSSStyleDeclaration & { backdropFilter: string }).backdropFilter = next
+                    if (enabled && !border) {
+                      const bd = '1px solid rgba(255,255,255,0.2)'
+                      setBorder(bd)
+                      element.style.border = bd
+                    }
+                    scheduleLocalFlush()
+                  }}
+                />
+                Glassmorphism
               </label>
             : null}
           </>
@@ -1190,28 +1433,22 @@ export function UniversalEditorPanel({
             {showContainerChrome ?
               <>
                 <label>
-                  Padding
-                  <input
-                    type="text"
-                    value={pad}
-                    onChange={(e) => {
-                      setPad(e.target.value)
-                      element.style.padding = e.target.value
-                      scheduleLocalFlush()
-                    }}
-                  />
+                  Padding (T R B L)
+                  <div className="row">
+                    <input type="text" placeholder="Top" value={padParts.top} onChange={(e) => setPaddingSide('top', e.target.value)} />
+                    <input type="text" placeholder="Right" value={padParts.right} onChange={(e) => setPaddingSide('right', e.target.value)} />
+                    <input type="text" placeholder="Bottom" value={padParts.bottom} onChange={(e) => setPaddingSide('bottom', e.target.value)} />
+                    <input type="text" placeholder="Left" value={padParts.left} onChange={(e) => setPaddingSide('left', e.target.value)} />
+                  </div>
                 </label>
                 <label>
-                  Margin
-                  <input
-                    type="text"
-                    value={mar}
-                    onChange={(e) => {
-                      setMar(e.target.value)
-                      element.style.margin = e.target.value
-                      scheduleLocalFlush()
-                    }}
-                  />
+                  Margin (T R B L)
+                  <div className="row">
+                    <input type="text" placeholder="Top" value={marParts.top} onChange={(e) => setMarginSide('top', e.target.value)} />
+                    <input type="text" placeholder="Right" value={marParts.right} onChange={(e) => setMarginSide('right', e.target.value)} />
+                    <input type="text" placeholder="Bottom" value={marParts.bottom} onChange={(e) => setMarginSide('bottom', e.target.value)} />
+                    <input type="text" placeholder="Left" value={marParts.left} onChange={(e) => setMarginSide('left', e.target.value)} />
+                  </div>
                 </label>
               </>
             : null}

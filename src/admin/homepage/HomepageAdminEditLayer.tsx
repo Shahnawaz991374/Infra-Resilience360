@@ -420,24 +420,9 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                       onChange={(e) => updateCfg({ isVideoEnabled: e.target.checked })}
                     />
                   </label>
-                  <label>
-                    Background image URL
-                    <input
-                      type="text"
-                      value={cfg.backgroundImage}
-                      onChange={(e) => updateCfg({ backgroundImage: e.target.value })}
-                      placeholder="URL or path"
-                    />
-                  </label>
-                  <label>
-                    Background video URL
-                    <input
-                      type="text"
-                      value={cfg.backgroundVideo}
-                      onChange={(e) => updateCfg({ backgroundVideo: e.target.value })}
-                      placeholder="URL or path"
-                    />
-                  </label>
+                  <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                    Media source is upload-only. URLs are managed by S3 + Mongo automatically.
+                  </p>
                   <label>
                     Upload background image (Save; requires S3)
                     <input
@@ -723,14 +708,9 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
                       : null}
                     </>
                   : null}
-                  <label>
-                    Card background image URL
-                    <input
-                      type="text"
-                      value={cardForEdit.backgroundImage}
-                      onChange={(e) => patchCard(editTarget.route, { backgroundImage: e.target.value })}
-                    />
-                  </label>
+                  <p className="muted" style={{ fontSize: 12, margin: 0 }}>
+                    Card media is upload-only. Manual media URLs are disabled.
+                  </p>
                   <div className="hp-admin-card-nav" style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                     <button type="button" className="secondary" onClick={() => setEditTarget(null)}>
                       Edit element

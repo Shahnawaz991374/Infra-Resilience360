@@ -115,6 +115,16 @@ function pickAllowedStyles(
     background: backgroundShorthand,
     fontSize: cs.fontSize,
     fontWeight: cs.fontWeight && cs.fontWeight !== 'normal' && cs.fontWeight !== '400' ? cs.fontWeight : '',
+    fontFamily: cs.fontFamily || '',
+    fontStyle: cs.fontStyle && cs.fontStyle !== 'normal' ? cs.fontStyle : '',
+    textDecoration:
+      cs.textDecorationLine && cs.textDecorationLine !== 'none' ? cs.textDecorationLine : '',
+    textAlign: cs.textAlign && cs.textAlign !== 'start' ? cs.textAlign : '',
+    lineHeight: cs.lineHeight || '',
+    letterSpacing: cs.letterSpacing && cs.letterSpacing !== 'normal' ? cs.letterSpacing : '',
+    textShadow: cs.textShadow && cs.textShadow !== 'none' ? cs.textShadow : '',
+    backdropFilter: (cs as CSSStyleDeclaration & { backdropFilter?: string }).backdropFilter || '',
+    border: cs.border || '',
     width: cs.width,
     height: cs.height,
     boxShadow: cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : '',
@@ -362,6 +372,15 @@ function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElemen
     else if (key === 'background' && v) el.style.background = v
     else if (key === 'fontSize') el.style.fontSize = v
     else if (key === 'fontWeight') el.style.fontWeight = v
+    else if (key === 'fontFamily') el.style.fontFamily = v
+    else if (key === 'fontStyle') el.style.fontStyle = v
+    else if (key === 'textDecoration') el.style.textDecoration = v
+    else if (key === 'textAlign') el.style.textAlign = v as CSSStyleDeclaration['textAlign']
+    else if (key === 'lineHeight') el.style.lineHeight = v
+    else if (key === 'letterSpacing') el.style.letterSpacing = v
+    else if (key === 'textShadow') el.style.textShadow = v
+    else if (key === 'backdropFilter') (el.style as CSSStyleDeclaration & { backdropFilter: string }).backdropFilter = v
+    else if (key === 'border') el.style.border = v
     else if (key === 'width') el.style.width = v
     else if (key === 'height') el.style.height = v
     else if (key === 'boxShadow') el.style.boxShadow = v
