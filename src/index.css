@@ -4457,3 +4457,166 @@ button.r360-page-bg-edit-fab:hover {
   touch-action: manipulation;
   -webkit-tap-highlight-color: rgba(255, 255, 255, 0.08);
 }
+
+/* -------------------------------------------------------------------------- */
+/* Full responsive system hardening                                            */
+/* -------------------------------------------------------------------------- */
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  font-size: clamp(14px, 2vw, 18px);
+}
+
+h1,
+h2,
+h3 {
+  word-wrap: break-word;
+  overflow-wrap: break-word;
+}
+
+img,
+video {
+  max-width: 100%;
+  height: auto;
+  object-fit: cover;
+}
+
+/* Keep layouts fluid and prevent horizontal escape across pages. */
+.app-shell,
+.page-wrapper,
+.content-layer,
+main,
+.panel,
+.section-panel,
+.context-split-layout,
+.card-grid,
+.home-card-grid,
+.design-toolkit-grid,
+.infra-models-viewer,
+.risk-insights-grid,
+.risk-side-stack,
+.readiness-layout,
+.learn-video-grid,
+.apply-region-shell,
+.apply-region-summary-grid,
+.apply-region-controls-grid,
+.apply-region-guidance-actions,
+.retrofit-insights-grid,
+.retrofit-upload-grid,
+.warning-toolkit-grid,
+.earthquake-monitor-body,
+.earthquake-monitor-foot,
+.embedded-earthquake-page,
+.embedded-earthquake-page__frame-wrap,
+.embedded-earthquake-page__frame {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+}
+
+/* Remove rigid viewport/fixed-height behavior from layout sections. */
+.app-shell,
+.content-layer,
+.page-wrapper,
+.embedded-earthquake-page,
+.embedded-earthquake-page__frame,
+.embedded-earthquake-page__frame-wrap,
+.infra-models-name-list,
+.section-readiness .alerts,
+.global-earthquake-list,
+.earthquake-activity-list,
+.earthquake-globe-wrap,
+.earthquake-monitor-globe-area,
+.earthquake-globe-stage {
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: visible !important;
+}
+
+.earthquake-globe-wrap,
+.earthquake-monitor-globe-area,
+.earthquake-globe-stage,
+.warning-map-canvas,
+.warning-main-map,
+.leaflet-map,
+.apply-location-map,
+.infra-layout-video,
+.learn-training-video {
+  height: auto !important;
+}
+
+/* Ensure one smooth page-level scroll; prevent nested horizontal scrolling. */
+body {
+  overflow-y: auto;
+}
+
+.panel,
+.warning-map-panel,
+.retrofit-preview-wrap,
+.design-toolkit-visual-hero,
+.earthquake-floating-table,
+.embedded-earthquake-page__frame-wrap {
+  overflow: visible;
+}
+
+.retrofit-action-row,
+.earthquake-globe-wrap,
+.logic-formula {
+  overflow-x: visible !important;
+}
+
+@media (max-width: 768px) {
+  .row,
+  .grid {
+    flex-direction: column !important;
+    grid-template-columns: 1fr !important;
+  }
+
+  button {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  input,
+  select {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .card {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .context-split-layout,
+  .design-toolkit-grid,
+  .infra-models-viewer,
+  .risk-insights-grid,
+  .readiness-layout,
+  .apply-region-summary-grid,
+  .apply-region-controls-grid,
+  .apply-region-guidance-actions,
+  .warning-toolkit-grid,
+  .learn-video-grid,
+  .home-card-grid,
+  .card-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  .infra-models-name-list {
+    border-right: none;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.25);
+    padding-right: 0;
+  }
+}

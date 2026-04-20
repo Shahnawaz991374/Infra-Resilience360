@@ -4,7 +4,8 @@
   flex-direction: column;
   width: 100%;
   min-width: 0;
-  min-height: min(85vh, 920px);
+  min-height: 0;
+  height: auto;
   max-width: 100%;
 }
 
@@ -45,14 +46,14 @@
 .embedded-earthquake-page__frame {
   display: block;
   width: 100%;
-  height: 100%;
-  min-height: min(70vh, 720px);
+  height: auto;
+  min-height: 0;
   border: none;
 }
 
 @media (max-width: 600px) {
   .embedded-earthquake-page {
-    min-height: min(80vh, 800px);
+    min-height: 0;
   }
 
   .embedded-earthquake-page__bar {
@@ -67,6 +68,6 @@
   }
 
   .embedded-earthquake-page__frame {
-    min-height: min(65vh, 640px);
+    min-height: 0;
   }
 }

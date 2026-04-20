@@ -1218,3 +1218,56 @@
     font-size: 1.02rem;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Responsive system overrides (earthquake dashboard + warning views)         */
+/* -------------------------------------------------------------------------- */
+.earthquake-globe-wrap,
+.earthquake-monitor-body,
+.earthquake-monitor-foot,
+.earthquake-monitor-globe-area,
+.earthquake-globe-stage,
+.warning-map-canvas {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+}
+
+.earthquake-globe-wrap,
+.earthquake-monitor-globe-area,
+.earthquake-globe-stage,
+.global-earthquake-list,
+.earthquake-activity-list {
+  min-height: 0;
+  max-height: none;
+}
+
+.earthquake-floating-table-body,
+.global-earthquake-list,
+.earthquake-activity-list {
+  overflow-y: visible;
+}
+
+.earthquake-globe-wrap {
+  overflow-x: visible;
+}
+
+.warning-map-panel {
+  overflow: visible;
+}
+
+.warning-main-map {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+}
+
+@media (max-width: 768px) {
+  .earthquake-monitor-body,
+  .earthquake-monitor-foot,
+  .warning-toolkit-grid,
+  .earthquake-stats-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
