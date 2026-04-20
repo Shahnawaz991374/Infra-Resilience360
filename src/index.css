@@ -4679,3 +4679,130 @@ body {
     padding-right: 0;
   }
 }
+
+/* -------------------------------------------------------------------------- */
+/* Global layout responsiveness alignment pass                                 */
+/* -------------------------------------------------------------------------- */
+.header-container {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.buttons,
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.back-btn,
+.home-btn {
+  width: auto;
+}
+
+.dynamic-content {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+h1,
+h2,
+h3,
+p {
+  overflow-wrap: break-word;
+}
+
+.container {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 12px;
+}
+
+.card,
+.section,
+.panel {
+  min-width: 0;
+  max-width: 100%;
+  margin-bottom: 12px;
+}
+
+/* Keep vertical rhythm compact without changing visual structure. */
+.panel,
+.section-panel,
+.home-bottom-strip,
+.section-back-row,
+.retrofit-model-output,
+.retrofit-ai-guidance,
+.readiness-card,
+.infra-model-detail-card,
+.learn-video-card {
+  margin-top: 8px;
+  margin-bottom: 12px;
+  padding-top: clamp(12px, 1.2vw, 16px);
+  padding-bottom: clamp(12px, 1.2vw, 16px);
+}
+
+@media (max-width: 768px) {
+  .header-container {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .row,
+  .grid,
+  .flex {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .buttons,
+  .tabs {
+    flex-direction: column;
+  }
+
+  .buttons button {
+    width: 100%;
+  }
+
+  .back-btn,
+  .home-btn {
+    width: 100%;
+  }
+
+  select,
+  button {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .card,
+  .section,
+  .panel,
+  .section-panel,
+  .home-card,
+  .section-card {
+    width: 100%;
+  }
+
+  .navbar,
+  .home-navbar,
+  .nav-controls {
+    gap: 12px;
+  }
+
+  .title,
+  .hero-title {
+    font-size: 18px !important;
+  }
+
+  body {
+    font-size: 14px;
+  }
+}
