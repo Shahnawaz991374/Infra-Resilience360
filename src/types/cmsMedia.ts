@@ -5,6 +5,7 @@ export type CmsMediaLibraryItem = {
   type: 'image' | 'video' | 'pdf' | 'audio' | 'other'
   section: string
   s3Key: string
+  folder?: string
   createdAt: string | null
   updatedAt?: string | null
   source?: string

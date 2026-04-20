@@ -887,6 +887,44 @@ const isValidS3VideoSource = (url: string): boolean => {
   return u.includes('amazonaws.com') || u.includes('/api/media/s3/') || /x-amz-signature=/i.test(u)
 }
 
+const inferLearnFolderTokens = (video: { id: string; fileName: string }): string[] => {
+  const raw = `${video.id} ${video.fileName}`.toLowerCase()
+  const out: string[] = []
+  if (raw.includes('flood')) out.push('flood')
+  if (raw.includes('earthquake') || raw.includes('eq')) out.push('earthquake')
+  return out
+}
+
+const pickLearnMediaItem = (
+  video: { id: string; fileName: string } | null,
+  items: SectionMediaItem[],
+): SectionMediaItem | null => {
+  if (!video) return null
+  const folderTokens = inferLearnFolderTokens(video)
+  const byId = items.filter((item) => item.id === video.id || item.assetId === video.id)
+  const byFolder =
+    folderTokens.length > 0 ?
+      items.filter((item) => {
+        const folder = String(item.folder ?? '').toLowerCase()
+        const key = String(item.s3Key ?? '').toLowerCase()
+        return folderTokens.some((token) => folder.includes(token) || key.includes(`/${token}/`) || key.includes(token))
+      })
+    : []
+  const byName = items.filter((item) =>
+    String(item.fileName ?? item.title ?? '')
+      .toLowerCase()
+      .includes(String(video.fileName || '').toLowerCase()),
+  )
+  const candidates = [...byId, ...byFolder, ...byName]
+  const unique = [...new Map(candidates.map((item) => [item.url, item])).values()]
+  const typeOrder: Array<SectionMediaItem['type']> = ['video', 'image', 'audio', 'pdf']
+  for (const kind of typeOrder) {
+    const hit = unique.find((item) => item.type === kind && item.url)
+    if (hit) return hit
+  }
+  return unique.find((item) => item.url) ?? null
+}
+
 const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string => {
   if (!isValidS3VideoSource(src)) return 'Invalid video source.'
   if (mediaErrorCode === 2) return 'Failed to load video from server.'
@@ -1701,6 +1739,29 @@ function App({
     () => learnTrainingVideos.find((video) => video.fileName === activeLearnVideoFile) ?? null,
     [activeLearnVideoFile],
   )
+  const learnMediaItems = useMemo(() => {
+    const section = sectionContentBySection.learn
+    if (!section) return [] as SectionMediaItem[]
+    return [
+      ...(section.videos ?? []),
+      ...(section.images ?? []),
+      ...(section.audio ?? []),
+      ...(section.documents ?? []),
+    ].filter((item) => Boolean(item?.url))
+  }, [sectionContentBySection.learn])
+  const activeLearnMediaItem = useMemo(
+    () => pickLearnMediaItem(activeLearnVideo, learnMediaItems),
+    [activeLearnVideo, learnMediaItems],
+  )
+  const activeLearnMediaSrc = useMemo(() => {
+    if (!activeLearnMediaItem?.url) return ''
+    const updatedAt = sectionContentBySection.learn?.updatedAt
+    const token = stablePlaybackToken(
+      activeLearnVideo?.id || activeLearnMediaItem.id || 'learn-media',
+      `${activeLearnMediaItem.assetId ?? ''}|${activeLearnMediaItem.url}|${updatedAt ?? ''}`,
+    )
+    return finalizeRemoteMediaUrl(resolveSectionMediaUrl(activeLearnMediaItem.url), token, updatedAt)
+  }, [activeLearnMediaItem, activeLearnVideo?.id, sectionContentBySection.learn?.updatedAt])
   const filteredInfraModels = useMemo(
     () => {
       const docs = sectionContentBySection.infraModels?.documents ?? []
@@ -1815,24 +1876,28 @@ function App({
       const candidates = buildLearnVideoPlaybackCandidates(
         selected,
         normalizedBasePath,
-        sectionContentBySection.learn?.videos,
+        learnMediaItems,
         Date.now(),
         sectionContentBySection.learn?.updatedAt,
       ).filter(isValidS3VideoSource)
-      const first = candidates[0] ?? ''
-      console.log('Video URL:', first)
-      if (!first) {
-        setLearnVideoError('Video not available.')
-        return
+      const selectedMedia = pickLearnMediaItem(selected, learnMediaItems)
+      const isVideoMedia = (selectedMedia?.type ?? 'video') === 'video'
+      const first = isVideoMedia ? (candidates[0] ?? '') : ''
+      if (isVideoMedia) {
+        console.log('Video URL:', first)
+        if (!first) {
+          setLearnVideoError('Video not available.')
+          return
+        }
       }
 
       setActiveLearnVideoFile(fileName)
       setLearnVideoPlaybackSrc(first)
       setLearnVideoSourceIndex(0)
-      setIsLearnVideoLoading(true)
+      setIsLearnVideoLoading(isVideoMedia)
       setIsLearnVideoVisible(true)
     },
-    [learnTrainingVideos, sectionContentBySection.learn?.updatedAt, sectionContentBySection.learn?.videos],
+    [learnTrainingVideos, learnMediaItems, sectionContentBySection.learn?.updatedAt],
   )
 
   const learnPlaybackTimestamp = useMemo(
@@ -1859,11 +1924,11 @@ function App({
     return buildLearnVideoPlaybackCandidates(
       activeLearnVideo,
       normalizedBasePath,
-      sectionContentBySection.learn?.videos,
+      learnMediaItems,
       learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
     ).filter(isValidS3VideoSource)
-  }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp])
+  }, [activeLearnVideo, learnMediaItems, sectionContentBySection.learn?.updatedAt, learnPlaybackTimestamp])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
 
@@ -7002,31 +7067,50 @@ function App({
                 id="block.learnPlayerTitle"
                 fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
               />
-              <video
-                key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
-                ref={learnVideoRef}
-                className="infra-layout-video learn-training-video"
-                src={activeLearnVideoSrc || learnVideoPlaybackSrc}
-                controls
-                playsInline
-                controlsList="nodownload noplaybackrate noremoteplayback"
-                disablePictureInPicture
-                onContextMenu={(event) => event.preventDefault()}
-                preload="metadata"
-                onLoadStart={() => {
-                  setIsLearnVideoLoading(true)
-                  setLearnVideoError(null)
-                }}
-                onCanPlay={() => setIsLearnVideoLoading(false)}
-                onLoadedData={() => setIsLearnVideoLoading(false)}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                onError={(e) => {
-                  console.error('VIDEO ERROR:', e.currentTarget.src)
-                  handleLearnVideoLoadError(e)
-                }}
-              >
-                {t.videoUnsupported}
-              </video>
+              {(activeLearnMediaItem?.type ?? 'video') === 'video' ? (
+                <video
+                  key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
+                  ref={learnVideoRef}
+                  className="infra-layout-video learn-training-video"
+                  src={activeLearnVideoSrc || learnVideoPlaybackSrc || activeLearnMediaSrc}
+                  controls
+                  playsInline
+                  controlsList="nodownload noplaybackrate noremoteplayback"
+                  disablePictureInPicture
+                  onContextMenu={(event) => event.preventDefault()}
+                  preload="metadata"
+                  onLoadStart={() => {
+                    setIsLearnVideoLoading(true)
+                    setLearnVideoError(null)
+                  }}
+                  onCanPlay={() => setIsLearnVideoLoading(false)}
+                  onLoadedData={() => setIsLearnVideoLoading(false)}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => {
+                    console.error('VIDEO ERROR:', e.currentTarget.src)
+                    handleLearnVideoLoadError(e)
+                  }}
+                >
+                  {t.videoUnsupported}
+                </video>
+              ) : activeLearnMediaItem?.type === 'image' ? (
+                <img
+                  className="infra-layout-video learn-training-video"
+                  src={activeLearnMediaSrc}
+                  alt={activeLearnVideo.title}
+                  loading="lazy"
+                />
+              ) : activeLearnMediaItem?.type === 'audio' ? (
+                <audio controls preload="metadata" style={{ width: '100%' }}>
+                  <source src={activeLearnMediaSrc} />
+                </audio>
+              ) : activeLearnMediaItem?.type === 'pdf' ? (
+                <iframe
+                  src={activeLearnMediaSrc}
+                  title={activeLearnVideo.title}
+                  style={{ width: '100%', minHeight: '62vh', border: 0, borderRadius: '10px' }}
+                />
+              ) : null}
               {isLearnVideoLoading && <p>Loading video...</p>}
               {learnVideoError && <p role="alert">{learnVideoError}</p>}
               <div className="learn-video-player-actions">
