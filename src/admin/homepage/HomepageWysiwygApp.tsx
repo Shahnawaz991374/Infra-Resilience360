@@ -265,20 +265,20 @@ export function HomepageWysiwygApp() {
     <div className="hp-wysiwyg-root">
       <div className="hp-wysiwyg-toolbar">
         <div className="hp-wysiwyg-toolbar-lead">
-          <strong>Homepage editor</strong>
+          <strong>{t.adminHomepage.editorTitle}</strong>
           <span className="muted" style={{ opacity: 0.85 }}>
-            Click hero, background, cards, or footer strip to edit
+            {t.adminHomepage.editorHint}
           </span>
         </div>
         <label>
-          Language
+          {t.adminHomepage.language}
           <select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-            <option value="en">English</option>
-            <option value="ur">Urdu</option>
+            <option value="en">{t.adminHomepage.english}</option>
+            <option value="ur">{t.adminHomepage.urdu}</option>
           </select>
         </label>
         <label>
-          Preview role
+          {t.adminHomepage.previewRole}
           <select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value as RoleOption)}>
             {roleOptions.map((r) => (
               <option key={r} value={r}>
@@ -289,10 +289,10 @@ export function HomepageWysiwygApp() {
         </label>
         <div className="hp-wysiwyg-toolbar-actions">
           <button type="button" className="secondary" disabled={loading} onClick={() => void reload()}>
-            Reload
+            {t.adminHomepage.reload}
           </button>
           <button type="button" disabled={saving || loading} onClick={() => void saveAll()}>
-            {saving ? 'Saving…' : 'Save homepage'}
+            {saving ? t.adminHomepage.saving : t.adminHomepage.saveHomepage}
           </button>
           {toast ? <span style={{ color: toast.includes('fail') ? '#f88' : '#8f8' }}>{toast}</span> : null}
         </div>
@@ -300,7 +300,7 @@ export function HomepageWysiwygApp() {
 
       <div className="hp-wysiwyg-canvas">
         {loading ?
-          <p style={{ padding: 24, color: '#e8eef5' }}>Loading…</p>
+          <p style={{ padding: 24, color: '#e8eef5' }}>{t.adminHomepage.loading}</p>
         : <PageConfigElementsProvider value={homepagePageConfigBundle}>
             <AdminEditWrapper isEditMode>
               <Homepage

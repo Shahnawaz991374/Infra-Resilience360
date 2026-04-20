@@ -10,6 +10,8 @@ import { fetchEarthquakeBuildingImpact, type EarthquakeBuildingImpactResponse } 
 import EarthquakeImpactDetails from './EarthquakeImpactDetails'
 import SeismicLogicExplainer from './SeismicLogicExplainer'
 import { CmsText } from './cms/CmsText'
+import { appLocale } from '../i18n/appLocale'
+import { usePageConfigElementsContext } from '../context/PageConfigElementsContext'
 
 type GlobalEarthquake = {
   id: string
@@ -48,11 +50,11 @@ function severityColor(magnitude: number): string {
   return '#2563eb'
 }
 
-function formatLabel(quake: GlobalEarthquake): string {
+function formatLabel(quake: GlobalEarthquake, depthLabel: string): string {
   return [
     `<strong>M ${quake.magnitude.toFixed(1)}</strong>`,
     quake.place,
-    `Depth: ${quake.depthKm.toFixed(1)} km`,
+    `${depthLabel}: ${quake.depthKm.toFixed(1)} km`,
     new Date(quake.time).toLocaleString(),
   ].join('<br/>')
 }
@@ -65,6 +67,8 @@ export default function GlobalEarthquakeGlobe({
   isRefreshing = false,
   focusToken = 0,
 }: GlobalEarthquakeGlobeProps) {
+  const language = usePageConfigElementsContext()?.language ?? 'en'
+  const t = appLocale[language]
   const containerRef = useRef<HTMLDivElement | null>(null)
   const globeStageRef = useRef<HTMLDivElement | null>(null)
   const globeRef = useRef<any>(null)
@@ -154,10 +158,10 @@ export default function GlobalEarthquakeGlobe({
         altitude: Math.max(0.01, Math.min(0.22, 0.02 + magnitude * 0.02)),
         radius: Math.max(0.08, Math.min(0.28, 0.08 + magnitude * 0.028)),
         color: severityColor(magnitude),
-        label: formatLabel(quake),
+        label: formatLabel(quake, t.earthquakeUi.depthLabel),
       }
     })
-  }, [earthquakes])
+  }, [earthquakes, t.earthquakeUi.depthLabel])
 
   const selectedPointData = useMemo<GlobePoint[]>(() => {
     if (!selectedEarthquake) return []
@@ -170,10 +174,10 @@ export default function GlobalEarthquakeGlobe({
         altitude: 0.24,
         radius: 0.42,
         color: '#ff2626',
-        label: `⚠️ <strong>Selected Earthquake</strong><br/>${formatLabel(selectedEarthquake)}`,
+        label: `⚠️ <strong>${t.earthquakeUi.selectedEarthquake}</strong><br/>${formatLabel(selectedEarthquake, t.earthquakeUi.depthLabel)}`,
       },
     ]
-  }, [selectedEarthquake])
+  }, [selectedEarthquake, t.earthquakeUi.depthLabel, t.earthquakeUi.selectedEarthquake])
 
   const ringData = useMemo(() => {
     if (!selectedEarthquake) return []
@@ -304,7 +308,7 @@ export default function GlobalEarthquakeGlobe({
     return Math.max(...earthquakes.map((quake) => quake.magnitude))
   }, [earthquakes])
 
-  const countryLabel = (place: string) => place.split(',').at(-1)?.trim() || 'Global'
+  const countryLabel = (place: string) => place.split(',').at(-1)?.trim() || t.earthquakeUi.globalCountryFallback
 
   const magnitudeBadgeClass = (magnitude: number) => {
     if (magnitude >= 6) return 'quake-mag-tier-veryhigh'
@@ -361,8 +365,8 @@ export default function GlobalEarthquakeGlobe({
             <button
               type="button"
               onClick={() => setShowLogicExplainer(true)}
-              aria-label="View calculation formulas"
-              title="View Seismic Calculation Logic"
+              aria-label={t.earthquakeUi.viewCalculationFormulas}
+              title={t.earthquakeUi.viewSeismicCalculationLogic}
               className="logic-formula-btn"
             >
               <CmsText as="span" id="globe.monitor.logicFormula" fallback="🧮 Logic/Formula" />
@@ -464,13 +468,13 @@ export default function GlobalEarthquakeGlobe({
             </div>
 
             <div className="earthquake-globe-tools">
-              <button type="button" onClick={handleZoomIn} aria-label="Zoom in">
+              <button type="button" onClick={handleZoomIn} aria-label={t.earthquakeUi.zoomIn}>
                 +
               </button>
-              <button type="button" onClick={handleZoomOut} aria-label="Zoom out">
+              <button type="button" onClick={handleZoomOut} aria-label={t.earthquakeUi.zoomOut}>
                 −
               </button>
-              <button type="button" onClick={handleResetView} aria-label="Reset view">
+              <button type="button" onClick={handleResetView} aria-label={t.earthquakeUi.resetView}>
                 ⊗
               </button>
             </div>

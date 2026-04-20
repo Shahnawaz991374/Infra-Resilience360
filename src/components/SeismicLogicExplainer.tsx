@@ -1,11 +1,15 @@
 import './SeismicLogicExplainer.css'
 import { CmsText } from './cms/CmsText'
+import { appLocale } from '../i18n/appLocale'
+import { usePageConfigElementsContext } from '../context/PageConfigElementsContext'
 
 type SeismicLogicExplainerProps = {
   onClose: () => void
 }
 
 export default function SeismicLogicExplainer({ onClose }: SeismicLogicExplainerProps) {
+  const language = usePageConfigElementsContext()?.language ?? 'en'
+  const t = appLocale[language]
   return (
     <div className="logic-explainer-overlay" onClick={onClose}>
       <div className="logic-explainer-modal" onClick={(e) => e.stopPropagation()}>
@@ -15,7 +19,7 @@ export default function SeismicLogicExplainer({ onClose }: SeismicLogicExplainer
             id="seismicLogic.modalTitle"
             fallback="📐 Seismic Calculation Logic"
           />
-          <button className="logic-explainer-close" onClick={onClose} aria-label="Close">
+          <button className="logic-explainer-close" onClick={onClose} aria-label={t.earthquakeUi.close}>
             ×
           </button>
         </div>

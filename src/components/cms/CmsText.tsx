@@ -5,6 +5,8 @@ import { migrateToBilingual, resolveBilingual } from '../../utils/bilingualText'
 import { mergeCms } from '../../utils/mergeCms'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
 
+const warnedMissingCmsTranslation = new Set<string>()
+
 /**
  * Binds Mongo `page_config.elements[id].text` for the active section (`usePageConfigElements` / provider).
  * Use stable ids (e.g. `sectionIntro`, `block.overviewTitle`) so admin saves match public hydration.
@@ -46,6 +48,16 @@ export function CmsText({
   }
   const merged = mergeCms(defaultData, el)
   const text = resolveBilingual(merged.text, lang, fallback)
+  if (lang === 'ur') {
+    const raw = migrateToBilingual(merged.text)
+    if (!String(raw.ur || '').trim()) {
+      const warningKey = `${id}:ur`
+      if (!warnedMissingCmsTranslation.has(warningKey)) {
+        warnedMissingCmsTranslation.add(warningKey)
+        console.warn('Missing translation:', warningKey)
+      }
+    }
+  }
   if (hideIfEmpty && !String(text).trim()) return null
   return (
     <Comp className={className} style={style} data-cms-id={id}>

@@ -4,6 +4,8 @@ import { formatInfrastructureCount, formatCurrency } from '../services/infrastru
 import { getIntensityColor } from '../services/seismicImpact'
 import SeismicLogicExplainer from './SeismicLogicExplainer'
 import { CmsText } from './cms/CmsText'
+import { appLocale } from '../i18n/appLocale'
+import { usePageConfigElementsContext } from '../context/PageConfigElementsContext'
 import './EarthquakeImpactDetails.css'
 
 type EarthquakeImpactDetailsProps = {
@@ -16,6 +18,8 @@ export default function EarthquakeImpactDetails({
   onClose,
 }: EarthquakeImpactDetailsProps) {
   const [showLogic, setShowLogic] = useState(false)
+  const language = usePageConfigElementsContext()?.language ?? 'en'
+  const t = appLocale[language]
   const {
     seismicAssessment,
     primaryZone,
@@ -50,12 +54,12 @@ export default function EarthquakeImpactDetails({
             <button
               className="logic-button"
               onClick={() => setShowLogic(true)}
-              title="View calculation logic and formulas"
-              aria-label="Show calculation logic"
+              title={t.earthquakeUi.viewCalculationLogicAndFormulas}
+              aria-label={t.earthquakeUi.showCalculationLogic}
             >
               <span className="logic-icon">🧮</span>
             </button>
-            <button className="earthquake-impact-close" onClick={onClose} aria-label="Close">
+            <button className="earthquake-impact-close" onClick={onClose} aria-label={t.earthquakeUi.close}>
               ×
             </button>
           </div>
@@ -327,7 +331,7 @@ export default function EarthquakeImpactDetails({
                     MMI {zone.intensityLevel.toFixed(1)}
                   </span>
                   <div className="intensity-details">
-                    <div><strong>{zone.shakeIntensity}</strong> at {zone.radiusKm} km</div>
+                    <div><strong>{zone.shakeIntensity}</strong> {t.earthquakeUi.atWord} {zone.radiusKm} km</div>
                     <div className="intensity-desc">{zone.description}</div>
                   </div>
                 </div>
