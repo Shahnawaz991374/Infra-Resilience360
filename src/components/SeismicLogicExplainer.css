@@ -234,3 +234,19 @@
     max-height: 82vh;
   }
 }
+
+/* System responsive enforcement */
+.logic-explainer-overlay {
+  overflow-y: visible;
+}
+
+.logic-explainer-modal {
+  width: min(100%, 700px);
+  max-width: 100%;
+  max-height: none;
+  height: auto;
+}
+
+.logic-explainer-content {
+  overflow-y: visible;
+}

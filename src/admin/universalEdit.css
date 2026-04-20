@@ -406,3 +406,17 @@
     padding: 10px;
   }
 }
+
+/* Ensure admin-generated dynamic content stays fluid */
+.r360-universal-editor .dynamic-content,
+.r360-universal-editor [data-cms-id],
+.r360-universal-editor img,
+.r360-universal-editor video,
+.r360-universal-editor iframe {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: auto;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
