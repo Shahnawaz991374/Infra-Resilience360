@@ -17,6 +17,24 @@ export function EmbeddedPortalFrame({
   isUrdu: boolean
   onError?: (e: SyntheticEvent<HTMLIFrameElement, Event>) => void
 }) {
+  const removeIframeStaticBackgroundImages = (iframe: HTMLIFrameElement, key: string) => {
+    const targetKeys = new Set(['material-hubs', 'disaster-dashboard', 'pgbc', 'smart-construction'])
+    if (!targetKeys.has(key)) return
+    const doc = iframe.contentDocument
+    if (!doc?.head) return
+    const styleId = 'r360-portal-bg-image-override'
+    if (doc.getElementById(styleId)) return
+    const style = doc.createElement('style')
+    style.id = styleId
+    style.textContent = `
+      html, body, #root {
+        background-image: none !important;
+        background-color: transparent !important;
+      }
+    `
+    doc.head.appendChild(style)
+  }
+
   return (
     <iframe
       key={`${frameKey}-portal-${src}`}
@@ -27,6 +45,9 @@ export function EmbeddedPortalFrame({
       src={src}
       loading="lazy"
       referrerPolicy="no-referrer"
+      onLoad={(e) => {
+        removeIframeStaticBackgroundImages(e.currentTarget, frameKey)
+      }}
       onError={onError}
     />
   )
