@@ -57,25 +57,47 @@ function AdminRoot() {
       window.dispatchEvent(new CustomEvent(CMS_FLUSH_DRAFT_EVENT, { detail: {} }))
       const [homepageSave, universalSave] = await Promise.allSettled([saveRef.current(), universalSaveRef.current()])
       const hasSuccess = homepageSave.status === 'fulfilled' || universalSave.status === 'fulfilled'
+      const hasFailure = homepageSave.status === 'rejected' || universalSave.status === 'rejected'
+      const failedScopes = [
+        homepageSave.status === 'rejected' ? 'homepage' : null,
+        universalSave.status === 'rejected' ? 'section editor' : null,
+      ].filter(Boolean) as string[]
+
+      if (hasFailure) {
+        console.error('[Admin] Sync partial/full failure:', {
+          homepage: homepageSave.status,
+          universal: universalSave.status,
+          failedScopes,
+        })
+      }
+
       if (hasSuccess) {
         void postAdminCmsSyncS3().catch(() => {})
         window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: {} }))
-        setSyncNotice('Synced successfully')
       }
-      if (homepageSave.status === 'rejected' || universalSave.status === 'rejected') {
+
+      if (hasSuccess && !hasFailure) {
+        setSyncNotice('Synced successfully')
+      } else if (hasSuccess && hasFailure) {
+        setSyncNotice(`Some changes failed to save (${failedScopes.join(', ')}). Successful changes were synced.`)
+      } else {
+        setSyncNotice('Sync failed. Please try again.')
+      }
+
+      if (hasFailure) {
         const reasons = [
           homepageSave.status === 'rejected' ? `homepage: ${String(homepageSave.reason)}` : null,
           universalSave.status === 'rejected' ? `universal: ${String(universalSave.reason)}` : null,
         ].filter(Boolean)
         throw new Error(`One or more saves failed (${reasons.join('; ')})`)
       }
-      syncNoticeTimerRef.current = window.setTimeout(() => {
-        syncNoticeTimerRef.current = null
-        setSyncNotice(null)
-      }, 3500)
     } catch (e) {
       console.error('[Admin] Save failed:', e)
     } finally {
+      syncNoticeTimerRef.current = window.setTimeout(() => {
+        syncNoticeTimerRef.current = null
+        setSyncNotice(null)
+      }, 4500)
       setSaving(false)
       saveLockRef.current = false
     }
