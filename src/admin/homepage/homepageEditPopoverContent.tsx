@@ -51,6 +51,45 @@ function ActiveMediaLine({ label, value }: { label: string; value: string }) {
   )
 }
 
+const FONT_FAMILY_OPTIONS = [
+  'Inter, Segoe UI, Tahoma, sans-serif',
+  'Noto Sans, Segoe UI, Tahoma, sans-serif',
+  'Noto Nastaliq Urdu, Noto Naskh Arabic, serif',
+  'Roboto, Arial, sans-serif',
+  'Georgia, serif',
+] as const
+
+const FONT_WEIGHT_OPTIONS = ['400', '500', '600', '700', '800'] as const
+const BORDER_STYLE_OPTIONS = ['solid', 'dashed', 'dotted'] as const
+
+function parseNumeric(raw: string | undefined, fallback: number): number {
+  const n = Number.parseFloat(String(raw ?? '').trim())
+  return Number.isFinite(n) ? n : fallback
+}
+
+function parseHexColor(raw: string | undefined, fallback: string): string {
+  const s = String(raw ?? '').trim()
+  return /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(s) ? s : fallback
+}
+
+function parseBorder(raw: string | undefined): { width: number; style: (typeof BORDER_STYLE_OPTIONS)[number]; color: string } {
+  const s = String(raw ?? '').trim()
+  if (!s) return { width: 0, style: 'solid', color: '#ffffff' }
+  const widthMatch = s.match(/(\d+(?:\.\d+)?)px/i)
+  const styleMatch = BORDER_STYLE_OPTIONS.find((v) => new RegExp(`\\b${v}\\b`, 'i').test(s))
+  const colorMatch = s.match(/#([0-9a-f]{3}|[0-9a-f]{6})/i)
+  return {
+    width: widthMatch ? Math.max(0, Number(widthMatch[1])) : 1,
+    style: styleMatch ?? 'solid',
+    color: colorMatch ? `#${colorMatch[1]}` : '#ffffff',
+  }
+}
+
+function buildBorder(width: number, style: (typeof BORDER_STYLE_OPTIONS)[number], color: string): string {
+  if (width <= 0) return ''
+  return `${Math.round(width)}px ${style} ${color}`
+}
+
 export function HomepageEditPopoverContent({
   editTarget,
   cfg,
@@ -402,6 +441,14 @@ export function HomepageEditPopoverContent({
         bgLooksVideo ? 'Video active'
         : 'Image active'
       : 'No media'
+    const fontSizePx = parseNumeric(cardForEdit.fontSize, 22)
+    const titleSpacingPx = parseNumeric(cardForEdit.letterSpacing, 0)
+    const subtitleLineHeight = parseNumeric(cardForEdit.lineHeight, 1.4)
+    const padPx = parseNumeric(cardForEdit.padding, 14)
+    const marginPx = parseNumeric(cardForEdit.margin, 8)
+    const widthPct = parseNumeric(cardForEdit.width, 100)
+    const heightPx = parseNumeric(cardForEdit.height, 0)
+    const borderState = parseBorder(cardForEdit.border)
     const showIconImg = /^https?:\/\//i.test(String(cardForEdit.icon ?? '').trim()) || String(cardForEdit.icon ?? '').includes('/api/content/media')
 
     return (
@@ -413,31 +460,42 @@ export function HomepageEditPopoverContent({
           styleTab={
             <>
               <label>
-                Background style (color or gradient CSS)
-                <input
-                  type="text"
-                  value={cardForEdit.color}
-                  onChange={(e) => patchCard(route, { color: e.target.value })}
-                  placeholder="e.g. linear-gradient(135deg, #1c6ea4, #0d3d5c)"
-                />
-              </label>
-              <label>
                 Background color
                 <input
                   type="color"
                   value={/^#/.test(cardForEdit.color) ? cardForEdit.color : '#005f73'}
-                  onChange={(e) => patchCard(route, { color: e.target.value })}
+                  onChange={(e) => patchCard(route, { color: e.target.value, backgroundGradient: '' })}
                 />
               </label>
-              <label>
-                Text color
+              <label className="switch-row">
+                <span>Use gradient background</span>
                 <input
-                  type="text"
-                  value={cardForEdit.textColor}
-                  onChange={(e) => patchCard(route, { textColor: e.target.value })}
-                  placeholder="#ffffff"
+                  type="checkbox"
+                  checked={Boolean(cardForEdit.backgroundGradient)}
+                  onChange={(e) =>
+                    patchCard(route, {
+                      backgroundGradient:
+                        e.target.checked ? 'linear-gradient(135deg, #1c6ea4, #0d3d5c)' : '',
+                    })
+                  }
                 />
               </label>
+              {cardForEdit.backgroundGradient ?
+                <label>
+                  Gradient intensity ({Math.round((cardForEdit.transparency ?? 1) * 100)}%)
+                  <input
+                    type="range"
+                    min={20}
+                    max={100}
+                    value={Math.round((cardForEdit.transparency ?? 1) * 100)}
+                    onChange={(e) =>
+                      patchCard(route, {
+                        transparency: Math.min(1, Math.max(0.2, Number(e.target.value) / 100)),
+                      })
+                    }
+                  />
+                </label>
+              : null}
               <label>
                 Opacity ({Math.round((cardForEdit.transparency ?? 1) * 100)}%)
                 <input
@@ -452,20 +510,72 @@ export function HomepageEditPopoverContent({
                   }
                 />
               </label>
+              <h5 className="hp-inline-editor-subhead">Title style</h5>
+              <label>
+                Title color
+                <input
+                  type="color"
+                  value={parseHexColor(cardForEdit.textColor, '#ffffff')}
+                  onChange={(e) => patchCard(route, { textColor: e.target.value })}
+                />
+              </label>
+              <label>
+                Title size ({Math.round(fontSizePx)}px)
+                <input
+                  type="range"
+                  min={14}
+                  max={48}
+                  value={Math.round(fontSizePx)}
+                  onChange={(e) => patchCard(route, { fontSize: `${e.target.value}px` })}
+                />
+              </label>
+              <label>
+                Title weight
+                <select
+                  value={cardForEdit.fontWeight ?? '700'}
+                  onChange={(e) => patchCard(route, { fontWeight: e.target.value })}
+                >
+                  {FONT_WEIGHT_OPTIONS.map((v) => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Title spacing ({titleSpacingPx.toFixed(2)}px)
+                <input
+                  type="range"
+                  min={-1}
+                  max={4}
+                  step={0.1}
+                  value={titleSpacingPx}
+                  onChange={(e) => patchCard(route, { letterSpacing: `${e.target.value}px` })}
+                />
+              </label>
+              <h5 className="hp-inline-editor-subhead">Subtitle style</h5>
+              <label>
+                Subtitle line height ({subtitleLineHeight.toFixed(2)})
+                <input
+                  type="range"
+                  min={1}
+                  max={2}
+                  step={0.05}
+                  value={subtitleLineHeight}
+                  onChange={(e) => patchCard(route, { lineHeight: Number(e.target.value).toFixed(2) })}
+                />
+              </label>
+              <h5 className="hp-inline-editor-subhead">Body text style</h5>
               <label>
                 Corner radius (px)
                 <input
-                  type="number"
+                  type="range"
                   min={0}
                   max={64}
-                  value={typeof cardForEdit.borderRadius === 'number' ? cardForEdit.borderRadius : ''}
+                  value={typeof cardForEdit.borderRadius === 'number' ? cardForEdit.borderRadius : 14}
                   onChange={(e) =>
                     patchCard(route, {
-                      borderRadius:
-                        e.target.value === '' ? undefined : Math.min(64, Math.max(0, Number(e.target.value))),
+                      borderRadius: Math.min(64, Math.max(0, Number(e.target.value))),
                     })
                   }
-                  placeholder="Default"
                 />
               </label>
               <label className="switch-row">
@@ -478,59 +588,16 @@ export function HomepageEditPopoverContent({
               </label>
               <label>
                 Font family
-                <input
-                  type="text"
-                  value={cardForEdit.fontFamily ?? ''}
+                <select
+                  value={cardForEdit.fontFamily ?? FONT_FAMILY_OPTIONS[0]}
                   onChange={(e) => patchCard(route, { fontFamily: e.target.value })}
-                  placeholder="e.g. Inter, Noto Sans, serif"
-                />
+                >
+                  {FONT_FAMILY_OPTIONS.map((v) => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
+                </select>
               </label>
-              <label>
-                Font size
-                <input
-                  type="text"
-                  value={cardForEdit.fontSize ?? ''}
-                  onChange={(e) => patchCard(route, { fontSize: e.target.value })}
-                  placeholder="e.g. 1.2rem"
-                />
-              </label>
-              <label>
-                Font weight
-                <input
-                  type="text"
-                  value={cardForEdit.fontWeight ?? ''}
-                  onChange={(e) => patchCard(route, { fontWeight: e.target.value })}
-                  placeholder="e.g. 700"
-                />
-              </label>
-              <label>
-                Line height
-                <input
-                  type="text"
-                  value={cardForEdit.lineHeight ?? ''}
-                  onChange={(e) => patchCard(route, { lineHeight: e.target.value })}
-                  placeholder="e.g. 1.3"
-                />
-              </label>
-              <label>
-                Letter spacing
-                <input
-                  type="text"
-                  value={cardForEdit.letterSpacing ?? ''}
-                  onChange={(e) => patchCard(route, { letterSpacing: e.target.value })}
-                  placeholder="e.g. 0.01em"
-                />
-              </label>
-              <label>
-                Gradient (CSS)
-                <input
-                  type="text"
-                  value={cardForEdit.backgroundGradient ?? ''}
-                  onChange={(e) => patchCard(route, { backgroundGradient: e.target.value })}
-                  placeholder="e.g. linear-gradient(135deg, #1c6ea4, #0d3d5c)"
-                />
-              </label>
-              <MediaHint>Style changes apply instantly in preview and are saved in homepage config.</MediaHint>
+              <MediaHint>All style changes apply instantly and sync through the current homepage config state.</MediaHint>
             </>
           }
           layoutTab={
@@ -575,47 +642,85 @@ export function HomepageEditPopoverContent({
               <label>
                 Padding
                 <input
-                  type="text"
-                  value={cardForEdit.padding ?? ''}
-                  onChange={(e) => patchCard(route, { padding: e.target.value })}
-                  placeholder="e.g. 12px 14px"
+                  type="range"
+                  min={0}
+                  max={40}
+                  value={Math.round(padPx)}
+                  onChange={(e) => patchCard(route, { padding: `${e.target.value}px` })}
                 />
               </label>
               <label>
                 Margin
                 <input
-                  type="text"
-                  value={cardForEdit.margin ?? ''}
-                  onChange={(e) => patchCard(route, { margin: e.target.value })}
-                  placeholder="e.g. 8px 0"
+                  type="range"
+                  min={0}
+                  max={24}
+                  value={Math.round(marginPx)}
+                  onChange={(e) => patchCard(route, { margin: `${e.target.value}px` })}
                 />
               </label>
               <label>
-                Width
+                Width ({Math.round(widthPct)}%)
                 <input
-                  type="text"
-                  value={cardForEdit.width ?? ''}
-                  onChange={(e) => patchCard(route, { width: e.target.value })}
-                  placeholder="e.g. 100%"
+                  type="range"
+                  min={55}
+                  max={100}
+                  value={Math.round(widthPct)}
+                  onChange={(e) => patchCard(route, { width: `${e.target.value}%` })}
                 />
               </label>
               <label>
-                Height
+                Height ({Math.round(heightPx)}px, 0 = auto)
                 <input
-                  type="text"
-                  value={cardForEdit.height ?? ''}
-                  onChange={(e) => patchCard(route, { height: e.target.value })}
-                  placeholder="e.g. 160px"
+                  type="range"
+                  min={0}
+                  max={280}
+                  value={Math.round(heightPx)}
+                  onChange={(e) =>
+                    patchCard(route, { height: Number(e.target.value) <= 0 ? '' : `${e.target.value}px` })
+                  }
                 />
               </label>
               <label>
-                Border
+                Border color
                 <input
-                  type="text"
-                  value={cardForEdit.border ?? ''}
-                  onChange={(e) => patchCard(route, { border: e.target.value })}
-                  placeholder="e.g. 1px solid rgba(255,255,255,0.3)"
+                  type="color"
+                  value={parseHexColor(borderState.color, '#ffffff')}
+                  onChange={(e) =>
+                    patchCard(route, {
+                      border: buildBorder(borderState.width, borderState.style, e.target.value),
+                    })
+                  }
                 />
+              </label>
+              <label>
+                Border width ({Math.round(borderState.width)}px)
+                <input
+                  type="range"
+                  min={0}
+                  max={8}
+                  value={Math.round(borderState.width)}
+                  onChange={(e) =>
+                    patchCard(route, {
+                      border: buildBorder(Number(e.target.value), borderState.style, borderState.color),
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Border style
+                <select
+                  value={borderState.style}
+                  onChange={(e) =>
+                    patchCard(route, {
+                      border: buildBorder(borderState.width, e.target.value as (typeof BORDER_STYLE_OPTIONS)[number], borderState.color),
+                    })
+                  }
+                >
+                  {BORDER_STYLE_OPTIONS.map((v) => (
+                    <option key={v} value={v}>{v}</option>
+                  ))}
+                </select>
               </label>
               <label>
                 Title (English)

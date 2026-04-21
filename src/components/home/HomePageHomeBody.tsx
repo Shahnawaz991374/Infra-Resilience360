@@ -122,7 +122,8 @@ export function HomePageHomeBody({
           if (row.shadowEnabled === false) {
             cardStyle = { ...cardStyle, boxShadow: 'none' }
           }
-          if (merged.styles) {
+          const hasInlineBgOverride = Boolean(row.customColor || row.customBackgroundGradient || row.customBgImage)
+          if (merged.styles && !hasInlineBgOverride) {
             const st = merged.styles
             cardStyle = {
               ...cardStyle,
