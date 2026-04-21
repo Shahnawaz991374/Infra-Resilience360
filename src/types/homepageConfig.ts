@@ -38,6 +38,30 @@ export type HomepageConfigCard = {
   borderRadius?: number
   /** When false, drop default card shadow. */
   shadow: boolean
+  /** Optional font family for card title/subtitle. */
+  fontFamily?: string
+  /** Optional CSS font-size for card title. */
+  fontSize?: string
+  /** Optional CSS font-weight for card title. */
+  fontWeight?: string
+  /** Optional text alignment for card title/subtitle. */
+  textAlign?: 'left' | 'center' | 'right'
+  /** Optional line-height for card text. */
+  lineHeight?: string
+  /** Optional letter-spacing for card title. */
+  letterSpacing?: string
+  /** Optional CSS padding for card container. */
+  padding?: string
+  /** Optional CSS margin for card container. */
+  margin?: string
+  /** Optional CSS width for card container. */
+  width?: string
+  /** Optional CSS height for card container. */
+  height?: string
+  /** Optional CSS border shorthand for card container. */
+  border?: string
+  /** Optional gradient/background overlay CSS. */
+  backgroundGradient?: string
   enabled: boolean
 }
 

@@ -476,7 +476,61 @@ export function HomepageEditPopoverContent({
                   onChange={(e) => patchCard(route, { shadow: e.target.checked })}
                 />
               </label>
-              <MediaHint>Solid fill + opacity; gradient is not stored per card in CMS.</MediaHint>
+              <label>
+                Font family
+                <input
+                  type="text"
+                  value={cardForEdit.fontFamily ?? ''}
+                  onChange={(e) => patchCard(route, { fontFamily: e.target.value })}
+                  placeholder="e.g. Inter, Noto Sans, serif"
+                />
+              </label>
+              <label>
+                Font size
+                <input
+                  type="text"
+                  value={cardForEdit.fontSize ?? ''}
+                  onChange={(e) => patchCard(route, { fontSize: e.target.value })}
+                  placeholder="e.g. 1.2rem"
+                />
+              </label>
+              <label>
+                Font weight
+                <input
+                  type="text"
+                  value={cardForEdit.fontWeight ?? ''}
+                  onChange={(e) => patchCard(route, { fontWeight: e.target.value })}
+                  placeholder="e.g. 700"
+                />
+              </label>
+              <label>
+                Line height
+                <input
+                  type="text"
+                  value={cardForEdit.lineHeight ?? ''}
+                  onChange={(e) => patchCard(route, { lineHeight: e.target.value })}
+                  placeholder="e.g. 1.3"
+                />
+              </label>
+              <label>
+                Letter spacing
+                <input
+                  type="text"
+                  value={cardForEdit.letterSpacing ?? ''}
+                  onChange={(e) => patchCard(route, { letterSpacing: e.target.value })}
+                  placeholder="e.g. 0.01em"
+                />
+              </label>
+              <label>
+                Gradient (CSS)
+                <input
+                  type="text"
+                  value={cardForEdit.backgroundGradient ?? ''}
+                  onChange={(e) => patchCard(route, { backgroundGradient: e.target.value })}
+                  placeholder="e.g. linear-gradient(135deg, #1c6ea4, #0d3d5c)"
+                />
+              </label>
+              <MediaHint>Style changes apply instantly in preview and are saved in homepage config.</MediaHint>
             </>
           }
           layoutTab={
@@ -505,6 +559,62 @@ export function HomepageEditPopoverContent({
                   type="checkbox"
                   checked={cardForEdit.enabled !== false}
                   onChange={(e) => patchCard(route, { enabled: e.target.checked })}
+                />
+              </label>
+              <label>
+                Text alignment
+                <select
+                  value={cardForEdit.textAlign ?? 'left'}
+                  onChange={(e) => patchCard(route, { textAlign: e.target.value as 'left' | 'center' | 'right' })}
+                >
+                  <option value="left">Left</option>
+                  <option value="center">Center</option>
+                  <option value="right">Right</option>
+                </select>
+              </label>
+              <label>
+                Padding
+                <input
+                  type="text"
+                  value={cardForEdit.padding ?? ''}
+                  onChange={(e) => patchCard(route, { padding: e.target.value })}
+                  placeholder="e.g. 12px 14px"
+                />
+              </label>
+              <label>
+                Margin
+                <input
+                  type="text"
+                  value={cardForEdit.margin ?? ''}
+                  onChange={(e) => patchCard(route, { margin: e.target.value })}
+                  placeholder="e.g. 8px 0"
+                />
+              </label>
+              <label>
+                Width
+                <input
+                  type="text"
+                  value={cardForEdit.width ?? ''}
+                  onChange={(e) => patchCard(route, { width: e.target.value })}
+                  placeholder="e.g. 100%"
+                />
+              </label>
+              <label>
+                Height
+                <input
+                  type="text"
+                  value={cardForEdit.height ?? ''}
+                  onChange={(e) => patchCard(route, { height: e.target.value })}
+                  placeholder="e.g. 160px"
+                />
+              </label>
+              <label>
+                Border
+                <input
+                  type="text"
+                  value={cardForEdit.border ?? ''}
+                  onChange={(e) => patchCard(route, { border: e.target.value })}
+                  placeholder="e.g. 1px solid rgba(255,255,255,0.3)"
                 />
               </label>
               <label>

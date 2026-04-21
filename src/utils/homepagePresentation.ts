@@ -109,6 +109,18 @@ export type HomeCardRow = {
   cardSize?: 'small' | 'medium' | 'large'
   borderRadius?: number
   shadowEnabled?: boolean
+  customFontFamily?: string
+  customFontSize?: string
+  customFontWeight?: string
+  customTextAlign?: 'left' | 'center' | 'right'
+  customLineHeight?: string
+  customLetterSpacing?: string
+  customPadding?: string
+  customMargin?: string
+  customWidth?: string
+  customHeight?: string
+  customBorder?: string
+  customBackgroundGradient?: string
 }
 
 function resolveLocaleStrict(raw: unknown, language: Language, fallback: string): string {
@@ -173,6 +185,18 @@ export function computeHomePresentation(params: {
         cardSize: c.size === 'small' || c.size === 'large' ? c.size : 'medium',
         borderRadius: typeof c.borderRadius === 'number' ? c.borderRadius : undefined,
         shadowEnabled: c.shadow !== false,
+        customFontFamily: c.fontFamily?.trim() || undefined,
+        customFontSize: c.fontSize?.trim() || undefined,
+        customFontWeight: c.fontWeight?.trim() || undefined,
+        customTextAlign: c.textAlign ?? undefined,
+        customLineHeight: c.lineHeight?.trim() || undefined,
+        customLetterSpacing: c.letterSpacing?.trim() || undefined,
+        customPadding: c.padding?.trim() || undefined,
+        customMargin: c.margin?.trim() || undefined,
+        customWidth: c.width?.trim() || undefined,
+        customHeight: c.height?.trim() || undefined,
+        customBorder: c.border?.trim() || undefined,
+        customBackgroundGradient: c.backgroundGradient?.trim() || undefined,
       })
     } else {
       homeCardRows.push({ key: route as SectionKey })

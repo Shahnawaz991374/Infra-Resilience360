@@ -94,6 +94,9 @@ export function HomePageHomeBody({
           } else {
             cardStyle = undefined
           }
+          if (row.customBackgroundGradient) {
+            cardStyle = { ...cardStyle, background: row.customBackgroundGradient }
+          }
           if (row.customBgImage) {
             const mediaUrl = resolveSectionMediaUrl(row.customBgImage)
             const isVideo =
@@ -111,6 +114,11 @@ export function HomePageHomeBody({
           if (typeof row.borderRadius === 'number' && row.borderRadius > 0) {
             cardStyle = { ...cardStyle, borderRadius: row.borderRadius }
           }
+          if (row.customPadding) cardStyle = { ...cardStyle, padding: row.customPadding }
+          if (row.customMargin) cardStyle = { ...cardStyle, margin: row.customMargin }
+          if (row.customWidth) cardStyle = { ...cardStyle, width: row.customWidth }
+          if (row.customHeight) cardStyle = { ...cardStyle, height: row.customHeight }
+          if (row.customBorder) cardStyle = { ...cardStyle, border: row.customBorder }
           if (row.shadowEnabled === false) {
             cardStyle = { ...cardStyle, boxShadow: 'none' }
           }
@@ -127,7 +135,18 @@ export function HomePageHomeBody({
           const iconIsUrl =
             rawIcon &&
             (/^https?:\/\//i.test(rawIcon) || rawIcon.startsWith('/') || rawIcon.startsWith('data:'))
-          const copyStyle: CSSProperties | undefined = row.customTextColor ? { color: row.customTextColor } : undefined
+          const copyStyle: CSSProperties | undefined = {
+            ...(row.customTextColor ? { color: row.customTextColor } : {}),
+            ...(row.customTextAlign ? { textAlign: row.customTextAlign } : {}),
+            ...(row.customFontFamily ? { fontFamily: row.customFontFamily } : {}),
+          }
+          const titleStyle: CSSProperties | undefined = {
+            ...(isUrdu ? { textAlign: 'right' } : {}),
+            ...(row.customFontSize ? { fontSize: row.customFontSize } : {}),
+            ...(row.customFontWeight ? { fontWeight: row.customFontWeight } : {}),
+            ...(row.customLineHeight ? { lineHeight: row.customLineHeight } : {}),
+            ...(row.customLetterSpacing ? { letterSpacing: row.customLetterSpacing } : {}),
+          }
 
           if (import.meta.env.DEV && cms) {
             console.info('[CMS] Home card (page_config):', cmsId, merged)
@@ -169,7 +188,7 @@ export function HomePageHomeBody({
                   <strong
                     className={isUrdu ? 'home-card-title-ur' : undefined}
                     dir={isUrdu ? 'rtl' : 'ltr'}
-                    style={isUrdu ? { textAlign: 'right' } : undefined}
+                    style={titleStyle}
                   >
                     {title}
                   </strong>
