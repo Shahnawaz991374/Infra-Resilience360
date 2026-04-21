@@ -105,11 +105,9 @@ body {
   font-size: var(--type-body);
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scrollbar-width: none;
-}
-
-body::-webkit-scrollbar {
-  display: none;
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  -webkit-overflow-scrolling: touch;
 }
 
 #root {
@@ -266,6 +264,7 @@ body,
   gap: clamp(8px, 1.8vw, 16px);
   width: 100%;
   min-width: 0;
+  min-height: clamp(3rem, 8vmin, 3.85rem);
   box-sizing: border-box;
 }
 
@@ -861,7 +860,9 @@ button:disabled,
   padding: var(--space-4);
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
-  overflow: hidden;
+  /* Let tall / admin-expanded content grow the page; clip horizontal bleed only */
+  overflow-x: hidden;
+  overflow-y: visible;
   transition:
     transform 0.3s ease,
     box-shadow var(--motion-base) var(--ease-standard),
@@ -977,6 +978,8 @@ main {
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  overflow-y: visible;
+  min-width: 0;
 }
 
 main,
@@ -2095,12 +2098,20 @@ h4 {
   overflow-y: auto;
   overflow-x: hidden;
   padding-right: 6px;
+  padding-bottom: 12px;
+  scroll-padding-bottom: 12px;
   border-right: 1px solid rgba(148, 163, 184, 0.28);
-  scrollbar-width: none;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .infra-models-name-list::-webkit-scrollbar {
-  display: none;
+  width: 6px;
+}
+
+.infra-models-name-list::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 4px;
 }
 
 .infra-model-name-btn {
@@ -4557,6 +4568,8 @@ progress {
   min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: visible;
 }
 
 .panel,
@@ -4865,12 +4878,6 @@ body {
   }
 }
 
-/* Keep container overflow controlled so absolutely-positioned internals
-   do not inflate page height and create empty trailing scroll area. */
-.panel {
-  overflow: hidden;
-}
-
 .warning-map-panel,
 .retrofit-preview-wrap,
 .design-toolkit-visual-hero,
@@ -5064,12 +5071,15 @@ p {
 /* -------------------------------------------------------------------------- */
 [data-cms-id] {
   max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
 }
 
 @media (max-width: 900px) {
   .content-layer .panel.section-panel {
     overflow-x: auto;
+    overflow-y: visible;
+    min-width: 0;
     -webkit-overflow-scrolling: touch;
   }
 }
