@@ -6045,7 +6045,7 @@ function App({
           <div className="readiness-layout">
             <aside className="readiness-sidebar">
               <section className="readiness-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <div className="readiness-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                   <h3 style={{ margin: 0, flex: 1 }}>
                     <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('selfAssessment')} aria-expanded={expandedPanels.selfAssessment}>
                       <CmsText as="span" id="block.selfAssessmentTitle" fallback={t.readiness.selfAssessmentTitle} />
@@ -6174,7 +6174,7 @@ function App({
               </section>
 
               <section className="readiness-card readiness-fire-card">
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <div className="readiness-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
                   <h3 style={{ margin: 0, flex: 1 }}>
                     <button
                       type="button"

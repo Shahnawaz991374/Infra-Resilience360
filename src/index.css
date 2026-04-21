@@ -3398,6 +3398,10 @@ progress {
   margin: 0;
 }
 
+.readiness-card-header {
+  flex-wrap: nowrap;
+}
+
 .warning-whatnow-card h3 .section-collapsible-toggle,
 .warning-toolkit-column h4 .section-collapsible-toggle,
 .pmd-live-widget h3 .section-collapsible-toggle {
@@ -3867,6 +3871,22 @@ progress {
 }
 
 @media (max-width: 680px) {
+  .section-readiness .readiness-card-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px !important;
+  }
+
+  .section-readiness .readiness-card-header h3 {
+    width: 100%;
+    flex: 1 1 auto !important;
+  }
+
+  .section-readiness .readiness-card-header > button {
+    width: 100% !important;
+    max-width: 100%;
+  }
+
   .readiness-reporting-grid,
   .readiness-actions-row {
     grid-template-columns: 1fr;
