@@ -4582,11 +4582,12 @@ function App({
       activeBackgroundLibraryMedia.url
     : baseHomeVideoSrc
   const shellBackgroundImage = useMemo(() => {
+    if (isEmbeddedPortalSection) return ''
     const raw = homeShellMediaStyle?.backgroundImage
     if (typeof raw !== 'string') return ''
     const match = raw.match(/url\((['"]?)(.*?)\1\)/i)
     return match?.[2]?.trim() || ''
-  }, [homeShellMediaStyle])
+  }, [homeShellMediaStyle, isEmbeddedPortalSection])
   const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
     if (!homeShellMediaStyle) return {}
     const next: CSSProperties = { ...homeShellMediaStyle }
