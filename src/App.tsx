@@ -1523,6 +1523,8 @@ function App({
   const [showGlobalEarthquakesOnMap, setShowGlobalEarthquakesOnMap] = useState(false)
   const [globalEarthquakeMapFocusToken, setGlobalEarthquakeMapFocusToken] = useState(0)
   const [selectedGlobalEarthquakeId, setSelectedGlobalEarthquakeId] = useState<string | null>(null)
+  const globalEarthquakeRequestInFlightRef = useRef(false)
+  const globalEarthquakeAbortRef = useRef<AbortController | null>(null)
   const [bestPracticeHazard, setBestPracticeHazard] = useState<'flood' | 'earthquake'>('flood')
   const [bestPracticeVisibleCount, setBestPracticeVisibleCount] = useState(2)
   const [applyProvince, setApplyProvince] = useState('Punjab')
@@ -4469,9 +4471,13 @@ function App({
   }, [])
 
   const loadGlobalEarthquakes = useCallback(async () => {
+    if (globalEarthquakeRequestInFlightRef.current) return
+    globalEarthquakeRequestInFlightRef.current = true
     setIsLoadingGlobalEarthquakes(true)
     setGlobalEarthquakeError(null)
+    globalEarthquakeAbortRef.current?.abort()
     const controller = new AbortController()
+    globalEarthquakeAbortRef.current = controller
     const timer = window.setTimeout(() => controller.abort(), 16000)
 
     try {
@@ -4613,9 +4619,21 @@ function App({
       setGlobalEarthquakeError(t.errors.globalEarthquakeFeedFailed)
     } finally {
       window.clearTimeout(timer)
+      if (globalEarthquakeAbortRef.current === controller) {
+        globalEarthquakeAbortRef.current = null
+      }
+      globalEarthquakeRequestInFlightRef.current = false
       setIsLoadingGlobalEarthquakes(false)
     }
   }, [selectedGlobalEarthquakeId, t.errors.globalEarthquakeFeedFailed])
+
+  useEffect(() => {
+    return () => {
+      globalEarthquakeAbortRef.current?.abort()
+      globalEarthquakeAbortRef.current = null
+      globalEarthquakeRequestInFlightRef.current = false
+    }
+  }, [])
 
   useEffect(() => {
     if (activeSection !== 'riskMaps') return

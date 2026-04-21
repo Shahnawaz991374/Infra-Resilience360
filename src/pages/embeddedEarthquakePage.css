@@ -10,6 +10,7 @@
   max-width: 100%;
   margin-top: 0;
   padding-top: 0;
+  overflow: hidden;
 }
 
 .embedded-earthquake-page__bar {
@@ -41,9 +42,9 @@
 .embedded-earthquake-page__frame-wrap {
   flex: 1 1 auto;
   width: 100%;
-  min-height: min(560px, calc(100dvh - 200px));
-  height: calc(100dvh - 200px);
-  max-height: calc(100dvh - 80px);
+  min-height: clamp(360px, calc(100dvh - 220px), 760px);
+  height: clamp(360px, calc(100dvh - 220px), 760px);
+  max-height: min(760px, calc(100dvh - 80px));
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 0 0 8px 8px;
   overflow: hidden;
@@ -62,9 +63,9 @@
 
 @media (max-width: 900px) {
   .embedded-earthquake-page__frame-wrap {
-    min-height: min(480px, calc(100dvh - 180px));
-    height: calc(100dvh - 180px);
-    max-height: calc(100dvh - 64px);
+    min-height: clamp(320px, calc(100dvh - 180px), 640px);
+    height: clamp(320px, calc(100dvh - 180px), 640px);
+    max-height: min(640px, calc(100dvh - 64px));
   }
 }
 
@@ -81,8 +82,8 @@
   }
 
   .embedded-earthquake-page__frame-wrap {
-    min-height: min(420px, calc(100dvh - 160px));
-    height: calc(100dvh - 160px);
-    max-height: calc(100dvh - 48px);
+    min-height: clamp(280px, calc(100dvh - 160px), 560px);
+    height: clamp(280px, calc(100dvh - 160px), 560px);
+    max-height: min(560px, calc(100dvh - 48px));
   }
 }

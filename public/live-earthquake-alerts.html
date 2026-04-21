@@ -1204,6 +1204,62 @@
           height: auto;
         }
       }
+
+      /* Stability + responsive hardening (no behavior/data-source changes) */
+      .page,
+      .layout,
+      .footer,
+      .left,
+      .right,
+      .card,
+      .events,
+      .locations-list,
+      .globe-wrap,
+      .globe {
+        max-width: 100%;
+        min-width: 0;
+        box-sizing: border-box;
+      }
+
+      .page {
+        overflow: hidden;
+      }
+
+      .layout,
+      .footer {
+        width: 100%;
+      }
+
+      .left {
+        min-height: 0;
+      }
+
+      .events,
+      .locations-list {
+        overflow-y: auto;
+        overflow-x: hidden;
+        overscroll-behavior: contain;
+      }
+
+      .right,
+      .globe-wrap {
+        min-height: 0;
+      }
+
+      @media (max-width: 900px) {
+        .layout,
+        .footer {
+          padding-left: 10px;
+          padding-right: 10px;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .events,
+        .locations-list {
+          max-height: min(42vh, 320px);
+        }
+      }
     </style>
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   </head>
@@ -1828,6 +1884,61 @@
       let pendingRefreshReason = '';
       let consecutiveLoadFailures = 0;
       let lastGoodFeatures = [];
+      let pageDisposed = false;
+      let globeControls = null;
+      const disposeCallbacks = [];
+
+      function addDisposeCallback(fn) {
+        if (typeof fn !== 'function') return;
+        disposeCallbacks.push(fn);
+      }
+
+      function clearLiveTimers() {
+        if (refreshTimer) {
+          window.clearInterval(refreshTimer);
+          refreshTimer = null;
+        }
+        if (refreshRetryTimer) {
+          window.clearTimeout(refreshRetryTimer);
+          refreshRetryTimer = null;
+        }
+        if (resizeGlobeViewportTimer) {
+          window.clearTimeout(resizeGlobeViewportTimer);
+          resizeGlobeViewportTimer = null;
+        }
+        if (globeLayerTransitionTimer) {
+          window.clearTimeout(globeLayerTransitionTimer);
+          globeLayerTransitionTimer = null;
+        }
+        if (impactPopupPositionRaf) {
+          window.cancelAnimationFrame(impactPopupPositionRaf);
+          impactPopupPositionRaf = null;
+        }
+      }
+
+      function disposeEarthquakePage() {
+        if (pageDisposed) return;
+        pageDisposed = true;
+        clearLiveTimers();
+        pendingRefreshReason = '';
+        while (disposeCallbacks.length > 0) {
+          const cb = disposeCallbacks.pop();
+          try {
+            cb && cb();
+          } catch {
+            /* ignore dispose callback failure */
+          }
+        }
+        if (globeControls && typeof globeControls.removeEventListener === 'function') {
+          try {
+            globeControls.removeEventListener('change', positionImpactPopup);
+          } catch {
+            /* ignore */
+          }
+        }
+        globeControls = null;
+        destroyLeafletMap();
+      }
 
       const populationDensityMap = {
         Karachi: 24000,
@@ -1990,6 +2101,7 @@
       }
 
       function render2DMap() {
+        if (pageDisposed) return;
         if (!is2DMap) return;
         const map = ensureLeafletMap();
         if (!map || !leafletLayerGroup) return;
@@ -3181,6 +3293,7 @@
           .onGlobeClick(() => clearSelection());
 
         const controls = globe.controls();
+        globeControls = controls;
         controls.autoRotate = isAutoRotateEnabled;
         controls.autoRotateSpeed = 0.35;
         controls.enableDamping = true;
@@ -3190,6 +3303,7 @@
         }
 
         window.addEventListener('resize', resizeGlobeViewport);
+        addDisposeCallback(() => window.removeEventListener('resize', resizeGlobeViewport));
         window.setTimeout(resizeGlobeViewport, 30);
         loadPakistanBuildings(globe);
         return globe;
@@ -3378,6 +3492,7 @@
       }
 
       async function load(reason = 'poll') {
+        if (pageDisposed) return;
         if (refreshInFlight) {
           pendingRefreshReason = reason;
           return;
@@ -3399,6 +3514,7 @@
           const safeFeatures = Array.isArray(payload?.features) ? payload.features : [];
           const sourceLabel = String(payload?.sourceLabel || eqT('sourceLive'));
           window.__sourceLabel = sourceLabel;
+          if (pageDisposed) return;
           render(safeFeatures);
           if (safeFeatures.length > 0) {
             lastGoodFeatures = safeFeatures;
@@ -3410,16 +3526,16 @@
           consecutiveLoadFailures += 1;
           window.__sourceLabel = eqT('sourceUnavailable');
           if (lastGoodFeatures.length > 0) {
-            render(lastGoodFeatures);
+            if (!pageDisposed) render(lastGoodFeatures);
           } else {
-            render([]);
+            if (!pageDisposed) render([]);
           }
 
           if (!refreshRetryTimer) {
             const retryDelay = Math.min(10000, 1500 * consecutiveLoadFailures);
             refreshRetryTimer = window.setTimeout(() => {
               refreshRetryTimer = null;
-              void load('retry');
+              if (!pageDisposed) void load('retry');
             }, retryDelay);
           }
         } finally {
@@ -3454,7 +3570,13 @@
         const resetViewBtn = document.getElementById('resetViewBtn');
         const impactPopupClose = document.getElementById('impactPopupClose');
 
-        backBtn.addEventListener('click', () => {
+        const bind = (node, eventName, handler) => {
+          if (!node || typeof node.addEventListener !== 'function') return;
+          node.addEventListener(eventName, handler);
+          addDisposeCallback(() => node.removeEventListener(eventName, handler));
+        };
+
+        bind(backBtn, 'click', () => {
           if (window.history.length > 1) {
             window.history.back();
             return;
@@ -3462,43 +3584,43 @@
           window.location.href = './';
         });
 
-        refreshBtn.addEventListener('click', () => {
+        bind(refreshBtn, 'click', () => {
           void load('manual');
         });
 
         layerToggleController = LayerToggleButton(layerToggleBtn);
 
-        autoRotateBtn.addEventListener('click', () => {
+        bind(autoRotateBtn, 'click', () => {
           setAutoRotation(!isAutoRotateEnabled);
         });
 
-        emailAlertsBtn.addEventListener('click', async () => {
+        bind(emailAlertsBtn, 'click', async () => {
           openEmailModal();
           await loadSubscribers();
         });
 
-        emailModalCloseBtn.addEventListener('click', () => {
+        bind(emailModalCloseBtn, 'click', () => {
           closeEmailModal();
         });
 
-        emailAddBtn.addEventListener('click', async () => {
+        bind(emailAddBtn, 'click', async () => {
           await addSubscriberFromInput();
         });
 
-        emailInput.addEventListener('keydown', async (event) => {
+        bind(emailInput, 'keydown', async (event) => {
           if (event.key === 'Enter') {
             event.preventDefault();
             await addSubscriberFromInput();
           }
         });
 
-        emailModal.addEventListener('click', (event) => {
+        bind(emailModal, 'click', (event) => {
           if (event.target === emailModal) {
             closeEmailModal();
           }
         });
 
-        formulaBtn.addEventListener('click', async () => {
+        bind(formulaBtn, 'click', async () => {
           let activeAssessment = latestImpactAssessment;
           if (selectedImpactEvent) {
             activeAssessment = await analyzeImpact(selectedImpactEvent);
@@ -3508,29 +3630,31 @@
           formulaModal.classList.add('open');
         });
 
-        formulaModalCloseBtn.addEventListener('click', () => {
+        bind(formulaModalCloseBtn, 'click', () => {
           formulaModal.classList.remove('open');
         });
 
-        formulaModal.addEventListener('click', (event) => {
+        bind(formulaModal, 'click', (event) => {
           if (event.target === formulaModal) {
             formulaModal.classList.remove('open');
           }
         });
 
-        document.addEventListener('keydown', (event) => {
+        const onDocKeydown = (event) => {
           if (event.key === 'Escape' && isEmailModalOpen) {
             closeEmailModal();
           }
           if (event.key === 'Escape' && formulaModal.classList.contains('open')) {
             formulaModal.classList.remove('open');
           }
-        });
+        };
+        document.addEventListener('keydown', onDocKeydown);
+        addDisposeCallback(() => document.removeEventListener('keydown', onDocKeydown));
 
-        tabRecentBtn.addEventListener('click', () => setLeftTab('recent'));
-        tabLocationsBtn.addEventListener('click', () => setLeftTab('locations'));
+        bind(tabRecentBtn, 'click', () => setLeftTab('recent'));
+        bind(tabLocationsBtn, 'click', () => setLeftTab('locations'));
 
-        fullscreenBtn.addEventListener('click', async () => {
+        bind(fullscreenBtn, 'click', async () => {
           if (document.fullscreenElement) {
             await document.exitFullscreen();
           } else {
@@ -3538,7 +3662,7 @@
           }
         });
 
-        zoomInBtn.addEventListener('click', () => {
+        bind(zoomInBtn, 'click', () => {
           if (is2DMap && leafletMap) {
             leafletMap.zoomIn();
             return;
@@ -3548,7 +3672,7 @@
           glb.pointOfView({ ...defaultCenter, altitude: currentAltitude }, 320);
         });
 
-        zoomOutBtn.addEventListener('click', () => {
+        bind(zoomOutBtn, 'click', () => {
           if (is2DMap && leafletMap) {
             leafletMap.zoomOut();
             return;
@@ -3558,11 +3682,11 @@
           glb.pointOfView({ ...defaultCenter, altitude: currentAltitude }, 320);
         });
 
-        mapToggleBtn.addEventListener('click', () => {
+        bind(mapToggleBtn, 'click', () => {
           setIs2DMap(!is2DMap);
         });
 
-        resetViewBtn.addEventListener('click', () => {
+        bind(resetViewBtn, 'click', () => {
           clearSelection();
           if (is2DMap) {
             render2DMap();
@@ -3574,7 +3698,7 @@
         });
 
         if (impactPopupClose) {
-          impactPopupClose.addEventListener('click', () => {
+          bind(impactPopupClose, 'click', () => {
             selectedImpactEvent = null;
             hideImpactPopup();
           });
@@ -3588,6 +3712,8 @@
 
       applyEqStaticLabels();
       bindControls();
+      window.addEventListener('pagehide', disposeEarthquakePage, { once: true });
+      window.addEventListener('beforeunload', disposeEarthquakePage, { once: true });
       loadSubscribers();
       void loadPopulationRaster();
       void load('initial');
