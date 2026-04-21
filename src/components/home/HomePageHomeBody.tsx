@@ -94,6 +94,20 @@ export function HomePageHomeBody({
           } else {
             cardStyle = undefined
           }
+          if (row.customBgImage) {
+            const mediaUrl = resolveSectionMediaUrl(row.customBgImage)
+            const isVideo =
+              /\.(mp4|webm|ogg)(\?|#|$)/i.test(mediaUrl) || /\/video\//i.test(mediaUrl)
+            if (!isVideo) {
+              cardStyle = {
+                ...cardStyle,
+                backgroundImage: `linear-gradient(180deg, rgba(0,0,0,0.22), rgba(0,0,0,0.12)), url("${mediaUrl}")`,
+                backgroundSize: 'cover',
+                backgroundPosition: 'center',
+                backgroundRepeat: 'no-repeat',
+              }
+            }
+          }
           if (typeof row.borderRadius === 'number' && row.borderRadius > 0) {
             cardStyle = { ...cardStyle, borderRadius: row.borderRadius }
           }

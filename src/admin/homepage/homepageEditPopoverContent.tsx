@@ -396,6 +396,12 @@ export function HomepageEditPopoverContent({
     const route = editTarget.route
     const iconResolved = resolveSectionMediaUrl(String(cardForEdit.icon ?? '').trim())
     const cardBgResolved = resolveSectionMediaUrl(String(cardForEdit.backgroundImage ?? '').trim())
+    const bgLooksVideo =
+      /\.(mp4|webm|ogg)(\?|#|$)/i.test(cardBgResolved) || /\/video\//i.test(cardBgResolved)
+    const cardMediaStatus = cardBgResolved ?
+        bgLooksVideo ? 'Video active'
+        : 'Image active'
+      : 'No media'
     const showIconImg = /^https?:\/\//i.test(String(cardForEdit.icon ?? '').trim()) || String(cardForEdit.icon ?? '').includes('/api/content/media')
 
     return (
@@ -406,6 +412,15 @@ export function HomepageEditPopoverContent({
           onTabChange={setActiveTab}
           styleTab={
             <>
+              <label>
+                Background style (color or gradient CSS)
+                <input
+                  type="text"
+                  value={cardForEdit.color}
+                  onChange={(e) => patchCard(route, { color: e.target.value })}
+                  placeholder="e.g. linear-gradient(135deg, #1c6ea4, #0d3d5c)"
+                />
+              </label>
               <label>
                 Background color
                 <input
@@ -437,6 +452,30 @@ export function HomepageEditPopoverContent({
                   }
                 />
               </label>
+              <label>
+                Corner radius (px)
+                <input
+                  type="number"
+                  min={0}
+                  max={64}
+                  value={typeof cardForEdit.borderRadius === 'number' ? cardForEdit.borderRadius : ''}
+                  onChange={(e) =>
+                    patchCard(route, {
+                      borderRadius:
+                        e.target.value === '' ? undefined : Math.min(64, Math.max(0, Number(e.target.value))),
+                    })
+                  }
+                  placeholder="Default"
+                />
+              </label>
+              <label className="switch-row">
+                <span>Shadow</span>
+                <input
+                  type="checkbox"
+                  checked={cardForEdit.shadow !== false}
+                  onChange={(e) => patchCard(route, { shadow: e.target.checked })}
+                />
+              </label>
               <MediaHint>Solid fill + opacity; gradient is not stored per card in CMS.</MediaHint>
             </>
           }
@@ -457,6 +496,9 @@ export function HomepageEditPopoverContent({
                   <option value="large">Large</option>
                 </select>
               </label>
+              <MediaHint className="hp-inline-editor-hint--flush">
+                Size drives responsive width/height behavior of the card across devices.
+              </MediaHint>
               <label className="switch-row">
                 <span>Enabled</span>
                 <input
@@ -522,6 +564,9 @@ export function HomepageEditPopoverContent({
           mediaTab={
             <>
               <MediaHint>Card media is upload-only. Manual media URLs are disabled for uploads.</MediaHint>
+              <p className="hp-inline-editor-active-line">
+                <strong>Active media status:</strong> <span>{cardMediaStatus}</span>
+              </p>
               <ActiveMediaLine label="Icon value" value={String(cardForEdit.icon ?? '')} />
               <ActiveMediaLine label="Card background URL" value={String(cardForEdit.backgroundImage ?? '')} />
               {showIconImg && iconResolved ?
@@ -533,7 +578,9 @@ export function HomepageEditPopoverContent({
               {cardBgResolved ?
                 <div className="hp-inline-editor-preview">
                   <span className="hp-inline-editor-preview-label">Background preview</span>
-                  <img src={cardBgResolved} alt="" className="hp-inline-editor-preview-img" />
+                  {bgLooksVideo ?
+                    <video src={cardBgResolved} className="hp-inline-editor-preview-video" controls muted playsInline />
+                  : <img src={cardBgResolved} alt="" className="hp-inline-editor-preview-img" />}
                 </div>
               : null}
               <label>
@@ -588,10 +635,10 @@ export function HomepageEditPopoverContent({
                     </p>
                   : null}
                   <label>
-                    Upload card background (Save; S3)
+                    Upload card media (image/video · Save; S3)
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/*,video/*"
                       onChange={(e) => {
                         const f = e.target.files?.[0]
                         if (!f) return
