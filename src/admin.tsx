@@ -9,7 +9,7 @@ import { AdminAppErrorBoundary } from './admin/AdminAppErrorBoundary'
 import { AdminEditStateProvider } from './admin/AdminEditStateContext'
 import { AdminUniversalPageProvider } from './admin/AdminUniversalPageContext'
 import { UniversalEditProvider } from './admin/UniversalEditContext'
-import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
+import { CMS_FLUSH_DRAFT_EVENT, CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
 import { postAdminCmsSyncS3 } from './services/cmsMediaApi'
 import { AdminEditableWrapper } from './admin/AdminEditableWrapper'
 import { shouldActivateAdminShell } from './utils/adminMode'
@@ -53,11 +53,22 @@ function AdminRoot() {
     }
     setSyncNotice(null)
     try {
-      await saveRef.current()
-      await universalSaveRef.current()
-      void postAdminCmsSyncS3().catch(() => {})
-      window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: {} }))
-      setSyncNotice('Synced successfully')
+      // Flush any open editor local draft state before sending API requests.
+      window.dispatchEvent(new CustomEvent(CMS_FLUSH_DRAFT_EVENT, { detail: {} }))
+      const [homepageSave, universalSave] = await Promise.allSettled([saveRef.current(), universalSaveRef.current()])
+      const hasSuccess = homepageSave.status === 'fulfilled' || universalSave.status === 'fulfilled'
+      if (hasSuccess) {
+        void postAdminCmsSyncS3().catch(() => {})
+        window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: {} }))
+        setSyncNotice('Synced successfully')
+      }
+      if (homepageSave.status === 'rejected' || universalSave.status === 'rejected') {
+        const reasons = [
+          homepageSave.status === 'rejected' ? `homepage: ${String(homepageSave.reason)}` : null,
+          universalSave.status === 'rejected' ? `universal: ${String(universalSave.reason)}` : null,
+        ].filter(Boolean)
+        throw new Error(`One or more saves failed (${reasons.join('; ')})`)
+      }
       syncNoticeTimerRef.current = window.setTimeout(() => {
         syncNoticeTimerRef.current = null
         setSyncNotice(null)

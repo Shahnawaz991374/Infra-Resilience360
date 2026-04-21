@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
+import { CMS_FLUSH_DRAFT_EVENT, getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
 import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
 import { postAdminDeactivateMedia, postAdminRegisterMedia } from '../services/cmsMediaApi'
 import {
@@ -518,6 +518,18 @@ export function UniversalEditorPanel({
         /* */
       }
     }, 120)
+  }, [flushPatch])
+
+  useEffect(() => {
+    const onFlushDraft = () => {
+      try {
+        flushPatch()
+      } catch {
+        /* keep save pipeline resilient */
+      }
+    }
+    window.addEventListener(CMS_FLUSH_DRAFT_EVENT, onFlushDraft as EventListener)
+    return () => window.removeEventListener(CMS_FLUSH_DRAFT_EVENT, onFlushDraft as EventListener)
   }, [flushPatch])
 
   useEffect(() => {

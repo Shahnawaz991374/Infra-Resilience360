@@ -17,3 +17,5 @@ export function getEditorUiKind(el: HTMLElement): EditorUiKind {
 }
 
 export const CMS_UPDATED_EVENT = 'cms-updated'
+/** Fired before top-level admin sync to flush open editor draft state into shared CMS store. */
+export const CMS_FLUSH_DRAFT_EVENT = 'cms-flush-draft'
