@@ -1,5 +1,6 @@
 import { mergeHomepagePublicPayload } from '../utils/homepageConfigMerge'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { resolveCmsFirst } from './cmsReadAdapter'
 import type { HomepageConfigPayload } from '../types/homepageConfig'
 
 export type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
@@ -34,5 +35,12 @@ export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
   } catch {
     /* ignore */
   }
-  return mergeHomepagePublicPayload(null)
+  const fallback = mergeHomepagePublicPayload(null)
+  const mapped = await resolveCmsFirst(
+    'homepage',
+    fallback,
+    (doc) => (doc.defaults as Record<string, unknown> | undefined) ?? null,
+    'homepage-config',
+  )
+  return mergeHomepagePublicPayload(mapped as Record<string, unknown>)
 }

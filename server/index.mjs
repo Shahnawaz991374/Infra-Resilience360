@@ -37,6 +37,7 @@ import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
 import { registerPageConfigRoutes } from './pageConfigRoutes.mjs'
 import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
+import { registerCmsMappingRoutes } from './cmsMappingRoutes.mjs'
 import { assertAdminApiKey } from './adminApiKey.mjs'
 import s3MediaRoutes from './s3MediaRoutes.mjs'
 import {
@@ -1376,6 +1377,7 @@ registerSectionContentRoutes(app, {
   skipManifestGet: true,
   skipLegacyContentAdmin: true,
 })
+registerCmsMappingRoutes(app)
 
 const parseJsonBodyField = (value, fallback = null) => {
   if (typeof value !== 'string' || !value.trim()) {

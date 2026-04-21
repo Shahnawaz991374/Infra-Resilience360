@@ -1,5 +1,6 @@
 import { mergeRetrofitCmsPublicPayload } from '../utils/retrofitCmsMerge'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { resolveCmsFirst } from './cmsReadAdapter'
 import type { RetrofitCmsPayload } from '../types/retrofitCms'
 
 export type { RetrofitCmsPayload } from '../types/retrofitCms'
@@ -33,5 +34,12 @@ export async function fetchRetrofitCms(): Promise<RetrofitCmsPayload> {
   } catch {
     /* ignore */
   }
-  return mergeRetrofitCmsPublicPayload(null)
+  const fallback = mergeRetrofitCmsPublicPayload(null)
+  const mapped = await resolveCmsFirst(
+    'retrofit',
+    fallback,
+    (doc) => (doc.defaults as Record<string, unknown> | undefined) ?? null,
+    'retrofit-cms',
+  )
+  return mergeRetrofitCmsPublicPayload(mapped as Record<string, unknown>)
 }

@@ -101,6 +101,14 @@ import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { subscribeUiUpdated } from './services/uiRealtimeSocket'
+import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
+import {
+  fetchInfraSeedsWithFallback,
+  fetchLearnSeedsWithFallback,
+  fetchPortalSeedsWithFallback,
+  fetchRiskSeedsWithFallback,
+} from './services/cmsSectionSeedAdapter'
+import { fetchGlobalShellConfig, type GlobalShellConfig } from './services/globalShellConfig'
 import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
 import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
 import { DisasterDashboardPage } from './pages/portals/DisasterDashboardPage'
@@ -1453,7 +1461,7 @@ function App({
       return {}
     }
   })
-  const [colorblindFriendlyMap, _setColorblindFriendlyMap] = useState(false)
+  const [colorblindFriendlyMap] = useState(false)
   const [districtProfileSavedMsg] = useState<string | null>(null)
   const [locationAccessMsg, setLocationAccessMsg] = useState<string | null>(null)
   const [isDetectingLocation, setIsDetectingLocation] = useState(false)
@@ -1560,7 +1568,7 @@ function App({
   const [slopeHeightM, setSlopeHeightM] = useState(4)
   const [shelterAreaSqm, setShelterAreaSqm] = useState(120)
   const [shelterOccupancyType, setShelterOccupancyType] = useState<'School' | 'Mosque' | 'House'>('School')
-  const [designSummaryText, _setDesignSummaryText] = useState<string | null>(null)
+  const [designSummaryText] = useState<string | null>(null)
   const [showTrainingPrograms] = useState(false)
   const [activeLearnVideoFile, setActiveLearnVideoFile] = useState<string | null>(null)
   const [isLearnVideoVisible, setIsLearnVideoVisible] = useState(false)
@@ -1587,6 +1595,27 @@ function App({
   const [isLearnVideoLoading, setIsLearnVideoLoading] = useState(false)
   const [isInfraLayoutVideoLoading, setIsInfraLayoutVideoLoading] = useState(false)
   const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
+  const [cmsLearnOverrides, setCmsLearnOverrides] = useState<{
+    videos: LearnTrainingVideo[]
+    iconMap: Record<string, string>
+  } | null>(null)
+  const [cmsInfraOverrides, setCmsInfraOverrides] = useState<{
+    models: Omit<InfraModel, 'imageDataUrl'>[]
+    pdfMap: Record<string, string>
+  } | null>(null)
+  const [cmsRiskOverrides, setCmsRiskOverrides] = useState<{
+    provinceRisk: Record<string, { earthquake: string; flood: string; infraRisk: string; landslide: string }>
+    districtCenters: Record<string, { lat: number; lng: number }>
+  } | null>(null)
+  const [cmsPortalOverrides, setCmsPortalOverrides] = useState<{
+    pgbcSrc: string
+    materialHubsSrc: string
+    retrofitCalculatorSrc: string
+    smartConstructionSrc: string
+    disasterDashboardCandidates: string[]
+    visibility: Record<string, boolean>
+  } | null>(null)
+  const [globalShellConfig, setGlobalShellConfig] = useState<GlobalShellConfig | null>(null)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
   const retrofitSectionRef = useRef<HTMLDivElement | null>(null)
 
@@ -1607,6 +1636,11 @@ function App({
   const [retrofitDraftPages, setRetrofitDraftPages] = useState<RetrofitCmsPageRecord[]>(() =>
     JSON.parse(JSON.stringify(mergeRetrofitCmsPublicPayload(null).pages)) as RetrofitCmsPageRecord[],
   )
+  const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? learnTrainingVideos
+  const effectiveLearnVideoIconById = cmsLearnOverrides?.iconMap ?? learnVideoIconById
+  const effectiveModelPDFMap = cmsInfraOverrides?.pdfMap ?? modelPDFMap
+  const effectiveProvinceRisk = cmsRiskOverrides?.provinceRisk ?? provinceRisk
+  const effectiveDistrictCenters = cmsRiskOverrides?.districtCenters ?? districtCenters
 
   useEffect(() => {
     const sync = () => {
@@ -1622,11 +1656,25 @@ function App({
   }, [])
 
   useEffect(() => {
+    if (!cmsInfraOverrides?.models || cmsInfraOverrides.models.length === 0) return
+    const mapped: InfraModel[] = cmsInfraOverrides.models.map((item) => ({
+      ...item,
+      imageDataUrl: getInfraModelImage(item.id, item.title),
+    }))
+    setInfraModels((prev) => mergeInfraModelsBySignature(prev, mapped))
+  }, [cmsInfraOverrides?.models])
+
+  useEffect(() => {
     setRetrofitDraftEn({ ...retrofitCmsPayload.textOverrides.en })
     setRetrofitDraftUr({ ...retrofitCmsPayload.textOverrides.ur })
     setRetrofitDraftGlobal({ ...retrofitCmsPayload.globalStyles })
     setRetrofitDraftPages(JSON.parse(JSON.stringify(retrofitCmsPayload.pages)) as RetrofitCmsPageRecord[])
-  }, [retrofitCmsPayload?.updatedAt])
+  }, [
+    retrofitCmsPayload.textOverrides.en,
+    retrofitCmsPayload.textOverrides.ur,
+    retrofitCmsPayload.globalStyles,
+    retrofitCmsPayload.pages,
+  ])
 
   const mergedRetrofit = useMemo(() => {
     if (!retrofitAdminEdit) return cmsMergedRetrofit
@@ -1635,6 +1683,75 @@ function App({
       language === 'ur' ? retrofitDraftUr : retrofitDraftEn,
     )
   }, [retrofitAdminEdit, cmsMergedRetrofit, language, retrofitDraftEn, retrofitDraftUr, retrofitLocaleBase])
+
+  useEffect(() => {
+    let alive = true
+    const load = async () => {
+      const [learn, infra, risk, portals, shell] = await Promise.all([
+        fetchLearnSeedsWithFallback({ videos: learnTrainingVideos, iconMap: learnVideoIconById }),
+        fetchInfraSeedsWithFallback({ models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }),
+        fetchRiskSeedsWithFallback({ provinceRisk, districtCenters }),
+        fetchPortalSeedsWithFallback({
+          pgbcSrc: '/pgbc/index.html',
+          materialHubsSrc: '/material-hubs/index.html',
+          retrofitCalculatorSrc: '/retrofit-calculator/index.html',
+          smartConstructionSrc: '/smart-construction/index.html',
+          disasterDashboardCandidates: [],
+          visibility: {
+            pgbc: true,
+            materialHubs: true,
+            retrofitCalculator: true,
+            smartConstruction: true,
+            disasterDashboard: true,
+          },
+        }),
+        fetchGlobalShellConfig(),
+      ])
+      if (!alive) return
+      setCmsLearnOverrides({
+        videos: Array.isArray(learn.videos) && learn.videos.length > 0 ? (learn.videos as LearnTrainingVideo[]) : learnTrainingVideos,
+        iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : learnVideoIconById,
+      })
+      setCmsInfraOverrides({
+        models:
+          Array.isArray(infra.models) && infra.models.length > 0 ?
+            (infra.models as Omit<InfraModel, 'imageDataUrl'>[])
+          : preloadedInfraModelSpecs,
+        pdfMap: infra.pdfMap && Object.keys(infra.pdfMap).length > 0 ? infra.pdfMap : modelPDFMap,
+      })
+      setCmsRiskOverrides({
+        provinceRisk:
+          risk.provinceRisk && Object.keys(risk.provinceRisk).length > 0 ? risk.provinceRisk : provinceRisk,
+        districtCenters:
+          risk.districtCenters && Object.keys(risk.districtCenters).length > 0 ? risk.districtCenters : districtCenters,
+      })
+      setCmsPortalOverrides({
+        pgbcSrc: portals.pgbcSrc || '/pgbc/index.html',
+        materialHubsSrc: portals.materialHubsSrc || '/material-hubs/index.html',
+        retrofitCalculatorSrc: portals.retrofitCalculatorSrc || '/retrofit-calculator/index.html',
+        smartConstructionSrc: portals.smartConstructionSrc || '/smart-construction/index.html',
+        disasterDashboardCandidates:
+          Array.isArray(portals.disasterDashboardCandidates) ? portals.disasterDashboardCandidates : [],
+        visibility: portals.visibility || {
+          pgbc: true,
+          materialHubs: true,
+          retrofitCalculator: true,
+          smartConstruction: true,
+          disasterDashboard: true,
+        },
+      })
+      setGlobalShellConfig(shell)
+    }
+    void load()
+    const onCms = () => {
+      void load()
+    }
+    window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+    return () => {
+      alive = false
+      window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
+    }
+  }, [])
 
   const isUrdu = language === 'ur'
 
@@ -1719,8 +1836,8 @@ function App({
     activeSection === 'disasterDashboard'
   const hasPreviousSection = sectionHistory.length > 0
   const activeLearnVideo = useMemo(
-    () => learnTrainingVideos.find((video) => video.fileName === activeLearnVideoFile) ?? null,
-    [activeLearnVideoFile],
+    () => effectiveLearnTrainingVideos.find((video) => video.fileName === activeLearnVideoFile) ?? null,
+    [activeLearnVideoFile, effectiveLearnTrainingVideos],
   )
   const filteredInfraModels = useMemo(
     () => {
@@ -1729,12 +1846,12 @@ function App({
         docs.map((d) => inferInfraModelKeyFromMediaItem({ id: d.id, title: d.title, url: d.url })).filter(Boolean),
       )
       return infraModels.filter((model) => {
-        if (modelPDFMap[model.title]) return true
+        if (effectiveModelPDFMap[model.title]) return true
         const keys = uniqueInfraLookupKeys(model.id, model.title)
         return keys.some((k) => docKeys.has(k))
       })
     },
-    [infraModels, sectionContentBySection.infraModels?.documents],
+    [infraModels, sectionContentBySection.infraModels?.documents, effectiveModelPDFMap],
   )
   const selectedInfraModel = useMemo(
     () => filteredInfraModels.find((model) => model.id === selectedInfraModelId) ?? null,
@@ -1779,13 +1896,13 @@ function App({
       )
       return finalizeRemoteMediaUrl(resolveSectionMediaUrl(match.url), pdfToken, updatedAt)
     }
-    const staticPath = modelPDFMap[selectedInfraModel.title]
+    const staticPath = effectiveModelPDFMap[selectedInfraModel.title]
     if (!staticPath) return undefined
     const base = import.meta.env.BASE_URL
     const normalized = `${base.replace(/\/$/, '')}${staticPath.startsWith('/') ? staticPath : `/${staticPath}`}`
     const pdfToken = stablePlaybackToken(selectedInfraModel.id, 'static')
     return finalizeRemoteMediaUrl(normalized, pdfToken, undefined)
-  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt])
+  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt, effectiveModelPDFMap])
 
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
@@ -1825,7 +1942,7 @@ function App({
   const openLearnVideoPlayer = useCallback(
     (fileName: string) => {
       setLearnVideoError(null)
-      const selected = learnTrainingVideos.find((video) => video.fileName === fileName) ?? null
+      const selected = effectiveLearnTrainingVideos.find((video) => video.fileName === fileName) ?? null
       if (!selected) {
         setLearnVideoError('Video not available: catalog entry missing for this card.')
         return
@@ -1859,24 +1976,16 @@ function App({
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
     },
-    [learnTrainingVideos, sectionContentBySection.learn?.updatedAt, sectionContentBySection.learn?.videos],
+    [effectiveLearnTrainingVideos, sectionContentBySection.learn?.updatedAt, sectionContentBySection.learn?.videos],
   )
 
-  const learnPlaybackTimestamp = useMemo(
-    () => Date.now(),
-    [
-      activeLearnVideoFile,
-      sectionContentBySection.learn?.updatedAt,
-      activeSection,
-      isLearnVideoVisible,
-      learnVideoMediaRetry,
-    ],
-  )
+  const learnPlaybackTimestamp =
+    (Date.parse(String(sectionContentBySection.learn?.updatedAt || '')) || 0) +
+    (activeLearnVideoFile ? 1 : 0) +
+    learnVideoMediaRetry
 
-  const infraPlaybackTimestamp = useMemo(
-    () => Date.now(),
-    [sectionContentBySection.infraModels?.updatedAt, activeSection, showInfraLayoutVideo, infraLayoutMediaRetry],
-  )
+  const infraPlaybackTimestamp =
+    (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
   const activeLearnVideoSourceCandidates = useMemo(() => {
     if (!activeLearnVideo) return []
@@ -1933,7 +2042,11 @@ function App({
       sectionContentBySection.infraModels?.updatedAt,
     )
   }, [activeInfraMediaItem, infraPlaybackTimestamp, sectionContentBySection.infraModels?.updatedAt])
-  const disasterDashboardPortalCandidates = useMemo(() => buildDisasterDashboardPortalCandidates(), [])
+  const disasterDashboardPortalCandidates = useMemo(() => {
+    const fromCms = cmsPortalOverrides?.disasterDashboardCandidates ?? []
+    if (fromCms.length > 0) return fromCms
+    return buildDisasterDashboardPortalCandidates()
+  }, [cmsPortalOverrides?.disasterDashboardCandidates])
   const activeDisasterDashboardPortalSrc =
     disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
     disasterDashboardPortalCandidates[0] ??
@@ -1945,20 +2058,42 @@ function App({
   }, [])
 
   const pgbcPortalSrc = useMemo(
-    () => appendPortalLangParam(`${normalizedAppBase}pgbc/index.html`, language),
-    [normalizedAppBase, language],
+    () =>
+      appendPortalLangParam(
+        cmsPortalOverrides?.pgbcSrc ? `${normalizedAppBase}${cmsPortalOverrides.pgbcSrc.replace(/^\//, '')}` : `${normalizedAppBase}pgbc/index.html`,
+        language,
+      ),
+    [normalizedAppBase, language, cmsPortalOverrides?.pgbcSrc],
   )
   const materialHubsPortalSrc = useMemo(
-    () => appendPortalLangParam(`${normalizedAppBase}material-hubs/index.html`, language),
-    [normalizedAppBase, language],
+    () =>
+      appendPortalLangParam(
+        cmsPortalOverrides?.materialHubsSrc ?
+          `${normalizedAppBase}${cmsPortalOverrides.materialHubsSrc.replace(/^\//, '')}`
+        : `${normalizedAppBase}material-hubs/index.html`,
+        language,
+      ),
+    [normalizedAppBase, language, cmsPortalOverrides?.materialHubsSrc],
   )
   const retrofitCalculatorPortalSrc = useMemo(
-    () => appendPortalLangParam(`${normalizedAppBase}retrofit-calculator/index.html`, language),
-    [normalizedAppBase, language],
+    () =>
+      appendPortalLangParam(
+        cmsPortalOverrides?.retrofitCalculatorSrc ?
+          `${normalizedAppBase}${cmsPortalOverrides.retrofitCalculatorSrc.replace(/^\//, '')}`
+        : `${normalizedAppBase}retrofit-calculator/index.html`,
+        language,
+      ),
+    [normalizedAppBase, language, cmsPortalOverrides?.retrofitCalculatorSrc],
   )
   const smartConstructionPortalSrc = useMemo(
-    () => appendPortalLangParam(`${normalizedAppBase}smart-construction/index.html`, language),
-    [normalizedAppBase, language],
+    () =>
+      appendPortalLangParam(
+        cmsPortalOverrides?.smartConstructionSrc ?
+          `${normalizedAppBase}${cmsPortalOverrides.smartConstructionSrc.replace(/^\//, '')}`
+        : `${normalizedAppBase}smart-construction/index.html`,
+        language,
+      ),
+    [normalizedAppBase, language, cmsPortalOverrides?.smartConstructionSrc],
   )
   const disasterDashboardIframeSrc = useMemo(
     () => appendPortalLangParam(activeDisasterDashboardPortalSrc, language),
@@ -2312,6 +2447,7 @@ function App({
         activePageSlug.length > 0 && (activePageSlug === page || activePageSlug === section)
 
       console.info('[realtime] ui_updated received', { page, section, timestamp })
+      invalidateCmsMappingCache()
       window.dispatchEvent(
         new CustomEvent(CMS_UPDATED_EVENT, {
           detail: { page: page || section || undefined },
@@ -2459,7 +2595,7 @@ function App({
         return () => {
           window.removeEventListener('earthquake-alert', handleEarthquakeAlert as EventListener)
         }
-      } catch (error) {
+      } catch {
         console.log('ℹ️ Push notifications not available on this platform')
       }
     }
@@ -2473,9 +2609,9 @@ function App({
     () => findDistrictRiskProfile(selectedProvince, selectedDistrict),
     [selectedDistrict, selectedProvince],
   )
-  const riskValue = selectedDistrictProfile?.[mapLayer] ?? provinceRisk[selectedProvince][mapLayer]
+  const riskValue = selectedDistrictProfile?.[mapLayer] ?? effectiveProvinceRisk[selectedProvince][mapLayer]
   const hazardAlertOverlay = useMemo<HazardAlertOverlay[]>(() => {
-    const basePoint = selectedDistrict ? districtCenters[selectedDistrict] : provinceCenters[selectedProvince]
+    const basePoint = selectedDistrict ? effectiveDistrictCenters[selectedDistrict] : provinceCenters[selectedProvince]
     const fallbackLat = basePoint?.lat ?? 30.2
     const fallbackLng = basePoint?.lng ?? 69.3
 
@@ -2511,7 +2647,7 @@ function App({
     })
 
     return mapped
-  }, [alertLog, selectedDistrict, selectedProvince])
+  }, [alertLog, selectedDistrict, selectedProvince, effectiveDistrictCenters])
   const filteredHazardAlerts = useMemo(() => {
     const now = Date.now()
     return hazardAlertOverlay.filter((item) => {
@@ -3366,7 +3502,7 @@ function App({
     setRetrofitFinalEstimate(null)
 
     try {
-      const provinceProfile = provinceRisk[locationProvince] ?? provinceRisk.Punjab
+      const provinceProfile = effectiveProvinceRisk[locationProvince] ?? effectiveProvinceRisk.Punjab
       const cityRates = cityRateByProvince[locationProvince]?.[locationCity] ?? {
         laborDaily: 2600,
         materialIndex: 1,
@@ -3761,7 +3897,7 @@ function App({
     setRetrofitGuidanceResults([])
 
     try {
-      const provinceProfile = provinceRisk[locationProvince] ?? provinceRisk.Punjab
+      const provinceProfile = effectiveProvinceRisk[locationProvince] ?? effectiveProvinceRisk.Punjab
       const riskProfile = `EQ:${provinceProfile.earthquake}, Flood:${provinceProfile.flood}, Landslide:${provinceProfile.landslide}`
       const guidanceResults: RetrofitGuidanceResult[] = []
 
@@ -3813,7 +3949,7 @@ function App({
     }
 
     if (isUrdu) {
-      const provinceProfile = provinceRisk[retrofitFinalEstimate.province] ?? provinceRisk.Punjab
+      const provinceProfile = effectiveProvinceRisk[retrofitFinalEstimate.province] ?? effectiveProvinceRisk.Punjab
       const defectCount = retrofitImageSeriesResults.reduce((sum, item) => sum + item.defectCount, 0)
       const summary =
         retrofitImageSeriesResults[0]?.summary ?? visionAnalysis?.summary ?? mergedRetrofit.pdfNoModelSummary
@@ -3879,7 +4015,7 @@ function App({
       doc.setFont('helvetica', 'normal')
     }
 
-    const provinceProfile = provinceRisk[retrofitFinalEstimate.province] ?? provinceRisk.Punjab
+    const provinceProfile = effectiveProvinceRisk[retrofitFinalEstimate.province] ?? effectiveProvinceRisk.Punjab
     const defectCount = retrofitImageSeriesResults.reduce((sum, item) => sum + item.defectCount, 0)
 
     let y = 18
@@ -4118,7 +4254,7 @@ function App({
     }
   }
 
-  const requestCurrentUserLocation = () => {
+  const requestCurrentUserLocation = useCallback(() => {
     if (!('geolocation' in navigator)) {
       setRetrofitAutoLocationPermissionGranted(false)
       setLocationAccessMsg(t.errors.geolocationUnsupported)
@@ -4138,7 +4274,7 @@ function App({
         const gpsText = `${lat}, ${lng}`
         setRetrofitAutoLocationPermissionGranted(true)
         setDetectedUserLocation({ lat: rawLat, lng: rawLng })
-        const nearestDistrict = findNearestCenterName({ lat: rawLat, lng: rawLng }, districtCenters)
+        const nearestDistrict = findNearestCenterName({ lat: rawLat, lng: rawLng }, effectiveDistrictCenters)
         const nearestProvince = getProvinceForDistrict(nearestDistrict) || findNearestCenterName({ lat: rawLat, lng: rawLng }, provinceCenters)
         const nearestDistrictsInProvince = nearestProvince ? listDistrictsByProvince(nearestProvince) : []
         const hasDistrictInDropdown = nearestDistrictsInProvince.includes(nearestDistrict)
@@ -4171,7 +4307,7 @@ function App({
         const districtProfileForHazard = nearestProvince
           ? findDistrictRiskProfile(nearestProvince, hasDistrictInDropdown ? nearestDistrict : null)
           : null
-        const provinceProfileForHazard = nearestProvince ? provinceRisk[nearestProvince] : null
+        const provinceProfileForHazard = nearestProvince ? effectiveProvinceRisk[nearestProvince] : null
         const districtFlood = districtProfileForHazard?.flood === 'Very High' || districtProfileForHazard?.flood === 'High'
         const districtEarthquake =
           districtProfileForHazard?.earthquake === 'Very High' || districtProfileForHazard?.earthquake === 'High'
@@ -4275,7 +4411,7 @@ function App({
         maximumAge: 0,
       },
     )
-  }
+  }, [effectiveDistrictCenters, effectiveProvinceRisk, t.errors])
 
   useEffect(() => {
     if (activeSection !== 'applyRegion') {
@@ -4289,7 +4425,7 @@ function App({
     if (!detectedUserLocation) {
       requestCurrentUserLocation()
     }
-  }, [activeSection, detectedUserLocation, hasTriedApplyAutoLocation])
+  }, [activeSection, detectedUserLocation, hasTriedApplyAutoLocation, requestCurrentUserLocation])
 
   const submitStructureRiskReview = async () => {
     if (!structureReviewFile) {
@@ -4303,7 +4439,7 @@ function App({
     try {
       const profileText = selectedDistrictProfile
         ? `earthquake=${selectedDistrictProfile.earthquake}, flood=${selectedDistrictProfile.flood}, infra=${selectedDistrictProfile.infraRisk}`
-        : `earthquake=${provinceRisk[selectedProvince].earthquake}, flood=${provinceRisk[selectedProvince].flood}, infra=${provinceRisk[selectedProvince].infraRisk}`
+        : `earthquake=${effectiveProvinceRisk[selectedProvince].earthquake}, flood=${effectiveProvinceRisk[selectedProvince].flood}, infra=${effectiveProvinceRisk[selectedProvince].infraRisk}`
 
       const result = await analyzeBuildingWithVision({
         image: structureReviewFile,
@@ -4330,7 +4466,7 @@ function App({
     } catch {
       /* keep cached alertLog when feed fails */
     }
-  }, [language])
+  }, [])
 
   const loadGlobalEarthquakes = useCallback(async () => {
     setIsLoadingGlobalEarthquakes(true)
@@ -4479,7 +4615,7 @@ function App({
       window.clearTimeout(timer)
       setIsLoadingGlobalEarthquakes(false)
     }
-  }, [language])
+  }, [selectedGlobalEarthquakeId, t.errors.globalEarthquakeFeedFailed])
 
   useEffect(() => {
     if (activeSection !== 'riskMaps') return
@@ -4825,7 +4961,7 @@ function App({
                     setSelectedDistrict(null)
                   }}
                 >
-                  {Object.keys(provinceRisk).map((province) => (
+                  {Object.keys(effectiveProvinceRisk).map((province) => (
                     <option key={province}>{province}</option>
                   ))}
                 </select>
@@ -4880,7 +5016,7 @@ function App({
             layer={mapLayer}
             selectedProvince={selectedProvince}
             selectedDistrict={selectedDistrict}
-            riskByProvince={provinceRisk}
+            riskByProvince={effectiveProvinceRisk}
             districtRiskLookup={districtRiskLookup}
             alertMarkers={filteredHazardAlerts}
             globalEarthquakeMarkers={globalEarthquakes}
@@ -5220,7 +5356,7 @@ function App({
                   setDesignCity((pakistanCitiesByProvince[province] ?? [])[0] ?? '')
                 }}
               >
-                {Object.keys(provinceRisk).map((province) => (
+                {Object.keys(effectiveProvinceRisk).map((province) => (
                   <option key={province}>{province}</option>
                 ))}
               </select>
@@ -6641,7 +6777,7 @@ function App({
                         setRetrofitManualCity((pakistanCitiesByProvince[province] ?? [])[0] ?? '')
                       }}
                     >
-                      {Object.keys(provinceRisk).map((province) => (
+                      {Object.keys(effectiveProvinceRisk).map((province) => (
                         <option key={province}>{province}</option>
                       ))}
                     </select>
@@ -7230,14 +7366,14 @@ function App({
 
           {!isLearnVideoVisible && (
             <div className="card-grid learn-video-grid">
-              {learnTrainingVideos.map((video) => {
+              {effectiveLearnTrainingVideos.map((video) => {
                 const copy = t.learnVideos[video.id as keyof typeof t.learnVideos]
                 const videoTitle = copy?.title ?? video.title
                 const videoSummary = copy?.summary ?? video.summary
                 return (
                   <article key={video.id} className="learn-video-card">
                     <h3>
-                      <span className="learn-video-icon">{learnVideoIconById[video.id] ?? '🎬'}</span>
+                      <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? '🎬'}</span>
                       <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
                     </h3>
                     <CmsText id={`learn.card.${video.id}.summary`} fallback={videoSummary} />
@@ -7526,7 +7662,7 @@ function App({
         <div className="navbar-top">
           <div className="navbar-start">
             <div className="brand">
-              <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
+              <img src={globalShellConfig?.logoUrl || '/NDMA-logo.png'} alt={t.ndmaLogoAlt} className="ndma-logo" />
               <div className="logo-badge">{t.logoText}</div>
               {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isLiveEarthquakeMapView ? (
                 <div
