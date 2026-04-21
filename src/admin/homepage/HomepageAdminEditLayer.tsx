@@ -90,6 +90,9 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
     const [pendingCardIconByIndex, setPendingCardIconByIndex] = useState<Record<number, File>>({})
     const [pendingCardBgByIndex, setPendingCardBgByIndex] = useState<Record<number, File>>({})
     const saveInFlightRef = useRef(false)
+    const autoSaveTimerRef = useRef<number | null>(null)
+    const autoSavePrimedRef = useRef(false)
+    const lastSavedSignatureRef = useRef('')
     useEffect(() => {
       if (!isEditMode) setEditTarget(null)
     }, [isEditMode])
@@ -267,6 +270,7 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
         setPendingBgVideo(null)
         setPendingCardIconByIndex({})
         setPendingCardBgByIndex({})
+        lastSavedSignatureRef.current = JSON.stringify(next)
         try {
           const ch = new BroadcastChannel('r360-homepage')
           ch.postMessage({ type: 'updated' })
@@ -283,6 +287,60 @@ export const HomepageAdminEditLayer = forwardRef<HomepageAdminEditHandle, Homepa
         saveInFlightRef.current = false
       }
     }, [cfg, pendingBgImage, pendingBgVideo, pendingCardIconByIndex, pendingCardBgByIndex, setCfg])
+
+    const autoSaveSignature = JSON.stringify({
+      cfg,
+      pendingBgImage:
+        pendingBgImage ?
+          { name: pendingBgImage.name, size: pendingBgImage.size, type: pendingBgImage.type }
+        : null,
+      pendingBgVideo:
+        pendingBgVideo ?
+          { name: pendingBgVideo.name, size: pendingBgVideo.size, type: pendingBgVideo.type }
+        : null,
+      pendingCardIconByIndex: Object.fromEntries(
+        Object.entries(pendingCardIconByIndex).map(([k, f]) => [k, { name: f.name, size: f.size, type: f.type }]),
+      ),
+      pendingCardBgByIndex: Object.fromEntries(
+        Object.entries(pendingCardBgByIndex).map(([k, f]) => [k, { name: f.name, size: f.size, type: f.type }]),
+      ),
+    })
+
+    useEffect(() => {
+      if (!isEditMode) {
+        autoSavePrimedRef.current = false
+        if (autoSaveTimerRef.current !== null) {
+          window.clearTimeout(autoSaveTimerRef.current)
+          autoSaveTimerRef.current = null
+        }
+        return
+      }
+      if (!autoSavePrimedRef.current) {
+        autoSavePrimedRef.current = true
+        lastSavedSignatureRef.current = autoSaveSignature
+      }
+    }, [isEditMode, autoSaveSignature])
+
+    useEffect(() => {
+      if (!isEditMode || !autoSavePrimedRef.current) return
+      if (autoSaveSignature === lastSavedSignatureRef.current) return
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current)
+      }
+      autoSaveTimerRef.current = window.setTimeout(() => {
+        autoSaveTimerRef.current = null
+        if (saveInFlightRef.current) return
+        void saveAll().catch((e) => {
+          console.error('[CMS] homepage-config autosave failed:', e)
+        })
+      }, 700)
+      return () => {
+        if (autoSaveTimerRef.current !== null) {
+          window.clearTimeout(autoSaveTimerRef.current)
+          autoSaveTimerRef.current = null
+        }
+      }
+    }, [isEditMode, autoSaveSignature, saveAll])
 
     useEffect(() => {
       registerSave?.(saveAll)

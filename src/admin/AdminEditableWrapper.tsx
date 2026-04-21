@@ -254,6 +254,10 @@ export function AdminEditableWrapper({
   const selectedScopeRef = useRef<HTMLElement | null>(null)
   const scanTimerRef = useRef<number | null>(null)
   const iframeScanTimerRef = useRef<number | null>(null)
+  const autoSaveTimerRef = useRef<number | null>(null)
+  const autoSaveInFlightRef = useRef(false)
+  const autoSavePrimedRef = useRef(false)
+  const lastSavedDigestRef = useRef('')
   const isEditModeRef = useRef(isEditMode)
   isEditModeRef.current = isEditMode
 
@@ -451,6 +455,71 @@ export function AdminEditableWrapper({
   useEffect(() => {
     registerUniversalSave(saveAll)
   }, [registerUniversalSave, saveAll])
+
+  const currentPageDraftDigest = JSON.stringify(uni?.editedByPage[pageSlug] ?? {})
+
+  useEffect(() => {
+    if (!isEditMode || !uni) {
+      autoSavePrimedRef.current = false
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current)
+        autoSaveTimerRef.current = null
+      }
+      return
+    }
+    if (!autoSavePrimedRef.current) {
+      autoSavePrimedRef.current = true
+      lastSavedDigestRef.current = currentPageDraftDigest
+    }
+  }, [isEditMode, uni, currentPageDraftDigest])
+
+  useEffect(() => {
+    if (!isEditMode || !uni) return
+    if (!autoSavePrimedRef.current) return
+    if (currentPageDraftDigest === lastSavedDigestRef.current) return
+
+    if (autoSaveTimerRef.current !== null) {
+      window.clearTimeout(autoSaveTimerRef.current)
+    }
+
+    autoSaveTimerRef.current = window.setTimeout(() => {
+      autoSaveTimerRef.current = null
+      if (autoSaveInFlightRef.current) return
+      autoSaveInFlightRef.current = true
+      const currentMap = uni.getEditedSnapshot()[pageSlug] ?? {}
+      if (Object.keys(currentMap).length === 0) {
+        lastSavedDigestRef.current = JSON.stringify(currentMap)
+        autoSaveInFlightRef.current = false
+        return
+      }
+      void postAdminPageConfig({ page: pageSlug, elements: currentMap, updatedAt: null })
+        .then((res) => {
+          uni.mergeServerElements(pageSlug, normalizeElementsFromApi(res.elements))
+          lastSavedDigestRef.current = JSON.stringify(res.elements ?? {})
+          window.dispatchEvent(new CustomEvent(CMS_UPDATED_EVENT, { detail: { page: pageSlug } }))
+          try {
+            const ch = new BroadcastChannel('r360-page-config')
+            ch.postMessage({ type: 'updated', page: pageSlug })
+            ch.close()
+          } catch {
+            /* BroadcastChannel unsupported */
+          }
+        })
+        .catch((e) => {
+          console.error('[Admin] Universal autosave failed:', e)
+        })
+        .finally(() => {
+          autoSaveInFlightRef.current = false
+        })
+    }, 700)
+
+    return () => {
+      if (autoSaveTimerRef.current !== null) {
+        window.clearTimeout(autoSaveTimerRef.current)
+        autoSaveTimerRef.current = null
+      }
+    }
+  }, [isEditMode, uni, pageSlug, currentPageDraftDigest])
 
   /** Document-level: select editable UI, block navigation, block form submit. */
   useEffect(() => {
