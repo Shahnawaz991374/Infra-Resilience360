@@ -114,3 +114,28 @@ export async function resolveCmsFirst<T>(
   return mergeCmsFirst(picked as T, fallbackValue)
 }
 
+/**
+ * CMS priority mode: when mapping data exists and passes validation, return CMS payload only (no merge with fallback).
+ * If validation fails or mapping is missing, return fallback unchanged.
+ */
+export async function resolveCmsPriority<T>(
+  section: string,
+  fallbackValue: T,
+  selectCmsValue: (doc: CmsMappedSectionDocument) => T | null | undefined,
+  validate: (value: T) => boolean,
+  label: string,
+): Promise<T> {
+  const doc = await getCmsMappedSection(section)
+  if (!doc) {
+    console.info(`[cms-adapter] ${label}: priority mode — fallback (no mapping doc)`)
+    return fallbackValue
+  }
+  const picked = selectCmsValue(doc)
+  if (!isNonEmpty(picked) || !validate(picked as T)) {
+    console.info(`[cms-adapter] ${label}: priority mode — fallback (cms missing or failed validation)`)
+    return fallbackValue
+  }
+  console.info(`[cms-adapter] ${label}: priority mode — cms-only (validated)`)
+  return picked as T
+}
+

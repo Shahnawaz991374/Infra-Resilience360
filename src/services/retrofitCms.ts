@@ -1,6 +1,9 @@
-import { mergeRetrofitCmsPublicPayload } from '../utils/retrofitCmsMerge'
+import {
+  mergeRetrofitCmsPublicPayload,
+  validateRetrofitPayloadForCmsPriority,
+} from '../utils/retrofitCmsMerge'
 import { sameOriginApiBase } from './cmsApiOrigin'
-import { resolveCmsFirst } from './cmsReadAdapter'
+import { getCmsMappedSection } from './cmsReadAdapter'
 import type { RetrofitCmsPayload } from '../types/retrofitCms'
 
 export type { RetrofitCmsPayload } from '../types/retrofitCms'
@@ -19,7 +22,9 @@ export async function fetchRetrofitCms(): Promise<RetrofitCmsPayload> {
         } catch {
           /* ignore */
         }
-        return mergeRetrofitCmsPublicPayload(data)
+        return mergeRetrofitCmsPublicPayload(data, {
+          cmsPriority: validateRetrofitPayloadForCmsPriority(data),
+        })
       }
     }
   } catch {
@@ -29,17 +34,19 @@ export async function fetchRetrofitCms(): Promise<RetrofitCmsPayload> {
     const cached = localStorage.getItem(LS_KEY)
     if (cached) {
       const parsed = JSON.parse(cached) as Record<string, unknown>
-      return mergeRetrofitCmsPublicPayload(parsed)
+      return mergeRetrofitCmsPublicPayload(parsed, {
+        cmsPriority: validateRetrofitPayloadForCmsPriority(parsed),
+      })
     }
   } catch {
     /* ignore */
   }
-  const fallback = mergeRetrofitCmsPublicPayload(null)
-  const mapped = await resolveCmsFirst(
-    'retrofit',
-    fallback,
-    (doc) => (doc.defaults as Record<string, unknown> | undefined) ?? null,
-    'retrofit-cms',
-  )
-  return mergeRetrofitCmsPublicPayload(mapped as Record<string, unknown>)
+  // Strict mapping path: only raw mapping defaults can enable CMS-priority mode.
+  const doc = await getCmsMappedSection('retrofit')
+  const defaults =
+    doc?.defaults && typeof doc.defaults === 'object' ? (doc.defaults as Record<string, unknown>) : null
+  if (defaults && validateRetrofitPayloadForCmsPriority(defaults)) {
+    return mergeRetrofitCmsPublicPayload(defaults, { cmsPriority: true })
+  }
+  return mergeRetrofitCmsPublicPayload(null, { cmsPriority: false })
 }

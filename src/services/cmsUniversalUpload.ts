@@ -12,6 +12,8 @@ type MediaRegisterOptions = {
   type?: 'image' | 'video' | 'audio' | 'pdf' | 'other' | 'background'
   mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
   isActive?: boolean
+  /** Learn page: card id for Mongo matchedId (auto from data-learn-card-id in editor). */
+  matchedId?: string
 }
 
 /** Upload media for universal inline CMS; registers row in Mongo `cms_media_library`. */
@@ -25,6 +27,10 @@ export async function uploadCmsUniversalMedia(
   fd.append('page', pageSlug)
   fd.append('section', pageSlug)
   if (options?.type) fd.append('type', options.type)
+  if (options?.matchedId) {
+    fd.append('matchedId', options.matchedId)
+    fd.append('targetId', options.matchedId)
+  }
 
   const url = `${API}/api/upload`
   const res = await fetch(url, {
@@ -62,6 +68,7 @@ export async function uploadCmsUniversalMedia(
       mediaType: registerMediaType,
       isActive: options?.isActive,
       mime: file.type,
+      matchedId: options?.matchedId,
     })
     if (!ok) {
       throw new Error('Media uploaded to S3 but MongoDB registration failed.')

@@ -11,6 +11,8 @@ const cmsMediaLibrarySchema = new mongoose.Schema(
     s3Key: { type: String, required: true, unique: true, trim: true },
     /** e.g. Learn card id slug (`flood-barriers`) for learn-and-train/{folder}/… */
     folder: { type: String, default: '', trim: true, index: true },
+    /** Learn & Train: stable card id (same as folder for video rows); required for CMS-priority { matchedId, url }. */
+    matchedId: { type: String, default: '', trim: true, index: true },
     /** Original filename for UI catalog matching */
     fileName: { type: String, default: '', trim: true },
     type: {

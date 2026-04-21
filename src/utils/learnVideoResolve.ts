@@ -37,17 +37,50 @@ function filterUrlsWithReason(
  * Resolve playback URLs for a Learn catalog card from Mongo-backed section videos.
  * Single source of truth: `apiVideos` from GET /api/media → section learn filter.
  */
+export type ResolveLearnVideoPlaybackOptions = {
+  /** When true and video.cmsDirectUrl is set+valid, use only that URL (no Mongo filename/folder matching). */
+  cmsPriority?: boolean
+}
+
 export function resolveLearnVideoPlayback(
   video: LearnVideoLike | null,
   apiVideos: SectionMediaItem[] | undefined,
   playbackTimestamp: number,
   contentUpdatedAt?: string,
+  options?: ResolveLearnVideoPlaybackOptions,
 ): LearnPlaybackResolution {
   if (!video) {
     return {
       urls: [],
       matchedItems: [],
       failureReason: 'No catalog video selected.',
+    }
+  }
+
+  const useDirect =
+    Boolean(options?.cmsPriority) &&
+    typeof video.cmsDirectUrl === 'string' &&
+    String(video.cmsDirectUrl).trim().length > 0
+
+  if (useDirect) {
+    const rawUrl = resolveSectionMediaUrl(String(video.cmsDirectUrl).trim())
+    const finalized = finalizeRemoteMediaUrl(rawUrl, playbackTimestamp, contentUpdatedAt)
+    const { kept, dropped } = filterUrlsWithReason([finalized])
+    if (kept.length > 0) {
+      return {
+        urls: [...new Set(kept)],
+        matchedItems: [],
+        failureReason: null,
+      }
+    }
+    return {
+      urls: [],
+      matchedItems: [],
+      failureReason:
+        dropped.length > 0 ?
+          `CMS video URL failed validation: ${dropped.map((d) => d.reason).join('; ')}`
+        : 'CMS direct video URL was empty.',
+      detail: JSON.stringify(dropped.slice(0, 3)),
     }
   }
 

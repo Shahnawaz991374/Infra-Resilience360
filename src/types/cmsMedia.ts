@@ -8,6 +8,8 @@ export type CmsMediaLibraryItem = {
   s3Key: string
   /** Learn card id slug (e.g. `flood-barriers`) when keyed under learn-and-train/{folder}/… */
   folder?: string
+  /** Learn card id for CMS-priority mapping (same as folder for video rows when set). */
+  matchedId?: string
   /** Original filename for strict UI catalog matching */
   fileName?: string
   createdAt: string | null

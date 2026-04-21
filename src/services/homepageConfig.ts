@@ -1,6 +1,6 @@
-import { mergeHomepagePublicPayload } from '../utils/homepageConfigMerge'
+import { mergeHomepagePublicPayload, validateHomepagePayloadForCmsPriority } from '../utils/homepageConfigMerge'
 import { sameOriginApiBase } from './cmsApiOrigin'
-import { resolveCmsFirst } from './cmsReadAdapter'
+import { getCmsMappedSection } from './cmsReadAdapter'
 import type { HomepageConfigPayload } from '../types/homepageConfig'
 
 export type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
@@ -14,7 +14,9 @@ export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
     if (res.ok) {
       const data = (await res.json()) as Record<string, unknown>
       if (data && typeof data === 'object') {
-        const merged = mergeHomepagePublicPayload(data)
+        const merged = mergeHomepagePublicPayload(data, {
+          cmsPriority: validateHomepagePayloadForCmsPriority(data),
+        })
         try {
           localStorage.setItem(LS_KEY, JSON.stringify(merged))
         } catch {
@@ -30,17 +32,19 @@ export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
     const cached = localStorage.getItem(LS_KEY)
     if (cached) {
       const parsed = JSON.parse(cached) as Record<string, unknown>
-      return mergeHomepagePublicPayload(parsed)
+      return mergeHomepagePublicPayload(parsed, {
+        cmsPriority: validateHomepagePayloadForCmsPriority(parsed),
+      })
     }
   } catch {
     /* ignore */
   }
-  const fallback = mergeHomepagePublicPayload(null)
-  const mapped = await resolveCmsFirst(
-    'homepage',
-    fallback,
-    (doc) => (doc.defaults as Record<string, unknown> | undefined) ?? null,
-    'homepage-config',
-  )
-  return mergeHomepagePublicPayload(mapped as Record<string, unknown>)
+  // Offline: only use CMS-priority card path when mapping defaults exist and pass validation (golden rule).
+  const doc = await getCmsMappedSection('homepage')
+  const defaults =
+    doc?.defaults && typeof doc.defaults === 'object' ? (doc.defaults as Record<string, unknown>) : null
+  if (defaults && validateHomepagePayloadForCmsPriority(defaults)) {
+    return mergeHomepagePublicPayload(defaults, { cmsPriority: true })
+  }
+  return mergeHomepagePublicPayload(null, { cmsPriority: false })
 }

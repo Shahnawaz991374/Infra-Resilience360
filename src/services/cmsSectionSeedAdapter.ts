@@ -1,6 +1,21 @@
-import { resolveCmsFirst, type CmsMappedSectionDocument } from './cmsReadAdapter'
+import { getCmsMappedSection, resolveCmsFirst, type CmsMappedSectionDocument } from './cmsReadAdapter'
+import { sameOriginApiBase } from './cmsApiOrigin'
+import {
+  extractLearnSeedPayloadFromSectionDocument,
+  normalizeLearnVideoCmsRows,
+  validateLearnPayloadForCmsPriority,
+} from '../utils/learnSeedsValidation'
 
-export type LearnVideoSeed = { id: string; title: string; summary: string; fileName: string }
+export { validateLearnPayloadForCmsPriority } from '../utils/learnSeedsValidation'
+
+export type LearnVideoSeed = {
+  id: string
+  title: string
+  summary: string
+  fileName: string
+  /** When CMS priority mode: direct playback URL from mapping/API (matchedId + url). */
+  cmsDirectUrl?: string
+}
 export type InfraModelSeed = {
   id: string
   title: string
@@ -32,6 +47,10 @@ export type CmsSectionSeeds = {
   }
 }
 
+const LEARN_SEEDS_LS_KEY = 'r360-learn-seeds-cms'
+
+export type LearnSeedsWithPriority = NonNullable<CmsSectionSeeds['learn']> & { cmsPriority: boolean }
+
 function getElement(doc: CmsMappedSectionDocument, matchedId: string) {
   return doc.elements?.find((e) => e?.meta?.matchedId === matchedId) ?? null
 }
@@ -56,22 +75,108 @@ function sanitizePortalSourceList(value: unknown): string[] | undefined {
   return out.length > 0 ? out : undefined
 }
 
+function mergeLearnIconMap(raw: Record<string, unknown>, fallback: Record<string, string>): Record<string, string> {
+  const im = raw.iconMap
+  if (!im || typeof im !== 'object' || Array.isArray(im)) return fallback
+  const keys = Object.keys(im as Record<string, unknown>)
+  if (keys.length === 0) return fallback
+  const out = { ...fallback }
+  for (const [k, v] of Object.entries(im as Record<string, unknown>)) {
+    if (typeof v === 'string' && v.trim()) out[k] = v.trim()
+  }
+  return out
+}
+
+function buildLearnVideosCmsOnly(
+  fallbackVideos: LearnVideoSeed[],
+  rows: Array<{ matchedId: string; url: string }>,
+): LearnVideoSeed[] {
+  const byId = new Map(fallbackVideos.map((v) => [v.id, v]))
+  return rows.map((row) => {
+    const base = byId.get(row.matchedId)
+    if (!base) {
+      throw new Error(`[learn-seeds] missing static catalog card for matchedId=${row.matchedId}`)
+    }
+    return { ...base, cmsDirectUrl: row.url }
+  })
+}
+
+function tryLearnCmsPriority(
+  fallback: NonNullable<CmsSectionSeeds['learn']>,
+  raw: Record<string, unknown>,
+  allowedCardIds: Set<string>,
+): LearnSeedsWithPriority | null {
+  if (!validateLearnPayloadForCmsPriority(raw, allowedCardIds)) return null
+  const rows = normalizeLearnVideoCmsRows(raw.videos)
+  const fb = fallback.videos ?? []
+  if (fb.length === 0) return null
+  const videos = buildLearnVideosCmsOnly(fb, rows)
+  const iconMap = mergeLearnIconMap(raw, fallback.iconMap ?? {})
+  return { videos, iconMap, cmsPriority: true }
+}
+
 export async function fetchLearnSeedsWithFallback(
   fallback: NonNullable<CmsSectionSeeds['learn']>,
-): Promise<NonNullable<CmsSectionSeeds['learn']>> {
-  return resolveCmsFirst(
-    'learnTrain',
-    fallback,
-    (doc) => {
-      const catalog = getElement(doc, 'learn-video-catalog')
-      const icon = getElement(doc, 'learn-card-icons')
-      return {
-        videos: (catalog?.content?.cards as LearnVideoSeed[] | undefined) ?? undefined,
-        iconMap: (icon?.media?.iconMap as Record<string, string> | undefined) ?? undefined,
+): Promise<LearnSeedsWithPriority> {
+  const allowedCardIds = new Set((fallback.videos ?? []).map((v) => v.id))
+
+  const persistRaw = (raw: Record<string, unknown>) => {
+    try {
+      localStorage.setItem(LEARN_SEEDS_LS_KEY, JSON.stringify(raw))
+    } catch {
+      /* ignore */
+    }
+  }
+
+  const fallbackResult: LearnSeedsWithPriority = {
+    videos: fallback.videos ?? [],
+    iconMap: fallback.iconMap ?? {},
+    cmsPriority: false,
+  }
+
+  // 1) API: section-scoped mapping document (same payload as embedded in /api/cms-mapping/defaults).
+  try {
+    const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
+    if (res.ok) {
+      const data = (await res.json()) as { document?: CmsMappedSectionDocument }
+      const doc = data?.document
+      if (doc && typeof doc === 'object') {
+        const raw = extractLearnSeedPayloadFromSectionDocument(doc)
+        const merged = tryLearnCmsPriority(fallback, raw, allowedCardIds)
+        if (merged) {
+          persistRaw(raw)
+          return merged
+        }
       }
-    },
-    'learn-seeds',
-  )
+    }
+  } catch {
+    /* offline */
+  }
+
+  // 2) localStorage: last validated raw payload only enables priority after re-validation.
+  try {
+    const cached = localStorage.getItem(LEARN_SEEDS_LS_KEY)
+    if (cached) {
+      const raw = JSON.parse(cached) as Record<string, unknown>
+      const merged = tryLearnCmsPriority(fallback, raw, allowedCardIds)
+      if (merged) return merged
+    }
+  } catch {
+    /* ignore */
+  }
+
+  // 3) CMS mapping cache (learnTrain) — matchedId + url from catalog / defaults.
+  const doc = await getCmsMappedSection('learnTrain')
+  if (doc) {
+    const raw = extractLearnSeedPayloadFromSectionDocument(doc)
+    const merged = tryLearnCmsPriority(fallback, raw, allowedCardIds)
+    if (merged) {
+      persistRaw(raw)
+      return merged
+    }
+  }
+
+  return fallbackResult
 }
 
 export async function fetchInfraSeedsWithFallback(

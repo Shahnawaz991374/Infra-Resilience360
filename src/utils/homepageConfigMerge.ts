@@ -150,6 +150,47 @@ function sanitizeCards(incoming: unknown) {
     .filter((c: { route: string }) => c.route.length > 0)
 }
 
+/**
+ * Build the 11 canonical homepage cards purely from CMS/API data (no static default rows).
+ * Returns null if any fixed route is missing after sanitization.
+ */
+function buildHomepageCardsCmsPriority(raw: unknown): HomepageConfigCard[] | null {
+  const mongoCards = Array.isArray(raw) ? sanitizeCards(raw) : []
+  const byRoute = new Map<string, HomepageConfigCard>()
+  for (const c of mongoCards) {
+    if (c.route) byRoute.set(c.route, c)
+  }
+  const out: HomepageConfigCard[] = []
+  for (const route of HOMEPAGE_FIXED_CARD_ROUTE_ORDER) {
+    const row = byRoute.get(route)
+    if (!row) return null
+    out.push(row)
+  }
+  return out
+}
+
+/**
+ * Returns true when Mongo/API payload is complete enough to skip static default card overlay.
+ * Keeps golden rule: if invalid → caller must keep static merge path.
+ */
+export function validateHomepagePayloadForCmsPriority(o: Record<string, unknown>): boolean {
+  if (!o || typeof o !== 'object') return false
+  const colors = o.colors
+  if (!colors || typeof colors !== 'object') return false
+  const c = colors as Record<string, unknown>
+  if (!safeString(c.primary) || !safeString(c.secondary)) return false
+  if (!Array.isArray(o.cards) || o.cards.length < HOMEPAGE_FIXED_CARD_ROUTE_ORDER.length) return false
+  return buildHomepageCardsCmsPriority(o.cards) !== null
+}
+
+export type MergeHomepagePublicOptions = {
+  /**
+   * When true and `validateHomepagePayloadForCmsPriority(raw)` passes, card rows are taken only
+   * from CMS/API (canonical 11 routes). Otherwise static-default overlay is used (safe fallback).
+   */
+  cmsPriority?: boolean
+}
+
 function mergeDefaultCardWithMongo(def: HomepageConfigCard, mongo: HomepageConfigCard | undefined) {
   if (!mongo) return { ...def }
   const out: HomepageConfigCard = { ...def }
@@ -252,12 +293,19 @@ function mergeFooterFromApi(o: Record<string, unknown>, d: StaticFile): Homepage
 /**
  * Mirrors server merge for GET /api/homepage-config when the API is unreachable.
  */
-export function mergeHomepagePublicPayload(raw: Record<string, unknown> | null | undefined): HomepageConfigPayload {
+export function mergeHomepagePublicPayload(
+  raw: Record<string, unknown> | null | undefined,
+  options?: MergeHomepagePublicOptions,
+): HomepageConfigPayload {
   const d = staticDefaults as StaticFile
   const base = d
   const o = raw && typeof raw === 'object' ? raw : {}
 
-  const cards = mergeHomepageCardsWithDefaults(o.cards)
+  const useCmsCards =
+    Boolean(options?.cmsPriority) && validateHomepagePayloadForCmsPriority(o as Record<string, unknown>)
+  const cards = useCmsCards ?
+    (buildHomepageCardsCmsPriority(o.cards) ?? mergeHomepageCardsWithDefaults(o.cards))
+  : mergeHomepageCardsWithDefaults(o.cards)
 
   const colors = (o.colors && typeof o.colors === 'object' ? o.colors : {}) as Record<string, unknown>
   const text = (o.text && typeof o.text === 'object' ? o.text : {}) as Record<string, unknown>

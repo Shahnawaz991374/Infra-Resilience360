@@ -145,6 +145,16 @@ export function UniversalEditorPanel({
 }) {
   const uni = useUniversalEdit()
   const id = element.getAttribute('data-cms-id') || 'unknown'
+  const pageSlugNorm = useMemo(
+    () => pageSlug.toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''),
+    [pageSlug],
+  )
+  /** Learn & Train: card id from DOM — no manual typing (see App.tsx data-learn-card-id). */
+  const learnCardMatchedId = useMemo(() => {
+    if (pageSlugNorm !== 'learn') return null
+    const host = element.closest?.('[data-learn-card-id]')
+    return host instanceof HTMLElement ? String(host.getAttribute('data-learn-card-id') || '').trim() || null : null
+  }, [element, pageSlugNorm])
   const cmsType = getCmsType(element)
   const uiKind: EditorUiKind = getEditorUiKind(element)
   const initial = useMemo(
@@ -589,6 +599,7 @@ export function UniversalEditorPanel({
       type?: 'image' | 'video' | 'audio' | 'pdf' | 'other' | 'background'
       mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
       isActive?: boolean
+      matchedId?: string
     },
   ) => {
     setUploading(true)
@@ -612,7 +623,24 @@ export function UniversalEditorPanel({
 
   const onUploadElementAsset = async (f: File | undefined) => {
     if (!f || !uni) return
-    const url = await runUpload(f, 'asset')
+    const isVideo = f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(String(f.name || ''))
+    let url: string | null = null
+    if (pageSlugNorm === 'learn' && isVideo) {
+      if (!learnCardMatchedId) {
+        setUploadError(
+          'Click inside a training card first — the video must be mapped to that card (matchedId).',
+        )
+        return
+      }
+      url = await runUpload(f, 'video', {
+        type: 'video',
+        mediaType: 'video',
+        isActive: true,
+        matchedId: learnCardMatchedId,
+      })
+    } else {
+      url = await runUpload(f, 'asset')
+    }
     if (!url) return
     cancelDebouncedFlush()
     setElementMediaRemoved(false)

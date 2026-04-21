@@ -71,6 +71,7 @@ export function serializeMediaDoc(doc) {
   if (!doc) return null
   const id = doc._id?.toString?.() ?? ''
   const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : id || '0'
+  const matchedId = safeString(doc.matchedId)
   return {
     id,
     url: withCacheBustUrl(doc.url, vTok),
@@ -79,6 +80,7 @@ export function serializeMediaDoc(doc) {
     section: doc.section,
     s3Key: doc.s3Key,
     folder: doc.folder ? String(doc.folder) : undefined,
+    ...(matchedId ? { matchedId } : {}),
     fileName: doc.fileName ? String(doc.fileName) : undefined,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
@@ -100,6 +102,7 @@ export async function registerCmsMediaRecord({
   source = 'upload',
   folder = '',
   fileName = '',
+  matchedId = '',
 }) {
   const sec = normalizePageKey(section)
   const canon = normalizeS3ObjectKey(s3Key)
@@ -108,14 +111,25 @@ export async function registerCmsMediaRecord({
   const resolvedMediaType =
     resolvedType === 'background' ? (mediaType && mediaType !== 'other' ? mediaType : inferMediaTypeFromFilename(canon))
     : undefined
-  const nextIsActive = resolvedType === 'background' ? Boolean(isActive) : false
+  const folderTrim = safeString(folder)
+  const matchedIdTrim = safeString(matchedId)
+  const mid = matchedIdTrim || (sec === 'learn' && resolvedType === 'video' ? folderTrim : '')
+
+  let nextIsActive = false
+  if (resolvedType === 'background') {
+    nextIsActive = Boolean(isActive)
+  } else if (sec === 'learn' && resolvedType === 'video' && mid) {
+    nextIsActive = true
+  } else {
+    nextIsActive = false
+  }
+
   if (resolvedType === 'background' && nextIsActive) {
     await CmsMediaLibrary.updateMany(
       { section: sec, type: 'background', s3Key: { $ne: canon } },
       { $set: { isActive: false } },
     )
   }
-  const folderTrim = safeString(folder)
   const fileNameTrim = safeString(fileName)
 
   const doc = await CmsMediaLibrary.findOneAndUpdate(
@@ -128,7 +142,8 @@ export async function registerCmsMediaRecord({
         mediaType: resolvedMediaType,
         isActive: nextIsActive,
         source,
-        folder: folderTrim,
+        folder: sec === 'learn' && resolvedType === 'video' && mid ? mid : folderTrim,
+        matchedId: sec === 'learn' && resolvedType === 'video' && mid ? mid : matchedIdTrim,
         fileName: fileNameTrim,
       },
     },
@@ -136,6 +151,19 @@ export async function registerCmsMediaRecord({
   )
     .lean()
     .exec()
+
+  if (sec === 'learn' && resolvedType === 'video' && mid && doc?._id) {
+    await CmsMediaLibrary.updateMany(
+      {
+        section: 'learn',
+        type: 'video',
+        matchedId: mid,
+        _id: { $ne: doc._id },
+      },
+      { $set: { isActive: false } },
+    ).exec()
+  }
+
   return doc
 }
 

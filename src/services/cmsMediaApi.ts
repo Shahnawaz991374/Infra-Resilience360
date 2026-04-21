@@ -73,6 +73,8 @@ export async function postAdminRegisterMedia(body: {
   mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
   isActive?: boolean
   mime?: string
+  /** Learn & Train: card id (required with learn video uploads). */
+  matchedId?: string
 }): Promise<boolean> {
   const payload = {
     url: body.url,
@@ -81,6 +83,7 @@ export async function postAdminRegisterMedia(body: {
     mediaType: body.mediaType,
     isActive: body.isActive,
     mime: body.mime,
+    ...(body.matchedId ? { matchedId: body.matchedId } : {}),
   }
   console.log('📤 SAVING:', payload)
 

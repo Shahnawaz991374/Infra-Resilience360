@@ -4,6 +4,8 @@ import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUr
 export type LearnVideoLike = {
   id: string
   fileName: string
+  /** When Learn CMS priority mode: play this URL directly (matchedId + url), no filename/folder heuristics. */
+  cmsDirectUrl?: string
 }
 
 /** Normalize for case-insensitive filename comparison (spaces, unicode). */

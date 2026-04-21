@@ -402,6 +402,8 @@ type LearnTrainingVideo = {
   title: string
   summary: string
   fileName: string
+  /** When CMS priority mode: direct URL from validated mapping/API (matchedId + url). */
+  cmsDirectUrl?: string
 }
 
 const learnVideoIconById: Record<string, string> = {
@@ -1600,6 +1602,7 @@ function App({
   const [cmsLearnOverrides, setCmsLearnOverrides] = useState<{
     videos: LearnTrainingVideo[]
     iconMap: Record<string, string>
+    cmsPriority?: boolean
   } | null>(null)
   const [cmsInfraOverrides, setCmsInfraOverrides] = useState<{
     models: Omit<InfraModel, 'imageDataUrl'>[]
@@ -1640,6 +1643,7 @@ function App({
   )
   const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? learnTrainingVideos
   const effectiveLearnVideoIconById = cmsLearnOverrides?.iconMap ?? learnVideoIconById
+  const learnCmsPriorityMode = Boolean(cmsLearnOverrides?.cmsPriority)
   const effectiveModelPDFMap = cmsInfraOverrides?.pdfMap ?? modelPDFMap
   const effectiveProvinceRisk = cmsRiskOverrides?.provinceRisk ?? provinceRisk
   const effectiveDistrictCenters = cmsRiskOverrides?.districtCenters ?? districtCenters
@@ -1711,8 +1715,12 @@ function App({
       ])
       if (!alive) return
       setCmsLearnOverrides({
-        videos: Array.isArray(learn.videos) && learn.videos.length > 0 ? (learn.videos as LearnTrainingVideo[]) : learnTrainingVideos,
+        videos:
+          Array.isArray(learn.videos) && learn.videos.length > 0 ?
+            (learn.videos as LearnTrainingVideo[])
+          : learnTrainingVideos,
         iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : learnVideoIconById,
+        cmsPriority: learn.cmsPriority === true,
       })
       setCmsInfraOverrides({
         models:
@@ -1955,6 +1963,7 @@ function App({
         sectionContentBySection.learn?.videos,
         Date.now(),
         sectionContentBySection.learn?.updatedAt,
+        { cmsPriority: learnCmsPriorityMode },
       )
       const first = resolved.urls[0] ?? ''
       if (import.meta.env.DEV) {
@@ -1978,7 +1987,12 @@ function App({
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
     },
-    [effectiveLearnTrainingVideos, sectionContentBySection.learn?.updatedAt, sectionContentBySection.learn?.videos],
+    [
+      effectiveLearnTrainingVideos,
+      learnCmsPriorityMode,
+      sectionContentBySection.learn?.updatedAt,
+      sectionContentBySection.learn?.videos,
+    ],
   )
 
   const learnPlaybackTimestamp =
@@ -1996,18 +2010,27 @@ function App({
       sectionContentBySection.learn?.videos,
       learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
+      { cmsPriority: learnCmsPriorityMode },
     )
     return resolved.urls
-  }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp])
+  }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp, learnCmsPriorityMode])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
 
   const activeLearnMediaItem = useMemo(() => {
     if (!activeLearnVideo) return null
+    if (learnCmsPriorityMode && activeLearnVideo.cmsDirectUrl?.trim()) {
+      return {
+        id: `cms-direct:${activeLearnVideo.id}`,
+        url: activeLearnVideo.cmsDirectUrl.trim(),
+        type: 'video' as const,
+        kind: 'video' as const,
+      }
+    }
     const videos = sectionContentBySection.learn?.videos ?? []
     const matches = findLearnVideoMatches(activeLearnVideo, videos)
     return matches[0] ?? null
-  }, [activeLearnVideo, sectionContentBySection.learn])
+  }, [activeLearnVideo, learnCmsPriorityMode, sectionContentBySection.learn])
 
   const activeLearnMediaSrc = useMemo(() => {
     if (!activeLearnMediaItem?.url) return ''
@@ -7389,7 +7412,7 @@ function App({
                 const videoTitle = copy?.title ?? video.title
                 const videoSummary = copy?.summary ?? video.summary
                 return (
-                  <article key={video.id} className="learn-video-card">
+                  <article key={video.id} className="learn-video-card" data-learn-card-id={video.id}>
                     <h3>
                       <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? '🎬'}</span>
                       <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />

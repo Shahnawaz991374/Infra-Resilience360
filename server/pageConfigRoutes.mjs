@@ -147,11 +147,15 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       preferredBackgroundKey || managedKey || `universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`,
     )
     const ct = req.file.mimetype || 'application/octet-stream'
+    const mimeKind = inferMediaTypeFromMime(ct)
+    const isBackgroundUpload = explicitType === 'background'
+    const matchedHint = safeString(req.body?.matchedId || req.body?.targetId || '')
+    if (page === 'learn' && mimeKind === 'video' && !isBackgroundUpload && !matchedHint) {
+      return res.status(400).json({ error: 'Learn video upload requires matchedId (card id) on the form (matchedId or targetId).' })
+    }
 
     try {
       const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
-      const mimeKind = inferMediaTypeFromMime(ct)
-      const isBackgroundUpload = explicitType === 'background'
       let mediaId = null
       if (isMongoConnected()) {
         const folderHint = safeString(req.body?.folder || req.body?.targetId || '')
@@ -164,8 +168,9 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
           mediaType: isBackgroundUpload ? mimeKind : mimeKind,
           isActive: isBackgroundUpload,
           source: 'upload',
-          folder: folderHint,
+          folder: page === 'learn' && mimeKind === 'video' && !isBackgroundUpload ? matchedHint || folderHint : folderHint,
           fileName: fileNameHint,
+          matchedId: page === 'learn' && mimeKind === 'video' && !isBackgroundUpload ? matchedHint : '',
         })
         mediaId = doc?._id?.toString?.() ?? null
       }
@@ -341,11 +346,18 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'URL must be an S3-backed media URL (direct or /api/media/s3/...).' })
     }
     const folderReg = safeString(body?.folder)
+    const matchedIdReg = safeString(body?.matchedId)
     const fileNameReg = safeString(body?.fileName)
     if (section === 'learn' && type === 'video') {
       const pathOnly = url.split(/[?#]/)[0].toLowerCase()
       if (!/\.(mp4|webm|mov|m4v)$/i.test(pathOnly)) {
         return res.status(400).json({ error: 'Learn section video URL must end with .mp4, .webm, .mov, or .m4v' })
+      }
+      const cardId = matchedIdReg || folderReg
+      if (!cardId) {
+        return res.status(400).json({
+          error: 'Learn video requires matchedId (card id). Select a training card before uploading, or pass matchedId.',
+        })
       }
     }
     try {
@@ -359,6 +371,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         source: 'upload',
         folder: folderReg,
         fileName: fileNameReg,
+        matchedId: matchedIdReg,
       })
       return res.json({ ok: true, item: serializeMediaDoc(doc) })
     } catch (e) {
