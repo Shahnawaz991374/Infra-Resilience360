@@ -100,6 +100,7 @@ import { buildInfraLayoutPlaybackCandidates, findLearnVideoMatches } from './uti
 import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
+import { subscribeUiUpdated } from './services/uiRealtimeSocket'
 import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
 import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
 import { DisasterDashboardPage } from './pages/portals/DisasterDashboardPage'
@@ -2266,6 +2267,70 @@ function App({
     window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
     return () => window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
   }, [isAdminMode])
+
+  useEffect(() => {
+    if (isAdminMode) return
+    const homeDebounceRef = { timer: null as number | null }
+    const sectionDebounceRef = { timer: null as number | null }
+
+    const scheduleHomepageRefetch = () => {
+      if (homeDebounceRef.timer !== null) window.clearTimeout(homeDebounceRef.timer)
+      homeDebounceRef.timer = window.setTimeout(() => {
+        homeDebounceRef.timer = null
+        console.info('[realtime] refetch homepage config')
+        void fetchHomepageConfig().then(setHomepageConfig).catch(() => {})
+      }, 250)
+    }
+
+    const scheduleActiveSectionRefetch = () => {
+      if (activeSection === null) return
+      if (sectionDebounceRef.timer !== null) window.clearTimeout(sectionDebounceRef.timer)
+      sectionDebounceRef.timer = window.setTimeout(() => {
+        sectionDebounceRef.timer = null
+        console.info('[realtime] refetch active section content', activeSection)
+        void fetchSectionContent(activeSection)
+          .then((data) => {
+            setSectionContentBySection((previous) => ({ ...previous, [activeSection]: data }))
+          })
+          .catch(() => {})
+      }, 250)
+    }
+
+    const unsubscribe = subscribeUiUpdated((payload) => {
+      const page = String(payload?.page || '').trim().toLowerCase()
+      const section = String(payload?.section || '').trim().toLowerCase()
+      const timestamp = String(payload?.timestamp || '').trim()
+      if (!timestamp || !section) {
+        console.warn('[realtime] ignored ui_updated with incomplete metadata', payload)
+        return
+      }
+
+      const activePageSlug = String(sectionKeyToPageSlug(activeSection) || '').trim().toLowerCase()
+      const isHomeActive = activeSection === null || isHomeSectionKey(activeSection)
+      const isHomepageEvent = page === 'homepage' || section === 'homepage' || page === 'home' || section === 'home'
+      const isActiveSectionEvent =
+        activePageSlug.length > 0 && (activePageSlug === page || activePageSlug === section)
+
+      console.info('[realtime] ui_updated received', { page, section, timestamp })
+      window.dispatchEvent(
+        new CustomEvent(CMS_UPDATED_EVENT, {
+          detail: { page: page || section || undefined },
+        }),
+      )
+
+      if (isHomepageEvent || isHomeActive) {
+        scheduleHomepageRefetch()
+      }
+      if (isActiveSectionEvent) {
+        scheduleActiveSectionRefetch()
+      }
+    })
+    return () => {
+      unsubscribe()
+      if (homeDebounceRef.timer !== null) window.clearTimeout(homeDebounceRef.timer)
+      if (sectionDebounceRef.timer !== null) window.clearTimeout(sectionDebounceRef.timer)
+    }
+  }, [isAdminMode, activeSection])
 
   /** Public app: keep homepage hero/media in sync with Mongo when admins change content (all devices). */
   useEffect(() => {

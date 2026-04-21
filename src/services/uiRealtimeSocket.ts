@@ -1,0 +1,53 @@
+import { io, type Socket } from 'socket.io-client'
+import { sameOriginApiBase } from './cmsApiOrigin'
+
+export type UiUpdatedPayload = {
+  page?: string
+  section?: string
+  source?: string
+  timestamp?: string
+}
+
+let socket: Socket | null = null
+
+function getSocket(): Socket {
+  if (!socket) {
+    socket = io(sameOriginApiBase(), {
+      path: '/socket.io',
+      transports: ['websocket', 'polling'],
+      withCredentials: true,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 10000,
+    })
+    socket.on('connect', () => {
+      console.info('[realtime] socket connected', socket?.id)
+    })
+    socket.on('disconnect', (reason) => {
+      console.warn('[realtime] socket disconnected', reason)
+    })
+    socket.io.on('reconnect_attempt', (attempt) => {
+      console.info('[realtime] socket reconnect attempt', attempt)
+    })
+    socket.io.on('reconnect', (attempt) => {
+      console.info('[realtime] socket reconnected', attempt)
+    })
+    socket.on('connect_error', (error) => {
+      console.error('[realtime] socket connect error', error?.message || error)
+    })
+  }
+  return socket
+}
+
+export function subscribeUiUpdated(handler: (payload: UiUpdatedPayload) => void): () => void {
+  const s = getSocket()
+  const wrapped = (payload: UiUpdatedPayload) => {
+    handler(payload ?? {})
+  }
+  s.on('ui_updated', wrapped)
+  return () => {
+    s.off('ui_updated', wrapped)
+  }
+}
+

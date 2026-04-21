@@ -1,6 +1,7 @@
 import cors from 'cors'
 import dotenv from 'dotenv'
 import express from 'express'
+import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -45,8 +46,10 @@ import {
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
 import { syncS3ToMongo } from './s3MongoSync.mjs'
+import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 
 const app = express()
+const httpServer = createServer(app)
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -368,6 +371,7 @@ app.use((req, _res, next) => {
   console.log('Incoming request:', req.method, req.originalUrl ?? req.url)
   next()
 })
+
 app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
 
@@ -377,6 +381,40 @@ app.use((req, res, next) => {
   const p = req.path || ''
   if (!p.startsWith('/api/admin')) return next()
   if (!assertAdminApiKey(req, res)) return
+  next()
+})
+
+const realtimeEmitPaths = [
+  '/api/admin/page-config',
+  '/api/admin/homepage-config',
+  '/api/admin/cms/retrofit',
+  '/api/admin/disaster-dashboard',
+  '/api/admin/content',
+]
+
+app.use((req, res, next) => {
+  const method = String(req.method || '').toUpperCase()
+  const requestPath = String(req.path || '')
+  const isMutationMethod = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE'
+  const shouldEmit = isMutationMethod && realtimeEmitPaths.some((prefix) => requestPath.startsWith(prefix))
+  if (!shouldEmit) return next()
+
+  res.on('finish', () => {
+    if (res.locals.__uiUpdatedEmitted === true) return
+    if (res.statusCode < 200 || res.statusCode >= 400) return
+    const rawPage = String(req.body?.page || req.query?.page || req.body?.section || '').trim()
+    const rawSection = String(req.body?.section || req.query?.section || '').trim()
+    const page = rawPage || rawSection || 'global'
+    const section = rawSection || rawPage || 'global'
+    emitUiUpdated({ page, section, source: requestPath })
+    res.locals.__uiUpdatedEmitted = true
+    console.info('[realtime] ui_updated emitted', {
+      source: requestPath,
+      page,
+      section,
+      statusCode: res.statusCode,
+    })
+  })
   next()
 })
 
@@ -5142,8 +5180,9 @@ app.use((req, res) => {
 
 function startServer() {
   initMongoConnection(mongoUri)
+  initRealtimeHub(httpServer)
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Server running on port ${PORT}`)
     console.log('PORT env =', process.env.PORT)
     console.log(`Listening on http://0.0.0.0:${PORT}`)
