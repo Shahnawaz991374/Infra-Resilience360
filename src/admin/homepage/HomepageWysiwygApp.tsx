@@ -4,11 +4,7 @@ import { usePageConfigElements } from '../../hooks/usePageConfigElements'
 import { createPortal } from 'react-dom'
 import { appLocale } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
-import type {
-  HomepageConfigCard,
-  HomepageConfigPayload,
-  HomepageFooterLocaleBlock,
-} from '../../types/homepageConfig'
+import type { HomepageConfigCard, HomepageConfigPayload } from '../../types/homepageConfig'
 import { fetchHomepageConfig } from '../../services/homepageConfig'
 import {
   HOMEPAGE_FIXED_CARD_ROUTE_ORDER,
@@ -16,13 +12,13 @@ import {
   normalizeHomepageCardRoute,
 } from '../../utils/homepageConfigMerge'
 import { computeHomePresentation, type HomeCardRow } from '../../utils/homepagePresentation'
-import { homeCardMeta, roleOptions, type RoleOption } from '../../constants/homepageGrid'
+import { roleOptions, type RoleOption } from '../../constants/homepageGrid'
 import { Homepage } from '../../components/home/HomePageView'
 import { sameOriginApiBase } from '../../services/cmsApiOrigin'
 import { ADMIN_API_KEY } from '../../services/adminApi'
 import { CMS_UPDATED_EVENT } from '../cmsEditorScope'
 import { AdminEditWrapper } from './AdminEditWrapper'
-import { migrateToBilingual } from '../../utils/bilingualText'
+import { HomepageEditPopoverContent } from './homepageEditPopoverContent'
 
 type EditTarget =
   | { kind: 'hero' }
@@ -58,7 +54,6 @@ async function postHomepageForm(fd: FormData): Promise<HomepageConfigPayload> {
 }
 
 export function HomepageWysiwygApp() {
-  const toBi = (v: unknown) => migrateToBilingual(v)
   const [language, setLanguage] = useState<Language>('en')
   const [selectedRole, setSelectedRole] = useState<RoleOption>('Admin (Full Access)')
   const [cfg, setCfg] = useState<HomepageConfigPayload>(() => mergeHomepagePublicPayload(null))
@@ -341,403 +336,24 @@ export function HomepageWysiwygApp() {
           role="dialog"
           aria-label="Edit"
         >
-          {editTarget.kind === 'hero' && (
-            <>
-              <h4>Hero text</h4>
-              <label>
-                Title (English)
-                <input
-                  type="text"
-                  value={toBi(cfg.text.title).en}
-                  onChange={(e) =>
-                    updateCfg({
-                      text: { ...cfg.text, title: { ...toBi(cfg.text.title), en: e.target.value } },
-                      hero: { ...cfg.hero, title: { ...toBi(cfg.hero.title), en: e.target.value } },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Title (Urdu)
-                <input
-                  type="text"
-                  dir="rtl"
-                  placeholder="Urdu text"
-                  value={toBi(cfg.text.title).ur}
-                  onChange={(e) =>
-                    updateCfg({
-                      text: { ...cfg.text, title: { ...toBi(cfg.text.title), ur: e.target.value } },
-                      hero: { ...cfg.hero, title: { ...toBi(cfg.hero.title), ur: e.target.value } },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Subtitle (English)
-                <input
-                  type="text"
-                  value={toBi(cfg.text.subtitle).en}
-                  onChange={(e) =>
-                    updateCfg({
-                      text: { ...cfg.text, subtitle: { ...toBi(cfg.text.subtitle), en: e.target.value } },
-                      hero: { ...cfg.hero, subtitle: { ...toBi(cfg.hero.subtitle), en: e.target.value } },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Subtitle (Urdu)
-                <input
-                  type="text"
-                  dir="rtl"
-                  placeholder="Urdu text"
-                  value={toBi(cfg.text.subtitle).ur}
-                  onChange={(e) =>
-                    updateCfg({
-                      text: { ...cfg.text, subtitle: { ...toBi(cfg.text.subtitle), ur: e.target.value } },
-                      hero: { ...cfg.hero, subtitle: { ...toBi(cfg.hero.subtitle), ur: e.target.value } },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Text color
-                <input
-                  type="color"
-                  value={/^#/.test(cfg.colors.text) ? cfg.colors.text : '#0b1a2b'}
-                  onChange={(e) => updateCfg({ colors: { ...cfg.colors, text: e.target.value } })}
-                />
-              </label>
-            </>
-          )}
-
-          {editTarget.kind === 'page' && (
-            <>
-              <h4>Page background</h4>
-              <label className="switch-row">
-                <span>Use background on all app pages (not only home)</span>
-                <input
-                  type="checkbox"
-                  checked={cfg.backgroundScope === 'global'}
-                  onChange={(e) =>
-                    updateCfg({ backgroundScope: e.target.checked ? 'global' : 'home' })
-                  }
-                />
-              </label>
-              <p className="muted" style={{ fontSize: 12, marginTop: 0 }}>
-                When enabled, this image or video fills section views too unless a section sets its own in CMS (Page
-                BG).
-              </p>
-              <label className="switch-row">
-                <span>Use video background</span>
-                <input
-                  type="checkbox"
-                  checked={cfg.isVideoEnabled}
-                  onChange={(e) => updateCfg({ isVideoEnabled: e.target.checked })}
-                />
-              </label>
-                  <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                    Media source is upload-only. URLs are managed by S3 + Mongo automatically.
-                  </p>
-              <label>
-                Upload background image (saved with “Save homepage”; requires S3)
-                <input
-                  type="file"
-                  accept="image/*"
-                  onChange={(e) => setPendingBgImage(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              {pendingBgImage ?
-                <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                  Pending: {pendingBgImage.name}{' '}
-                  <button type="button" className="secondary" onClick={() => setPendingBgImage(null)}>
-                    Clear
-                  </button>
-                </p>
-              : null}
-              <label>
-                Upload background video (saved with “Save homepage”; requires S3)
-                <input
-                  type="file"
-                  accept="video/*"
-                  onChange={(e) => setPendingBgVideo(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              {pendingBgVideo ?
-                <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                  Pending: {pendingBgVideo.name}{' '}
-                  <button type="button" className="secondary" onClick={() => setPendingBgVideo(null)}>
-                    Clear
-                  </button>
-                </p>
-              : null}
-              <label>
-                Primary (theme)
-                <input
-                  type="color"
-                  value={/^#/.test(cfg.colors.primary) ? cfg.colors.primary : '#005f73'}
-                  onChange={(e) => updateCfg({ colors: { ...cfg.colors, primary: e.target.value } })}
-                />
-              </label>
-              <label>
-                Secondary (theme)
-                <input
-                  type="color"
-                  value={/^#/.test(cfg.colors.secondary) ? cfg.colors.secondary : '#0a9396'}
-                  onChange={(e) => updateCfg({ colors: { ...cfg.colors, secondary: e.target.value } })}
-                />
-              </label>
-              <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                URL fields update the preview immediately; file uploads are sent on Save homepage (multipart to S3 when configured).
-              </p>
-            </>
-          )}
-
-          {editTarget.kind === 'footer' && (
-            <>
-              <h4>Footer</h4>
-              <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                Leave a field empty to keep the default from locale files for that language.
-              </p>
-              {(['en', 'ur'] as const).map((lang) => (
-                <div key={lang} style={{ marginTop: 10 }}>
-                  <h5 style={{ margin: '0 0 6px', fontSize: 13 }}>
-                    {lang === 'en' ? 'English' : 'Urdu'}
-                  </h5>
-                  {(
-                    [
-                      ['taglineBefore', 'Line before bold phrase'],
-                      ['taglineStrong', 'Bold phrase'],
-                      ['taglineAfter', 'Line after bold phrase'],
-                      ['versionLine', 'Version / build line'],
-                    ] as const
-                  ).map(([key, label]) => (
-                    <label key={`${lang}-${key}`}>
-                      {label}
-                      <input
-                        type="text"
-                        value={(cfg.footer?.[lang] as HomepageFooterLocaleBlock | undefined)?.[key] ?? ''}
-                        onChange={(e) =>
-                          updateCfg({
-                            footer: {
-                              ...cfg.footer,
-                              [lang]: {
-                                ...(cfg.footer?.[lang] ?? {}),
-                                [key]: e.target.value,
-                              },
-                            },
-                          })
-                        }
-                      />
-                    </label>
-                  ))}
-                </div>
-              ))}
-            </>
-          )}
-
-          {editTarget.kind === 'card' && cardForEdit && (
-            <>
-              <h4>Card · {editTarget.route}</h4>
-              <label>
-                Title (English)
-                <input
-                  type="text"
-                  value={toBi(cardForEdit.title).en}
-                  onChange={(e) =>
-                    patchCard(editTarget.route, {
-                      title: { ...toBi(cardForEdit.title), en: e.target.value },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Title (Urdu)
-                <input
-                  type="text"
-                  dir="rtl"
-                  placeholder="Urdu text"
-                  value={toBi(cardForEdit.title).ur}
-                  onChange={(e) =>
-                    patchCard(editTarget.route, {
-                      title: { ...toBi(cardForEdit.title), ur: e.target.value },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Subtitle (English)
-                <input
-                  type="text"
-                  value={toBi(cardForEdit.subtitle).en}
-                  onChange={(e) =>
-                    patchCard(editTarget.route, {
-                      subtitle: { ...toBi(cardForEdit.subtitle), en: e.target.value },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Subtitle (Urdu)
-                <input
-                  type="text"
-                  dir="rtl"
-                  placeholder="Urdu text"
-                  value={toBi(cardForEdit.subtitle).ur}
-                  onChange={(e) =>
-                    patchCard(editTarget.route, {
-                      subtitle: { ...toBi(cardForEdit.subtitle), ur: e.target.value },
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Background color
-                <input
-                  type="color"
-                  value={/^#/.test(cardForEdit.color) ? cardForEdit.color : '#005f73'}
-                  onChange={(e) => patchCard(editTarget.route, { color: e.target.value })}
-                />
-              </label>
-              <label>
-                Text color
-                <input
-                  type="text"
-                  value={cardForEdit.textColor}
-                  onChange={(e) => patchCard(editTarget.route, { textColor: e.target.value })}
-                  placeholder="#ffffff"
-                />
-              </label>
-              <label>
-                Transparency ({Math.round((cardForEdit.transparency ?? 1) * 100)}%)
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={Math.round((cardForEdit.transparency ?? 1) * 100)}
-                  onChange={(e) =>
-                    patchCard(editTarget.route, {
-                      transparency: Math.min(1, Math.max(0, Number(e.target.value) / 100)),
-                    })
-                  }
-                />
-              </label>
-              <label>
-                Size
-                <select
-                  value={cardForEdit.size}
-                  onChange={(e) =>
-                    patchCard(editTarget.route, {
-                      size: e.target.value as 'small' | 'medium' | 'large',
-                    })
-                  }
-                >
-                  <option value="small">Small</option>
-                  <option value="medium">Medium</option>
-                  <option value="large">Large</option>
-                </select>
-              </label>
-              <label className="switch-row">
-                <span>Enabled</span>
-                <input
-                  type="checkbox"
-                  checked={cardForEdit.enabled !== false}
-                  onChange={(e) => patchCard(editTarget.route, { enabled: e.target.checked })}
-                />
-              </label>
-              <label>
-                Icon (emoji or image URL)
-                <input
-                  type="text"
-                  value={cardForEdit.icon}
-                  onChange={(e) => patchCard(editTarget.route, { icon: e.target.value })}
-                />
-              </label>
-              <button
-                type="button"
-                className="secondary"
-                style={{ width: '100%', marginBottom: 8 }}
-                onClick={() =>
-                  patchCard(editTarget.route, {
-                    icon: homeCardMeta[editTarget.route]?.icon ?? '📌',
-                  })
-                }
-              >
-                Reset icon to default
-              </button>
-              {cardEditIndex >= 0 ?
-                <>
-                  <label>
-                    Upload icon image (Save homepage; S3)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0]
-                        if (!f) return
-                        setPendingCardIconByIndex((prev) => ({ ...prev, [cardEditIndex]: f }))
-                      }}
-                    />
-                  </label>
-                  {pendingCardIconByIndex[cardEditIndex] ?
-                    <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                      Pending icon: {pendingCardIconByIndex[cardEditIndex].name}{' '}
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() =>
-                          setPendingCardIconByIndex((prev) => {
-                            const n = { ...prev }
-                            delete n[cardEditIndex]
-                            return n
-                          })
-                        }
-                      >
-                        Clear
-                      </button>
-                    </p>
-                  : null}
-                  <label>
-                    Upload card background (Save homepage; S3)
-                    <input
-                      type="file"
-                      accept="image/*"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0]
-                        if (!f) return
-                        setPendingCardBgByIndex((prev) => ({ ...prev, [cardEditIndex]: f }))
-                      }}
-                    />
-                  </label>
-                  {pendingCardBgByIndex[cardEditIndex] ?
-                    <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                      Pending background: {pendingCardBgByIndex[cardEditIndex].name}{' '}
-                      <button
-                        type="button"
-                        className="secondary"
-                        onClick={() =>
-                          setPendingCardBgByIndex((prev) => {
-                            const n = { ...prev }
-                            delete n[cardEditIndex]
-                            return n
-                          })
-                        }
-                      >
-                        Clear
-                      </button>
-                    </p>
-                  : null}
-                </>
-              : null}
-                  <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-                    Card media is upload-only. Manual media URLs are disabled.
-                  </p>
-            </>
-          )}
-
-          <button type="button" className="secondary" style={{ marginTop: 12, width: '100%' }} onClick={() => setEditTarget(null)}>
-            Close
-          </button>
+          <HomepageEditPopoverContent
+            editTarget={editTarget}
+            cfg={cfg}
+            updateCfg={updateCfg}
+            patchCard={patchCard}
+            cardForEdit={cardForEdit}
+            cardEditIndex={cardEditIndex}
+            pendingBgImage={pendingBgImage}
+            setPendingBgImage={setPendingBgImage}
+            pendingBgVideo={pendingBgVideo}
+            setPendingBgVideo={setPendingBgVideo}
+            pendingCardIconByIndex={pendingCardIconByIndex}
+            setPendingCardIconByIndex={setPendingCardIconByIndex}
+            pendingCardBgByIndex={pendingCardBgByIndex}
+            setPendingCardBgByIndex={setPendingCardBgByIndex}
+            onDismiss={() => setEditTarget(null)}
+            dismissLabel="Close"
+          />
         </div>,
         document.body,
       )}
