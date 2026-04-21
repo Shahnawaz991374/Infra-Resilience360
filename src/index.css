@@ -802,6 +802,11 @@ button:disabled,
   line-height: 1.15;
 }
 
+.home-card-copy .home-card-title-ur {
+  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Jameel Noori Nastaleeq', serif;
+  font-weight: 700;
+}
+
 .home-card-copy small {
   font-size: clamp(0.88rem, 0.83rem + 0.18vw, 0.99rem);
   line-height: 1.4;
