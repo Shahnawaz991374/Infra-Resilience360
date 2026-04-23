@@ -5687,7 +5687,7 @@ function App({
 
     if (activeSection === 'infraModels') {
       return (
-        <div className="panel section-panel section-design-toolkit">
+        <div className="panel section-panel section-design-toolkit section-infra-models">
           <CmsSectionHeading fallback={t.sections.infraModels} />
           <div className="infra-video-panel">
             <CmsText as="h3" id="block.overviewTitle" fallback={t.infraModels.overviewTitle} />
