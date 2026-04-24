@@ -2,6 +2,9 @@
  * MongoDB-backed section manifests + S3 upload/delete for admin CMS.
  */
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { buildPublicS3HttpUrl, deleteS3ObjectByKey, extractS3KeyFromPublicUrl, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 import multer from 'multer'
 import { Content } from './models/Content.js'
@@ -9,6 +12,25 @@ import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import { buildHybridSectionPayload, upsertS3MediaFromKey } from './s3MongoSync.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
+import { normalizePageKey, registerCmsMediaRecord } from './cmsMediaLibraryHelpers.mjs'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+const CMS_KNOWN_IDS = (() => {
+  try {
+    const p = path.join(__dirname, 'data', 'cmsKnownIds.json')
+    return JSON.parse(fs.readFileSync(p, 'utf8'))
+  } catch {
+    return {}
+  }
+})()
+
+const isKnownMatchedId = (section, matchedId) => {
+  const sec = normalizePageKey(section)
+  const id = String(matchedId || '').trim().toLowerCase()
+  if (!sec || !id) return false
+  const list = CMS_KNOWN_IDS[sec]
+  return Array.isArray(list) && list.includes(id)
+}
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 
@@ -605,6 +627,20 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
 
     const title = String(req.body?.title ?? '').trim()
     const externalKey = String(req.body?.targetId ?? req.body?.externalKey ?? '').trim()
+    const knownSection =
+      section === 'inframodels' ? 'infra-models'
+      : section === 'disasterdashboard' ? 'disaster-dashboard'
+      : section
+    if (Object.prototype.hasOwnProperty.call(CMS_KNOWN_IDS, knownSection)) {
+      if (!externalKey) {
+        res.status(400).json({ error: `targetId/matchedId is required for section ${knownSection}.` })
+        return
+      }
+      if (!isKnownMatchedId(knownSection, externalKey)) {
+        res.status(400).json({ error: `Invalid targetId "${externalKey}" for section ${knownSection}.` })
+        return
+      }
+    }
 
     const s3 = getS3ClientAndBucket()
     if (!s3.ok) {
@@ -659,6 +695,24 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         externalKey,
       })
       await upsertS3MediaFromKey(s3Key)
+      let mediaSection = section
+      if (section === 'inframodels') mediaSection = 'infra-models'
+      else if (section === 'disasterdashboard') mediaSection = 'disaster-dashboard'
+      try {
+        await registerCmsMediaRecord({
+          section: normalizePageKey(mediaSection),
+          url,
+          s3Key,
+          type: type === 'pdf' ? 'pdf' : type === 'image' ? 'image' : type === 'audio' ? 'audio' : 'video',
+          isActive: true,
+          source: 'upload',
+          folder,
+          matchedId: externalKey || '',
+          fileName: safeOriginal,
+        })
+      } catch (mirrorErr) {
+        console.warn('[cms] mirror legacy upload to cms_media_library failed:', mirrorErr?.message || mirrorErr)
+      }
       res.status(201).json({
         success: true,
         url,

@@ -11,6 +11,34 @@ function adminJsonHeaders(): Record<string, string> {
 }
 
 /** Reconcile S3 `universal-cms/` objects with Mongo `cms_media_library`. */
+/** Server-only AI: map S3 objects → Mongo `cms_media_library` (matchedId). */
+export async function postAdminMediaAiMapFromS3(body?: { force?: boolean; maxKeys?: number }): Promise<{
+  ok?: boolean
+  scanned?: number
+  mapped?: number
+  message?: string
+  error?: string
+} | null> {
+  const url = `${API}/api/admin/media/ai-map-from-s3`
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: adminJsonHeaders(),
+      body: JSON.stringify(body ?? {}),
+    })
+    const text = await res.text()
+    if (!res.ok) {
+      console.error('❌ AI MAP FAILED:', res.status, text)
+      return null
+    }
+    return JSON.parse(text) as { ok?: boolean; scanned?: number; mapped?: number; message?: string }
+  } catch (e) {
+    console.error('[cmsMediaApi] ai-map-from-s3 failed:', e)
+    return null
+  }
+}
+
 export async function postAdminCmsSyncS3(): Promise<{
   ok?: boolean
   scanned?: number
@@ -62,6 +90,24 @@ export async function fetchAllMedia(): Promise<CmsMediaLibraryItem[]> {
     return Array.isArray(data.items) ? data.items : []
   } catch {
     return []
+  }
+}
+
+export type CmsMappingStatus = {
+  isCmsFullyMapped: boolean
+  sections?: Record<string, { required?: number; mapped?: number; missing?: string[]; isFullyMapped?: boolean }>
+}
+
+/** Public: mapping coverage used to safely disable heuristic fallbacks. */
+export async function fetchCmsMappingStatus(): Promise<CmsMappingStatus> {
+  const url = `${API}/api/cms/mapping-status`
+  try {
+    const res = await fetch(url, { cache: 'no-store' })
+    if (!res.ok) return { isCmsFullyMapped: false, sections: {} }
+    const data = (await res.json()) as CmsMappingStatus
+    return { isCmsFullyMapped: Boolean(data?.isCmsFullyMapped), sections: data?.sections || {} }
+  } catch {
+    return { isCmsFullyMapped: false, sections: {} }
   }
 }
 

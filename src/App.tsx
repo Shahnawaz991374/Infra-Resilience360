@@ -68,7 +68,7 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
-import { fetchMediaBySection } from './services/cmsMediaApi'
+import { fetchCmsMappingStatus, fetchMediaBySection } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import {
   computeHomePresentation,
@@ -96,7 +96,7 @@ import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdmin
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
-import { buildInfraLayoutPlaybackCandidates, findLearnVideoMatches } from './utils/learnVideoCandidates'
+import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
 import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
@@ -1598,6 +1598,10 @@ function App({
   const [infraLayoutVideoError, setInfraLayoutVideoError] = useState<string | null>(null)
   const [isLearnVideoLoading, setIsLearnVideoLoading] = useState(false)
   const [isInfraLayoutVideoLoading, setIsInfraLayoutVideoLoading] = useState(false)
+  const [cmsMappingStatus, setCmsMappingStatus] = useState<{ isCmsFullyMapped: boolean; sections?: Record<string, { isFullyMapped?: boolean }> }>({
+    isCmsFullyMapped: false,
+    sections: {},
+  })
   const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
   const [cmsLearnOverrides, setCmsLearnOverrides] = useState<{
     videos: LearnTrainingVideo[]
@@ -1693,7 +1697,7 @@ function App({
   useEffect(() => {
     let alive = true
     const load = async () => {
-      const [learn, infra, risk, portals, shell] = await Promise.all([
+      const [learn, infra, risk, portals, shell, mappingStatus] = await Promise.all([
         fetchLearnSeedsWithFallback({ videos: learnTrainingVideos, iconMap: learnVideoIconById }),
         fetchInfraSeedsWithFallback({ models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }),
         fetchRiskSeedsWithFallback({ provinceRisk, districtCenters }),
@@ -1712,6 +1716,7 @@ function App({
           },
         }),
         fetchGlobalShellConfig(),
+        fetchCmsMappingStatus(),
       ])
       if (!alive) return
       setCmsLearnOverrides({
@@ -1751,6 +1756,10 @@ function App({
         },
       })
       setGlobalShellConfig(shell)
+      setCmsMappingStatus({
+        isCmsFullyMapped: Boolean(mappingStatus?.isCmsFullyMapped),
+        sections: mappingStatus?.sections || {},
+      })
     }
     void load()
     const onCms = () => {
@@ -1838,6 +1847,8 @@ function App({
   const isRiskMapsView = activeSection === 'riskMaps'
   const isLiveEarthquakeMapView = activeSection === 'liveEarthquakeMap'
   const isReadinessView = activeSection === 'readiness'
+  const isLearnFullyMapped = cmsMappingStatus.sections?.learn?.isFullyMapped === true
+  const isInfraFullyMapped = cmsMappingStatus.sections?.['infra-models']?.isFullyMapped === true
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
     activeSection === 'materialHubs' ||
@@ -1852,16 +1863,22 @@ function App({
   const filteredInfraModels = useMemo(
     () => {
       const docs = sectionContentBySection.infraModels?.documents ?? []
+      const images = sectionContentBySection.infraModels?.images ?? []
       const docKeys = new Set(
         docs.map((d) => inferInfraModelKeyFromMediaItem({ id: d.id, title: d.title, url: d.url })).filter(Boolean),
       )
+      const matchedIds = new Set(
+        [...docs, ...images].map((d) => String(d.matchedId || '').trim()).filter(Boolean),
+      )
       return infraModels.filter((model) => {
+        if (isInfraFullyMapped) return matchedIds.has(model.id)
         if (effectiveModelPDFMap[model.title]) return true
+        if (matchedIds.has(model.id)) return true
         const keys = uniqueInfraLookupKeys(model.id, model.title)
         return keys.some((k) => docKeys.has(k))
       })
     },
-    [infraModels, sectionContentBySection.infraModels?.documents, effectiveModelPDFMap],
+    [infraModels, sectionContentBySection.infraModels?.documents, sectionContentBySection.infraModels?.images, effectiveModelPDFMap, isInfraFullyMapped],
   )
   const selectedInfraModel = useMemo(
     () => filteredInfraModels.find((model) => model.id === selectedInfraModelId) ?? null,
@@ -1879,6 +1896,22 @@ function App({
     const images = sectionContentBySection.infraModels?.images ?? []
     const docs = sectionContentBySection.infraModels?.documents ?? []
 
+    const byMatchedId = (items: SectionMediaItem[], want: string) => {
+      const w = String(want || '').trim()
+      if (!w) return null
+      const rows = items.filter((it) => String(it.matchedId || '').trim() === w && String(it.url || '').trim())
+      if (rows.length === 0) return null
+      const sorted = [...rows].sort((a, b) => {
+        const ta = Date.parse(String(a.updatedAt || '')) || 0
+        const tb = Date.parse(String(b.updatedAt || '')) || 0
+        return tb - ta
+      })
+      return sorted[0] ?? null
+    }
+
+    const imageMatched = byMatchedId(images, selectedInfraModel.id)
+    const pdfMatched = byMatchedId(docs, selectedInfraModel.id)
+
     const imageByKey = new Map<string, SectionMediaItem>()
     for (const im of images) {
       const k = inferInfraModelKeyFromMediaItem({ id: im.id, title: im.title, url: im.url })
@@ -1890,10 +1923,10 @@ function App({
       if (k) docByKey.set(k, d)
     }
 
-    const imageItem = keys.map((k) => imageByKey.get(k)).find(Boolean) ?? null
-    const pdfItem = keys.map((k) => docByKey.get(k)).find(Boolean) ?? null
+    const imageItem = imageMatched ?? (isInfraFullyMapped ? null : keys.map((k) => imageByKey.get(k)).find(Boolean) ?? null)
+    const pdfItem = pdfMatched ?? (isInfraFullyMapped ? null : keys.map((k) => docByKey.get(k)).find(Boolean) ?? null)
     return { imageItem, pdfItem }
-  }, [selectedInfraModel, sectionContentBySection.infraModels])
+  }, [selectedInfraModel, sectionContentBySection.infraModels, isInfraFullyMapped])
 
   const selectedInfraModelPdfSrc = useMemo(() => {
     if (!selectedInfraModel) return undefined
@@ -1906,13 +1939,14 @@ function App({
       )
       return finalizeRemoteMediaUrl(resolveSectionMediaUrl(match.url), pdfToken, updatedAt)
     }
+    if (isInfraFullyMapped) return undefined
     const staticPath = effectiveModelPDFMap[selectedInfraModel.title]
     if (!staticPath) return undefined
     const base = import.meta.env.BASE_URL
     const normalized = `${base.replace(/\/$/, '')}${staticPath.startsWith('/') ? staticPath : `/${staticPath}`}`
     const pdfToken = stablePlaybackToken(selectedInfraModel.id, 'static')
     return finalizeRemoteMediaUrl(normalized, pdfToken, undefined)
-  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt, effectiveModelPDFMap])
+  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt, effectiveModelPDFMap, isInfraFullyMapped])
 
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
@@ -1929,8 +1963,9 @@ function App({
         updatedAt,
       )
     }
+    if (isInfraFullyMapped) return ''
     return selectedInfraModel.imageDataUrl
-  }, [selectedInfraModel, selectedInfraModelMedia.imageItem, sectionContentBySection.infraModels?.updatedAt])
+  }, [selectedInfraModel, selectedInfraModelMedia.imageItem, sectionContentBySection.infraModels?.updatedAt, isInfraFullyMapped])
 
   const infraModelPdfEmbedKey = useMemo(
     () => {
@@ -1963,7 +1998,7 @@ function App({
         sectionContentBySection.learn?.videos,
         Date.now(),
         sectionContentBySection.learn?.updatedAt,
-        { cmsPriority: learnCmsPriorityMode },
+        { cmsPriority: learnCmsPriorityMode, isCmsFullyMapped: isLearnFullyMapped },
       )
       const first = resolved.urls[0] ?? ''
       if (import.meta.env.DEV) {
@@ -1989,6 +2024,7 @@ function App({
     },
     [
       effectiveLearnTrainingVideos,
+      isLearnFullyMapped,
       learnCmsPriorityMode,
       sectionContentBySection.learn?.updatedAt,
       sectionContentBySection.learn?.videos,
@@ -2010,10 +2046,10 @@ function App({
       sectionContentBySection.learn?.videos,
       learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
-      { cmsPriority: learnCmsPriorityMode },
+      { cmsPriority: learnCmsPriorityMode, isCmsFullyMapped: isLearnFullyMapped },
     )
     return resolved.urls
-  }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp, learnCmsPriorityMode])
+  }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp, learnCmsPriorityMode, isLearnFullyMapped])
 
   const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
 
@@ -2028,9 +2064,12 @@ function App({
       }
     }
     const videos = sectionContentBySection.learn?.videos ?? []
-    const matches = findLearnVideoMatches(activeLearnVideo, videos)
+    const matched = videos
+      .filter((item) => String(item.matchedId || '').trim() === activeLearnVideo.id && (item.type === 'video' || String(item.kind) === 'video'))
+      .sort((a, b) => (Date.parse(String(b.updatedAt || '')) || 0) - (Date.parse(String(a.updatedAt || '')) || 0))
+    const matches = matched.length > 0 || isLearnFullyMapped ? matched : []
     return matches[0] ?? null
-  }, [activeLearnVideo, learnCmsPriorityMode, sectionContentBySection.learn])
+  }, [activeLearnVideo, learnCmsPriorityMode, sectionContentBySection.learn, isLearnFullyMapped])
 
   const activeLearnMediaSrc = useMemo(() => {
     if (!activeLearnMediaItem?.url) return ''
@@ -6061,16 +6100,24 @@ function App({
                   <div className="infra-model-media-block">
                     <div className="infra-model-side-by-side">
                       <div className="infra-model-left-pane">
-                        <img
-                          src={selectedInfraModelHeroImageSrc}
-                          alt={`${selectedInfraModel.title} AI visual`}
-                          className="retrofit-preview infra-model-preview-image"
-                        />
+                        {selectedInfraModelHeroImageSrc ? (
+                          <img
+                            src={selectedInfraModelHeroImageSrc}
+                            alt={`${selectedInfraModel.title} AI visual`}
+                            className="retrofit-preview infra-model-preview-image"
+                          />
+                        ) : (
+                          <p>Content not available</p>
+                        )}
                       </div>
                       <div className="infra-model-board-wrap infra-model-right-pane">
                         <CmsText id="block.modelBoardPdf" className="infra-model-board-label" fallback={t.infraModels.modelBoardPdf} />
                         <CmsText id="block.modelBoardNote" className="infra-model-board-note" fallback={t.infraModels.modelBoardNote} />
-                        <ModelBoardPdfViewer pdfSrc={selectedInfraModelPdfSrc} embedKey={infraModelPdfEmbedKey} />
+                        {selectedInfraModelPdfSrc ? (
+                          <ModelBoardPdfViewer pdfSrc={selectedInfraModelPdfSrc} embedKey={infraModelPdfEmbedKey} />
+                        ) : (
+                          <p>Content not available</p>
+                        )}
                       </div>
                     </div>
                   </div>

@@ -16,6 +16,8 @@ export type SectionMediaItem = {
   updatedAt?: string
   title?: string
   fileName?: string
+  /** Stable UI id (Learn card id, Infra model id, etc.) from Mongo `cms_media_library.matchedId`. */
+  matchedId?: string
 }
 
 /** Per-folder URLs for disaster-dashboard section (from GET /api/content/disasterdashboard). */
@@ -160,6 +162,7 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
   const fileFromKey = s3Key ? basenameDecoded(s3Key) : ''
   const fileFromUrl = rawUrl ? basenameDecoded(rawUrl) : ''
   const fileName = explicitFile || fileFromKey || fileFromUrl || undefined
+  const matchedIdRaw = String((item as { matchedId?: string }).matchedId ?? '').trim()
   return {
     id: String(item.id || ''),
     assetId: String(item.id || ''),
@@ -172,6 +175,7 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
     updatedAt: String(item.updatedAt || item.createdAt || '') || undefined,
     title: fileName,
     fileName,
+    ...(matchedIdRaw ? { matchedId: matchedIdRaw } : {}),
   }
 }
 
@@ -184,7 +188,12 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
   const filtered = rows.filter(
     (item) => aliases.has(normalizeSectionKey(item.section)) && isLikelyMediaUrl(String(item.url || '')),
   )
-  const sorted = [...filtered].sort((a, b) => toTimestamp(b) - toTimestamp(a))
+  const sorted = [...filtered].sort((a, b) => {
+    const aOn = a.isActive !== false ? 1 : 0
+    const bOn = b.isActive !== false ? 1 : 0
+    if (aOn !== bOn) return bOn - aOn
+    return toTimestamp(b) - toTimestamp(a)
+  })
   const isLearnSection = aliases.has('learn')
 
   /** Learn catalogue: keep every distinct video row (per `s3Key` / URL), not one winner per folder. */

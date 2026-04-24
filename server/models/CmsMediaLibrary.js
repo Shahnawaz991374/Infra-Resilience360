@@ -25,7 +25,7 @@ const cmsMediaLibrarySchema = new mongoose.Schema(
       enum: ['image', 'video', 'pdf', 'audio', 'other'],
       default: undefined,
     },
-    isActive: { type: Boolean, default: false, index: true },
+    isActive: { type: Boolean, default: true, index: true },
     source: { type: String, enum: ['upload', 'sync'], default: 'upload' },
   },
   { timestamps: true, collection: 'cms_media_library' },

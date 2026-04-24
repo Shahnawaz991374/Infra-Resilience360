@@ -84,7 +84,7 @@ export function serializeMediaDoc(doc) {
     fileName: doc.fileName ? String(doc.fileName) : undefined,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
-    isActive: Boolean(doc.isActive),
+    isActive: doc.isActive !== false,
     source: doc.source,
   }
 }
@@ -115,13 +115,14 @@ export async function registerCmsMediaRecord({
   const matchedIdTrim = safeString(matchedId)
   const mid = matchedIdTrim || (sec === 'learn' && resolvedType === 'video' ? folderTrim : '')
 
-  let nextIsActive = false
+  /** Default new uploads to active; backgrounds respect explicit flag; learn video still forces active when keyed. */
+  let nextIsActive = true
   if (resolvedType === 'background') {
     nextIsActive = Boolean(isActive)
+  } else if (typeof isActive === 'boolean') {
+    nextIsActive = isActive
   } else if (sec === 'learn' && resolvedType === 'video' && mid) {
     nextIsActive = true
-  } else {
-    nextIsActive = false
   }
 
   if (resolvedType === 'background' && nextIsActive) {
@@ -143,7 +144,11 @@ export async function registerCmsMediaRecord({
         isActive: nextIsActive,
         source,
         folder: sec === 'learn' && resolvedType === 'video' && mid ? mid : folderTrim,
-        matchedId: sec === 'learn' && resolvedType === 'video' && mid ? mid : matchedIdTrim,
+        matchedId:
+          sec === 'learn' && resolvedType === 'video' && mid ? mid
+          : matchedIdTrim ?
+            matchedIdTrim
+          : '',
         fileName: fileNameTrim,
       },
     },
@@ -245,6 +250,7 @@ export async function syncUniversalCmsPrefixFromS3() {
             s3Key: canon,
             type,
             source: 'sync',
+            isActive: true,
           },
         },
         { upsert: true },

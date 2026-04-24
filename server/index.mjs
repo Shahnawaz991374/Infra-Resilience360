@@ -48,6 +48,7 @@ import {
 } from './s3CmsHelpers.mjs'
 import { syncS3ToMongo } from './s3MongoSync.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
+import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
 const app = express()
 const httpServer = createServer(app)
@@ -389,8 +390,17 @@ const realtimeEmitPaths = [
   '/api/admin/page-config',
   '/api/admin/homepage-config',
   '/api/admin/cms/retrofit',
+  '/api/admin/cms/retrofit/reset',
   '/api/admin/disaster-dashboard',
   '/api/admin/content',
+  '/api/admin/upload',
+  '/api/admin/delete',
+  '/api/admin/media',
+  '/api/admin/media/deactivate',
+  '/api/admin/media/ai-map-from-s3',
+  '/api/admin/sync-s3',
+  '/api/upload',
+  '/api/admin/cms-universal-upload',
 ]
 
 app.use((req, res, next) => {
@@ -403,16 +413,27 @@ app.use((req, res, next) => {
   res.on('finish', () => {
     if (res.locals.__uiUpdatedEmitted === true) return
     if (res.statusCode < 200 || res.statusCode >= 400) return
-    const rawPage = String(req.body?.page || req.query?.page || req.body?.section || '').trim()
-    const rawSection = String(req.body?.section || req.query?.section || '').trim()
+    let rawPage = String(req.body?.page || req.query?.page || req.body?.section || '').trim()
+    let rawSection = String(req.body?.section || req.query?.section || '').trim()
+    if (requestPath.startsWith('/api/admin/cms/retrofit')) {
+      rawPage = 'retrofit'
+      rawSection = 'retrofit'
+    } else if (requestPath.startsWith('/api/admin/upload')) {
+      const sec = String(req.body?.section ?? req.body?.sectionName ?? '').trim()
+      if (sec) {
+        rawPage = sec
+        rawSection = sec
+      }
+    }
     const page = rawPage || rawSection || 'global'
     const section = rawSection || rawPage || 'global'
-    emitUiUpdated({ page, section, source: requestPath })
+    const meta = canonicalRealtimePayload({ page, section, source: requestPath })
+    emitUiUpdated(meta)
     res.locals.__uiUpdatedEmitted = true
     console.info('[realtime] ui_updated emitted', {
       source: requestPath,
-      page,
-      section,
+      page: meta.page,
+      section: meta.section,
       statusCode: res.statusCode,
     })
   })

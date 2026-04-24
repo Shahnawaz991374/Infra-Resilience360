@@ -24,16 +24,16 @@ function getSocket(): Socket {
     socket.on('connect', () => {
       console.info('[realtime] socket connected', socket?.id)
     })
-    socket.on('disconnect', (reason) => {
+    socket.on('disconnect', (reason: string) => {
       console.warn('[realtime] socket disconnected', reason)
     })
-    socket.io.on('reconnect_attempt', (attempt) => {
+    socket.io.on('reconnect_attempt', (attempt: number) => {
       console.info('[realtime] socket reconnect attempt', attempt)
     })
-    socket.io.on('reconnect', (attempt) => {
+    socket.io.on('reconnect', (attempt: number) => {
       console.info('[realtime] socket reconnected', attempt)
     })
-    socket.on('connect_error', (error) => {
+    socket.on('connect_error', (error: Error) => {
       console.error('[realtime] socket connect error', error?.message || error)
     })
   }

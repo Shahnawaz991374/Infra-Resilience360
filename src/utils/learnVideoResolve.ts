@@ -4,6 +4,21 @@ import { describeInvalidVideoSource, isValidS3VideoSource } from './videoSourceV
 import type { LearnVideoLike } from './learnVideoCandidates'
 import { findLearnVideoMatches } from './learnVideoCandidates'
 
+function pickLearnVideosByMatchedId(videoId: string, apiVideos: SectionMediaItem[]): SectionMediaItem[] {
+  const id = String(videoId || '').trim()
+  if (!id) return []
+  const rows = (apiVideos ?? []).filter((item) => {
+    const matched = String(item.matchedId || '').trim() === id
+    const isVid = item.type === 'video' || String(item.kind) === 'video'
+    return matched && isVid && String(item.url || '').trim()
+  })
+  return rows.sort((a, b) => {
+    const ta = Date.parse(String(a.updatedAt || '')) || 0
+    const tb = Date.parse(String(b.updatedAt || '')) || 0
+    return tb - ta
+  })
+}
+
 export type LearnPlaybackResolution = {
   urls: string[]
   matchedItems: SectionMediaItem[]
@@ -40,6 +55,8 @@ function filterUrlsWithReason(
 export type ResolveLearnVideoPlaybackOptions = {
   /** When true and video.cmsDirectUrl is set+valid, use only that URL (no Mongo filename/folder matching). */
   cmsPriority?: boolean
+  /** When true, disable all heuristic fallback paths and require matchedId rows only. */
+  isCmsFullyMapped?: boolean
 }
 
 export function resolveLearnVideoPlayback(
@@ -84,16 +101,23 @@ export function resolveLearnVideoPlayback(
     }
   }
 
-  const matches = findLearnVideoMatches(video, apiVideos ?? [])
+  let matches = pickLearnVideosByMatchedId(video.id, apiVideos ?? [])
+  const learnRows = (apiVideos ?? []).filter((i) => String(i.url || '').trim() && (i.type === 'video' || String(i.kind) === 'video'))
+  const anyLearnHasMatchedId = learnRows.some((i) => String(i.matchedId || '').trim().length > 0)
+  if (matches.length === 0 && !options?.isCmsFullyMapped && !anyLearnHasMatchedId && learnRows.length > 0) {
+    matches = findLearnVideoMatches(video, apiVideos ?? [])
+  }
   if (matches.length === 0) {
-    const n = (apiVideos ?? []).filter((i) => String(i.url || '').trim() && (i.type === 'video' || String(i.kind) === 'video'))
+    const n = learnRows
     return {
       urls: [],
       matchedItems: [],
       failureReason:
         n.length === 0 ?
           'No learn-section video rows with URLs in Mongo for this app build.'
-        : `No Mongo row matched catalog fileName="${video.fileName}" and card id="${video.id}". Upload with matching name or targetId=card id.`,
+        : anyLearnHasMatchedId ?
+          `No active Learn video in Mongo with matchedId="${video.id}". Use admin upload with matchedId or run server AI S3 map.`
+        : `No Mongo row matched catalog fileName="${video.fileName}" and card id="${video.id}". Upload with matchedId or run AI S3 map.`,
       detail: `learn videos in manifest: ${n.length}`,
     }
   }
@@ -107,7 +131,7 @@ export function resolveLearnVideoPlayback(
   const { kept, dropped } = filterUrlsWithReason(finalized)
 
   if (import.meta.env.DEV && dropped.length > 0) {
-    console.warn('[learn-video] dropped invalid candidate URL(s)', { fileName: video.fileName, dropped })
+    console.warn('[learn-video] dropped invalid candidate URL(s)', { matchedId: video.id, dropped })
   }
 
   if (kept.length === 0) {

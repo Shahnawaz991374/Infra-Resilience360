@@ -116,6 +116,31 @@ const DISASTER_TYPES = [
   { id: 'portal', label: 'Portal home background' },
 ]
 
+const KNOWN_MATCHED_IDS = {
+  learn: [
+    'flood-barriers',
+    'monsoon-damages',
+    'global-best-practice',
+    'building-resilience-audit',
+    'floodplain-recovery',
+    'infra-damages',
+    'innovative-tech',
+    'innovative-tech-sound',
+    'modular-bridge',
+    'resilient-structures',
+    'stormwater-management',
+    'arc-overview',
+    'video-3',
+  ],
+  infra: [
+    'flood-housing-cluster-pk',
+    'seismic-school-block-pk',
+    'bridge-approach-resilience-pk',
+    'community-shelter-hub-pk',
+    'layout',
+  ],
+}
+
 const panelError = document.getElementById('panelError')
 const sessionInfo = document.getElementById('sessionInfo')
 const editorDialog = document.getElementById('editorDialog')
@@ -685,7 +710,14 @@ const renderLearnSection = async (def) => {
     openEditor({
       title: 'Upload Learn & Train video',
       fields: [
-        { name: 'targetId', label: 'Video id (card id, e.g. flood-barriers)', required: true },
+        {
+          name: 'targetId',
+          label: 'Video id (matchedId)',
+          type: 'select',
+          required: true,
+          options: KNOWN_MATCHED_IDS.learn.map((id) => ({ value: id, label: id })),
+          value: KNOWN_MATCHED_IDS.learn[0],
+        },
         { name: 'title', label: 'Title' },
         { name: 'file', label: 'Video file', type: 'file', required: true },
       ],
@@ -761,7 +793,14 @@ const renderInfraSection = async (def) => {
           ],
           value: 'image',
         },
-        { name: 'targetId', label: 'Model / slot id (e.g. layout or model id)', required: true },
+        {
+          name: 'targetId',
+          label: 'Model / slot matchedId',
+          type: 'select',
+          required: true,
+          options: KNOWN_MATCHED_IDS.infra.map((id) => ({ value: id, label: id })),
+          value: KNOWN_MATCHED_IDS.infra[0],
+        },
         { name: 'title', label: 'Title' },
         { name: 'file', label: 'File', type: 'file', required: true },
       ],

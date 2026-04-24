@@ -5,6 +5,9 @@
  */
 import express from 'express'
 import multer from 'multer'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 console.log('pageConfigRoutes loaded')
 import mongoose from 'mongoose'
@@ -29,9 +32,32 @@ import {
   serializeMediaDoc,
   syncUniversalCmsPrefixFromS3,
 } from './cmsMediaLibraryHelpers.mjs'
+import { runMediaAiMapFromS3 } from './mediaAiMapFromS3.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+
+function loadKnownIds() {
+  try {
+    const p = path.join(__dirname, 'data', 'cmsKnownIds.json')
+    const raw = fs.readFileSync(p, 'utf8')
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+const CMS_KNOWN_IDS = loadKnownIds()
+
+function isKnownMatchedId(section, matchedId) {
+  const sec = normalizePageKey(section)
+  const id = safeString(matchedId).toLowerCase()
+  if (!sec || !id) return false
+  const list = CMS_KNOWN_IDS[sec]
+  return Array.isArray(list) && list.includes(id)
+}
 
 function guessExt(originalName, mime, fallback) {
   const base = String(originalName || '').split(/[/\\]/).pop() || ''
@@ -153,6 +179,23 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     if (page === 'learn' && mimeKind === 'video' && !isBackgroundUpload && !matchedHint) {
       return res.status(400).json({ error: 'Learn video upload requires matchedId (card id) on the form (matchedId or targetId).' })
     }
+    if (page === 'learn' && mimeKind === 'video' && !isBackgroundUpload && !isKnownMatchedId('learn', matchedHint)) {
+      return res.status(400).json({ error: `Invalid matchedId "${matchedHint}" for learn.` })
+    }
+    if ((page === 'infra-models' || page === 'inframodels') && (mimeKind === 'image' || mimeKind === 'pdf') && !matchedHint) {
+      return res.status(400).json({ error: 'Infra upload requires matchedId (stable model id).' })
+    }
+    if ((page === 'infra-models' || page === 'inframodels') && (mimeKind === 'image' || mimeKind === 'pdf') && !isKnownMatchedId('infra-models', matchedHint)) {
+      return res.status(400).json({ error: `Invalid matchedId "${matchedHint}" for infra-models.` })
+    }
+    if (!isBackgroundUpload && Object.prototype.hasOwnProperty.call(CMS_KNOWN_IDS, page)) {
+      if (!matchedHint) {
+        return res.status(400).json({ error: `matchedId is required for section "${page}".` })
+      }
+      if (!isKnownMatchedId(page, matchedHint)) {
+        return res.status(400).json({ error: `Invalid matchedId "${matchedHint}" for section "${page}".` })
+      }
+    }
 
     try {
       const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
@@ -236,6 +279,44 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     } catch (e) {
       console.error('[media] GET failed:', e)
       return res.json({ section, items: [] })
+    }
+  })
+
+  /** Public mapping coverage so UI can disable heuristics only when fully mapped. */
+  router.get('/cms/mapping-status', async (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    if (!isMongoConnected()) {
+      return res.json({ isCmsFullyMapped: false, sections: {} })
+    }
+    try {
+      const sections = {}
+      let fullyMapped = true
+      for (const [section, ids] of Object.entries(CMS_KNOWN_IDS)) {
+        if (!Array.isArray(ids) || ids.length === 0) continue
+        const rows = await listMediaBySection(section)
+        const activeIds = new Set(
+          rows
+            .filter((r) => r.isActive !== false)
+            .map((r) => safeString(r.matchedId).toLowerCase())
+            .filter(Boolean),
+        )
+        const missing = ids.filter((id) => !activeIds.has(String(id).toLowerCase()))
+        const sectionMapped = missing.length === 0
+        if (!sectionMapped) fullyMapped = false
+        sections[section] = {
+          required: ids.length,
+          mapped: ids.length - missing.length,
+          missing,
+          isFullyMapped: sectionMapped,
+        }
+      }
+      return res.json({
+        isCmsFullyMapped: fullyMapped,
+        sections,
+      })
+    } catch (e) {
+      console.error('[cms/mapping-status] failed:', e)
+      return res.json({ isCmsFullyMapped: false, sections: {} })
     }
   })
 
@@ -360,6 +441,24 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         })
       }
     }
+    const isInfraSection = section === 'infra-models' || section === 'inframodels'
+    if (isInfraSection && (type === 'pdf' || type === 'image') && !matchedIdReg) {
+      return res.status(400).json({
+        error: 'Infra Models image/PDF requires matchedId (stable model id, e.g. flood-housing-cluster-pk).',
+      })
+    }
+    const normalizedSectionForKnown =
+      section === 'inframodels' ? 'infra-models'
+      : section === 'disasterdashboard' ? 'disaster-dashboard'
+      : section
+    if (Object.prototype.hasOwnProperty.call(CMS_KNOWN_IDS, normalizedSectionForKnown)) {
+      if (!matchedIdReg) {
+        return res.status(400).json({ error: `matchedId is required for section "${normalizedSectionForKnown}".` })
+      }
+      if (!isKnownMatchedId(normalizedSectionForKnown, matchedIdReg)) {
+        return res.status(400).json({ error: `Invalid matchedId "${matchedIdReg}" for section "${normalizedSectionForKnown}".` })
+      }
+    }
     try {
       const doc = await registerCmsMediaRecord({
         section,
@@ -479,6 +578,36 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     } catch (e) {
       console.error('[sync-s3] failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Sync failed.' })
+    }
+  })
+
+  /**
+   * Server-only AI: map existing S3 keys → Mongo `cms_media_library` (matchedId + section).
+   * Does not delete or modify S3 objects.
+   */
+  router.post('/admin/media/ai-map-from-s3', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        body = {}
+      }
+    }
+    try {
+      const out = await runMediaAiMapFromS3({
+        force: Boolean(body?.force),
+        maxKeys: typeof body?.maxKeys === 'number' ? body.maxKeys : undefined,
+      })
+      return res.json(out)
+    } catch (e) {
+      console.error('[ai-map-from-s3] failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'AI map failed.' })
     }
   })
 
