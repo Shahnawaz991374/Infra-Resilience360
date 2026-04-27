@@ -1,7 +1,9 @@
+import API_BASE_URL from '../config/api'
+
 /**
- * Production: one Railway service runs `npm start` → Express serves `/api/*` + Vite `dist/`
- * (including `/admin.html`). Always call APIs on the same host as the page.
+ * Centralized frontend API origin.
+ * Frontend/admin must always target backend host from `VITE_API_URL`.
  */
 export function sameOriginApiBase(): string {
-  return typeof window !== 'undefined' ? window.location.origin : ''
+  return API_BASE_URL
 }

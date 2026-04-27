@@ -157,6 +157,22 @@ const ADMIN_API_KEY =
     ? String(window.__R360_ADMIN_API_KEY__)
     : 'secure-key'
 
+const API_BASE_URL =
+  typeof window !== 'undefined' && window.__R360_API_URL__ != null
+    ? String(window.__R360_API_URL__).trim().replace(/\/+$/, '')
+    : 'http://54.198.211.113:10000'
+
+if (!(typeof window !== 'undefined' && window.__R360_API_URL__ != null)) {
+  console.error('❌ __R360_API_URL__ is not defined; using default backend URL')
+}
+
+const toApiUrl = (url) => {
+  const u = String(url || '')
+  if (/^https?:\/\//i.test(u)) return u
+  if (!u.startsWith('/')) return `${API_BASE_URL}/${u}`.replace(/([^:]\/)\/+/g, '$1')
+  return `${API_BASE_URL}${u}`
+}
+
 const jsonHeaders = () => ({
   'Content-Type': 'application/json',
 })
@@ -164,7 +180,7 @@ const jsonHeaders = () => ({
 const api = async (url, options = {}) => {
   const path = String(url)
   const admin = path.includes('/api/admin/')
-  const res = await fetch(url, {
+  const res = await fetch(toApiUrl(url), {
     ...options,
     headers: {
       ...(admin ? { ...jsonHeaders(), 'x-admin-key': ADMIN_API_KEY } : jsonHeaders()),
@@ -182,7 +198,7 @@ const api = async (url, options = {}) => {
 
 const apiForm = async (url, formData, method = 'POST') => {
   const admin = String(url).includes('/api/admin/')
-  const res = await fetch(url, {
+  const res = await fetch(toApiUrl(url), {
     method,
     headers: admin ? { 'x-admin-key': ADMIN_API_KEY } : {},
     body: formData,
@@ -1160,7 +1176,7 @@ const runSyncS3 = async (syncBtn) => {
   await runWithFeedback(
     syncBtn,
     async () => {
-      const res = await fetch('/api/admin/sync-s3', {
+      const res = await fetch(toApiUrl('/api/admin/sync-s3'), {
         method: 'POST',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json', 'x-admin-key': ADMIN_API_KEY },
