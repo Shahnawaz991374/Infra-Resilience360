@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { fetchPageConfigRecord } from '../services/pageConfig'
+import { sameOriginApiBase } from '../services/cmsApiOrigin'
 
 /** Longer interval reduces noise and server load; updates still arrive via events/BroadcastChannel. */
 const CMS_POLL_MS = 10_000
@@ -56,7 +57,7 @@ export function usePageConfigElements(page: string) {
     const q = encodeURIComponent(page)
     const checkForUpdates = async () => {
       try {
-        const res = await fetch(`/api/page-config?page=${q}`, { cache: 'no-store' })
+        const res = await fetch(`${sameOriginApiBase()}/api/page-config?page=${q}`, { cache: 'no-store' })
         if (!res.ok) return
         const data = (await res.json()) as { updatedAt?: string | null }
         const updatedAt =

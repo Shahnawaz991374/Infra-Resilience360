@@ -3,6 +3,7 @@ import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { sectionKeyToPageSlug } from '../admin/sectionPageSlug'
 import { fetchPageConfigRecord } from '../services/pageConfig'
 import { applyPublicPageConfigToDom } from '../services/applyPublicPageConfig'
+import { sameOriginApiBase } from '../services/cmsApiOrigin'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { SectionKey } from '../types/sectionKeys'
 
@@ -101,7 +102,7 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
       if (!pageSlug.trim()) return
       try {
         const q = encodeURIComponent(pageSlug)
-        const res = await fetch(`/api/page-config?page=${q}`, { cache: 'no-store' })
+        const res = await fetch(`${sameOriginApiBase()}/api/page-config?page=${q}`, { cache: 'no-store' })
         if (!res.ok) return
         const data = (await res.json()) as { updatedAt?: string | null }
         const updatedAt =

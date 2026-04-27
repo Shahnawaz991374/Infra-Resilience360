@@ -160,7 +160,7 @@ const ADMIN_API_KEY =
 const API_BASE_URL =
   typeof window !== 'undefined' && window.__R360_API_URL__ != null
     ? String(window.__R360_API_URL__).trim().replace(/\/+$/, '')
-    : 'http://54.198.211.113:10000'
+    : 'https://api.sustainablesolution360.com'
 
 if (!(typeof window !== 'undefined' && window.__R360_API_URL__ != null)) {
   console.error('❌ __R360_API_URL__ is not defined; using default backend URL')

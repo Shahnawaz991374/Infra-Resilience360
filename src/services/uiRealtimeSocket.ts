@@ -1,5 +1,5 @@
 import { io, type Socket } from 'socket.io-client'
-import { sameOriginApiBase } from './cmsApiOrigin'
+import API_BASE_URL from '../config/api'
 
 export type UiUpdatedPayload = {
   page?: string
@@ -12,7 +12,7 @@ let socket: Socket | null = null
 
 function getSocket(): Socket {
   if (!socket) {
-    socket = io(sameOriginApiBase(), {
+    socket = io(API_BASE_URL, {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
       withCredentials: true,
