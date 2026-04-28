@@ -1,10 +1,13 @@
 import { buildApiUrl } from '../services/apiBase'
+import { fixApiUrl } from './fixApiUrl'
 
 /** Resolve relative API paths (e.g. `/api/content/media/...`) to absolute URLs on native. */
 export function resolveSectionMediaUrl(maybeRelative: string): string {
   const u = String(maybeRelative ?? '').trim()
   if (!u) return ''
   if (/^https?:\/\//i.test(u)) return u
+  const fixed = fixApiUrl(u)
+  if (fixed) return fixed
   const path = u.startsWith('/') ? u : `/${u}`
   try {
     return buildApiUrl(path)

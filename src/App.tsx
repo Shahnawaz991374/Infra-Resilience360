@@ -2074,7 +2074,7 @@ function App({
   const activeLearnMediaSrc = useMemo(() => {
     if (!activeLearnMediaItem?.url) return ''
     return finalizeRemoteMediaUrl(
-      activeLearnMediaItem.url,
+      resolveSectionMediaUrl(activeLearnMediaItem.url),
       learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
     )
@@ -2101,7 +2101,7 @@ function App({
   const activeInfraMediaSrc = useMemo(() => {
     if (!activeInfraMediaItem?.url) return ''
     return finalizeRemoteMediaUrl(
-      activeInfraMediaItem.url,
+      resolveSectionMediaUrl(activeInfraMediaItem.url),
       infraPlaybackTimestamp,
       sectionContentBySection.infraModels?.updatedAt,
     )

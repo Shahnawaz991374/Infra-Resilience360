@@ -6,6 +6,7 @@ import type { RoleOption } from '../../constants/homepageGrid'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
+import { fixApiUrl } from '../../utils/fixApiUrl'
 
 export type HomePageViewProps = {
   language: Language
@@ -72,10 +73,11 @@ export function HomePageView({
       }
     : undefined
   const shellBackgroundImage = useMemo(() => {
-    const raw = homeShellMediaStyle?.backgroundImage
-    if (typeof raw !== 'string') return ''
-    const match = raw.match(/url\((['"]?)(.*?)\1\)/i)
-    return match?.[2]?.trim() || ''
+    const bg = homeShellMediaStyle?.backgroundImage
+    if (typeof bg !== 'string') return ''
+    const match = bg.match(/url\((['"]?)(.*?)\1\)/i)
+    const extracted = match?.[2]?.trim() || ''
+    return fixApiUrl(extracted) ?? extracted
   }, [homeShellMediaStyle])
   const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
     if (!homeShellMediaStyle) return {}

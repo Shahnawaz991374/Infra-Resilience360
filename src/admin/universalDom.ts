@@ -10,6 +10,7 @@ import {
   isPortalCmsInput,
 } from './cmsUiPolicy'
 import { elementIndexInParentSlot, parentElementComposed } from './shadowDomTree'
+import { fixApiUrl } from '../utils/fixApiUrl'
 
 /** Stable id from DOM position under root. */
 export function computeStableCmsId(el: Element, root: Element): string {
@@ -160,7 +161,8 @@ function firstButtonIconImg(el: HTMLElement): HTMLImageElement | null {
 export function cmsMediaPrimaryUrl(m: CmsMediaPayload | null | undefined): string | undefined {
   if (!m) return undefined
   const u = m.src || m.url
-  return u && String(u).trim() ? String(u).trim() : undefined
+  if (!u || !String(u).trim()) return undefined
+  return fixApiUrl(String(u).trim())
 }
 
 function clearCmsMediaOnElement(el: HTMLElement, cmsType: string, tag: string): void {
@@ -430,7 +432,7 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
         const bvs = m.backgroundVideoSrc
         if (bvs) {
           const fv = firstDirectVideoChild(el)
-          if (fv) fv.src = bvs
+          if (fv) fv.src = fixApiUrl(bvs) ?? bvs
         }
       }
       return
@@ -443,7 +445,7 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
       if (m === null && img) {
         img.removeAttribute('src')
       } else if (m && m.iconSrc && img) {
-        img.src = m.iconSrc
+        img.src = fixApiUrl(m.iconSrc) ?? m.iconSrc
       }
     }
   } catch {
