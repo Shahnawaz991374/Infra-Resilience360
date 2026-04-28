@@ -5,7 +5,13 @@ import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { buildPublicS3HttpUrl, deleteS3ObjectByKey, extractS3KeyFromPublicUrl, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
+import {
+  buildApiMediaProxyUrl,
+  buildPublicS3HttpUrl,
+  deleteS3ObjectByKey,
+  extractS3KeyFromPublicUrl,
+  normalizeS3ObjectKey,
+} from './s3CmsHelpers.mjs'
 import multer from 'multer'
 import { Content } from './models/Content.js'
 import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
@@ -676,7 +682,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       return
     }
 
-    const url = buildPublicS3HttpUrl(s3Key)
+    const url = buildApiMediaProxyUrl(s3Key)
 
     try {
       const doc = await Content.create({
@@ -703,6 +709,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
           section: normalizePageKey(mediaSection),
           url,
           s3Key,
+          contentType: req.file.mimetype || 'application/octet-stream',
           type: type === 'pdf' ? 'pdf' : type === 'image' ? 'image' : type === 'audio' ? 'audio' : 'video',
           isActive: true,
           source: 'upload',

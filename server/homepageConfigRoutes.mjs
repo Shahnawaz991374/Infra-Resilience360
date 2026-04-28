@@ -429,6 +429,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
                 section: 'homepage',
                 url: backgroundImage,
                 s3Key: key,
+                contentType: imgFile.mimetype || 'image/png',
                 type: inferMediaTypeFromMime(imgFile.mimetype || 'image/png'),
                 source: 'upload',
               })
@@ -455,6 +456,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
                 section: 'homepage',
                 url: backgroundVideo,
                 s3Key: key,
+                contentType: vidFile.mimetype || 'video/mp4',
                 type: 'video',
                 source: 'upload',
               })
@@ -490,6 +492,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
                   section: 'homepage',
                   url: iconUrl,
                   s3Key: key,
+                  contentType: f.mimetype || 'image/png',
                   type: inferMediaTypeFromMime(f.mimetype || 'image/png'),
                   source: 'upload',
                 })
@@ -520,6 +523,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
                   section: 'homepage',
                   url: bgUrl,
                   s3Key: key,
+                  contentType: bgf.mimetype || 'image/jpeg',
                   type: inferMediaTypeFromMime(bgf.mimetype || 'image/jpeg'),
                   source: 'upload',
                 })

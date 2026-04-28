@@ -1,7 +1,7 @@
 import mongoose from 'mongoose'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import {
-  buildPublicS3HttpUrl,
+  buildApiMediaProxyUrl,
   deleteS3ObjectByKey,
   extractS3KeyFromPublicUrl,
   listAllObjectKeysUnderPrefix,
@@ -79,6 +79,7 @@ export function serializeMediaDoc(doc) {
     mediaType: doc.mediaType || undefined,
     section: doc.section,
     s3Key: doc.s3Key,
+    contentType: doc.contentType ? String(doc.contentType) : undefined,
     folder: doc.folder ? String(doc.folder) : undefined,
     ...(matchedId ? { matchedId } : {}),
     fileName: doc.fileName ? String(doc.fileName) : undefined,
@@ -96,6 +97,7 @@ export async function registerCmsMediaRecord({
   section,
   url,
   s3Key,
+  contentType = '',
   type,
   mediaType,
   isActive,
@@ -139,6 +141,7 @@ export async function registerCmsMediaRecord({
       $set: {
         section: sec,
         url,
+        contentType: safeString(contentType),
         type: resolvedType,
         mediaType: resolvedMediaType,
         isActive: nextIsActive,
@@ -238,7 +241,7 @@ export async function syncUniversalCmsPrefixFromS3() {
     const canon = normalizeS3ObjectKey(key)
     const existing = await CmsMediaLibrary.findOne({ s3Key: canon }).lean().exec()
     if (existing) continue
-    const url = buildPublicS3HttpUrl(canon)
+    const url = buildApiMediaProxyUrl(canon)
     const type = inferMediaTypeFromFilename(canon)
     try {
       await CmsMediaLibrary.findOneAndUpdate(

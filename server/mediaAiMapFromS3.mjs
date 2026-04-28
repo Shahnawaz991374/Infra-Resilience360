@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import OpenAI from 'openai'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import { inferMediaTypeFromMime, registerCmsMediaRecord } from './cmsMediaLibraryHelpers.mjs'
-import { listAllObjectKeysUnderPrefix, buildPublicS3HttpUrl, normalizeS3ObjectKey, isS3CmsConfigured } from './s3CmsHelpers.mjs'
+import { listAllObjectKeysUnderPrefix, buildApiMediaProxyUrl, normalizeS3ObjectKey, isS3CmsConfigured } from './s3CmsHelpers.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -142,7 +142,7 @@ ${needAi.map((k) => `- ${k}`).join('\n')}`
     for (const row of rows) {
       const v = validateMapping(row, known)
       if (!v) continue
-      const url = buildPublicS3HttpUrl(v.s3Key)
+      const url = buildApiMediaProxyUrl(v.s3Key)
       const mimeGuess =
         v.type === 'pdf' ? 'application/pdf'
         : v.type === 'video' ? 'video/mp4'

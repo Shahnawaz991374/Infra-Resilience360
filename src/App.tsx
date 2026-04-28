@@ -100,8 +100,10 @@ import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates
 import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
+import { resolveMedia } from './utils/resolveMedia'
 import { subscribeUiUpdated } from './services/uiRealtimeSocket'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
+import { warnFallback } from './utils/warnFallback'
 import {
   fetchInfraSeedsWithFallback,
   fetchLearnSeedsWithFallback,
@@ -1646,11 +1648,11 @@ function App({
     JSON.parse(JSON.stringify(mergeRetrofitCmsPublicPayload(null).pages)) as RetrofitCmsPageRecord[],
   )
   const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? learnTrainingVideos
-  const effectiveLearnVideoIconById = cmsLearnOverrides?.iconMap ?? learnVideoIconById
+  const effectiveLearnVideoIconById = { ...learnVideoIconById, ...(cmsLearnOverrides?.iconMap ?? {}) }
   const learnCmsPriorityMode = Boolean(cmsLearnOverrides?.cmsPriority)
-  const effectiveModelPDFMap = cmsInfraOverrides?.pdfMap ?? modelPDFMap
-  const effectiveProvinceRisk = cmsRiskOverrides?.provinceRisk ?? provinceRisk
-  const effectiveDistrictCenters = cmsRiskOverrides?.districtCenters ?? districtCenters
+  const effectiveModelPDFMap = { ...modelPDFMap, ...(cmsInfraOverrides?.pdfMap ?? {}) }
+  const effectiveProvinceRisk = { ...provinceRisk, ...(cmsRiskOverrides?.provinceRisk ?? {}) }
+  const effectiveDistrictCenters = { ...districtCenters, ...(cmsRiskOverrides?.districtCenters ?? {}) }
 
   useEffect(() => {
     const sync = () => {
@@ -1719,6 +1721,16 @@ function App({
         fetchCmsMappingStatus(),
       ])
       if (!alive) return
+      if (!learn.cmsPriority) warnFallback('learn')
+      if (!infra.models || infra.models.length === 0 || !infra.pdfMap) {
+        warnFallback('infra-models')
+      }
+      if (!risk.provinceRisk || !risk.districtCenters) {
+        warnFallback('risk-maps')
+      }
+      if (!portals.visibility) {
+        warnFallback('portals')
+      }
       setCmsLearnOverrides({
         videos:
           Array.isArray(learn.videos) && learn.videos.length > 0 ?
@@ -1732,27 +1744,26 @@ function App({
           Array.isArray(infra.models) && infra.models.length > 0 ?
             (infra.models as Omit<InfraModel, 'imageDataUrl'>[])
           : preloadedInfraModelSpecs,
-        pdfMap: infra.pdfMap && Object.keys(infra.pdfMap).length > 0 ? infra.pdfMap : modelPDFMap,
+        pdfMap: { ...modelPDFMap, ...(infra.pdfMap ?? {}) },
       })
       setCmsRiskOverrides({
-        provinceRisk:
-          risk.provinceRisk && Object.keys(risk.provinceRisk).length > 0 ? risk.provinceRisk : provinceRisk,
-        districtCenters:
-          risk.districtCenters && Object.keys(risk.districtCenters).length > 0 ? risk.districtCenters : districtCenters,
+        provinceRisk: { ...provinceRisk, ...(risk.provinceRisk ?? {}) },
+        districtCenters: { ...districtCenters, ...(risk.districtCenters ?? {}) },
       })
       setCmsPortalOverrides({
-        pgbcSrc: portals.pgbcSrc || '/pgbc/index.html',
-        materialHubsSrc: portals.materialHubsSrc || '/material-hubs/index.html',
-        retrofitCalculatorSrc: portals.retrofitCalculatorSrc || '/retrofit-calculator/index.html',
-        smartConstructionSrc: portals.smartConstructionSrc || '/smart-construction/index.html',
+        pgbcSrc: portals.pgbcSrc ?? '/pgbc/index.html',
+        materialHubsSrc: portals.materialHubsSrc ?? '/material-hubs/index.html',
+        retrofitCalculatorSrc: portals.retrofitCalculatorSrc ?? '/retrofit-calculator/index.html',
+        smartConstructionSrc: portals.smartConstructionSrc ?? '/smart-construction/index.html',
         disasterDashboardCandidates:
           Array.isArray(portals.disasterDashboardCandidates) ? portals.disasterDashboardCandidates : [],
-        visibility: portals.visibility || {
+        visibility: {
           pgbc: true,
           materialHubs: true,
           retrofitCalculator: true,
           smartConstruction: true,
           disasterDashboard: true,
+          ...(portals.visibility ?? {}),
         },
       })
       setGlobalShellConfig(shell)
@@ -1937,7 +1948,7 @@ function App({
         selectedInfraModel.id,
         `${match.assetId ?? ''}|${match.url}|${updatedAt ?? ''}`,
       )
-      return finalizeRemoteMediaUrl(resolveSectionMediaUrl(match.url), pdfToken, updatedAt)
+      return finalizeRemoteMediaUrl(resolveSectionMediaUrl(resolveMedia(match)), pdfToken, updatedAt)
     }
     if (isInfraFullyMapped) return undefined
     const staticPath = effectiveModelPDFMap[selectedInfraModel.title]
@@ -1951,14 +1962,14 @@ function App({
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
     const cms = selectedInfraModelMedia.imageItem
-    if (cms?.url?.trim()) {
+    if (resolveMedia(cms).trim()) {
       const updatedAt = sectionContentBySection.infraModels?.updatedAt
       const imgToken = stablePlaybackToken(
         selectedInfraModel.id,
-        `${cms.assetId ?? ''}|${cms.url}|${updatedAt ?? ''}`,
+        `${cms?.assetId ?? ''}|${resolveMedia(cms)}|${updatedAt ?? ''}`,
       )
       return finalizeRemoteMediaUrl(
-        resolveSectionMediaUrl(cms.url),
+        resolveSectionMediaUrl(resolveMedia(cms)),
         imgToken,
         updatedAt,
       )
@@ -2072,9 +2083,9 @@ function App({
   }, [activeLearnVideo, learnCmsPriorityMode, sectionContentBySection.learn, isLearnFullyMapped])
 
   const activeLearnMediaSrc = useMemo(() => {
-    if (!activeLearnMediaItem?.url) return ''
+    if (!resolveMedia(activeLearnMediaItem)) return ''
     return finalizeRemoteMediaUrl(
-      resolveSectionMediaUrl(activeLearnMediaItem.url),
+      resolveSectionMediaUrl(resolveMedia(activeLearnMediaItem)),
       learnPlaybackTimestamp,
       sectionContentBySection.learn?.updatedAt,
     )
@@ -2099,9 +2110,9 @@ function App({
     return section.videos[0] ?? section.images[0] ?? section.audio?.[0] ?? section.documents[0] ?? null
   }, [sectionContentBySection.infraModels])
   const activeInfraMediaSrc = useMemo(() => {
-    if (!activeInfraMediaItem?.url) return ''
+    if (!resolveMedia(activeInfraMediaItem)) return ''
     return finalizeRemoteMediaUrl(
-      resolveSectionMediaUrl(activeInfraMediaItem.url),
+      resolveSectionMediaUrl(resolveMedia(activeInfraMediaItem)),
       infraPlaybackTimestamp,
       sectionContentBySection.infraModels?.updatedAt,
     )
@@ -7750,7 +7761,7 @@ function App({
         <div className="navbar-top">
           <div className="navbar-start">
             <div className="brand">
-              <img src={globalShellConfig?.logoUrl || '/NDMA-logo.png'} alt={t.ndmaLogoAlt} className="ndma-logo" />
+              <img src={globalShellConfig?.logoUrl ?? '/NDMA-logo.png'} alt={t.ndmaLogoAlt} className="ndma-logo" />
               <div className="logo-badge">{t.logoText}</div>
               {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isLiveEarthquakeMapView ? (
                 <div

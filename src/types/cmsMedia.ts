@@ -6,6 +6,7 @@ export type CmsMediaLibraryItem = {
   mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
   section: string
   s3Key: string
+  contentType?: string
   /** Learn card id slug (e.g. `flood-barriers`) when keyed under learn-and-train/{folder}/… */
   folder?: string
   /** Learn card id for CMS-priority mapping (same as folder for video rows when set). */

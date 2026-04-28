@@ -207,6 +207,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
           section: page,
           url,
           s3Key: key,
+          contentType: ct,
           type: isBackgroundUpload ? 'background' : mimeKind,
           mediaType: isBackgroundUpload ? mimeKind : mimeKind,
           isActive: isBackgroundUpload,
@@ -267,6 +268,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return {
         url: safeString(item.url),
         type: safeString(item.type || item.mediaType),
+        contentType: safeString(item.contentType),
         section: safeString(item.section),
         s3Key: safeString(item.s3Key),
         createdAt: item.createdAt ?? null,
@@ -483,6 +485,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         section,
         url,
         s3Key,
+        contentType: safeString(body?.contentType || body?.mime),
         type,
         mediaType,
         isActive,

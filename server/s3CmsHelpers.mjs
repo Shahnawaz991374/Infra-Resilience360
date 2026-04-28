@@ -83,6 +83,12 @@ export function buildPublicS3MediaUrl(key) {
   return `/api/media/s3/${segments.join('/')}`
 }
 
+export function buildApiMediaProxyUrl(key) {
+  const rel = buildPublicS3MediaUrl(key)
+  const base = normalize(process.env.BASE_URL).replace(/\/+$/, '')
+  return base ? `${base}${rel}` : rel
+}
+
 /** Canonical direct/public S3 URL for a key (used as Mongo source-of-truth URL). */
 export function buildPublicS3HttpUrl(key) {
   const canonical = normalizeS3ObjectKey(key)
@@ -151,7 +157,7 @@ export async function uploadBufferToS3({ key, buffer, contentType }) {
       ContentType: contentType || 'application/octet-stream',
     }),
   )
-  const url = buildPublicS3HttpUrl(canonical)
+  const url = buildApiMediaProxyUrl(canonical)
   try {
     const { upsertS3MediaFromKey } = await import('./s3MongoSync.mjs')
     await upsertS3MediaFromKey(canonical)
