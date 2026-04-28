@@ -15,6 +15,7 @@ import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
 import { migrateToBilingual, type BilingualOrString } from '../utils/bilingualText'
 import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
+import { ColorPicker } from '../components/ui/ColorPicker'
 import './universalEdit.css'
 
 type EditorTab = 'content' | 'style' | 'media' | 'layout'
@@ -29,18 +30,6 @@ function firstButtonIconImg(el: HTMLElement): HTMLImageElement | null {
   if (el.tagName !== 'BUTTON' && el.tagName !== 'A') return null
   const img = el.querySelector('img')
   return img instanceof HTMLImageElement ? img : null
-}
-
-function parseHexColor(s: string): string | null {
-  const t = s.trim()
-  if (/^#[0-9a-fA-F]{6}$/.test(t)) return t
-  if (/^#[0-9a-fA-F]{3}$/.test(t)) {
-    const r = t[1]
-    const g = t[2]
-    const b = t[3]
-    return `#${r}${r}${g}${g}${b}${b}`
-  }
-  return null
 }
 
 function parseRadiusPx(r: string): number {
@@ -1181,30 +1170,13 @@ export function UniversalEditorPanel({
               {(showButtonChrome || showParagraphChrome || showContainerChrome || showMediaChrome) ?
                 <label>
                   Background color
-                  <input
-                    type="color"
+                  <ColorPicker
                     value={bgColorPicker}
-                    onChange={(e) => {
-                      const v = e.target.value
+                    label="Background hex"
+                    onChange={(v) => {
                       setBg(v)
                       element.style.backgroundColor = v
                       scheduleLocalFlush()
-                    }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="#RRGGBB"
-                    aria-label="Background hex"
-                    className="r360-universal-editor-hex"
-                    value={bg}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      setBg(v)
-                      const hx = parseHexColor(v)
-                      if (hx) {
-                        element.style.backgroundColor = hx
-                        scheduleLocalFlush()
-                      }
                     }}
                   />
                 </label>
@@ -1212,30 +1184,13 @@ export function UniversalEditorPanel({
               {(showButtonChrome || showParagraphChrome || showContainerChrome) ?
                 <label>
                   Text color
-                  <input
-                    type="color"
+                  <ColorPicker
                     value={fgColorPicker}
-                    onChange={(e) => {
-                      const v = e.target.value
+                    label="Text hex"
+                    onChange={(v) => {
                       setFg(v)
                       element.style.color = v
                       scheduleLocalFlush()
-                    }}
-                  />
-                  <input
-                    type="text"
-                    placeholder="#RRGGBB"
-                    aria-label="Text hex"
-                    className="r360-universal-editor-hex"
-                    value={fg}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      setFg(v)
-                      const hx = parseHexColor(v)
-                      if (hx) {
-                        element.style.color = hx
-                        scheduleLocalFlush()
-                      }
                     }}
                   />
                 </label>

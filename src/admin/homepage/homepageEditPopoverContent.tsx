@@ -6,6 +6,7 @@ import { homeCardMeta } from '../../constants/homepageGrid'
 import { migrateToBilingual } from '../../utils/bilingualText'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
 import { InlineEditorShell, type InlineEditorTabId } from './InlineEditorShell'
+import { ColorPicker } from '../../components/ui/ColorPicker'
 
 const toBi = (v: unknown) => migrateToBilingual(v)
 
@@ -129,10 +130,10 @@ export function HomepageEditPopoverContent({
             <>
               <label>
                 Text color
-                <input
-                  type="color"
+                <ColorPicker
                   value={/^#/.test(cfg.colors.text) ? cfg.colors.text : '#0b1a2b'}
-                  onChange={(e) => updateCfg({ colors: { ...cfg.colors, text: e.target.value } })}
+                  label="Hero text color"
+                  onChange={(value) => updateCfg({ colors: { ...cfg.colors, text: value } })}
                 />
               </label>
               <MediaHint>
@@ -229,18 +230,18 @@ export function HomepageEditPopoverContent({
             <>
               <label>
                 Primary (theme)
-                <input
-                  type="color"
+                <ColorPicker
                   value={/^#/.test(cfg.colors.primary) ? cfg.colors.primary : '#005f73'}
-                  onChange={(e) => updateCfg({ colors: { ...cfg.colors, primary: e.target.value } })}
+                  label="Primary theme color"
+                  onChange={(value) => updateCfg({ colors: { ...cfg.colors, primary: value } })}
                 />
               </label>
               <label>
                 Secondary (theme)
-                <input
-                  type="color"
+                <ColorPicker
                   value={/^#/.test(cfg.colors.secondary) ? cfg.colors.secondary : '#0a9396'}
-                  onChange={(e) => updateCfg({ colors: { ...cfg.colors, secondary: e.target.value } })}
+                  label="Secondary theme color"
+                  onChange={(value) => updateCfg({ colors: { ...cfg.colors, secondary: value } })}
                 />
               </label>
               <MediaHint>
@@ -461,10 +462,10 @@ export function HomepageEditPopoverContent({
             <>
               <label>
                 Background color
-                <input
-                  type="color"
+                <ColorPicker
                   value={/^#/.test(cardForEdit.color) ? cardForEdit.color : '#005f73'}
-                  onChange={(e) => patchCard(route, { color: e.target.value, backgroundGradient: '' })}
+                  label="Card background color"
+                  onChange={(value) => patchCard(route, { color: value, backgroundGradient: '' })}
                 />
               </label>
               <label className="switch-row">
@@ -513,10 +514,10 @@ export function HomepageEditPopoverContent({
               <h5 className="hp-inline-editor-subhead">Title style</h5>
               <label>
                 Title color
-                <input
-                  type="color"
+                <ColorPicker
                   value={parseHexColor(cardForEdit.textColor, '#ffffff')}
-                  onChange={(e) => patchCard(route, { textColor: e.target.value })}
+                  label="Card title color"
+                  onChange={(value) => patchCard(route, { textColor: value })}
                 />
               </label>
               <label>
@@ -683,12 +684,12 @@ export function HomepageEditPopoverContent({
               </label>
               <label>
                 Border color
-                <input
-                  type="color"
+                <ColorPicker
                   value={parseHexColor(borderState.color, '#ffffff')}
-                  onChange={(e) =>
+                  label="Card border color"
+                  onChange={(value) =>
                     patchCard(route, {
-                      border: buildBorder(borderState.width, borderState.style, e.target.value),
+                      border: buildBorder(borderState.width, borderState.style, value),
                     })
                   }
                 />

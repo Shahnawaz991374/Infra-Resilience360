@@ -4,6 +4,7 @@ import { ADMIN_API_KEY } from '../../services/adminApi'
 import { sameOriginApiBase } from '../../services/cmsApiOrigin'
 import { CMS_UPDATED_EVENT } from '../../admin/cmsEditorScope'
 import type { RetrofitCmsPageContent, RetrofitCmsPageRecord, RetrofitCmsPayload } from '../../types/retrofitCms'
+import { ColorPicker } from '../ui/ColorPicker'
 import './retrofitCmsAdmin.css'
 
 type MediaField = Exclude<keyof RetrofitCmsPageContent, 'texts'>
@@ -393,18 +394,18 @@ function GlobalPopover({
       <h4>Section theme (global)</h4>
       <label>
         Background color
-        <input
-          type="color"
+        <ColorPicker
           value={/^#/.test(draftGlobal.backgroundColor) ? draftGlobal.backgroundColor : '#ffffff'}
-          onChange={(e) => setDraftGlobal((g) => ({ ...g, backgroundColor: e.target.value }))}
+          label="Global background color"
+          onChange={(value) => setDraftGlobal((g) => ({ ...g, backgroundColor: value }))}
         />
       </label>
       <label>
         Text color
-        <input
-          type="color"
+        <ColorPicker
           value={/^#/.test(draftGlobal.textColor) ? draftGlobal.textColor : '#1d2530'}
-          onChange={(e) => setDraftGlobal((g) => ({ ...g, textColor: e.target.value }))}
+          label="Global text color"
+          onChange={(value) => setDraftGlobal((g) => ({ ...g, textColor: value }))}
         />
       </label>
       <label>
@@ -573,18 +574,18 @@ function ElementPopover({
       <div className="r360-pop-row">
         <label>
           Background
-          <input
-            type="color"
+          <ColorPicker
             value={/^#/.test(st.backgroundColor) ? st.backgroundColor : '#ffffff'}
-            onChange={(e) => updateElementStyle(pageId, cmsKey, { backgroundColor: e.target.value })}
+            label="Element background color"
+            onChange={(value) => updateElementStyle(pageId, cmsKey, { backgroundColor: value })}
           />
         </label>
         <label>
           Text color
-          <input
-            type="color"
+          <ColorPicker
             value={/^#/.test(st.color) ? st.color : '#1d2530'}
-            onChange={(e) => updateElementStyle(pageId, cmsKey, { color: e.target.value })}
+            label="Element text color"
+            onChange={(value) => updateElementStyle(pageId, cmsKey, { color: value })}
           />
         </label>
       </div>
