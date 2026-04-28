@@ -1,5 +1,5 @@
 /**
- * S3 media streaming: GET /api/media/s3/* → object key = decoded path after /api/media/s3/
+ * S3 media delivery: GET /api/media/s3/* → object key = decoded path after /api/media/s3/
  * Examples:
  * - For disaster dashboard/Cold wave/Video.mp4
  * - learn/flood-protection.mp4
@@ -72,7 +72,7 @@ async function streamObject(req, res, key) {
   const safeKey = await resolveCanonicalKeyForStream(key)
   console.log('🔑 Requested Key:', req?.params?.key ?? key)
   console.log('🔑 Normalized Key:', safeKey)
-  console.log('Streaming:', safeKey)
+  console.log('[s3-media] key:', safeKey)
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
     console.error('[s3-media] Missing env:', {
