@@ -261,24 +261,43 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   router.get('/media', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
     const section = normalizePageKey(req.query?.section ?? '')
+    const toMediaRow = (row) => {
+      const item = serializeMediaDoc(row)
+      if (!item) return null
+      return {
+        url: safeString(item.url),
+        type: safeString(item.type || item.mediaType),
+        section: safeString(item.section),
+        s3Key: safeString(item.s3Key),
+        createdAt: item.createdAt ?? null,
+      }
+    }
     try {
       if (!isMongoConnected()) {
-        return res.json(section ? { section, items: [] } : { items: [] })
+        return res.json(section ? { success: true, section, media: [], items: [] } : { success: true, media: [], items: [] })
       }
       if (!section) {
         const rows = await listAllMedia()
+        const media = rows.map(toMediaRow).filter(Boolean)
         return res.json({
-          items: rows.map((r) => serializeMediaDoc(r)).filter(Boolean),
+          success: true,
+          media,
+          // Backward compatibility for older clients expecting `items`.
+          items: media,
         })
       }
       const rows = await listMediaBySection(section)
+      const media = rows.map(toMediaRow).filter(Boolean)
       return res.json({
+        success: true,
         section,
-        items: rows.map((r) => serializeMediaDoc(r)).filter(Boolean),
+        media,
+        // Backward compatibility for older clients expecting `items`.
+        items: media,
       })
     } catch (e) {
       console.error('[media] GET failed:', e)
-      return res.json({ section, items: [] })
+      return res.status(500).json(section ? { success: false, section, media: [], items: [] } : { success: false, media: [], items: [] })
     }
   })
 
