@@ -154,19 +154,8 @@ async function streamObject(req, res, key) {
       return
     }
 
-    const status = err?.$metadata?.httpStatusCode
-    const isClientError = status === 403 || status === 400
-
     if (!res.headersSent) {
-      if (isClientError) {
-        res.status(status).json({
-          error: 'S3 request rejected',
-          detail: String(err?.message ?? err),
-          key: safeKey,
-        })
-        return
-      }
-      res.status(502).json({
+      res.status(500).json({
         error: 'Failed to stream from S3',
         detail: String(err?.message ?? err),
         key: safeKey,
@@ -175,11 +164,15 @@ async function streamObject(req, res, key) {
   }
 }
 
-router.get(/.*/, async (req, res) => {
-  const raw = String(req.path ?? '').replace(/^\/+/, '')
+router.get(/^\/(.+)$/, async (req, res) => {
+  const raw = req.params?.[0]
+  if (!raw) {
+    res.status(400).json({ error: 'Invalid media path' })
+    return
+  }
   let key
   try {
-    key = decodeURIComponent(raw)
+    key = decodeURIComponent(String(raw))
   } catch {
     res.status(400).json({ error: 'Invalid media path' })
     return
