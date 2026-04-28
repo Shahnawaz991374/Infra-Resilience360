@@ -138,7 +138,7 @@ async function streamObject(req, res, key) {
 
     res.send(buffer)
   } catch (err) {
-    console.error('❌ S3 ERROR:', err)
+    console.error('❌ S3 BUFFER ERROR:', err)
     console.error('[s3-media] request context:', {
       message: err?.message,
       name: err?.name,
