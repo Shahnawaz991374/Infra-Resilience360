@@ -12,6 +12,7 @@ import { isMongoConnected } from './mongoConnection.mjs'
 import { getS3Client, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 
 const router = express.Router()
+console.log('✅ S3 BUFFER MODE ACTIVE')
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 
@@ -70,10 +71,11 @@ async function resolveCanonicalKeyForStream(rawKey) {
 
 async function streamObject(req, res, key) {
   const safeKey = await resolveCanonicalKeyForStream(key)
-  console.log('✅ S3 BUFFER SERVE:', safeKey)
+  console.log('✅ S3 SERVE:', safeKey)
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
-    console.error('[s3-media] Missing env:', {
+    console.error('❌ S3 ERROR:', {
+      message: 'S3 media is not configured on the server',
       S3_MEDIA_BUCKET: !cfg.bucket,
       AWS_REGION: !cfg.region,
       AWS_ACCESS_KEY_ID: !cfg.accessKeyId,
@@ -95,11 +97,6 @@ async function streamObject(req, res, key) {
   })
 
   try {
-    console.log('🚀 S3 REQUEST:', {
-      key: safeKey,
-      bucket: cfg.bucket,
-      region: process.env.AWS_REGION,
-    })
     const s3 = getS3Client()
     const response = await s3.send(command)
 
@@ -119,7 +116,7 @@ async function streamObject(req, res, key) {
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
 
     if (!response.Body) {
-      console.error('[s3-media] Empty body for key:', safeKey)
+      console.error('❌ S3 ERROR:', { message: 'Empty response from S3', key: safeKey })
       if (!res.headersSent) {
         res.status(502).json({ error: 'Empty response from S3', key: safeKey })
       }
@@ -138,19 +135,7 @@ async function streamObject(req, res, key) {
 
     res.send(buffer)
   } catch (err) {
-    console.error('❌ S3 BUFFER ERROR:', err)
-    console.error('[s3-media] request context:', {
-      message: err?.message,
-      name: err?.name,
-      code: err?.code,
-      key: safeKey,
-      region: process.env.AWS_REGION,
-      bucket: process.env.S3_MEDIA_BUCKET,
-    })
-
-    if (err.$metadata) {
-      console.error('📦 AWS METADATA:', err.$metadata)
-    }
+    console.error('❌ S3 ERROR:', err)
 
     if (isNotFoundError(err)) {
       if (!res.headersSent) {

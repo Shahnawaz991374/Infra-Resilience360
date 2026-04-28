@@ -68,11 +68,6 @@ process.on('unhandledRejection', (reason) => {
   console.error('UNHANDLED REJECTION:', reason)
 })
 
-console.log('=== SERVER STARTING ===')
-console.log('NODE_ENV =', process.env.NODE_ENV)
-console.log('PORT (env) =', process.env.PORT)
-
-console.log('🚀 Server restarted - S3 + Mongo config reloaded', new Date().toISOString())
 logAwsStartupConfig()
 
 const normalizeEnvValue = (rawValue, fallback = '') =>
@@ -212,10 +207,6 @@ const sharedInfraModelsDataFile = path.join(sharedInfraModelsDir, 'generated-mod
 const repoRootDir = path.resolve(__dirname, '..')
 /** Vite `dist/` lives at repo root (`server/` is one level below). */
 const distPath = path.resolve(repoRootDir, 'dist')
-console.log('=== FILE DEBUG ===')
-console.log('distPath:', distPath)
-console.log('admin.html exists:', existsSync(path.join(distPath, 'admin.html')))
-console.log('index.html exists:', existsSync(path.join(distPath, 'index.html')))
 const adminDataDir = path.join(__dirname, 'data', 'admin')
 const greenBuildingCodesDataFile = path.join(adminDataDir, 'green-building-codes.json')
 const uploadedGreenCodesDir = path.join(repoRootDir, 'public', 'pgbc', 'All Codes', 'Uploaded')
@@ -363,6 +354,10 @@ app.get('/health', (_req, res) => {
   res.status(200).json({ status: 'ok' })
 })
 
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok', uptime: process.uptime() })
+})
+
 /** Plain-text liveness (does not replace `/`, which remains the SPA via static + fallback). */
 app.get('/server-alive', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store')
@@ -372,7 +367,7 @@ app.get('/server-alive', (_req, res) => {
 app.use(cors())
 
 app.use((req, _res, next) => {
-  console.log('Incoming request:', req.method, req.originalUrl ?? req.url)
+  console.log(`${req.method} ${req.url}`)
   next()
 })
 
@@ -5170,9 +5165,9 @@ app.use((error, req, res, next) => {
     return
   }
   if (apiPath.startsWith('/api')) {
-    console.error('[api] Unhandled error:', error)
+    console.error('❌ GLOBAL ERROR:', error)
     if (!res.headersSent) {
-      res.status(500).json({ error: 'Internal server error' })
+      res.status(500).json({ error: 'Internal Server Error' })
     }
     return
   }
@@ -5181,7 +5176,7 @@ app.use((error, req, res, next) => {
 
 app.use('/api', (req, res) => {
   console.error(`[api] no route matched: ${req.method} ${req.originalUrl ?? req.url}`)
-  res.status(404).json({ error: 'API route not found' })
+  res.status(404).json({ error: 'Route not found' })
 })
 
 // Never serve SPA HTML for direct PDF requests.
@@ -5209,9 +5204,9 @@ function startServer() {
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log('🚀 Backend running on correct entry file')
+    console.log('🚀 Backend ready')
+    console.log('🌐 API:', 'https://api.sustainablesolution360.com')
     console.log(`🚀 Server running on port ${PORT}`)
-    console.log('PORT env =', process.env.PORT)
-    console.log(`Listening on http://0.0.0.0:${PORT}`)
     if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
       startEarthquakeAlertNotifier()
       console.log('Earthquake alert notifier: enabled')
