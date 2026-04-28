@@ -70,9 +70,7 @@ async function resolveCanonicalKeyForStream(rawKey) {
 
 async function streamObject(req, res, key) {
   const safeKey = await resolveCanonicalKeyForStream(key)
-  console.log('🔑 Requested Key:', req?.params?.key ?? key)
-  console.log('🔑 Normalized Key:', safeKey)
-  console.log('[s3-media] key:', safeKey)
+  console.log('✅ S3 BUFFER SERVE:', safeKey)
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
     console.error('[s3-media] Missing env:', {
@@ -140,11 +138,11 @@ async function streamObject(req, res, key) {
 
     res.send(buffer)
   } catch (err) {
-    console.error('S3 FIXED ERROR:', err)
-    console.error('❌ S3 STREAM ERROR FULL:', {
-      message: err.message,
-      name: err.name,
-      code: err.code,
+    console.error('❌ S3 ERROR:', err)
+    console.error('[s3-media] request context:', {
+      message: err?.message,
+      name: err?.name,
+      code: err?.code,
       key: safeKey,
       region: process.env.AWS_REGION,
       bucket: process.env.S3_MEDIA_BUCKET,

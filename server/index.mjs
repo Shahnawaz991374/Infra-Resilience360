@@ -50,6 +50,8 @@ import { syncS3ToMongo } from './s3MongoSync.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
+console.log('✅ MAIN BACKEND ENTRY: server/index.mjs LOADED')
+
 const app = express()
 const httpServer = createServer(app)
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
@@ -5206,6 +5208,7 @@ function startServer() {
   initRealtimeHub(httpServer)
 
   httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log('🚀 Backend running on correct entry file')
     console.log(`🚀 Server running on port ${PORT}`)
     console.log('PORT env =', process.env.PORT)
     console.log(`Listening on http://0.0.0.0:${PORT}`)
