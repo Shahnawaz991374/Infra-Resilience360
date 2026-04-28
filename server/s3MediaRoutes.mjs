@@ -7,7 +7,6 @@
  */
 import { GetObjectCommand } from '@aws-sdk/client-s3'
 import express from 'express'
-import { pipeline } from 'node:stream/promises'
 import { Content } from './models/Content.js'
 import { isMongoConnected } from './mongoConnection.mjs'
 import { getS3Client, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
@@ -104,27 +103,24 @@ async function streamObject(req, res, key) {
       region: process.env.AWS_REGION,
     })
     const s3 = getS3Client()
-    const out = await s3.send(command)
+    const response = await s3.send(command)
 
-    const status = out.StatusCode === 206 ? 206 : 200
+    const status = response.StatusCode === 206 ? 206 : 200
     res.status(status)
 
-    const ct = out.ContentType || guessContentType(safeKey)
+    const ct = response.ContentType || guessContentType(safeKey)
     res.setHeader('Content-Type', ct)
     res.setHeader('Accept-Ranges', 'bytes')
-    if (out.ContentLength != null) {
-      res.setHeader('Content-Length', String(out.ContentLength))
+    if (response.ContentRange) {
+      res.setHeader('Content-Range', response.ContentRange)
     }
-    if (out.ContentRange) {
-      res.setHeader('Content-Range', out.ContentRange)
+    if (response.ETag) {
+      res.setHeader('ETag', response.ETag)
     }
-    if (out.ETag) {
-      res.setHeader('ETag', out.ETag)
-    }
-    res.setHeader('Cache-Control', 'public, max-age=120')
+    res.setHeader('Cache-Control', 'public, max-age=31536000')
     res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
 
-    if (!out.Body) {
+    if (!response.Body) {
       console.error('[s3-media] Empty body for key:', safeKey)
       if (!res.headersSent) {
         res.status(502).json({ error: 'Empty response from S3', key: safeKey })
@@ -132,8 +128,19 @@ async function streamObject(req, res, key) {
       return
     }
 
-    await pipeline(out.Body, res)
+    const chunks = []
+    for await (const chunk of response.Body) {
+      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+    }
+    const buffer = Buffer.concat(chunks)
+
+    res.setHeader('Content-Type', response.ContentType || 'application/octet-stream')
+    res.setHeader('Content-Length', buffer.length)
+    res.setHeader('Cache-Control', 'public, max-age=31536000')
+
+    res.send(buffer)
   } catch (err) {
+    console.error('S3 FIXED ERROR:', err)
     console.error('❌ S3 STREAM ERROR FULL:', {
       message: err.message,
       name: err.name,
