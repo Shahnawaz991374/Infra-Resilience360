@@ -4053,24 +4053,26 @@ progress {
   }
 
   .navbar .nav-toolbar-controls label {
-    flex-direction: row;
-    align-items: center;
+    flex-direction: column;
+    align-items: stretch;
     gap: 4px;
     font-size: clamp(0.62rem, 1.55vw, 0.76rem);
   }
 
-  /* One visual row: lang | role | home — hide duplicate label captions (selects use aria-label) */
+  /* Language / Role labels stay visible (selects keep aria-label) */
   .navbar .nav-toolbar-controls .nav-toolbar-label-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
+    position: static;
+    width: auto;
+    height: auto;
     padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border: 0;
+    margin: 0;
+    overflow: visible;
+    clip: auto;
+    clip-path: none;
+    white-space: normal;
+    max-width: 100%;
+    font-size: clamp(0.65rem, 2.2vw, 0.78rem);
+    line-height: 1.2;
   }
 
   .navbar .nav-toolbar-controls select,

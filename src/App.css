@@ -930,8 +930,29 @@
     grid-template-columns: 1fr;
   }
 
+  /* Keep World View label visible on tablets/phones — stack under globe instead of hiding */
+  .earthquake-monitor-globe-area {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .earthquake-monitor-globe-area .earthquake-globe-stage {
+    flex: 1 1 auto;
+    min-height: min(52vh, 420px);
+    height: auto;
+  }
+
   .earthquake-mini-map {
-    display: none;
+    position: relative;
+    right: auto;
+    bottom: auto;
+    width: 100%;
+    max-width: min(360px, 100%);
+    height: 70px;
+    margin: 0.5rem auto 0.35rem;
+    align-self: center;
+    flex-shrink: 0;
   }
 
   .earthquake-stats-grid {
