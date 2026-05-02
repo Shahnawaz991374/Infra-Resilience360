@@ -250,7 +250,9 @@ body,
   position: relative;
   z-index: 2;
   isolation: isolate;
-  overflow-x: clip;
+  /* Do not clip: Language / Role / Home must stay visible when the brand row wraps */
+  overflow-x: visible;
+  overflow-y: visible;
   max-width: 100%;
 }
 
@@ -351,7 +353,9 @@ body,
 .brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  row-gap: 8px;
+  column-gap: 10px;
   min-width: 0;
   max-width: 100%;
 }
@@ -392,6 +396,7 @@ body,
   gap: 4px;
   min-width: 0;
   flex: 1 1 auto;
+  overflow-wrap: anywhere;
 }
 
 .hero-title {
@@ -485,45 +490,6 @@ body,
   text-overflow: ellipsis;
 }
 
-/* Narrow: stack brand row then controls row — no overlap, full width */
-@media (max-width: 720px) {
-  .navbar-top {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .navbar-start,
-  .navbar-end {
-    flex: 1 1 auto;
-    min-width: 0;
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .navbar-end {
-    justify-content: stretch;
-  }
-
-  .brand {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .navbar .nav-toolbar-controls {
-    width: 100%;
-    max-width: 100%;
-  }
-
-  .hero-title {
-    font-size: clamp(1.15rem, 1rem + 0.9vw, 1.45rem) !important;
-  }
-
-  .hero-subtitle {
-    font-size: clamp(0.78rem, 0.72rem + 0.35vw, 0.9rem);
-  }
-}
-
-label {
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1996,8 +1962,15 @@ h4 {
   justify-content: flex-start;
 }
 
-.pgbc-portal-frame {
+.pgbc-portal-frame,
+.r360-embedded-portal-frame {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.pgbc-portal-frame {
   min-height: 76vh;
   height: 76vh;
   border: 1px solid #cddff0;
@@ -4005,7 +3978,8 @@ progress {
   }
 
   .navbar .nav-toolbar-controls {
-    width: min(100%, 19rem);
+    width: 100%;
+    max-width: 100%;
   }
 
   .nav-controls:not(.nav-toolbar-controls) {
@@ -4022,6 +3996,50 @@ progress {
 }
 
 @media (max-width: 900px) {
+  /* Stack header: brand + hero, then Language / Role / Home toolbar (always visible) */
+  .navbar-top {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .navbar-start,
+  .navbar-end {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .navbar-end {
+    justify-content: stretch;
+  }
+
+  .brand {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .hero-title-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .risk-maps-view .hero-title,
+  .best-practices-view .hero-title,
+  .navbar .hero-title {
+    font-size: clamp(1.02rem, 0.88rem + 0.75vw, 1.38rem) !important;
+    line-height: 1.2;
+  }
+
+  .risk-maps-view .hero-subtitle,
+  .best-practices-view .hero-subtitle,
+  .navbar .hero-subtitle {
+    font-size: clamp(0.76rem, 0.7rem + 0.32vw, 0.88rem);
+    line-height: 1.35;
+  }
+
   .navbar,
   .home-navbar {
     padding: 10px 12px;
@@ -4047,9 +4065,10 @@ progress {
   }
 
   .navbar .nav-toolbar-controls {
-    width: min(100%, 22rem);
+    width: 100%;
+    max-width: 100%;
     gap: 6px;
-    align-items: center;
+    align-items: stretch;
   }
 
   .navbar .nav-toolbar-controls label {
@@ -4075,18 +4094,25 @@ progress {
     line-height: 1.2;
   }
 
-  .navbar .nav-toolbar-controls select,
-  .navbar .nav-toolbar-controls button {
-    min-height: clamp(1.42rem, 3.7vw, 1.72rem);
-    height: clamp(1.42rem, 3.7vw, 1.72rem);
+  .navbar .nav-toolbar-controls select {
+    min-height: 44px;
+    height: auto;
     padding: 4px 5px;
     font-size: clamp(0.64rem, 1.7vw, 0.78rem);
+    white-space: normal;
+    line-height: 1.25;
   }
 
   .navbar .nav-toolbar-controls button {
     width: 100%;
     max-width: 100%;
     align-self: stretch;
+    white-space: normal;
+    line-height: 1.25;
+    min-height: 44px;
+    height: auto;
+    padding: 4px 5px;
+    font-size: clamp(0.64rem, 1.7vw, 0.78rem);
   }
 
   .card-grid {
@@ -4205,6 +4231,24 @@ progress {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .section-infra-models .retrofit-model-output .inline-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .section-infra-models .retrofit-model-output .inline-controls label {
+    min-width: 0;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .section-infra-models .retrofit-model-output .inline-controls button {
+    width: 100%;
+    max-width: 100%;
+  }
+
   .section-retrofit .retrofit-action-row {
     flex-wrap: wrap;
     overflow-x: visible;
@@ -4217,10 +4261,12 @@ progress {
     white-space: normal;
   }
 
-  select,
-  input,
-  button {
+  .app-shell select:not(.navbar select):not(.home-navbar select),
+  .app-shell input:not(.navbar input):not(.home-navbar input):not([type='checkbox']):not([type='radio']),
+  .app-shell textarea,
+  .app-shell button:not(.navbar button):not(.home-navbar button) {
     width: 100%;
+    max-width: 100%;
   }
 
   .home-card,
@@ -4416,7 +4462,8 @@ progress {
 
   .navbar .nav-toolbar-controls {
     gap: 5px;
-    width: min(100%, 20rem);
+    width: 100%;
+    max-width: 100%;
   }
 
   .navbar .nav-toolbar-controls select,

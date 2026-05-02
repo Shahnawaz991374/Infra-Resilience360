@@ -1144,64 +1144,67 @@
         }
       }
 
-      /* Embedded in Resilience360 shell iframe: use iframe height, not outer viewport (fixes empty map area) */
+      /* Embedded in Resilience360: allow vertical scroll so footer / stats stay reachable on short phones */
       html.eq-embed,
       html.eq-embed body {
         height: 100%;
         margin: 0;
-        overflow: hidden;
+        overflow-x: hidden;
+        overflow-y: auto;
+        -webkit-overflow-scrolling: touch;
       }
 
       html.eq-embed .page {
-        height: 100%;
-        min-height: 0;
-        max-height: 100%;
-        display: grid;
-        grid-template-rows: auto minmax(0, 1fr) auto;
-        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        gap: 0;
+        width: 100%;
+        min-height: 100%;
+        height: auto;
+        max-height: none;
+        overflow: visible;
       }
 
       html.eq-embed .layout {
+        flex: 0 0 auto;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
         min-height: 0;
-        overflow: hidden;
+        overflow: visible;
         align-items: stretch;
       }
 
+      @media (min-width: 900px) {
+        html.eq-embed .layout {
+          display: grid;
+          grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
+          align-items: stretch;
+        }
+      }
+
       html.eq-embed .left {
-        max-height: 100%;
-        overflow: hidden;
+        max-height: none;
+        overflow: visible;
       }
 
       html.eq-embed .right {
         display: flex;
         flex-direction: column;
         min-height: 0;
+        flex: 0 0 auto;
       }
 
       html.eq-embed .globe-wrap {
-        flex: 1 1 auto;
-        min-height: 200px;
-        height: auto;
-      }
-
-      /* Win over earlier breakpoints: keep iframe-filling layout at all widths when embedded */
-      @media (max-width: 1200px) {
-        html.eq-embed .page {
-          height: 100%;
-          min-height: 0;
-          grid-template-rows: auto minmax(0, 1fr) auto;
-        }
-
-        html.eq-embed .globe-wrap {
-          height: auto;
-          min-height: 220px;
-        }
+        flex: 0 0 auto;
+        min-height: 220px;
+        height: min(52vh, 420px);
       }
 
       @media (max-width: 640px) {
         html.eq-embed .globe-wrap {
-          min-height: 180px;
-          height: auto;
+          min-height: 200px;
+          height: min(46vh, 360px);
         }
       }
 

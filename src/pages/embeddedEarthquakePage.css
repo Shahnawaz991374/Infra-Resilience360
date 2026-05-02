@@ -10,7 +10,7 @@
   max-width: 100%;
   margin-top: 0;
   padding-top: 0;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .embedded-earthquake-page__bar {
@@ -42,9 +42,10 @@
 .embedded-earthquake-page__frame-wrap {
   flex: 1 1 auto;
   width: 100%;
-  min-height: clamp(360px, calc(100dvh - 220px), 760px);
-  height: clamp(360px, calc(100dvh - 220px), 760px);
-  max-height: min(760px, calc(100dvh - 80px));
+  /* Leave room for app navbar + back row; tall enough to scroll inner earthquake UI on phones */
+  min-height: clamp(420px, calc(100dvh - 140px), 820px);
+  height: clamp(420px, calc(100dvh - 140px), 820px);
+  max-height: min(820px, calc(100dvh - 56px));
   border: 1px solid rgba(148, 163, 184, 0.35);
   border-radius: 0 0 8px 8px;
   overflow: hidden;
@@ -63,9 +64,9 @@
 
 @media (max-width: 900px) {
   .embedded-earthquake-page__frame-wrap {
-    min-height: clamp(320px, calc(100dvh - 180px), 640px);
-    height: clamp(320px, calc(100dvh - 180px), 640px);
-    max-height: min(640px, calc(100dvh - 64px));
+    min-height: clamp(380px, calc(100dvh - 120px), 720px);
+    height: clamp(380px, calc(100dvh - 120px), 720px);
+    max-height: min(720px, calc(100dvh - 48px));
   }
 }
 
@@ -82,8 +83,8 @@
   }
 
   .embedded-earthquake-page__frame-wrap {
-    min-height: clamp(280px, calc(100dvh - 160px), 560px);
-    height: clamp(280px, calc(100dvh - 160px), 560px);
-    max-height: min(560px, calc(100dvh - 48px));
+    min-height: clamp(360px, calc(100dvh - 100px), 640px);
+    height: clamp(360px, calc(100dvh - 100px), 640px);
+    max-height: min(640px, calc(100dvh - 40px));
   }
 }
