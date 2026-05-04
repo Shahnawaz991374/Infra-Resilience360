@@ -100,6 +100,7 @@ import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
 import { learnRowDisplayTitle } from './utils/learnMediaTitle'
+import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
@@ -1579,7 +1580,20 @@ function App({
   const [retrofitDraftPages, setRetrofitDraftPages] = useState<RetrofitCmsPageRecord[]>(() =>
     JSON.parse(JSON.stringify(mergeRetrofitCmsPublicPayload(null).pages)) as RetrofitCmsPageRecord[],
   )
-  const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? []
+  const effectiveLearnTrainingVideos = useMemo(() => {
+    const list = cmsLearnOverrides?.videos ?? []
+    return list.filter(
+      (v) =>
+        !isExcludedLearnCatalogRow({
+          id: v.id,
+          title: v.title,
+          summary: v.summary,
+          fileName: v.fileName,
+          url: v.url,
+          s3Key: v.s3Key,
+        }),
+    )
+  }, [cmsLearnOverrides?.videos])
   const effectiveLearnVideoIconById = cmsLearnOverrides?.iconMap ?? {}
   /** Baseline PDFs + Mongo overrides so infra PDF links never read undefined before or after CMS load. */
   const effectiveModelPDFMap = { ...modelPDFMap, ...(cmsInfraOverrides?.pdfMap ?? {}) }
@@ -7519,7 +7533,7 @@ function App({
                       controlsList="nodownload noplaybackrate noremoteplayback"
                       disablePictureInPicture
                       onContextMenu={(event) => event.preventDefault()}
-                      preload="metadata"
+                      preload="auto"
                       onLoadStart={() => {
                         setIsLearnVideoLoading(true)
                         setLearnVideoError(null)

@@ -7,6 +7,7 @@ import { normalizeCmsMediaLibraryItem } from '../types/cmsMedia'
 import { isValidS3VideoSource } from '../utils/videoSourceValidation'
 import { resolveSectionMediaUrl } from '../utils/sectionMediaUrl'
 import { learnRowDisplayTitle } from '../utils/learnMediaTitle'
+import { isExcludedLearnCatalogRow } from '../utils/learnCatalogExclude'
 import {
   extractLearnSeedPayloadFromSectionDocument,
   normalizeLearnVideoCmsRows,
@@ -122,6 +123,18 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
     const mongoId = String(item.id || '').trim()
     const id = matched || mongoId
     if (!id) continue
+    if (
+      isExcludedLearnCatalogRow({
+        id,
+        title: item.title,
+        fileName: item.fileName,
+        url,
+        s3Key: item.s3Key,
+        externalKey: item.externalKey,
+      })
+    ) {
+      continue
+    }
     const dedupe = String(item.s3Key || '').trim() || url.split('?')[0]
     if (seenKey.has(dedupe)) continue
     seenKey.add(dedupe)
@@ -162,7 +175,18 @@ async function fetchLearnIconMapFromMapping(): Promise<Record<string, string>> {
 
 function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWithPriority | null {
   if (!validateLearnPayloadMongoAuthoritative(raw)) return null
-  const rows = normalizeLearnVideoCmsRows(raw.videos)
+  const rows = normalizeLearnVideoCmsRows(raw.videos).filter(
+    (row) =>
+      !isExcludedLearnCatalogRow({
+        id: row.matchedId,
+        title: row.title,
+        summary: row.summary,
+        fileName: row.fileName,
+        url: row.url,
+        s3Key: row.s3Key,
+      }),
+  )
+  if (rows.length === 0) return null
   const videos: LearnVideoSeed[] = rows.map((row) => {
     const title = learnRowDisplayTitle({
       title: row.title,

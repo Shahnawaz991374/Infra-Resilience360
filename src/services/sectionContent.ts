@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core'
 
 import { buildApiTargets } from './apiBase'
 import { fetchAllMedia, fetchMediaBySection } from './cmsMediaApi'
+import { isExcludedLearnCatalogRow } from '../utils/learnCatalogExclude'
 import type { CmsMediaLibraryItem, MediaType } from '../types/cmsMedia'
 
 export type SectionMediaItem = {
@@ -269,6 +270,19 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
   if (isInfraModelsSection) {
     /** Infra overview video must always come from latest Mongo/S3 upload only. */
     normalizedVideos = videos.slice(0, 1)
+  }
+  if (aliases.has('learn')) {
+    normalizedVideos = normalizedVideos.filter(
+      (v) =>
+        !isExcludedLearnCatalogRow({
+          id: String(v.matchedId || v.id || '').trim(),
+          title: v.title,
+          fileName: v.fileName,
+          url: v.url,
+          s3Key: v.s3Key,
+          externalKey: v.externalKey,
+        }),
+    )
   }
   return {
     section,

@@ -33,6 +33,27 @@ export async function mergeAllSectionsWithLearnTrain(sections) {
   }
 }
 
+function isExcludedLearnMongoRow(r) {
+  const blob = [
+    r.matchedId,
+    r.folder,
+    r.title,
+    r.fileName,
+    r.url,
+    r.s3Key,
+    r.externalKey,
+  ]
+    .map((x) => String(x ?? ''))
+    .join('\n')
+  const lower = blob.toLowerCase()
+  if (lower.includes('01kpqfnpnzennbn6hqtnk3xk8c')) return true
+  if (/\bsimple\s+compose\b/i.test(blob)) return true
+  const t = String(r.title ?? '').trim()
+  const f = String(r.fileName ?? '').trim()
+  if (/^\d+\s+\d{8}\s+\d+\s+new\s+video\b/i.test(t) || /^\d+\s+\d{8}\s+\d+\s+new\s+video\b/i.test(f)) return true
+  return false
+}
+
 export async function mergeLearnTrainDocumentWithMongo(doc) {
   if (!doc || typeof doc !== 'object') return doc
   let rows = []
@@ -46,6 +67,7 @@ export async function mergeLearnTrainDocumentWithMongo(doc) {
   const videos = []
   const seen = new Set()
   for (const r of rows) {
+    if (isExcludedLearnMongoRow(r)) continue
     const mid = String(r.matchedId || r.folder || '').trim()
     const url = String(r.url || '').trim().split(/[?#]/)[0]
     if (!mid || !url || seen.has(mid)) continue
