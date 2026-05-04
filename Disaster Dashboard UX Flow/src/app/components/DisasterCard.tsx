@@ -76,8 +76,9 @@ export function DisasterCard({ id, name, icon, color }: DisasterCardProps) {
     ).join('')
   ] || LucideIcons.AlertTriangle;
 
+  const colorStr = typeof color === 'string' ? color : String(color ?? '')
   const fallbackTheme: DisasterCardTheme = {
-    gradient: color.includes('bg-') ? 'from-slate-500 to-slate-600' : 'from-slate-500 to-slate-600',
+    gradient: colorStr.includes('bg-') ? 'from-slate-500 to-slate-600' : 'from-slate-500 to-slate-600',
     iconColor: 'text-slate-700',
     glow: 'hover:shadow-slate-300/45 hover:border-slate-200/70'
   };

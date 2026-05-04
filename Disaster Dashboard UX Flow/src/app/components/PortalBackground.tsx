@@ -22,7 +22,8 @@ export default function PortalBackground({
         await loadDisasterDashboardMediaFromApi()
         if (cancelled) return
         const row = getDisasterFolderCache()?.['portal']
-        const raw = row?.image?.trim()
+        const img = row?.image
+        const raw = typeof img === 'string' ? img.trim() : ''
         setPortalBgUrl(raw ? toWebSafeUrl(raw) : undefined)
       } catch {
         if (!cancelled) setPortalBgUrl(undefined)

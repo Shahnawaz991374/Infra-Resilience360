@@ -20,9 +20,16 @@ const DISASTER_TO_FOLDER: Record<string, string> = {
 
 type FolderRow = { video?: string; audio?: string; image?: string }
 
+/** Manifest rows may contain non-strings from legacy or bad CMS data; never propagate those to `.trim()` / URL code. */
+function coerceFolderMediaUrl(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined
+  const t = value.trim()
+  return t.length > 0 ? t : undefined
+}
+
 function firstMediaUrl(
   arr: unknown,
-  legacy?: string,
+  legacy?: unknown,
 ): string | undefined {
   if (Array.isArray(arr) && arr.length > 0) {
     const el = arr[0] as { url?: string } | string
@@ -32,7 +39,7 @@ function firstMediaUrl(
       if (u) return u
     }
   }
-  return legacy
+  return coerceFolderMediaUrl(legacy)
 }
 
 let disasterFolderCache: Record<string, FolderRow> | null = null
@@ -114,9 +121,9 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
           return
         }
         next[slug] = {
-          video: r.video,
-          audio: r.audio,
-          image: r.image,
+          video: coerceFolderMediaUrl(r.video),
+          audio: coerceFolderMediaUrl(r.audio),
+          image: coerceFolderMediaUrl(r.image),
         }
       }
 
@@ -215,8 +222,8 @@ export const resolveGuidanceImagePath = (disasterKey: string): string => {
   return row?.image ?? ''
 }
 
-export const toWebSafeUrl = (value?: string): string | undefined => {
-  if (!value) {
+export const toWebSafeUrl = (value?: string | null): string | undefined => {
+  if (value == null || typeof value !== 'string') {
     return undefined
   }
 
