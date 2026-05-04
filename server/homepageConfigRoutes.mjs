@@ -89,6 +89,12 @@ function clamp01(v) {
   return Math.min(1, Math.max(0, n))
 }
 
+function clampTransparencyOrDefault(v) {
+  const n = Number(v)
+  if (!Number.isFinite(n)) return 0.3
+  return Math.min(1, Math.max(0, n))
+}
+
 function normCardSize(v) {
   const s = safeString(v).toLowerCase()
   if (s === 'small' || s === 'sm') return 'small'
@@ -118,7 +124,7 @@ function sanitizeCards(incoming) {
         subtitle: mergeBilingualValue(c?.subtitle, ''),
         textColor: safeString(c?.textColor),
         backgroundImage: safeString(c?.backgroundImage),
-        transparency: clamp01(c?.transparency),
+        transparency: clampTransparencyOrDefault(c?.transparency),
         size: normCardSize(c?.size),
         shadow: c?.shadow === false ? false : true,
         fontFamily: safeString(c?.fontFamily) || undefined,

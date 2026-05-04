@@ -80,7 +80,7 @@ export function HomePageHomeBody({
           const cmsBgUrl = merged.media?.url || merged.media?.src
           const toneClass =
             row.customColor || row.customBgImage || cmsBgUrl ? '' : homeCardMeta[key].tone
-          const tr = typeof row.transparency === 'number' ? row.transparency : 0.45
+          const tr = typeof row.transparency === 'number' ? row.transparency : 0.3
           const sizeClass =
             row.cardSize === 'small' ? 'home-card--sm' : row.cardSize === 'large' ? 'home-card--lg' : ''
           let cardStyle: CSSProperties | undefined

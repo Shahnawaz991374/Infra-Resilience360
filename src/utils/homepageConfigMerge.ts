@@ -88,9 +88,10 @@ function canonicalHomepageCardKey(c: { id?: string; route?: string }): string {
   return routeNorm || idNorm || safeString(c?.id) || safeString(c?.route)
 }
 
-function clamp01(v: unknown): number {
+/** Missing card transparency in API payloads → glass baseline (~70% transparent), not opaque. */
+function clampTransparencyOrDefault(v: unknown): number {
   const n = Number(v)
-  if (!Number.isFinite(n)) return 1
+  if (!Number.isFinite(n)) return 0.3
   return Math.min(1, Math.max(0, n))
 }
 
@@ -123,7 +124,7 @@ function sanitizeCards(incoming: unknown) {
         subtitle: normalizeBilingual(c?.subtitle),
         textColor: safeString(c?.textColor),
         backgroundImage: safeString(c?.backgroundImage),
-        transparency: clamp01(c?.transparency),
+        transparency: clampTransparencyOrDefault(c?.transparency),
         size: normCardSize(c?.size),
         shadow: c?.shadow === false ? false : true,
         fontFamily: safeString(c?.fontFamily) || undefined,
