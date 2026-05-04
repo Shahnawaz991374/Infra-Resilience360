@@ -1318,6 +1318,10 @@ const ADMIN_SECTION_PARAM_ALIASES: Record<string, SectionKey> = {
   'retrofit-guide': 'retrofit',
   'resilience-models': 'infraModels',
   'resilience-infra-models': 'infraModels',
+  /** Stable slugs from {@link sectionKeyToPageSlug} for `?view=` deep links and history entries. */
+  'risk-maps': 'riskMaps',
+  'retrofit-calculator': 'retrofitCalculator',
+  'apply-region': 'applyRegion',
 }
 
 function normalizeAdminSectionParam(raw: string | null): SectionKey | null {
@@ -1343,6 +1347,73 @@ function readAdminDeepLinkSection(): SectionKey | null {
   return null
 }
 
+/** History API state key — keeps browser Back/Forward in sync with {@link activeSection}. */
+const HISTORY_APP_SECTION_KEY = 'r360AppSection'
+
+function readPublicViewSectionFromUrl(): SectionKey | null {
+  if (typeof window === 'undefined') return null
+  try {
+    const p = new URLSearchParams(window.location.search)
+    return normalizeAdminSectionParam(p.get('view'))
+  } catch {
+    return null
+  }
+}
+
+/** Initial section: admin `?adminEdit=1&section=…` wins; otherwise public `?view=…`. */
+function readInitialSectionFromUrl(): SectionKey | null {
+  const admin = readAdminDeepLinkSection()
+  if (admin !== null) return admin
+  return readPublicViewSectionFromUrl()
+}
+
+function historyStateWithAppSection(prev: unknown, section: SectionKey | null): Record<string, unknown> {
+  const base =
+    prev !== null && typeof prev === 'object' && !Array.isArray(prev) ? { ...(prev as Record<string, unknown>) } : {}
+  base[HISTORY_APP_SECTION_KEY] = section
+  return base
+}
+
+function buildHrefWithAppSection(currentHref: string, nextSection: SectionKey | null): string {
+  const u = new URL(currentHref, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
+  const isAdminShell = u.searchParams.get('adminEdit') === '1'
+  if (nextSection === null) {
+    u.searchParams.delete('view')
+    if (isAdminShell) u.searchParams.delete('section')
+  } else {
+    const slug = sectionKeyToPageSlug(nextSection)
+    if (slug && slug !== 'homepage') {
+      u.searchParams.set('view', slug)
+      if (isAdminShell) u.searchParams.set('section', slug)
+    }
+  }
+  return `${u.pathname}${u.search}${u.hash}`
+}
+
+function readSectionFromLocationHref(href: string): SectionKey | null {
+  try {
+    const u = new URL(href, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
+    const p = u.searchParams
+    if (p.get('adminEdit') === '1') {
+      const fromSection = normalizeAdminSectionParam(p.get('section'))
+      if (fromSection !== null) return fromSection
+    }
+    return normalizeAdminSectionParam(p.get('view'))
+  } catch {
+    return null
+  }
+}
+
+function readActiveSectionFromHistoryState(state: unknown, href: string): SectionKey | null {
+  if (state !== null && typeof state === 'object' && HISTORY_APP_SECTION_KEY in state) {
+    const v = (state as Record<string, unknown>)[HISTORY_APP_SECTION_KEY]
+    if (v === null) return null
+    if (typeof v === 'string' && isHomeSectionKey(v) && v !== 'settings') return v as SectionKey
+    return readSectionFromLocationHref(href)
+  }
+  return readSectionFromLocationHref(href)
+}
+
 export type AppProps = {
   /** Embedded admin entry: full user app + optional homepage CMS layer */
   isAdminMode?: boolean
@@ -1366,7 +1437,7 @@ function App({
   const appStateSyncTimerRef = useRef<number | null>(null)
   const [isQaRoute, setIsQaRoute] = useState<boolean>(() => window.location.hash === '#qa-responsive')
   const [language, setLanguage] = useState<Language>('en')
-  const [activeSection, setActiveSection] = useState<SectionKey | null>(() => readAdminDeepLinkSection())
+  const [activeSection, setActiveSection] = useState<SectionKey | null>(() => readInitialSectionFromUrl())
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(
     () => localStorage.getItem('r360-offline') === 'true',
   )
@@ -1499,7 +1570,6 @@ function App({
   const [structuralDesignReport, setStructuralDesignReport] = useState<StructuralDesignReport | null>(null)
   const [showInfraLayoutVideo, setShowInfraLayoutVideo] = useState(false)
   const [showReadinessLogicModal, setShowReadinessLogicModal] = useState(false)
-  const [sectionHistory, setSectionHistory] = useState<Array<SectionKey | null>>([])
   const [designProvince, setDesignProvince] = useState('Punjab')
   const [designCity, setDesignCity] = useState('Lahore')
   const [designSoilType, setDesignSoilType] = useState<'Rocky' | 'Sandy' | 'Clayey' | 'Silty' | 'Saline'>('Clayey')
@@ -1605,16 +1675,32 @@ function App({
   const effectiveDistrictCenters = { ...districtCenters, ...(cmsRiskOverrides?.districtCenters ?? {}) }
 
   useEffect(() => {
-    const sync = () => {
+    const applyFromHistory = (state: unknown) => {
       try {
         setRetrofitAdminEdit(new URLSearchParams(window.location.search).get('adminEdit') === '1')
       } catch {
         setRetrofitAdminEdit(false)
       }
+      const next = readActiveSectionFromHistoryState(state, window.location.href)
+      setActiveSection(next)
     }
-    sync()
-    window.addEventListener('popstate', sync)
-    return () => window.removeEventListener('popstate', sync)
+    applyFromHistory(history.state)
+    const onPopState = (event: PopStateEvent) => {
+      applyFromHistory(event.state)
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  /** Stamp history state on first paint so Back from the first in-app navigation restores home reliably. */
+  useEffect(() => {
+    try {
+      const merged = historyStateWithAppSection(history.state, activeSection)
+      history.replaceState(merged, '', window.location.href)
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount; initial activeSection matches URL
   }, [])
 
   useEffect(() => {
@@ -1809,7 +1895,6 @@ function App({
     activeSection === 'retrofitCalculator' ||
     activeSection === 'smartConstruction' ||
     activeSection === 'disasterDashboard'
-  const hasPreviousSection = sectionHistory.length > 0
   const activeLearnVideo = useMemo(
     () => effectiveLearnTrainingVideos.find((video) => video.id === activeLearnVideoId) ?? null,
     [activeLearnVideoId, effectiveLearnTrainingVideos],
@@ -2233,7 +2318,12 @@ function App({
     (nextSection: SectionKey | null, opts?: { bypassEditLock?: boolean }) => {
       if (isAdminMode && isEditMode && !opts?.bypassEditLock) return
       if (nextSection === activeSection) return
-      setSectionHistory((previous) => [...previous, activeSection])
+      try {
+        const nextUrl = buildHrefWithAppSection(window.location.href, nextSection)
+        history.pushState(historyStateWithAppSection(history.state, nextSection), '', nextUrl)
+      } catch {
+        /* ignore invalid history / file URLs */
+      }
       setActiveSection(nextSection)
     },
     [activeSection, isAdminMode, isEditMode],
@@ -2277,20 +2367,6 @@ function App({
       /* ignore */
     }
   }, [navigateToSection])
-
-  const navigateBack = useCallback(() => {
-    if (isAdminMode && isEditMode) return
-    setSectionHistory((previous) => {
-      if (previous.length === 0) {
-        setActiveSection(null)
-        return previous
-      }
-
-      const target = previous[previous.length - 1]
-      setActiveSection(target)
-      return previous.slice(0, -1)
-    })
-  }, [isAdminMode, isEditMode])
 
   useEffect(() => {
     let active = true
@@ -5155,17 +5231,24 @@ function App({
               {expandedPanels.riskLocalAdvisoryChatbot && (
                 <>
                   <CmsText id="block.chatbotHint" fallback={t.riskMap.chatbotHint} />
-                  <div className="inline-controls">
+                  <form
+                    className="inline-controls"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      void sendLocalAdvisoryQuestion()
+                    }}
+                  >
                     <input
                       type="text"
                       value={advisoryQuestion}
                       onChange={(event) => setAdvisoryQuestion(event.target.value)}
                       placeholder={t.riskMap.chatPlaceholder}
+                      aria-label={t.riskMap.chatPlaceholder}
                     />
-                    <button onClick={() => { void sendLocalAdvisoryQuestion() }} disabled={isAskingAdvisory}>
+                    <button type="submit" disabled={isAskingAdvisory}>
                       {isAskingAdvisory ? t.riskMap.thinking : t.riskMap.ask}
                     </button>
-                  </div>
+                  </form>
                   {advisoryError && <p>{advisoryError}</p>}
                   {advisoryMessages.length > 0 && (
                     <>
@@ -5245,6 +5328,12 @@ function App({
                   {structureReviewFile && <p style={{ margin: '0.35rem 0 0 0', fontSize: '0.82rem', color: '#2d7d46' }}>✓ {structureReviewFile.name}</p>}
                 </div>
 
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    void submitStructureRiskReview()
+                  }}
+                >
                 <div className="cad-step-card" style={{ backgroundColor: '#fff8f0', color: '#1b2430', padding: '0.85rem 0.95rem', borderRadius: '8px', marginBottom: '0.8rem', borderLeft: '4px solid #fd7e14' }}>
                   <CmsText
                     as="h4"
@@ -5345,10 +5434,11 @@ function App({
                   </ul>
                 </div>
 
-                <button onClick={submitStructureRiskReview} disabled={isSubmittingStructureReview || !structureReviewFile}>
+                <button type="submit" disabled={isSubmittingStructureReview || !structureReviewFile}>
                   {isSubmittingStructureReview ? t.cadReview.runningAnalysis : t.cadReview.runReview}
                 </button>
                 {structureReviewError && <p style={{ color: '#ffd4d4' }}>{structureReviewError}</p>}
+                </form>
                 {structureReviewResult && (
                   <div className="retrofit-ai-guidance" style={{ marginTop: '0.7rem' }}>
                     <p style={{ margin: '0.1rem 0 0.35rem 0' }}>
@@ -5364,6 +5454,7 @@ function App({
                       ))}
                     </ul>
                     <button
+                      type="button"
                       onClick={() => {
                         navigateToSection('designToolkit')
                       }}
@@ -7896,13 +7987,6 @@ function App({
             }
             footerCms={homepageConfig.footer}
           />
-        )}
-        {!isHomeView && (
-          <div className={`section-back-row ${isBestPracticesView ? 'best-practices-back-row' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-back-row' : ''} ${isApplyRegionView ? 'apply-region-back-row' : ''} ${isLearnView ? 'learn-back-row' : ''}`}>
-            <button className="section-back-btn" onClick={navigateBack}>
-              {hasPreviousSection ? t.commonBack : t.commonBackToHome}
-            </button>
-          </div>
         )}
         {renderSection()}
       </main>
