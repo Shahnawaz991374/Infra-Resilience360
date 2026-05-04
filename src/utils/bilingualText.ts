@@ -31,3 +31,19 @@ export function resolveBilingual(raw: BilingualOrString | undefined, lang: 'en' 
   const s = primary.trim() ? primary : alt.trim() ? alt : ''
   return s || fallback
 }
+
+/**
+ * Mongo CMS text with safe static defaults: any blank CMS field falls back to bundled copy
+ * so the UI never renders empty when a `fallback` string is provided at the call site.
+ */
+export function resolveCmsTextWithStaticFallback(
+  cmsRaw: BilingualOrString | undefined,
+  lang: 'en' | 'ur',
+  staticFallback: string,
+): string {
+  const cms = migrateToBilingual(cmsRaw)
+  const fb = migrateToBilingual(staticFallback)
+  const en = cms.en.trim() || fb.en
+  const ur = cms.ur.trim() || fb.ur || fb.en
+  return resolveBilingual({ en, ur }, lang, '')
+}

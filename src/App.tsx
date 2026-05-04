@@ -1,4 +1,5 @@
 import {
+  Fragment,
   lazy,
   memo,
   Suspense,
@@ -98,6 +99,7 @@ import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofit
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
+import { filenameToDisplayTitle } from './utils/learnMediaTitle'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
@@ -427,14 +429,6 @@ function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): st
   const out = `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
   console.log('VIDEO SRC:', out)
   return out
-}
-
-function safeLearnVideoPlaybackUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): string | null {
-  try {
-    return resolveLearnVideoUrl(video)
-  } catch {
-    return null
-  }
 }
 
 const provinceRisk: Record<string, { earthquake: string; flood: string; infraRisk: string; landslide: string }> = {
@@ -1951,6 +1945,31 @@ function App({
     },
     [effectiveLearnTrainingVideos],
   )
+
+  const closeLearnVideoModal = useCallback(() => {
+    setIsLearnVideoVisible(false)
+    setActiveLearnVideoId(null)
+    setIsLearnVideoLoading(false)
+    setLearnVideoError(null)
+  }, [])
+
+  useEffect(() => {
+    if (activeSection !== 'learn' || !isLearnVideoVisible) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') closeLearnVideoModal()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [activeSection, isLearnVideoVisible, closeLearnVideoModal])
+
+  useEffect(() => {
+    if (activeSection !== 'learn' || !isLearnVideoVisible) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [activeSection, isLearnVideoVisible])
 
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
@@ -7395,135 +7414,142 @@ function App({
 
     if (activeSection === 'learn') {
       const { videoSrc, resolveError } = learnPlayerPlayback
+      const learnNowPlaying =
+        activeLearnVideo ?
+          `${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title || activeLearnVideo.title?.trim() || filenameToDisplayTitle(activeLearnVideo.fileName) || t.learn.title}`
+        : ''
+      const learnModalTitleFallback = learnNowPlaying.trim() || t.learn.title
       return (
-        <div className="panel section-panel section-learn">
-          <div className="learn-title-wrap">
-            <CmsSectionHeading fallback={t.learn.title} />
-            <CmsText id="sectionIntro" fallback={t.learn.intro} />
+        <Fragment>
+          <div className="panel section-panel section-learn">
+            <div className="learn-title-wrap">
+              <CmsSectionHeading fallback={t.learn.title} />
+              <CmsText id="sectionIntro" fallback={t.learn.intro} />
+            </div>
+
+            {!isLearnVideoVisible && (
+              <div className="card-grid learn-video-grid">
+                {effectiveLearnTrainingVideos.filter((v) => Boolean(v.url?.trim())).length === 0 ?
+                  <p className="r360-universal-editor-hint" style={{ gridColumn: '1 / -1' }}>
+                    {t.learn.noVideosCms}
+                  </p>
+                : null}
+                {effectiveLearnTrainingVideos
+                  .filter((video) => Boolean(video.url?.trim()))
+                  .map((video) => {
+                  const copy = t.learnVideos[video.id as keyof typeof t.learnVideos]
+                  const videoTitle =
+                    copy?.title || video.title?.trim() || filenameToDisplayTitle(video.fileName)
+                  const videoSummary = copy?.summary ?? video.summary ?? videoTitle
+                  const playLabel = `${t.learn.watchVideo}: ${videoTitle}`
+                  return (
+                    <article key={video.id} className="learn-video-card" data-learn-card-id={video.id}>
+                      <button
+                        type="button"
+                        className="learn-video-card-thumb-trigger"
+                        onClick={() => openLearnVideoPlayer(video.id)}
+                        aria-label={playLabel}
+                      >
+                        <div className="learn-video-card-thumb-wrap">
+                          <div className="learn-video-card-thumb-placeholder" aria-hidden />
+                          <span className="learn-video-card-play-badge" aria-hidden>
+                            ▶
+                          </span>
+                        </div>
+                      </button>
+                      <h3>
+                        <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? ''}</span>
+                        <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
+                      </h3>
+                      <CmsText id={`learn.card.${video.id}.summary`} fallback={videoSummary} />
+                      <button type="button" className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.id)}>
+                        <CmsText as="span" id={`learn.card.${video.id}.watchBtn`} fallback={t.learn.watchVideo} />
+                      </button>
+                    </article>
+                  )
+                })}
+              </div>
+            )}
+            {!isLearnVideoVisible && learnVideoError && <p role="alert">{learnVideoError}</p>}
           </div>
 
-          {!isLearnVideoVisible && (
-            <div className="card-grid learn-video-grid">
-              {effectiveLearnTrainingVideos.filter((v) => Boolean(v.url?.trim())).length === 0 ?
-                <p className="r360-universal-editor-hint" style={{ gridColumn: '1 / -1' }}>
-                  {t.learn.noVideosCms}
-                </p>
-              : null}
-              {effectiveLearnTrainingVideos
-                .filter((video) => Boolean(video.url?.trim()))
-                .map((video) => {
-                const copy = t.learnVideos[video.id as keyof typeof t.learnVideos]
-                const videoTitle = copy?.title ?? video.title
-                const videoSummary = copy?.summary ?? video.summary
-                const thumbSrc = safeLearnVideoPlaybackUrl(video)
-                return (
-                  <article key={video.id} className="learn-video-card" data-learn-card-id={video.id}>
-                    {thumbSrc ?
-                      <div className="learn-video-card-thumb-wrap">
-                        <video
-                          className="learn-video-card-thumb"
-                          src={thumbSrc}
-                          muted
-                          playsInline
-                          preload="metadata"
-                          aria-label=""
-                          tabIndex={-1}
-                        />
-                        <span className="learn-video-card-play-badge" aria-hidden>
-                          ▶
-                        </span>
-                      </div>
-                    : null}
-                    <h3>
-                      <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? ''}</span>
-                      <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
-                    </h3>
-                    <CmsText id={`learn.card.${video.id}.summary`} fallback={videoSummary} />
-                    <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.id)}>
-                      <CmsText as="span" id={`learn.card.${video.id}.watchBtn`} fallback={t.learn.watchVideo} />
+          {isLearnVideoVisible && activeLearnVideo ?
+            <div
+              className="learn-video-modal-root"
+              role="presentation"
+              onClick={closeLearnVideoModal}
+            >
+              <div
+                className="learn-video-modal-dialog"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="learn-video-modal-title"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="infra-video-panel learn-video-player-panel">
+                  <div id="learn-video-modal-title">
+                    <CmsText
+                      as="h3"
+                      id="block.learnPlayerTitle"
+                      fallback={learnModalTitleFallback}
+                    />
+                  </div>
+                  {resolveError ?
+                    <div className="learn-video-modal-error" role="alert">
+                      {resolveError}
+                    </div>
+                  : null}
+                  {videoSrc ?
+                    <video
+                      key={videoSrc}
+                      ref={learnVideoRef}
+                      className="infra-layout-video learn-training-video"
+                      src={videoSrc}
+                      controls
+                      autoPlay
+                      playsInline
+                      controlsList="nodownload noplaybackrate noremoteplayback"
+                      disablePictureInPicture
+                      onContextMenu={(event) => event.preventDefault()}
+                      preload="metadata"
+                      onLoadStart={() => {
+                        setIsLearnVideoLoading(true)
+                        setLearnVideoError(null)
+                      }}
+                      onCanPlay={() => setIsLearnVideoLoading(false)}
+                      onLoadedData={() => setIsLearnVideoLoading(false)}
+                      style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                      onError={(e) => {
+                        console.error('VIDEO ERROR:', e)
+                        handleLearnVideoLoadError(e)
+                      }}
+                    >
+                      {t.videoUnsupported}
+                    </video>
+                  : !resolveError ?
+                    (() => {
+                      console.warn('[learn-video] no playback URL (Mongo url missing):', activeLearnVideo.id)
+                      return null
+                    })()
+                  : null}
+                  {isLearnVideoLoading && <p className="learn-video-modal-status">Loading video…</p>}
+                  {learnVideoError && <p role="alert">{learnVideoError}</p>}
+                  <div className="learn-video-player-actions">
+                    <button type="button" onClick={closeLearnVideoModal}>
+                      <CmsText as="span" id="block.learnBackToVideos" fallback={t.learn.backToVideos} />
                     </button>
-                  </article>
-                )
-              })}
-            </div>
-          )}
-          {!isLearnVideoVisible && learnVideoError && <p role="alert">{learnVideoError}</p>}
-
-          {isLearnVideoVisible && activeLearnVideo && (
-            <div className="infra-video-panel learn-video-player-panel">
-              <CmsText
-                as="h3"
-                id="block.learnPlayerTitle"
-                fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
-              />
-              {resolveError ?
-                <div style={{ color: 'red', padding: '10px' }} role="alert">
-                  {resolveError}
+                    <button type="button" onClick={openLearnVideoFullscreen}>
+                      <CmsText as="span" id="block.learnFullScreen" fallback={t.learn.fullScreen} />
+                    </button>
+                    <button type="button" onClick={closeLearnVideoModal}>
+                      <CmsText as="span" id="block.learnHideVideo" fallback={t.learn.hideVideo} />
+                    </button>
+                  </div>
                 </div>
-              : null}
-              {videoSrc ?
-                <video
-                  key={videoSrc}
-                  ref={learnVideoRef}
-                  className="infra-layout-video learn-training-video"
-                  src={videoSrc}
-                  controls
-                  autoPlay
-                  playsInline
-                  controlsList="nodownload noplaybackrate noremoteplayback"
-                  disablePictureInPicture
-                  onContextMenu={(event) => event.preventDefault()}
-                  preload="metadata"
-                  onLoadStart={() => {
-                    setIsLearnVideoLoading(true)
-                    setLearnVideoError(null)
-                  }}
-                  onCanPlay={() => setIsLearnVideoLoading(false)}
-                  onLoadedData={() => setIsLearnVideoLoading(false)}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    console.error('VIDEO ERROR:', e)
-                    handleLearnVideoLoadError(e)
-                  }}
-                >
-                  {t.videoUnsupported}
-                </video>
-              : !resolveError ?
-                (() => {
-                  console.warn('[learn-video] no playback URL (Mongo url missing):', activeLearnVideo.id)
-                  return null
-                })()
-              : null}
-              {isLearnVideoLoading && <p>Loading video...</p>}
-              {learnVideoError && <p role="alert">{learnVideoError}</p>}
-              <div className="learn-video-player-actions">
-                <button
-                  onClick={() => {
-                    setIsLearnVideoVisible(false)
-                    setActiveLearnVideoId(null)
-                    setIsLearnVideoLoading(false)
-                    setLearnVideoError(null)
-                  }}
-                >
-                  <CmsText as="span" id="block.learnBackToVideos" fallback={t.learn.backToVideos} />
-                </button>
-                <button onClick={openLearnVideoFullscreen}>
-                  <CmsText as="span" id="block.learnFullScreen" fallback={t.learn.fullScreen} />
-                </button>
-                <button
-                  onClick={() => {
-                    setIsLearnVideoVisible(false)
-                    setActiveLearnVideoId(null)
-                    setIsLearnVideoLoading(false)
-                    setLearnVideoError(null)
-                  }}
-                >
-                  <CmsText as="span" id="block.learnHideVideo" fallback={t.learn.hideVideo} />
-                </button>
               </div>
             </div>
-          )}
-        </div>
+          : null}
+        </Fragment>
       )
     }
 

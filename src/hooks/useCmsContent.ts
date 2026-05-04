@@ -4,7 +4,7 @@ import { cmsQuerySectionToPageSlug } from '../admin/sectionPageSlug'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { getCmsElement } from '../utils/getCmsElement'
 import { mergeCms } from '../utils/mergeCms'
-import { migrateToBilingual, resolveBilingual } from '../utils/bilingualText'
+import { migrateToBilingual, resolveCmsTextWithStaticFallback } from '../utils/bilingualText'
 import { fetchPageConfigRecord, invalidatePageConfigFetchCache, type PageConfigRecordPayload } from '../services/pageConfig'
 
 export type UseCmsContentOptions = {
@@ -40,13 +40,13 @@ const emptyTextPayload: UniversalElementPayload = { text: migrateToBilingual('')
 function readElementTextFromRecord(
   record: PageConfigRecordPayload | null,
   elementId: string,
-  _fallback: string,
+  fallback: string,
   language: 'en' | 'ur',
 ): string {
-  if (!record) return ''
+  if (!record) return String(fallback ?? '').trim()
   const el = getCmsElement(record.elements, elementId)
   const merged = mergeCms(emptyTextPayload, el)
-  return resolveBilingual(merged.text, language, '')
+  return resolveCmsTextWithStaticFallback(merged.text, language, fallback ?? '')
 }
 
 function readElementMediaUrlFromRecord(
@@ -126,7 +126,11 @@ export function useCmsContent(section: string, opts?: UseCmsContentOptions) {
   )
 
   const iframeUrl = useCallback(
-    (elementId: string, _fallback = '') => readPortalIframeUrl(data?.elements, elementId),
+    (elementId: string, fallback = '') => {
+      const fromMongo = readPortalIframeUrl(data?.elements, elementId)
+      const fb = String(fallback ?? '').trim()
+      return fromMongo || fb
+    },
     [data],
   )
 
