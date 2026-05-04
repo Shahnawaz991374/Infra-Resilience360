@@ -2,11 +2,10 @@ export const fixApiUrl = (url?: string | null): string | undefined => {
   if (!url) return url ?? undefined
   if (url.startsWith('http')) return url
 
-  const base = import.meta.env.VITE_API_URL
+  const base = String(import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '').trim()
 
   if (!base) {
-    console.error('VITE_API_URL is missing')
-    return url
+    return url.startsWith('/') ? url : `/${url}`
   }
 
   return `${String(base).replace(/\/+$/, '')}${url.startsWith('/') ? url : `/${url}`}`

@@ -182,5 +182,11 @@ export const analyzeBuildingWithVision = async (payload: {
     }
   }
 
+  if (lastError && /failed to fetch|load failed|networkerror/i.test(lastError.message)) {
+    throw new Error(
+      'Could not reach the analysis server. Start the API (port 8787), run the app via Vite dev so /api is proxied, or set VITE_API_URL to your backend URL.',
+      { cause: lastError },
+    )
+  }
   throw lastError ?? new Error('Vision API request failed')
 }

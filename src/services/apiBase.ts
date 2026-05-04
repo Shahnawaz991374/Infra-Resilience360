@@ -1,20 +1,52 @@
 import API_BASE from '../config/api'
 
+const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
+
+const LOCAL_DIRECT = 'http://localhost:8787'
+/** Used when the app is on a public static host with no same-origin API and no env base (matches Retrofit Calculator portal). */
+const PUBLIC_BACKEND_FALLBACK = 'https://resilience360-backend.onrender.com'
+
 /**
- * Build absolute API URLs. Set `VITE_API_BASE_URL` or `VITE_API_URL` in `.env` (e.g. Railway or `http://localhost:8787` for local dev).
+ * Build API URL for a path. Empty `VITE_API_URL` / `VITE_API_BASE_URL` → same-origin relative path only.
  */
 export const buildApiUrl = (path: string): string => {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
-
-  return `${API_BASE}${path}`
+  const base = stripTrailingSlash(String(API_BASE ?? '').trim())
+  if (!base) return path
+  return `${base}${path}`
 }
 
-/** Ordered URL candidates (single deterministic backend target). */
+/**
+ * Ordered URL candidates: configured base, same-origin path, direct local Node (dev), then public fallback.
+ */
 export const buildApiTargets = (path: string): string[] => {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
-  return [buildApiUrl(path)]
+  const base = stripTrailingSlash(String(API_BASE ?? '').trim())
+  const preferred = buildApiUrl(path)
+  const targets: string[] = [preferred]
+
+  if (preferred !== path) {
+    targets.push(path)
+  }
+
+  if (typeof window !== 'undefined') {
+    const host = window.location.hostname
+    const isLocal = host === 'localhost' || host === '127.0.0.1'
+    const directLocal = `${LOCAL_DIRECT}${path}`
+    if (isLocal && !targets.includes(directLocal)) {
+      targets.push(directLocal)
+    }
+    if (!base && !isLocal) {
+      const remote = `${PUBLIC_BACKEND_FALLBACK}${path}`
+      if (!targets.includes(remote)) {
+        targets.push(remote)
+      }
+    }
+  }
+
+  return [...new Set(targets)]
 }
