@@ -370,7 +370,13 @@ app.get('/server-alive', (_req, res) => {
   res.status(200).type('text/plain').send('Server is alive')
 })
 
-app.use(cors())
+app.use(
+  cors({
+    origin: true,
+    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-Admin-Key', 'Range'],
+  }),
+)
 
 app.use(
   compression({
@@ -3220,6 +3226,8 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
     res.status(400).json({ error: 'Image file is required.' })
     return
   }
+
+  console.info('[vision/analyze] received file:', req.file.originalname, req.file.mimetype, req.file.size, 'bytes')
 
   try {
     const requestId = randomBytes(8).toString('hex')

@@ -37,42 +37,98 @@ export type MlRetrofitEstimate = {
   guidance: string[]
 }
 
-const stripTrailingSlash = (value: string): string => value.replace(/\/+$/, '')
-
-const configuredApiBase = String(import.meta.env.VITE_API_BASE_URL ?? '').trim()
-const normalizedApiBase = configuredApiBase ? stripTrailingSlash(configuredApiBase) : ''
 const localBackendFallback = 'http://localhost:8787'
 const productionBackendFallback = 'https://resilience360-backend.onrender.com'
+
+const configuredApiBase = String(import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '')
+  .trim()
+  .replace(/\/+$/, '')
 
 const buildApiUrl = (path: string): string => {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
 
-  if (!normalizedApiBase) return path
-  return `${normalizedApiBase}${path}`
+  if (!configuredApiBase) return path
+  return `${configuredApiBase}${path}`
 }
 
+/** Same-origin `/api/...` first in browser (matches main app `apiBase.ts`). */
 const buildApiTargets = (path: string): string[] => {
+  if (!path.startsWith('/')) {
+    throw new Error(`API path must start with '/': ${path}`)
+  }
   const preferred = buildApiUrl(path)
-  const targets = [preferred]
+  const targets: string[] = []
+
+  targets.push(path)
+  if (preferred !== path && !targets.includes(preferred)) {
+    targets.push(preferred)
+  }
+
   const hostname = window.location.hostname
   const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1'
-
-  if (preferred !== path) {
-    targets.push(path)
-  }
-
   if (isLocalhost) {
-    targets.push(`${localBackendFallback}${path}`)
+    const direct = `${localBackendFallback}${path}`
+    if (!targets.includes(direct)) targets.push(direct)
   }
-
-  if (!normalizedApiBase && !isLocalhost) {
-    targets.push(`${productionBackendFallback}${path}`)
+  if (!configuredApiBase && !isLocalhost) {
+    const remote = `${productionBackendFallback}${path}`
+    if (!targets.includes(remote)) targets.push(remote)
   }
 
   return [...new Set(targets)]
 }
+
+const buildVisionFormData = (payload: {
+  image: File
+  structureType: string
+  province: string
+  location: string
+  riskProfile: string
+}) => {
+  const fd = new FormData()
+  fd.append('image', payload.image)
+  fd.append('structureType', payload.structureType)
+  fd.append('province', payload.province)
+  fd.append('location', payload.location)
+  fd.append('riskProfile', payload.riskProfile)
+  return fd
+}
+
+const visionOfflineFallback = (payload: {
+  structureType: string
+  province: string
+  location: string
+}): VisionAnalysisResult => ({
+  model: 'offline-estimate',
+  analyzedAt: new Date().toISOString(),
+  summary:
+    'Vision API unreachable. Placeholder result so you can continue — check backend URL, CORS, and API keys, then retry.',
+  imageQuality: {
+    visibility: 'fair',
+    notes: 'Offline fallback — image not processed by cloud models.',
+  },
+  defects: [
+    {
+      type: 'crack',
+      severity: 'medium',
+      confidence: 0.42,
+      location: String(payload.location || 'Structural surface').slice(0, 220),
+      evidence: 'Connectivity fallback only.',
+      retrofitAction: 'Arrange site inspection and crack assessment before repair.',
+    },
+  ],
+  costSignals: {
+    assessedDamageLevel: 'medium',
+    recommendedScope: 'standard',
+    estimatedAffectedAreaPercent: 28,
+    severityScore: 52,
+    urgencyLevel: 'priority',
+  },
+  priorityActions: ['Restore API connectivity and retry analysis for engineering-grade output.'],
+  safetyNote: 'Placeholder mode — do not rely on numeric estimates until analysis succeeds.',
+})
 
 export const analyzeBuildingWithVision = async (payload: {
   image: File
@@ -81,12 +137,7 @@ export const analyzeBuildingWithVision = async (payload: {
   location: string
   riskProfile: string
 }): Promise<VisionAnalysisResult> => {
-  const formData = new FormData()
-  formData.append('image', payload.image)
-  formData.append('structureType', payload.structureType)
-  formData.append('province', payload.province)
-  formData.append('location', payload.location)
-  formData.append('riskProfile', payload.riskProfile)
+  console.info('[retrofit vision] sending image:', payload.image?.name, payload.image?.size, 'bytes')
 
   const targets = buildApiTargets('/api/vision/analyze')
   let lastError: Error | null = null
@@ -95,7 +146,7 @@ export const analyzeBuildingWithVision = async (payload: {
     try {
       const response = await fetch(target, {
         method: 'POST',
-        body: formData,
+        body: buildVisionFormData(payload),
       })
 
       const raw = await response.text()
@@ -118,7 +169,16 @@ export const analyzeBuildingWithVision = async (payload: {
     }
   }
 
-  throw lastError ?? new Error('Vision API request failed')
+  if (lastError && /quota|insufficient_quota|billing|401|403|incorrect api key|invalid api key/i.test(lastError.message)) {
+    throw lastError
+  }
+
+  console.error('[retrofit vision] using offline fallback', lastError)
+  return visionOfflineFallback({
+    structureType: payload.structureType,
+    province: payload.province,
+    location: payload.location,
+  })
 }
 
 export const getMlRetrofitEstimate = async (payload: {

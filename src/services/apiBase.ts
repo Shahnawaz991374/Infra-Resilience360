@@ -19,7 +19,8 @@ export const buildApiUrl = (path: string): string => {
 }
 
 /**
- * Ordered URL candidates: configured base, same-origin path, direct local Node (dev), then public fallback.
+ * Ordered URL candidates: same-origin relative path first (avoids bad VITE_API_* blocking reachability),
+ * then configured base URL, direct local Node (dev), then public fallback when no env base on public hosts.
  */
 export const buildApiTargets = (path: string): string[] => {
   if (!path.startsWith('/')) {
@@ -27,13 +28,13 @@ export const buildApiTargets = (path: string): string[] => {
   }
   const base = stripTrailingSlash(String(API_BASE ?? '').trim())
   const preferred = buildApiUrl(path)
-  const targets: string[] = [preferred]
-
-  if (preferred !== path) {
-    targets.push(path)
-  }
+  const targets: string[] = []
 
   if (typeof window !== 'undefined') {
+    targets.push(path)
+    if (preferred !== path && !targets.includes(preferred)) {
+      targets.push(preferred)
+    }
     const host = window.location.hostname
     const isLocal = host === 'localhost' || host === '127.0.0.1'
     const directLocal = `${LOCAL_DIRECT}${path}`
@@ -46,6 +47,8 @@ export const buildApiTargets = (path: string): string[] => {
         targets.push(remote)
       }
     }
+  } else {
+    targets.push(preferred)
   }
 
   return [...new Set(targets)]

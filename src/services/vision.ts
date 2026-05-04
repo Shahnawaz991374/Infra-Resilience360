@@ -23,6 +23,22 @@ export type DefectDetection = {
   retrofitAction: string
 }
 
+const buildVisionFormData = (payload: {
+  image: File
+  structureType: string
+  province: string
+  location: string
+  riskProfile: string
+}) => {
+  const formData = new FormData()
+  formData.append('image', payload.image)
+  formData.append('structureType', payload.structureType)
+  formData.append('province', payload.province)
+  formData.append('location', payload.location)
+  formData.append('riskProfile', payload.riskProfile)
+  return formData
+}
+
 export type VisionAnalysisResult = {
   model: string
   requestId?: string
@@ -103,6 +119,66 @@ export type VisionAnalysisResult = {
   safetyNote: string
 }
 
+/** Minimal valid result so the retrofit workflow can continue when the API is unreachable. */
+export const buildVisionOfflineFallback = (payload: {
+  structureType: string
+  province: string
+  location: string
+}): VisionAnalysisResult => {
+  const analyzedAt = new Date().toISOString()
+  return {
+    model: 'offline-estimate',
+    analyzedAt,
+    summary:
+      'Vision service was unreachable (network, CORS, or server). This placeholder lets you continue the workflow — fix API connectivity or keys and run analysis again for full AI output.',
+    imageQuality: {
+      visibility: 'fair',
+      notes: 'Offline fallback — image was not processed by cloud vision models.',
+    },
+    defects: [
+      {
+        type: 'crack',
+        severity: 'medium',
+        confidence: 0.42,
+        location: String(payload.location || 'surface').slice(0, 220),
+        evidence: 'API unreachable; assumed distress for workflow continuity only.',
+        retrofitAction:
+          'Engage a structural engineer for inspection, crack mapping, and targeted repair (e.g. epoxy injection or jacketing) after connectivity is restored.',
+      },
+    ],
+    defectFeatures: [
+      {
+        damageType: 'crack',
+        component: String(payload.structureType || 'structural member'),
+        pattern: 'unconfirmed — pending successful analysis',
+        crackWidthMinMm: 0.3,
+        crackWidthMaxMm: 1.2,
+        estimatedExtentM: 1,
+        locationDetail: 'Fallback estimate',
+        confidence: 0.42,
+      },
+    ],
+    costSignals: {
+      assessedDamageLevel: 'medium',
+      recommendedScope: 'standard',
+      estimatedAffectedAreaPercent: 28,
+      severityScore: 52,
+      urgencyLevel: 'priority',
+    },
+    priorityActions: [
+      'Confirm the API is running and reachable (same-origin `/api/vision/analyze` or set `VITE_API_URL`).',
+      'Retry Start AI Analysis after the backend is healthy.',
+    ],
+    retrofitPlan: {
+      immediate: ['Restrict unsafe loads until a site inspection is completed.'],
+      shortTerm: ['Photo-document distress; plan crack repair or cover after engineering sign-off.'],
+      longTerm: ['Align retrofit scope with performance targets once full AI analysis succeeds.'],
+    },
+    safetyNote:
+      'Offline fallback is not a substitute for inspection or engineering judgment. Costs and severity shown are placeholders.',
+  }
+}
+
 export const analyzeBuildingWithVision = async (payload: {
   image: File
   structureType: string
@@ -110,12 +186,7 @@ export const analyzeBuildingWithVision = async (payload: {
   location: string
   riskProfile: string
 }): Promise<VisionAnalysisResult> => {
-  const formData = new FormData()
-  formData.append('image', payload.image)
-  formData.append('structureType', payload.structureType)
-  formData.append('province', payload.province)
-  formData.append('location', payload.location)
-  formData.append('riskProfile', payload.riskProfile)
+  console.info('[vision] sending image for analysis:', payload.image?.name, payload.image?.size, 'bytes')
 
   const targets = buildApiTargets('/api/vision/analyze')
   let lastError: Error | null = null
@@ -124,6 +195,7 @@ export const analyzeBuildingWithVision = async (payload: {
   for (const target of targets) {
     for (let attempt = 1; attempt <= maxAttemptsPerTarget; attempt += 1) {
       try {
+        const formData = buildVisionFormData(payload)
         const response = await fetchWithTimeout(target, {
           method: 'POST',
           body: formData,
@@ -182,11 +254,15 @@ export const analyzeBuildingWithVision = async (payload: {
     }
   }
 
-  if (lastError && /failed to fetch|load failed|networkerror/i.test(lastError.message)) {
-    throw new Error(
-      'Could not reach the analysis server. Start the API (port 8787), run the app via Vite dev so /api is proxied, or set VITE_API_URL to your backend URL.',
-      { cause: lastError },
-    )
+  if (lastError && /quota|insufficient_quota|billing|401|403|incorrect api key|invalid api key/i.test(lastError.message)) {
+    throw lastError
   }
-  throw lastError ?? new Error('Vision API request failed')
+
+  console.error('[vision] all targets failed; using offline fallback', lastError)
+
+  return buildVisionOfflineFallback({
+    structureType: payload.structureType,
+    province: payload.province,
+    location: payload.location,
+  })
 }
