@@ -928,7 +928,12 @@ const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; ur
 const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string => {
   if (!isValidS3VideoSource(src)) return 'Invalid video source.'
   if (mediaErrorCode === 2) return 'Failed to load video from server.'
-  if (mediaErrorCode === 4) return 'Access denied or expired link.'
+  if (mediaErrorCode === 4) {
+    if (/\/api\/media\/s3\//i.test(src)) {
+      return 'Video could not be played. Check the network response for this URL (not necessarily an expired link).'
+    }
+    return 'Access denied or expired link.'
+  }
   return 'Video not available or failed to load.'
 }
 
@@ -1999,15 +2004,15 @@ function App({
         return
       }
 
-      const rawUrl = selected.url?.trim()
+      const mongoPath = selected.url?.trim()
       const fn = selected.fileName?.trim()
-      if (!rawUrl && !fn) {
+      if (!mongoPath && !fn) {
         console.warn('NO VIDEO URL OR FILENAME IN CATALOG:', selected)
         setLearnVideoError('Video not available')
         return
       }
 
-      console.log('PLAYING VIDEO:', rawUrl || `(filename fallback: ${fn})`)
+      console.log('PLAYING VIDEO:', mongoPath || `(filename fallback: ${fn})`)
       setActiveLearnVideoFile(fileName)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
@@ -2018,30 +2023,30 @@ function App({
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
-  /** Mongo `url` or filename-based S3 proxy fallback → absolute `<video src>`. */
+  /** Learn playback: Mongo `url` first; filename → learn-and-train proxy only if URL missing. */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
       return { videoSrc: '' }
     }
     const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
-    const rawUrl = activeLearnVideo.url?.trim() ?? ''
-    if (rawUrl) {
-      const videoSrc = rawUrl.startsWith('http')
-        ? rawUrl
-        : `${apiBase}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`
-      return { videoSrc }
+    const video = activeLearnVideo
+    const mongoPath = video?.url?.trim() ?? ''
+
+    let videoUrl: string | null = null
+    if (mongoPath) {
+      videoUrl = /^https?:\/\//i.test(mongoPath)
+        ? mongoPath
+        : `${apiBase}${mongoPath.startsWith('/') ? mongoPath : `/${mongoPath}`}`
     }
-    const fileName = activeLearnVideo.fileName?.trim() ?? ''
-    if (fileName) {
-      const clean = fileName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9.-]/g, '')
-      const rel = `/api/media/s3/learn-and-train/${clean}`
-      const videoSrc = `${apiBase}${rel}`
-      if (import.meta.env.DEV) {
-        console.info('[learn-video] filename fallback src', videoSrc)
-      }
-      return { videoSrc }
+
+    if (!videoUrl && video?.fileName?.trim()) {
+      const clean = video.fileName.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9.-]/g, '')
+      videoUrl = `${apiBase}/api/media/s3/learn-and-train/${clean}`
     }
-    return { videoSrc: '' }
+
+    const videoSrc = videoUrl ?? ''
+    console.log('VIDEO URL USED:', videoSrc || '(empty)')
+    return { videoSrc }
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
   const infraLayoutVideoSourceCandidates = useMemo(() => {
@@ -2139,6 +2144,7 @@ function App({
   }, [language])
 
   const handleLearnVideoLoadError = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    console.error('VIDEO ERROR:', event)
     const el = event.currentTarget
     const src = el?.currentSrc || el?.src || ''
     const message = getVideoFailureMessage(src, el?.error?.code)
@@ -7451,7 +7457,7 @@ function App({
                   onLoadedData={() => setIsLearnVideoLoading(false)}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
-                    console.error('VIDEO ERROR:', videoSrc, e)
+                    console.error('VIDEO ERROR:', e)
                     handleLearnVideoLoadError(e)
                   }}
                 >

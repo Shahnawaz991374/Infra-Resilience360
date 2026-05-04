@@ -7,7 +7,7 @@
  * GET: explicit HTTP Range handling (206 + Content-Range) for HTML5 video.
  * HEAD / OPTIONS: metadata and CORS for <video> / cross-origin playback.
  */
-import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
+import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
 import express from 'express'
 import { Readable } from 'node:stream'
 import { Content } from './models/Content.js'
@@ -63,42 +63,92 @@ function isValidS3Key(key) {
 
 /**
  * Normalize S3 GetObject Body to a Node.js Readable for pipe().
- * @param {import('@aws-sdk/client-s3').GetObjectCommandOutput['Body']} body
+ * @param {import('@aws-sdk/client-s3').GetObjectCommandOutput['Body']} stream
  */
-function asNodeReadable(body) {
-  if (!body) return null
-  if (typeof body.pipe === 'function') return body
-  if (typeof body.transformToWebStream === 'function') {
-    try {
-      return Readable.fromWeb(body.transformToWebStream())
-    } catch {
-      /* fall through */
-    }
+function asNodeReadable(stream) {
+  if (!stream) return null
+  if (typeof stream.pipe === 'function') return stream
+  try {
+    return Readable.from(stream)
+  } catch {
+    /* fall through */
   }
-  if (typeof body[Symbol.asyncIterator] === 'function') {
-    return Readable.from(body)
+  if (typeof stream.transformToWebStream === 'function') {
+    try {
+      return Readable.fromWeb(stream.transformToWebStream())
+    } catch {
+      /* ignore */
+    }
   }
   return null
 }
 
-async function resolveCanonicalKeyForStream(rawKey) {
-  const normalizedRequest = normalizeS3ObjectKey(rawKey)
-  if (!isMongoConnected()) {
-    return normalizedRequest
-  }
+/**
+ * Resolve object key: exact Head first, Mongo hint, then list learn-and-train/ by filename suffix.
+ */
+async function resolveCanonicalKeyForStream(s3, bucket, rawKey) {
+  const key = normalizeS3ObjectKey(rawKey)
+  console.log('REQUESTED KEY:', key)
+
   try {
-    const doc = await Content.findOne({
-      $or: [{ s3KeyNormalized: normalizedRequest }, { s3Key: normalizedRequest }],
-    })
-      .select('s3Key')
-      .lean()
-    if (doc?.s3Key) {
-      return normalizeS3ObjectKey(doc.s3Key)
-    }
-  } catch (err) {
-    console.error('[s3-media] MongoDB key lookup failed:', err)
+    await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
+    return key
+  } catch {
+    /* try fallbacks */
   }
-  return normalizedRequest
+
+  if (isMongoConnected()) {
+    try {
+      const doc = await Content.findOne({
+        $or: [{ s3KeyNormalized: key }, { s3Key: key }],
+      })
+        .select('s3Key')
+        .lean()
+      const mk = doc?.s3Key ? normalizeS3ObjectKey(doc.s3Key) : ''
+      if (mk && mk !== key) {
+        try {
+          await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: mk }))
+          console.log('Resolved key:', mk)
+          return mk
+        } catch {
+          /* continue to list */
+        }
+      }
+    } catch (err) {
+      console.error('[s3-media] MongoDB key lookup failed:', err)
+    }
+  }
+
+  const fileName = key.split('/').pop()
+  if (!fileName) {
+    throw new Error(`S3 key not found: ${key}`)
+  }
+
+  const fileNameLower = fileName.toLowerCase()
+  let continuationToken
+  /** @type {{ Key?: string } | undefined} */
+  let match
+  do {
+    const list = await s3.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: 'learn-and-train/',
+        ContinuationToken: continuationToken,
+      }),
+    )
+    match = list.Contents?.find(
+      (obj) => obj.Key && obj.Key.toLowerCase().endsWith(fileNameLower),
+    )
+    if (match?.Key) break
+    continuationToken = list.IsTruncated ? list.NextContinuationToken : undefined
+  } while (continuationToken)
+
+  if (match?.Key) {
+    console.log('Resolved key:', match.Key)
+    return match.Key
+  }
+
+  throw new Error(`S3 key not found: ${key}`)
 }
 
 /**
@@ -130,7 +180,6 @@ async function streamObject(req, res, key) {
   setS3MediaCorsHeaders(res)
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
 
-  const safeKey = await resolveCanonicalKeyForStream(key)
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
     console.error('❌ S3 ERROR:', {
@@ -148,9 +197,21 @@ async function streamObject(req, res, key) {
   }
 
   const bucket = cfg.bucket
+  const s3 = getS3Client()
+
+  let safeKey
+  try {
+    safeKey = await resolveCanonicalKeyForStream(s3, bucket, key)
+  } catch (err) {
+    console.error('[s3-media] key resolution failed:', err?.message || err)
+    if (!res.headersSent) {
+      res.status(404).json({ error: 'Media not found', key })
+    }
+    return
+  }
+
   const range = req.headers.range ? String(req.headers.range).trim() : undefined
   const isHead = req.method === 'HEAD'
-  const s3 = getS3Client()
 
   /** HEAD without Range: metadata only */
   if (isHead && !range) {
@@ -207,6 +268,7 @@ async function streamObject(req, res, key) {
     }
 
     const contentType = head.ContentType || guessContentType(safeKey)
+    res.setHeader('Accept-Ranges', 'bytes')
 
     if (!range) {
       const data = await s3.send(
@@ -249,9 +311,9 @@ async function streamObject(req, res, key) {
     if (isHead) {
       const headers206h = {
         'Content-Range': `bytes ${start}-${end}/${fileSize}`,
-        'Accept-Ranges': 'bytes',
         'Content-Length': String(chunkSize),
         'Content-Type': contentType,
+        'Accept-Ranges': 'bytes',
       }
       if (head.ETag) headers206h.ETag = head.ETag
       res.writeHead(206, headers206h)
@@ -274,9 +336,9 @@ async function streamObject(req, res, key) {
 
     const headers206 = {
       'Content-Range': `bytes ${start}-${end}/${fileSize}`,
-      'Accept-Ranges': 'bytes',
       'Content-Length': String(chunkSize),
       'Content-Type': data.ContentType || contentType,
+      'Accept-Ranges': 'bytes',
     }
     if (head.ETag) headers206.ETag = head.ETag
     res.writeHead(206, headers206)

@@ -372,6 +372,12 @@ app.use((req, _res, next) => {
   next()
 })
 
+/** Disable compression / encoding transforms for S3 proxy streams (HTML5 Range + pipe). */
+app.use('/api/media/s3', (req, res, next) => {
+  res.setHeader('Content-Encoding', 'identity')
+  next()
+})
+
 app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
 
