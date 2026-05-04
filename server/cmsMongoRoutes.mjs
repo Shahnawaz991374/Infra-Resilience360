@@ -19,6 +19,7 @@ import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs
 import { buildHybridSectionPayload, upsertS3MediaFromKey } from './s3MongoSync.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 import { normalizePageKey, registerCmsMediaRecord } from './cmsMediaLibraryHelpers.mjs'
+import { isLearnTrainCmsVideoUrlValid, isLearnTrainMediaSection } from './learnTrainVideoUrl.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CMS_KNOWN_IDS = (() => {
@@ -683,6 +684,14 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
 
     const url = buildApiMediaProxyUrl(s3Key)
+
+    const normalizedUploadSection = normalizePageKey(
+      section === 'inframodels' ? 'infra-models' : section === 'disasterdashboard' ? 'disaster-dashboard' : section,
+    )
+    if (type === 'video' && isLearnTrainMediaSection(normalizedUploadSection) && !isLearnTrainCmsVideoUrlValid(url)) {
+      res.status(400).json({ error: 'Invalid video URL format: Learn & Train videos must use /api/media/s3/{s3Key}.' })
+      return
+    }
 
     try {
       const doc = await Content.create({

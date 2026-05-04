@@ -1,48 +1,29 @@
 import API_BASE from '../config/api'
 import { buildApiUrl } from '../services/apiBase'
-
-/** Remove cache-bust params so Learn `<video src>` matches Mongo/S3 exactly (206 / Range friendly). */
-function stripLearnPlaybackQueryParams(url: string): string {
-  const u = String(url ?? '').trim()
-  if (!u || (!u.includes('?') && !u.includes('&'))) return u
-  try {
-    const parsed = new URL(u)
-    parsed.searchParams.delete('t')
-    parsed.searchParams.delete('cv')
-    const q = parsed.searchParams.toString()
-    parsed.search = q ? `?${q}` : ''
-    return parsed.toString()
-  } catch {
-    return u
-  }
-}
+import { isLearnTrainCatalogVideoUrl, stripMediaUrlQueryAndHash } from './learnTrainVideoUrl'
 
 /**
- * Learn `<video src>` must be absolute (https). Relative `/api/...` breaks on static hosts (e.g. Vercel).
- * Expects Mongo/CMS `url` (full https or `/api/...`); does not invent paths from display filenames.
+ * Absolute Learn `<video src>` for static hosts. Only accepts Mongo/CMS URLs whose path is `/api/media/s3/...`.
+ * Strips all query strings and hashes.
  */
 export function ensureAbsoluteLearnVideoUrl(url: string | undefined): string {
-  const u = String(url ?? '').trim()
-  if (!u) return ''
+  const cleaned = stripMediaUrlQueryAndHash(url)
+  if (!cleaned || !isLearnTrainCatalogVideoUrl(cleaned)) return ''
 
-  if (/^https?:\/\//i.test(u)) {
-    return stripLearnPlaybackQueryParams(u)
-  }
-
-  const noHash = u.split('#')[0]
-  const qIdx = noHash.indexOf('?')
-  const pathPart = qIdx >= 0 ? noHash.slice(0, qIdx) : noHash
-  const query = qIdx >= 0 ? noHash.slice(qIdx) : ''
-
-  if (pathPart.startsWith('/api/')) {
-    let built: string
+  if (/^https?:\/\//i.test(cleaned)) {
     try {
-      built = `${buildApiUrl(pathPart)}${query}`
+      const built = new URL(cleaned)
+      return `${built.origin}${built.pathname}`
     } catch {
-      built = `${API_BASE}${pathPart.startsWith('/') ? pathPart : `/${pathPart}`}${query}`
+      return ''
     }
-    return stripLearnPlaybackQueryParams(built)
   }
 
-  return ''
+  if (!cleaned.startsWith('/api/media/s3/')) return ''
+
+  try {
+    return buildApiUrl(cleaned)
+  } catch {
+    return `${API_BASE}${cleaned.startsWith('/') ? cleaned : `/${cleaned}`}`
+  }
 }

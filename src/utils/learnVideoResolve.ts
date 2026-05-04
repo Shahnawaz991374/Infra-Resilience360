@@ -1,6 +1,6 @@
 import type { SectionMediaItem } from '../services/sectionContent'
-import { describeInvalidVideoSource, isValidS3VideoSource } from './videoSourceValidation'
 import type { LearnVideoLike } from './learnVideoCandidates'
+import { isLearnTrainCatalogVideoUrl, stripMediaUrlQueryAndHash } from './learnTrainVideoUrl'
 
 export type LearnPlaybackResolution = {
   urls: string[]
@@ -9,7 +9,7 @@ export type LearnPlaybackResolution = {
   detail?: string
 }
 
-function filterUrlsWithReason(
+function filterLearnCatalogUrls(
   rawUrls: string[],
 ): { kept: string[]; dropped: { url: string; reason: string }[] } {
   const kept: string[] = []
@@ -20,16 +20,19 @@ function filterUrlsWithReason(
       dropped.push({ url: u, reason: 'empty after trim' })
       continue
     }
-    if (!isValidS3VideoSource(trimmed)) {
-      dropped.push({ url: trimmed.slice(0, 200), reason: describeInvalidVideoSource(trimmed) })
+    if (!isLearnTrainCatalogVideoUrl(trimmed)) {
+      dropped.push({
+        url: trimmed.slice(0, 200),
+        reason: 'Learn video URL must use path /api/media/s3/...',
+      })
       continue
     }
-    kept.push(trimmed)
+    kept.push(stripMediaUrlQueryAndHash(trimmed))
   }
   return { kept, dropped }
 }
 
-/** @deprecated No filename fallbacks — Learn playback uses `video.url` from Mongo only. */
+/** @deprecated Options ignored — Learn uses Mongo `url` only. */
 export type ResolveLearnVideoPlaybackOptions = {
   cmsPriority?: boolean
   isCmsFullyMapped?: boolean
@@ -62,8 +65,9 @@ export function resolveLearnVideoPlayback(
     }
   }
 
-  const { kept, dropped } = filterUrlsWithReason([raw])
+  const { kept, dropped } = filterLearnCatalogUrls([raw])
   if (kept.length === 0) {
+    console.warn('INVALID DB VIDEO:', { id: video.id, fileName: video.fileName, url: raw, dropped })
     return {
       urls: [],
       matchedItems: [],

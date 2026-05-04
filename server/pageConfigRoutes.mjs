@@ -32,6 +32,7 @@ import {
   serializeMediaDoc,
   syncUniversalCmsPrefixFromS3,
 } from './cmsMediaLibraryHelpers.mjs'
+import { isLearnTrainCmsVideoUrlValid, isLearnTrainMediaSection } from './learnTrainVideoUrl.mjs'
 import { runMediaAiMapFromS3 } from './mediaAiMapFromS3.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 
@@ -265,6 +266,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const toMediaRow = (row) => {
       const item = serializeMediaDoc(row)
       if (!item) return null
+      const mediaType = safeString(item.type || item.mediaType).toLowerCase()
+      const secN = normalizePageKey(item.section)
+      if (isLearnTrainMediaSection(secN) && mediaType === 'video') {
+        if (typeof item.url !== 'string' || !isLearnTrainCmsVideoUrlValid(item.url)) {
+          console.warn('[INVALID VIDEO IN DB]', String(row._id ?? ''), row.fileName || row.matchedId || row.title, item.url)
+          return null
+        }
+      }
       return {
         url: safeString(item.url),
         type: safeString(item.type || item.mediaType),

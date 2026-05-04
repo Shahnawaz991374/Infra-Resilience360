@@ -99,6 +99,7 @@ import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrof
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
 import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
 import { ensureAbsoluteLearnVideoUrl } from './utils/ensureAbsoluteLearnVideoUrl'
+import { isLearnTrainCatalogVideoUrl } from './utils/learnTrainVideoUrl'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
@@ -2000,6 +2001,12 @@ function App({
         return
       }
 
+      if (!selected.url || !isLearnTrainCatalogVideoUrl(selected.url)) {
+        console.error('INVALID VIDEO URL FROM MONGO:', selected)
+        setLearnVideoError('Video not available')
+        return
+      }
+
       const resolved = resolveLearnVideoPlayback(selected, sectionContentBySection.learn?.videos)
       const first = resolved.urls[0] ?? ''
       if (import.meta.env.DEV) {
@@ -2018,6 +2025,7 @@ function App({
         return
       }
 
+      console.log('PLAYING VIDEO:', selected.url)
       setActiveLearnVideoFile(fileName)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
@@ -2031,6 +2039,10 @@ function App({
   /** Raw Mongo `url` + absolute URL for Learn `<video src>` (static hosts need https API URL). */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
+      return { videoSrc: '' }
+    }
+    if (!activeLearnVideo.url || !isLearnTrainCatalogVideoUrl(activeLearnVideo.url)) {
+      console.error('INVALID VIDEO URL FROM MONGO:', activeLearnVideo)
       return { videoSrc: '' }
     }
     const rawSrc = String(activeLearnVideo.url ?? '').trim()
@@ -2196,6 +2208,13 @@ function App({
       return previous
     })
   }, [disasterDashboardPortalCandidates])
+
+  useEffect(() => {
+    if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return
+    if (activeLearnVideo.url && isLearnTrainCatalogVideoUrl(activeLearnVideo.url)) return
+    setLearnVideoError('Video not available')
+    setIsLearnVideoLoading(false)
+  }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
   useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !learnPlayerPlayback.videoSrc) return
@@ -7379,9 +7398,6 @@ function App({
 
     if (activeSection === 'learn') {
       const { videoSrc } = learnPlayerPlayback
-      if (isLearnVideoVisible && activeLearnVideo) {
-        console.log('FINAL VIDEO URL FROM MONGO:', activeLearnVideo.url)
-      }
       return (
         <div className="panel section-panel section-learn">
           <div className="learn-title-wrap">

@@ -7,6 +7,7 @@ import {
   listAllObjectKeysUnderPrefix,
   normalizeS3ObjectKey,
 } from './s3CmsHelpers.mjs'
+import { isLearnTrainCmsVideoUrlValid, isLearnTrainMediaSection } from './learnTrainVideoUrl.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -113,6 +114,15 @@ export async function registerCmsMediaRecord({
   const resolvedMediaType =
     resolvedType === 'background' ? (mediaType && mediaType !== 'other' ? mediaType : inferMediaTypeFromFilename(canon))
     : undefined
+
+  const isVideo =
+    String(resolvedType || '').toLowerCase() === 'video' ||
+    String(resolvedMediaType || '').toLowerCase() === 'video'
+  if (isLearnTrainMediaSection(sec) && isVideo && !isLearnTrainCmsVideoUrlValid(url)) {
+    console.error('[cms] invalid Learn & Train video URL (expected /api/media/s3/...)', { section: sec, url })
+    return null
+  }
+
   const folderTrim = safeString(folder)
   const matchedIdTrim = safeString(matchedId)
   const mid = matchedIdTrim || (sec === 'learn' && resolvedType === 'video' ? folderTrim : '')
