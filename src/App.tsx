@@ -2099,6 +2099,30 @@ function App({
     )
   }, [activeLearnMediaItem, learnPlaybackTimestamp, sectionContentBySection.learn?.updatedAt])
 
+  /** Single source for Learn `<video src>` — never cleared to empty while the player is open. */
+  const learnPlayerVideoSrc = useMemo(() => {
+    if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return ''
+    const primary =
+      activeLearnVideoSrc ||
+      learnVideoPlaybackSrc ||
+      activeLearnMediaSrc ||
+      buildGuaranteedLearnFallbackUrl(
+        activeLearnVideo,
+        learnPlaybackTimestamp,
+        sectionContentBySection.learn?.updatedAt,
+      )
+    return String(primary ?? '').trim()
+  }, [
+    activeSection,
+    isLearnVideoVisible,
+    activeLearnVideo,
+    activeLearnVideoSrc,
+    learnVideoPlaybackSrc,
+    activeLearnMediaSrc,
+    learnPlaybackTimestamp,
+    sectionContentBySection.learn?.updatedAt,
+  ])
+
   const infraLayoutVideoSourceCandidates = useMemo(() => {
     const basePath = import.meta.env.BASE_URL
     const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
@@ -2273,7 +2297,6 @@ function App({
 
   useEffect(() => {
     if (!isLearnVideoVisible) {
-      setLearnVideoPlaybackSrc('')
       setLearnVideoSourceIndex(0)
       setIsLearnVideoLoading(false)
       return
@@ -2290,6 +2313,14 @@ function App({
     setLearnVideoSourceIndex(0)
     setLearnVideoPlaybackSrc(next)
   }, [activeLearnVideoSourceCandidates, isLearnVideoVisible])
+
+  useEffect(() => {
+    if (activeSection !== 'learn' || !isLearnVideoVisible || !learnPlayerVideoSrc) return
+    const el = learnVideoRef.current
+    if (el) {
+      el.load()
+    }
+  }, [learnPlayerVideoSrc, activeSection, isLearnVideoVisible])
 
   useEffect(() => {
     if (!showInfraLayoutVideo) {
@@ -7464,21 +7495,9 @@ function App({
     }
 
     if (activeSection === 'learn') {
-      const combinedLearnPlaybackSrc = (
-        activeLearnVideoSrc ||
-        learnVideoPlaybackSrc ||
-        activeLearnMediaSrc ||
-        (activeLearnVideo ?
-          buildGuaranteedLearnFallbackUrl(
-            activeLearnVideo,
-            learnPlaybackTimestamp,
-            sectionContentBySection.learn?.updatedAt,
-          )
-        : '') ||
-        ''
-      ).trim()
+      const videoSrc = learnPlayerVideoSrc
       if (isLearnVideoVisible && activeLearnVideo) {
-        console.log('Video src being used:', combinedLearnPlaybackSrc)
+        console.log('FINAL VIDEO SRC:', videoSrc)
       }
       return (
         <div className="panel section-panel section-learn">
@@ -7517,52 +7536,32 @@ function App({
                 id="block.learnPlayerTitle"
                 fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
               />
-              {(activeLearnMediaItem?.type ?? 'video') === 'video' ?
-                <video
-                  key={`${activeLearnVideo.fileName}-${learnVideoSourceIndex}-${learnVideoMediaRetry}`}
-                  ref={learnVideoRef}
-                  className="infra-layout-video learn-training-video"
-                  src={combinedLearnPlaybackSrc}
-                  controls
-                  playsInline
-                  controlsList="nodownload noplaybackrate noremoteplayback"
-                  disablePictureInPicture
-                  onContextMenu={(event) => event.preventDefault()}
-                  preload="metadata"
-                  onLoadStart={() => {
-                    setIsLearnVideoLoading(true)
-                    setLearnVideoError(null)
-                  }}
-                  onCanPlay={() => setIsLearnVideoLoading(false)}
-                  onLoadedData={() => setIsLearnVideoLoading(false)}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => {
-                    console.error('Video error', e)
-                    handleLearnVideoLoadError(e)
-                  }}
-                >
-                  {t.videoUnsupported}
-                </video>
-              : (activeLearnMediaItem?.type ?? '') === 'image' ? (
-                <img
-                  className="infra-layout-video learn-training-video"
-                  src={activeLearnMediaSrc}
-                  alt={activeLearnVideo.title}
-                  loading="eager"
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              ) : (activeLearnMediaItem?.type ?? '') === 'audio' ? (
-                <audio className="infra-layout-video learn-training-video" src={activeLearnMediaSrc} controls preload="metadata">
-                  {t.videoUnsupported}
-                </audio>
-              ) : (
-                <iframe
-                  className="infra-layout-video learn-training-video"
-                  src={activeLearnMediaSrc}
-                  title={activeLearnVideo.title}
-                  loading="eager"
-                />
-              )}
+              <video
+                key={videoSrc}
+                ref={learnVideoRef}
+                className="infra-layout-video learn-training-video"
+                src={videoSrc}
+                controls
+                autoPlay
+                playsInline
+                controlsList="nodownload noplaybackrate noremoteplayback"
+                disablePictureInPicture
+                onContextMenu={(event) => event.preventDefault()}
+                preload="auto"
+                onLoadStart={() => {
+                  setIsLearnVideoLoading(true)
+                  setLearnVideoError(null)
+                }}
+                onCanPlay={() => setIsLearnVideoLoading(false)}
+                onLoadedData={() => setIsLearnVideoLoading(false)}
+                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                onError={(e) => {
+                  console.error('Video error', e)
+                  handleLearnVideoLoadError(e)
+                }}
+              >
+                {t.videoUnsupported}
+              </video>
               {isLearnVideoLoading && <p>Loading video...</p>}
               {learnVideoError && <p role="alert">{learnVideoError}</p>}
               <div className="learn-video-player-actions">
