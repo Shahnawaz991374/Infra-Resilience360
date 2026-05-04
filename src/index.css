@@ -1701,36 +1701,26 @@ h4 {
   color: rgba(242, 234, 255, 0.9) !important;
 }
 
-.apply-region-or-divider {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: rgba(245, 237, 255, 0.9);
-  justify-content: center;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-}
-
-.apply-region-or-divider::before,
-.apply-region-or-divider::after {
-  content: '';
-  flex: 1;
-  height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(183, 162, 228, 0.8), transparent);
-}
-
 .apply-region-guidance-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-direction: column;
   gap: 12px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin-top: 1rem;
 }
 
 .apply-region-guidance-btn {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   min-height: 82px;
-  padding: 11px 12px;
-  display: grid;
-  gap: 3px;
-  justify-items: start;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 14px;
   text-align: left;
   border-radius: 12px;
   background: linear-gradient(180deg, rgba(26, 33, 84, 0.94), rgba(12, 18, 58, 0.94));
@@ -1739,16 +1729,35 @@ h4 {
   color: #eaf3ff;
 }
 
+.apply-region-guidance-btn-icon {
+  flex: 0 0 auto;
+  font-size: 1.65rem;
+  line-height: 1;
+  padding-top: 2px;
+}
+
+.apply-region-guidance-btn-body {
+  flex: 1 1 0%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 .apply-region-guidance-btn-main {
   font-size: clamp(1rem, 0.95rem + 0.2vw, 1.14rem);
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .apply-region-guidance-btn-sub {
   font-size: 0.82rem;
   color: rgba(230, 242, 255, 0.86);
-  line-height: 1.3;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .apply-region-guidance-btn:last-child {
@@ -1776,10 +1785,6 @@ h4 {
   }
 
   .apply-region-controls-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .apply-region-guidance-actions {
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -5468,10 +5473,6 @@ video {
   .section-risk-maps .risk-zone-top-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-
-  .apply-region-guidance-actions {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 
 /** Admin: jump to universal CMS `shell.pageBackground` for the active section */
@@ -5855,7 +5856,6 @@ body {
   .readiness-layout,
   .apply-region-summary-grid,
   .apply-region-controls-grid,
-  .apply-region-guidance-actions,
   .warning-toolkit-grid,
   .learn-video-grid,
   .home-card-grid,

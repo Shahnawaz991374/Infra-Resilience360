@@ -6294,28 +6294,31 @@ function App({
                 </p>
             </section>
 
-            <div className="apply-region-or-divider" aria-hidden="true">
-              <CmsText as="span" id="block.applyOrDivider" fallback={t.applyRegion.orDivider} />
-            </div>
-
             <div className="apply-region-guidance-actions">
-                <button
-                  className="apply-region-guidance-btn"
-                  type="button"
-                  onClick={() => {
-                    void generateApplyAreaGuidance()
-                  }}
-                  disabled={isGeneratingGuidance}
-                >
+              <button
+                className="apply-region-guidance-btn"
+                type="button"
+                onClick={() => {
+                  void generateApplyAreaGuidance()
+                }}
+                disabled={isGeneratingGuidance}
+              >
+                <span className="apply-region-guidance-btn-icon" aria-hidden="true">
+                  {t.applyRegion.guidanceGenerateIcon}
+                </span>
+                <span className="apply-region-guidance-btn-body">
                   <span className="apply-region-guidance-btn-main">
                     <CmsText as="span" id="block.applyGuidanceGenerateMain" fallback={t.applyRegion.guidanceGenerateMain} />
                   </span>
                   <span className="apply-region-guidance-btn-sub">
-                    {isGeneratingGuidance ?
+                    {isGeneratingGuidance ? (
                       <CmsText as="span" id="block.applyPreparingWait" fallback={t.applyRegion.preparingWait} />
-                    : <CmsText as="span" id="block.applyGuidanceGenerateSub" fallback={t.applyRegion.guidanceGenerateSub} />}
+                    ) : (
+                      <CmsText as="span" id="block.applyGuidanceGenerateSub" fallback={t.applyRegion.guidanceGenerateSub} />
+                    )}
                   </span>
-                </button>
+                </span>
+              </button>
             </div>
 
             {guidanceError && <p>{guidanceError}</p>}
