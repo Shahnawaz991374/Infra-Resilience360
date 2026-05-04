@@ -63,6 +63,7 @@ import {
   listDistrictsByProvince,
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
+import { COASTAL_CITY_NAMES, pakistanCitiesByProvince } from './data/pakistanCitiesByProvince'
 import { buildDisasterDashboardPortalCandidates } from './utils/portalNavigation'
 import { appendPortalLangParam } from './utils/appendPortalLangParam'
 import { filterValidPortalSourceList } from './services/cmsSectionSeedAdapter'
@@ -454,27 +455,6 @@ const provinceRisk: Record<string, { earthquake: string; flood: string; infraRis
   ICT: { earthquake: 'Medium', flood: 'Medium', infraRisk: 'Medium', landslide: 'Low' },
 }
 
-const pakistanCitiesByProvince: Record<string, string[]> = {
-  Punjab: [
-    'Lahore',
-    'Rawalpindi',
-    'Faisalabad',
-    'Multan',
-    'Gujranwala',
-    'Sialkot',
-    'Sargodha',
-    'Bahawalpur',
-    'Rahim Yar Khan',
-    'Dera Ghazi Khan',
-    'Sahiwal',
-    'Kasur',
-  ],
-  Sindh: ['Karachi', 'Hyderabad', 'Sukkur', 'Larkana', 'Mirpur Khas', 'Nawabshah', 'Khairpur', 'Thatta', 'Badin'],
-  Balochistan: ['Quetta', 'Gwadar', 'Turbat', 'Khuzdar', 'Chaman', 'Sibi', 'Zhob'],
-  KP: ['Peshawar', 'Mardan', 'Swat', 'Abbottabad', 'Kohat', 'Bannu', 'Dera Ismail Khan', 'Chitral', 'Mansehra'],
-  GB: ['Gilgit', 'Skardu', 'Hunza', 'Ghizer', 'Diamer', 'Ghanche', 'Astore'],
-}
-
 type CityRateProfile = {
   laborDaily: number
   materialIndex: number
@@ -536,6 +516,24 @@ const cityRateByProvince: Record<string, Record<string, CityRateProfile>> = {
     Diamer: { laborDaily: 3180, materialIndex: 1.13, logisticsIndex: 1.23 },
     Ghanche: { laborDaily: 3300, materialIndex: 1.17, logisticsIndex: 1.24 },
     Astore: { laborDaily: 3220, materialIndex: 1.14, logisticsIndex: 1.22 },
+    Kharmang: { laborDaily: 3280, materialIndex: 1.16, logisticsIndex: 1.23 },
+    Nagar: { laborDaily: 3260, materialIndex: 1.15, logisticsIndex: 1.22 },
+    Shigar: { laborDaily: 3320, materialIndex: 1.17, logisticsIndex: 1.24 },
+  },
+  ICT: {
+    Islamabad: { laborDaily: 3150, materialIndex: 1.12, logisticsIndex: 1.03 },
+  },
+  AJK: {
+    Muzaffarabad: { laborDaily: 2920, materialIndex: 1.06, logisticsIndex: 1.08 },
+    Bagh: { laborDaily: 2840, materialIndex: 1.04, logisticsIndex: 1.07 },
+    Bhimber: { laborDaily: 2800, materialIndex: 1.03, logisticsIndex: 1.06 },
+    'Hattian Bala': { laborDaily: 2860, materialIndex: 1.04, logisticsIndex: 1.09 },
+    Haveli: { laborDaily: 2850, materialIndex: 1.04, logisticsIndex: 1.08 },
+    Kotli: { laborDaily: 2820, materialIndex: 1.03, logisticsIndex: 1.07 },
+    Mirpur: { laborDaily: 2880, materialIndex: 1.05, logisticsIndex: 1.05 },
+    Neelum: { laborDaily: 2900, materialIndex: 1.05, logisticsIndex: 1.12 },
+    Poonch: { laborDaily: 2830, materialIndex: 1.03, logisticsIndex: 1.1 },
+    Sudhnoti: { laborDaily: 2810, materialIndex: 1.03, logisticsIndex: 1.09 },
   },
 }
 
@@ -547,7 +545,7 @@ const deriveEquipmentIndex = (cityRate: CityRateProfile): number => {
   return Math.max(0.95, Math.min(1.35, Number(derived.toFixed(2))))
 }
 
-const coastalCities = new Set(['Karachi', 'Thatta', 'Badin', 'Gwadar'])
+const coastalCities = new Set(COASTAL_CITY_NAMES)
 
 const cityHazardOverrides: Record<
   string,
@@ -558,6 +556,7 @@ const cityHazardOverrides: Record<
   }
 > = {
   Lahore: { seismicZone: 2, floodDepth100y: 0.7, liquefaction: 'Low' },
+  Islamabad: { seismicZone: 2, floodDepth100y: 0.55, liquefaction: 'Low' },
   Karachi: { seismicZone: 2, floodDepth100y: 1.9, liquefaction: 'Medium' },
   Peshawar: { seismicZone: 4, floodDepth100y: 1.2, liquefaction: 'Medium' },
   Quetta: { seismicZone: 5, floodDepth100y: 0.8, liquefaction: 'Medium' },
@@ -576,6 +575,8 @@ const getHazardOverlay = (province: string, city: string) => {
     Balochistan: { seismicZone: 4, floodDepth100y: 1.1, liquefaction: 'Medium' },
     KP: { seismicZone: 4, floodDepth100y: 1.2, liquefaction: 'Medium' },
     GB: { seismicZone: 5, floodDepth100y: 0.7, liquefaction: 'Low' },
+    ICT: { seismicZone: 2, floodDepth100y: 0.55, liquefaction: 'Low' },
+    AJK: { seismicZone: 4, floodDepth100y: 1.0, liquefaction: 'Medium' },
   }
 
   return cityHazardOverrides[city] ?? fallbackByProvince[province] ?? fallbackByProvince.Punjab
@@ -1293,6 +1294,8 @@ const resolveProvinceFromText = (value?: string | null) => {
   if (normalized.includes('baloch')) return 'Balochistan'
   if (normalized.includes('punjab')) return 'Punjab'
   if (normalized.includes('sindh')) return 'Sindh'
+  if (normalized.includes('islamabad') || normalized === 'ict') return 'ICT'
+  if (normalized.includes('azad') || normalized === 'ajk' || normalized.includes('jammukashmir')) return 'AJK'
   return ''
 }
 
