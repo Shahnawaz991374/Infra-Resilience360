@@ -50,7 +50,8 @@ export async function mergeLearnTrainDocumentWithMongo(doc) {
     const url = String(r.url || '').trim().split(/[?#]/)[0]
     if (!mid || !url || seen.has(mid)) continue
     seen.add(mid)
-    videos.push({ matchedId: mid, url: r.url })
+    const sk = String(r.s3Key || '').trim()
+    videos.push(sk ? { matchedId: mid, url: r.url, s3Key: sk } : { matchedId: mid, url: r.url })
   }
 
   const out = JSON.parse(JSON.stringify(doc))

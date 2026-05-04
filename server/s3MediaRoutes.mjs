@@ -11,6 +11,7 @@ import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command } from '@aws-
 import express from 'express'
 import { Readable } from 'node:stream'
 import { Content } from './models/Content.js'
+import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import { isMongoConnected } from './mongoConnection.mjs'
 import { getS3Client, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 
@@ -95,6 +96,37 @@ async function resolveCanonicalKeyForStream(s3, bucket, rawKey) {
     return key
   } catch {
     /* try fallbacks */
+  }
+
+  const basename = key.split('/').pop() || ''
+  if (basename && isMongoConnected()) {
+    try {
+      const esc = basename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const doc = await CmsMediaLibrary.findOne({
+        section: 'learn',
+        type: 'video',
+        $or: [
+          { s3Key: { $regex: `${esc}$`, $options: 'i' } },
+          { url: { $regex: esc, $options: 'i' } },
+          { fileName: { $regex: esc, $options: 'i' } },
+        ],
+      })
+        .select('s3Key')
+        .lean()
+        .exec()
+      const cmsKey = doc?.s3Key ? normalizeS3ObjectKey(doc.s3Key) : ''
+      if (cmsKey) {
+        try {
+          await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: cmsKey }))
+          console.log('Resolved via Mongo:', cmsKey)
+          return cmsKey
+        } catch {
+          /* continue */
+        }
+      }
+    } catch (err) {
+      console.error('[s3-media] CmsMediaLibrary key lookup failed:', err)
+    }
   }
 
   if (isMongoConnected()) {

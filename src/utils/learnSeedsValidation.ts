@@ -3,19 +3,22 @@ import { resolveSectionMediaUrl } from './sectionMediaUrl'
 import { isValidS3VideoSource } from './videoSourceValidation'
 
 /**
- * Normalize CMS learn rows to { matchedId, url }.
- * Accepts matchedId or id; url or src.
+ * Normalize CMS learn rows to { matchedId, url, s3Key? }.
+ * Accepts matchedId or id; url or src; optional s3Key from Mongo.
  */
-export function normalizeLearnVideoCmsRows(videos: unknown): Array<{ matchedId: string; url: string }> {
+export function normalizeLearnVideoCmsRows(
+  videos: unknown,
+): Array<{ matchedId: string; url: string; s3Key?: string }> {
   if (!Array.isArray(videos)) return []
-  const out: Array<{ matchedId: string; url: string }> = []
+  const out: Array<{ matchedId: string; url: string; s3Key?: string }> = []
   for (const item of videos) {
     if (!item || typeof item !== 'object') continue
     const o = item as Record<string, unknown>
     const matchedId = String(o.matchedId ?? o.id ?? '').trim()
     const url = String(o.url ?? o.src ?? '').trim()
+    const s3Key = String(o.s3Key ?? '').trim()
     if (!matchedId || !url) continue
-    out.push({ matchedId, url })
+    out.push(s3Key ? { matchedId, url, s3Key } : { matchedId, url })
   }
   return out
 }

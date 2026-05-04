@@ -15,6 +15,8 @@ export type LearnVideoSeed = {
   fileName: string
   /** Playback URL from CMS/Mongo (`videos[].url` for matchedId). */
   url?: string
+  /** Canonical S3 object key when provided by CMS/Mongo. */
+  s3Key?: string
 }
 export type InfraModelSeed = {
   id: string
@@ -89,7 +91,7 @@ function mergeLearnIconMap(raw: Record<string, unknown>, fallback: Record<string
 
 function buildLearnVideosCmsOnly(
   fallbackVideos: LearnVideoSeed[],
-  rows: Array<{ matchedId: string; url: string }>,
+  rows: Array<{ matchedId: string; url: string; s3Key?: string }>,
 ): LearnVideoSeed[] {
   const byId = new Map(fallbackVideos.map((v) => [v.id, v]))
   return rows.map((row) => {
@@ -97,7 +99,8 @@ function buildLearnVideosCmsOnly(
     if (!base) {
       throw new Error(`[learn-seeds] missing static catalog card for matchedId=${row.matchedId}`)
     }
-    return { ...base, url: row.url }
+    const s3Key = row.s3Key?.trim()
+    return s3Key ? { ...base, url: row.url, s3Key } : { ...base, url: row.url }
   })
 }
 
