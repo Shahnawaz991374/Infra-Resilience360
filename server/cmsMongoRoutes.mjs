@@ -30,6 +30,7 @@ import {
   resolveHazardMediaUrls,
   warnDisasterHazardMediaFallback,
 } from './disasterDashboardHazardMedia.mjs'
+import { persistTemplateDisasterMediaUrlsIfMissing } from './disasterDashboardMongoMediaPersist.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CMS_KNOWN_IDS = (() => {
@@ -458,6 +459,7 @@ async function resolveDisasterDashboardPageDocs() {
   const defaults = leanDefaultAllPagesForOverlay()
   try {
     await ensureDisasterDashboardPagesSeeded(DisasterDashboardPage)
+    await persistTemplateDisasterMediaUrlsIfMissing()
     let pageDocs = await DisasterDashboardPage.find({ section: 'disasterdashboard' })
       .sort({ order: 1 })
       .lean()

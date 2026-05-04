@@ -43,8 +43,12 @@ function firstUrl(...candidates) {
  */
 export function resolveHazardMediaUrls(hazardId, content) {
   const c = content && typeof content === 'object' ? content : {}
-  const explicit = c.media && typeof c.media === 'object' ? c.media : {}
-  const gm = c.guidanceMedia && typeof c.guidanceMedia === 'object' ? c.guidanceMedia : {}
+  const explicit =
+    c.media && typeof c.media === 'object' && !Array.isArray(c.media) ? c.media : {}
+  const gm =
+    c.guidanceMedia && typeof c.guidanceMedia === 'object' && !Array.isArray(c.guidanceMedia)
+      ? c.guidanceMedia
+      : {}
   const defs = defaultS3MediaForHazardId(hazardId)
 
   const video = firstUrl(explicit.video, gm.video, c.videos, c.backgroundVideo, defs.video)
@@ -60,8 +64,12 @@ export function resolveHazardMediaUrls(hazardId, content) {
 
 export function hadCmsHazardMediaFields(content) {
   const c = content && typeof content === 'object' ? content : {}
-  const explicit = c.media && typeof c.media === 'object' ? c.media : {}
-  const gm = c.guidanceMedia && typeof c.guidanceMedia === 'object' ? c.guidanceMedia : {}
+  const explicit =
+    c.media && typeof c.media === 'object' && !Array.isArray(c.media) ? c.media : {}
+  const gm =
+    c.guidanceMedia && typeof c.guidanceMedia === 'object' && !Array.isArray(c.guidanceMedia)
+      ? c.guidanceMedia
+      : {}
   return [explicit.video, explicit.audio, explicit.image, gm.video, gm.audio, gm.image].some((x) => safeString(x))
 }
 

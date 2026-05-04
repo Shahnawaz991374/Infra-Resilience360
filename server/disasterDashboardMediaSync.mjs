@@ -145,16 +145,25 @@ export async function syncDisasterDashboardGuidanceMediaFromS3() {
     const page = await DisasterDashboardPage.findOne({ section: 'disasterdashboard', hazardId }).lean().exec()
     if (!page) continue
     const prev = page.content && typeof page.content === 'object' ? page.content : {}
+    const prevGm = typeof prev.guidanceMedia === 'object' && prev.guidanceMedia && !Array.isArray(prev.guidanceMedia) ? prev.guidanceMedia : {}
     const guidanceMedia = {
-      ...(typeof prev.guidanceMedia === 'object' && prev.guidanceMedia ? prev.guidanceMedia : {}),
-      image: media.image || '',
-      video: media.video || '',
-      audio: media.audio || '',
+      ...prevGm,
+      ...(media.image ? { image: media.image } : {}),
+      ...(media.video ? { video: media.video } : {}),
+      ...(media.audio ? { audio: media.audio } : {}),
+    }
+    const prevMedia =
+      typeof prev.media === 'object' && prev.media !== null && !Array.isArray(prev.media) ? prev.media : {}
+    const mergedMedia = {
+      ...prevMedia,
+      ...(media.image ? { image: media.image } : {}),
+      ...(media.video ? { video: media.video } : {}),
+      ...(media.audio ? { audio: media.audio } : {}),
     }
     const mergedContent = {
       ...prev,
       guidanceMedia,
-      media: Array.isArray(media.items) ? media.items : [],
+      media: mergedMedia,
     }
     await DisasterDashboardPage.updateOne(
       { section: 'disasterdashboard', hazardId },

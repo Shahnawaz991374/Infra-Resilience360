@@ -335,7 +335,10 @@ export default function DisasterDetail() {
       ? (pageContent.guidanceMedia as Record<string, string>)
       : null;
   const cm =
-    pageContent && typeof pageContent.media === 'object' && pageContent.media
+    pageContent &&
+    !Array.isArray(pageContent.media) &&
+    typeof pageContent.media === 'object' &&
+    pageContent.media
       ? (pageContent.media as Record<string, string>)
       : null;
   const pickMedia = (a?: string, b?: string) => {

@@ -2,6 +2,23 @@
 
 import { buildApiTargets } from '../../../src/services/apiBase'
 
+type FolderRow = { video?: string; audio?: string; image?: string }
+
+/** Same bucket path as `server/disasterDashboardHazardMedia.mjs` (client-side fallback when manifest rows are empty). */
+const PUBLIC_DISASTER_DASHBOARD_MEDIA_BASE =
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/disaster-dashboard'
+
+function templateUrlsForFolderSlug(folderSlug: string): FolderRow {
+  const id = folderSlug.trim().toLowerCase()
+  if (!id) return {}
+  const base = `${PUBLIC_DISASTER_DASHBOARD_MEDIA_BASE}/${id}`
+  return {
+    video: `${base}/video.mp4`,
+    audio: `${base}/audio.m4a`,
+    image: `${base}/image.png`,
+  }
+}
+
 /** Maps normalized UI disaster keys → folder slugs (must match GET /api/content/disasterdashboard keys). */
 const DISASTER_TO_FOLDER: Record<string, string> = {
   flood: 'flood',
@@ -17,8 +34,6 @@ const DISASTER_TO_FOLDER: Record<string, string> = {
   'cold-wave': 'cold-wave',
   smog: 'smog',
 }
-
-type FolderRow = { video?: string; audio?: string; image?: string }
 
 /** Manifest rows may contain non-strings from legacy or bad CMS data; never propagate those to `.trim()` / URL code. */
 function coerceFolderMediaUrl(value: unknown): string | undefined {
@@ -144,6 +159,27 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
         }
       }
 
+      const pages = data.pages
+      if (Array.isArray(pages)) {
+        for (const p of pages) {
+          if (!p || typeof p !== 'object') continue
+          const hid = String((p as { hazardId?: string }).hazardId ?? '')
+            .trim()
+            .toLowerCase()
+          if (!hid || hid === 'portal') continue
+          const m = (p as { media?: unknown }).media
+          if (!m || typeof m !== 'object' || Array.isArray(m)) continue
+          const r = m as FolderRow
+          const slug = hid
+          const prev = next[slug] || {}
+          next[slug] = {
+            video: coerceFolderMediaUrl(r.video) ?? prev.video,
+            audio: coerceFolderMediaUrl(r.audio) ?? prev.audio,
+            image: coerceFolderMediaUrl(r.image) ?? prev.image,
+          }
+        }
+      }
+
       if (Object.keys(next).length === 0) {
         console.info('[disaster-dashboard] manifest contained no folder media rows (empty or missing groupedByFolder)')
       }
@@ -212,7 +248,8 @@ export const resolveGuidanceVideoPath = (disasterKey: string): string => {
   const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
   const slug = folder.toLowerCase()
   const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
-  return row?.video ?? ''
+  const tmpl = templateUrlsForFolderSlug(slug)
+  return row?.video ?? tmpl.video ?? ''
 }
 
 export const resolveGuidanceAudioPath = (disasterKey: string): string => {
@@ -220,7 +257,8 @@ export const resolveGuidanceAudioPath = (disasterKey: string): string => {
   const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
   const slug = folder.toLowerCase()
   const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
-  return row?.audio ?? ''
+  const tmpl = templateUrlsForFolderSlug(slug)
+  return row?.audio ?? tmpl.audio ?? ''
 }
 
 /** First guidance image URL for disaster (MongoDB / S3 via manifest). */
@@ -229,7 +267,8 @@ export const resolveGuidanceImagePath = (disasterKey: string): string => {
   const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
   const slug = folder.toLowerCase()
   const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
-  return row?.image ?? ''
+  const tmpl = templateUrlsForFolderSlug(slug)
+  return row?.image ?? tmpl.image ?? ''
 }
 
 export const toWebSafeUrl = (value?: string | null): string | undefined => {
