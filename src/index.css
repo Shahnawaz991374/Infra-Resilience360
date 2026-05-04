@@ -852,10 +852,20 @@ button:disabled,
   font-size: clamp(0.8rem, 0.76rem + 0.14vw, 0.9rem);
 }
 
+.home-card.home-card--sm .home-card-copy strong.home-card-title-ur {
+  font-size: clamp(0.98rem, 0.88rem + 0.32vw, 1.12rem);
+  line-height: 1.42;
+}
+
 .home-card.home-card--lg {
   min-height: 172px;
   padding: calc(var(--space-4) + 4px);
   gap: calc(var(--space-3) + 2px);
+}
+
+.home-card.home-card--lg .home-card-copy strong.home-card-title-ur {
+  font-size: clamp(1.22rem, 1.05rem + 0.55vw, 1.52rem);
+  line-height: 1.42;
 }
 
 .home-card.home-card--lg .home-card-icon {
@@ -888,15 +898,27 @@ button:disabled,
   line-height: 1.15;
 }
 
-.home-card-copy .home-card-title-ur {
-  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Jameel Noori Nastaleeq', serif;
+/* Urdu primary titles: Nastaliq (loaded from index.html Google Fonts) */
+.home-card-copy strong.home-card-title-ur {
+  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif;
   font-weight: 700;
+  font-size: clamp(1.12rem, 0.98rem + 0.55vw, 1.42rem);
+  line-height: 1.45;
+  font-feature-settings: 'kern' 1;
+  letter-spacing: 0.01em;
 }
 
 .home-card-copy small {
   font-size: clamp(0.88rem, 0.83rem + 0.18vw, 0.99rem);
   line-height: 1.4;
   color: rgba(255, 255, 255, 0.8);
+}
+
+.home-card-copy small.home-card-subtitle-ur {
+  font-family: 'Noto Nastaliq Urdu', 'Noto Naskh Arabic', 'Jameel Noori Nastaleeq', 'Urdu Typesetting', serif;
+  font-size: clamp(0.82rem, 0.76rem + 0.2vw, 0.95rem);
+  line-height: 1.5;
+  font-weight: 500;
 }
 
 .home-bottom-strip {

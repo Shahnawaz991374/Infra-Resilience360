@@ -33,6 +33,31 @@ export function resolveBilingual(raw: BilingualOrString | undefined, lang: 'en' 
 }
 
 /**
+ * Like {@link resolveBilingual}, but when the active language field is empty, prefers the
+ * **static bundle string** (`staticFallback`, already in the correct locale) before using the
+ * other language from CMS. Use for home tiles so Urdu mode shows `t.homeCards` Urdu instead of
+ * English-only Mongo copy.
+ */
+export function resolveBilingualPreferStaticForActiveLang(
+  raw: BilingualOrString | undefined,
+  lang: 'en' | 'ur',
+  staticFallback: string,
+): string {
+  const m = migrateToBilingual(raw)
+  const fb = String(staticFallback ?? '').trim()
+  if (lang === 'ur') {
+    const ur = m.ur.trim()
+    if (ur) return ur
+    if (fb) return fb
+    return m.en.trim()
+  }
+  const en = m.en.trim()
+  if (en) return en
+  if (fb) return fb
+  return m.ur.trim()
+}
+
+/**
  * Mongo CMS text with safe static defaults: any blank CMS field falls back to bundled copy
  * so the UI never renders empty when a `fallback` string is provided at the call site.
  */

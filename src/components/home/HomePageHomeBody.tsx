@@ -5,7 +5,7 @@ import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
 import { homeCardMeta } from '../../constants/homepageGrid'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
-import { migrateToBilingual, resolveBilingual } from '../../utils/bilingualText'
+import { migrateToBilingual, resolveBilingualPreferStaticForActiveLang } from '../../utils/bilingualText'
 import { hexToRgba } from '../../utils/colorMix'
 import { mergeCms } from '../../utils/mergeCms'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
@@ -70,8 +70,12 @@ export function HomePageHomeBody({
           }
           const merged = mergeCms(defaultData, cms)
           const homeFb = t.homeCards[key]
-          const title = resolveBilingual(merged.text, language, homeFb?.title ?? '')
-          const subtitle = resolveBilingual(merged.placeholder, language, homeFb?.subtitle ?? '')
+          const title = resolveBilingualPreferStaticForActiveLang(merged.text, language, homeFb?.title ?? '')
+          const subtitle = resolveBilingualPreferStaticForActiveLang(
+            merged.placeholder,
+            language,
+            homeFb?.subtitle ?? '',
+          )
 
           const cmsBgUrl = merged.media?.url || merged.media?.src
           const toneClass =
@@ -198,6 +202,7 @@ export function HomePageHomeBody({
                     {title}
                   </strong>
                   <small
+                    className={isUrdu ? 'home-card-subtitle-ur' : undefined}
                     dir={isUrdu ? 'rtl' : 'ltr'}
                     style={
                       row.customTextColor ?

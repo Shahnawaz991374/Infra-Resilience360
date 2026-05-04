@@ -10,7 +10,7 @@ import {
   normalizeHomepageCardRoute,
 } from './homepageConfigMerge'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
-import { resolveBilingual } from './bilingualText'
+import { resolveBilingual, resolveBilingualPreferStaticForActiveLang } from './bilingualText'
 
 /** Homepage-only background from `HomepageConfig` (hero shell on the grid view). */
 export function homepageConfigBackgroundMedia(
@@ -169,8 +169,18 @@ export function computeHomePresentation(params: {
       homeCardRows.push({
         key: c.route as SectionKey,
         cardId: c.id?.trim() || undefined,
-        customTitle: resolveBilingual(c.title, language, t.homeCards[c.route as SectionKey]?.title ?? '').trim() || undefined,
-        customSubtitle: resolveBilingual(c.subtitle, language, t.homeCards[c.route as SectionKey]?.subtitle ?? '').trim() || undefined,
+        customTitle:
+          resolveBilingualPreferStaticForActiveLang(
+            c.title,
+            language,
+            t.homeCards[c.route as SectionKey]?.title ?? '',
+          ).trim() || undefined,
+        customSubtitle:
+          resolveBilingualPreferStaticForActiveLang(
+            c.subtitle,
+            language,
+            t.homeCards[c.route as SectionKey]?.subtitle ?? '',
+          ).trim() || undefined,
         customColor: c.color?.trim() || undefined,
         customIcon: c.icon?.trim() || undefined,
         customTextColor: c.textColor?.trim() || undefined,
