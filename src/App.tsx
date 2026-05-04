@@ -2074,13 +2074,22 @@ function App({
         kind: 'video' as const,
       }
     }
-    const videos = sectionContentBySection.learn?.videos ?? []
-    const matched = videos
-      .filter((item) => String(item.matchedId || '').trim() === activeLearnVideo.id && (item.type === 'video' || String(item.kind) === 'video'))
-      .sort((a, b) => (Date.parse(String(b.updatedAt || '')) || 0) - (Date.parse(String(a.updatedAt || '')) || 0))
-    const matches = matched.length > 0 || isLearnFullyMapped ? matched : []
-    return matches[0] ?? null
-  }, [activeLearnVideo, learnCmsPriorityMode, sectionContentBySection.learn, isLearnFullyMapped])
+    const resolved = resolveLearnVideoPlayback(
+      activeLearnVideo,
+      sectionContentBySection.learn?.videos,
+      learnPlaybackTimestamp,
+      sectionContentBySection.learn?.updatedAt,
+      { cmsPriority: learnCmsPriorityMode, isCmsFullyMapped: isLearnFullyMapped },
+    )
+    return resolved.matchedItems[0] ?? null
+  }, [
+    activeLearnVideo,
+    learnCmsPriorityMode,
+    isLearnFullyMapped,
+    learnPlaybackTimestamp,
+    sectionContentBySection.learn?.updatedAt,
+    sectionContentBySection.learn?.videos,
+  ])
 
   const activeLearnMediaSrc = useMemo(() => {
     if (!resolveMedia(activeLearnMediaItem)) return ''

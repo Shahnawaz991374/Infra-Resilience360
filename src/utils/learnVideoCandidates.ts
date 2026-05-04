@@ -4,8 +4,21 @@ import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUr
 export type LearnVideoLike = {
   id: string
   fileName: string
+  /** Catalog title (English) — used to match Mongo `title` / slugified filenames when `matchedId` is missing. */
+  title?: string
   /** When Learn CMS priority mode: play this URL directly (matchedId + url), no filename/folder heuristics. */
   cmsDirectUrl?: string
+}
+
+/** Slug for cross-matching card id/title/filename ↔ Mongo externalKey, title, fileName, s3Key, URL basename. */
+export function learnMatchSlugKey(s: string): string {
+  return String(s ?? '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\.(mp4|webm|mov|m4v)$/i, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
 }
 
 /** Normalize for case-insensitive filename comparison (spaces, unicode). */

@@ -16,6 +16,8 @@ export type SectionMediaItem = {
   updatedAt?: string
   title?: string
   fileName?: string
+  /** Optional CMS key from Mongo (e.g. card id) when `matchedId` is absent. */
+  externalKey?: string
   /** Stable UI id (Learn card id, Infra model id, etc.) from Mongo `cms_media_library.matchedId`. */
   matchedId?: string
 }
@@ -65,6 +67,13 @@ const sectionAliases = (section: string): Set<string> => {
     out.add('inframodels')
     out.add('infra-models')
   }
+  /** Mongo `cms_media_library.section` often stores `learn-and-train` while the app section key is `learn`. */
+  if (s === 'learn' || s === 'learn-and-train' || s === 'learnandtrain' || s === 'learntrain') {
+    out.add('learn')
+    out.add('learn-and-train')
+    out.add('learnandtrain')
+    out.add('learntrain')
+  }
   return out
 }
 
@@ -109,7 +118,12 @@ const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
   if (key) {
     const parts = key.split('/').filter(Boolean)
     if (parts[0] === 'universal-cms' && parts.length >= 3) return parts[2]
-    if (section === 'learn' && (parts[0] === 'learn-and-train' || parts[0] === 'learn')) {
+    const isLearnSection =
+      section === 'learn' ||
+      section === 'learn-and-train' ||
+      section === 'learnandtrain' ||
+      section === 'learntrain'
+    if (isLearnSection && (parts[0] === 'learn-and-train' || parts[0] === 'learn')) {
       if (parts.length >= 3) return folderSlugFromSegment(parts[1])
       if (parts.length === 2) {
         const stem = parts[1].replace(/\.[^.]+$/i, '')
@@ -162,7 +176,10 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
   const fileFromKey = s3Key ? basenameDecoded(s3Key) : ''
   const fileFromUrl = rawUrl ? basenameDecoded(rawUrl) : ''
   const fileName = explicitFile || fileFromKey || fileFromUrl || undefined
+  const titleRaw = String(item.title ?? '').trim()
+  const displayTitle = titleRaw || fileName || undefined
   const matchedIdRaw = String((item as { matchedId?: string }).matchedId ?? '').trim()
+  const externalKeyRaw = String(item.externalKey ?? '').trim()
   return {
     id: String(item.id || ''),
     assetId: String(item.id || ''),
@@ -173,9 +190,10 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
     folder,
     s3Key: s3Key || undefined,
     updatedAt: String(item.updatedAt || item.createdAt || '') || undefined,
-    title: fileName,
+    title: displayTitle,
     fileName,
     ...(matchedIdRaw ? { matchedId: matchedIdRaw } : {}),
+    ...(externalKeyRaw ? { externalKey: externalKeyRaw } : {}),
   }
 }
 

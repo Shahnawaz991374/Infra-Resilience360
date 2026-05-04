@@ -2,7 +2,7 @@ import type { SectionMediaItem } from '../services/sectionContent'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
 import { describeInvalidVideoSource, isValidS3VideoSource } from './videoSourceValidation'
 import type { LearnVideoLike } from './learnVideoCandidates'
-import { findLearnVideoMatches } from './learnVideoCandidates'
+import { findLearnVideoMatches, learnMatchSlugKey, matchLearnVideoToItem } from './learnVideoCandidates'
 
 function pickLearnVideosByMatchedId(videoId: string, apiVideos: SectionMediaItem[]): SectionMediaItem[] {
   const id = String(videoId || '').trim()
@@ -48,14 +48,173 @@ function filterUrlsWithReason(
   return { kept, dropped }
 }
 
+function basenameFromPathOrUrl(pathOrUrl: string): string {
+  const clean = String(pathOrUrl ?? '').split(/[?#]/)[0]
+  const last = clean.split('/').filter(Boolean).pop() || ''
+  try {
+    return decodeURIComponent(last)
+  } catch {
+    return last
+  }
+}
+
+function isVideoLikeLearnRow(item: SectionMediaItem): boolean {
+  const t = String(item.type ?? item.kind ?? '').toLowerCase()
+  if (t === 'video') return true
+  const u = String(item.url ?? '').split(/[?#]/)[0]
+  return /\.(mp4|webm|mov|m4v)$/i.test(u)
+}
+
+/** Optional last-resort URL (uses API proxy path shape; object must exist in S3). */
+function buildFallbackLearnPlaybackUrl(video: LearnVideoLike): string {
+  const fromFile = learnMatchSlugKey(basenameFromPathOrUrl(video.fileName))
+  const stem = fromFile || learnMatchSlugKey(video.id)
+  const file = stem ? `${stem}.mp4` : 'video.mp4'
+  return `/api/media/s3/learn-and-train/${file}`
+}
+
+function cardSlugSet(video: LearnVideoLike): string[] {
+  const out = new Set<string>()
+  const add = (s: string) => {
+    const k = learnMatchSlugKey(s)
+    if (k.length >= 2) out.add(k)
+  }
+  add(video.id)
+  add(String(video.title ?? ''))
+  add(basenameFromPathOrUrl(video.fileName))
+  add(video.fileName)
+  return [...out]
+}
+
+function slugOverlap(a: string, b: string): boolean {
+  if (!a || !b) return false
+  if (a === b) return true
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a]
+  return short.length >= 8 && long.includes(short)
+}
+
+type Scored = { item: SectionMediaItem; score: number; reason: string }
+
+function scoreLearnVideoItem(video: LearnVideoLike, item: SectionMediaItem): Scored | null {
+  if (!String(item.url ?? '').trim() || !isVideoLikeLearnRow(item)) return null
+
+  const cardSlugs = cardSlugSet(video)
+  const idSlug = learnMatchSlugKey(video.id)
+
+  const matchedId = String(item.matchedId || '').trim()
+  if (matchedId && matchedId === video.id) {
+    return { item, score: 1000, reason: 'matchedId' }
+  }
+
+  const extSlug = learnMatchSlugKey(String(item.externalKey || ''))
+  if (extSlug) {
+    if (extSlug === idSlug) return { item, score: 920, reason: 'externalKey===cardId' }
+    if (cardSlugs.includes(extSlug)) return { item, score: 900, reason: 'externalKey===cardSlug' }
+  }
+
+  const titleSlug = learnMatchSlugKey(String(item.title || ''))
+  if (titleSlug) {
+    const titleCard = learnMatchSlugKey(String(video.title || ''))
+    if (titleCard && titleSlug === titleCard) return { item, score: 880, reason: 'mongoTitle===cardTitle' }
+    if (cardSlugs.includes(titleSlug)) return { item, score: 860, reason: 'mongoTitle===cardSlug' }
+  }
+
+  const fileSlug = learnMatchSlugKey(String(item.fileName || ''))
+  if (fileSlug && cardSlugs.includes(fileSlug)) {
+    return { item, score: 840, reason: 'mongoFileName===cardSlug' }
+  }
+
+  const urlBaseSlug = learnMatchSlugKey(basenameFromPathOrUrl(String(item.url || '')))
+  if (urlBaseSlug) {
+    for (const c of cardSlugs) {
+      if (c && (urlBaseSlug === c || slugOverlap(c, urlBaseSlug))) {
+        return { item, score: 780, reason: 'urlBasename~~cardSlug' }
+      }
+    }
+  }
+
+  const s3BaseSlug = learnMatchSlugKey(basenameFromPathOrUrl(String(item.s3Key || '')))
+  if (s3BaseSlug) {
+    for (const c of cardSlugs) {
+      if (c && (s3BaseSlug === c || slugOverlap(c, s3BaseSlug))) {
+        return { item, score: 760, reason: 's3KeyBasename~~cardSlug' }
+      }
+    }
+    const s3PathSlug = learnMatchSlugKey(String(item.s3Key || '').replace(/\//g, '-'))
+    for (const c of cardSlugs) {
+      if (c.length >= 6 && s3PathSlug.includes(c)) {
+        return { item, score: 620, reason: 's3KeyPathContainsCardSlug' }
+      }
+    }
+  }
+
+  const legacyTier = matchLearnVideoToItem(video, item)
+  if (legacyTier) {
+    const add = legacyTier === 'exact-filename' ? 150 : legacyTier === 'variant-filename' ? 100 : 50
+    return { item, score: 300 + add, reason: `legacy:${legacyTier}` }
+  }
+
+  return null
+}
+
+function rankLearnMatches(video: LearnVideoLike, apiVideos: SectionMediaItem[]): Scored[] {
+  const byKey = new Map<string, Scored>()
+  for (const item of apiVideos ?? []) {
+    const scored = scoreLearnVideoItem(video, item)
+    if (!scored) continue
+    const k = `${String(item.s3Key || '').trim()}|${String(item.url || '').trim()}`
+    const prev = byKey.get(k)
+    if (!prev || scored.score > prev.score) byKey.set(k, scored)
+  }
+  return [...byKey.values()].sort((a, b) => {
+    if (b.score !== a.score) return b.score - a.score
+    const ta = Date.parse(String(a.item.updatedAt || '')) || 0
+    const tb = Date.parse(String(b.item.updatedAt || '')) || 0
+    return tb - ta
+  })
+}
+
+function logLearnCatalogAndPick(
+  video: LearnVideoLike,
+  learnRows: SectionMediaItem[],
+  ranked: Scored[],
+  picked: SectionMediaItem[],
+  urls: string[],
+  extra?: string,
+): void {
+  const payload = {
+    cardId: video.id,
+    cardTitle: video.title,
+    cardFile: video.fileName,
+    mongoVideoCount: learnRows.length,
+    mongoVideos: learnRows.map((r) => ({
+      section: r.section,
+      url: String(r.url || '').slice(0, 120),
+      title: r.title,
+      fileName: r.fileName,
+      matchedId: r.matchedId,
+      externalKey: r.externalKey,
+      s3Key: r.s3Key?.slice(0, 100),
+    })),
+    rankedTop: ranked.slice(0, 5).map((r) => ({ score: r.score, reason: r.reason, url: r.item.url?.slice(0, 100) })),
+    selectedMatch: ranked[0] ? { score: ranked[0].score, reason: ranked[0].reason, url: ranked[0].item.url } : null,
+    finalUrls: urls.slice(0, 4),
+    note: extra,
+  }
+  console.info('[learn-video] resolve', payload)
+  if (urls.length === 0) {
+    console.warn('[learn-video] no playable URL after matching', payload)
+  }
+}
+
 /**
  * Resolve playback URLs for a Learn catalog card from Mongo-backed section videos.
- * Single source of truth: `apiVideos` from GET /api/media → section learn filter.
+ * `apiVideos` comes from `sectionContentBySection.learn`, which merges Mongo `section` `learn` and `learn-and-train`.
  */
 export type ResolveLearnVideoPlaybackOptions = {
   /** When true and video.cmsDirectUrl is set+valid, use only that URL (no Mongo filename/folder matching). */
   cmsPriority?: boolean
-  /** When true, disable all heuristic fallback paths and require matchedId rows only. */
+  /** When true, still use matchedId first if present; otherwise identical to default. */
   isCmsFullyMapped?: boolean
 }
 
@@ -64,7 +223,7 @@ export function resolveLearnVideoPlayback(
   apiVideos: SectionMediaItem[] | undefined,
   playbackTimestamp: number,
   contentUpdatedAt?: string,
-  options?: ResolveLearnVideoPlaybackOptions,
+  _options?: ResolveLearnVideoPlaybackOptions,
 ): LearnPlaybackResolution {
   if (!video) {
     return {
@@ -75,7 +234,7 @@ export function resolveLearnVideoPlayback(
   }
 
   const useDirect =
-    Boolean(options?.cmsPriority) &&
+    Boolean(_options?.cmsPriority) &&
     typeof video.cmsDirectUrl === 'string' &&
     String(video.cmsDirectUrl).trim().length > 0
 
@@ -101,54 +260,72 @@ export function resolveLearnVideoPlayback(
     }
   }
 
-  let matches = pickLearnVideosByMatchedId(video.id, apiVideos ?? [])
-  const learnRows = (apiVideos ?? []).filter((i) => String(i.url || '').trim() && (i.type === 'video' || String(i.kind) === 'video'))
-  const anyLearnHasMatchedId = learnRows.some((i) => String(i.matchedId || '').trim().length > 0)
-  if (matches.length === 0 && !options?.isCmsFullyMapped && !anyLearnHasMatchedId && learnRows.length > 0) {
-    matches = findLearnVideoMatches(video, apiVideos ?? [])
+  const learnRows = (apiVideos ?? []).filter((i) => String(i.url || '').trim() && isVideoLikeLearnRow(i))
+  const ranked = rankLearnMatches(video, apiVideos ?? [])
+
+  let ordered: SectionMediaItem[] = pickLearnVideosByMatchedId(video.id, apiVideos ?? [])
+  if (ordered.length === 0 && ranked.length > 0) {
+    ordered = ranked.map((r) => r.item)
   }
-  if (matches.length === 0) {
-    const n = learnRows
-    return {
-      urls: [],
-      matchedItems: [],
-      failureReason:
-        n.length === 0 ?
-          'No learn-section video rows with URLs in Mongo for this app build.'
-        : anyLearnHasMatchedId ?
-          `No active Learn video in Mongo with matchedId="${video.id}". Use admin upload with matchedId or run server AI S3 map.`
-        : `No Mongo row matched catalog fileName="${video.fileName}" and card id="${video.id}". Upload with matchedId or run AI S3 map.`,
-      detail: `learn videos in manifest: ${n.length}`,
+  if (ordered.length === 0) {
+    ordered = findLearnVideoMatches(video, apiVideos ?? [])
+  }
+
+  const finalizeOne = (u: string) =>
+    finalizeRemoteMediaUrl(resolveSectionMediaUrl(String(u).trim()), playbackTimestamp, contentUpdatedAt)
+
+  const rawUrls = ordered.map((item) => resolveSectionMediaUrl(String(item.url ?? '').trim())).filter((u): u is string => Boolean(u))
+  const uniqueRaw = [...new Set(rawUrls)]
+  const finalized = uniqueRaw.map((u) => finalizeOne(u))
+  let { kept, dropped } = filterUrlsWithReason(finalized)
+
+  if (kept.length === 0) {
+    const fb = buildFallbackLearnPlaybackUrl(video)
+    const fbTry = filterUrlsWithReason([finalizeOne(fb)])
+    if (fbTry.kept.length > 0) {
+      logLearnCatalogAndPick(video, learnRows, ranked, [], fbTry.kept, 'usedFilenameFallback')
+      return {
+        urls: fbTry.kept,
+        matchedItems: [],
+        failureReason: null,
+      }
     }
   }
-
-  const rawUrls = matches
-    .map((item) => resolveSectionMediaUrl(String(item.url ?? '').trim()))
-    .filter((u): u is string => Boolean(u))
-
-  const uniqueRaw = [...new Set(rawUrls)]
-  const finalized = uniqueRaw.map((u) => finalizeRemoteMediaUrl(u, playbackTimestamp, contentUpdatedAt))
-  const { kept, dropped } = filterUrlsWithReason(finalized)
 
   if (import.meta.env.DEV && dropped.length > 0) {
     console.warn('[learn-video] dropped invalid candidate URL(s)', { matchedId: video.id, dropped })
   }
 
   if (kept.length === 0) {
+    logLearnCatalogAndPick(
+      video,
+      learnRows,
+      ranked,
+      ordered,
+      [],
+      learnRows.length === 0 ? 'noLearnRows' : 'allCandidatesFailedValidation',
+    )
     return {
       urls: [],
-      matchedItems: matches,
+      matchedItems: ordered,
       failureReason:
-        dropped.length > 0 ?
+        learnRows.length === 0 ?
+          'No learn-section video rows with URLs in Mongo for this app build.'
+        : dropped.length > 0 ?
           `Resolved match(es) but all URLs failed validation: ${dropped.map((d) => d.reason).join('; ')}`
-        : 'Matched Mongo row(s) but URL field was empty.',
+        : 'No Mongo row matched this catalog card (id, title, filename, externalKey, or s3Key).',
       detail: JSON.stringify(dropped.slice(0, 3)),
     }
   }
 
+  const keptSet = new Set(kept)
+  const matchedItems = ordered.filter((it) => keptSet.has(finalizeOne(String(it.url ?? '').trim())))
+
+  logLearnCatalogAndPick(video, learnRows, ranked, matchedItems, kept)
+
   return {
     urls: [...new Set(kept)],
-    matchedItems: matches,
+    matchedItems: matchedItems.length > 0 ? matchedItems : ordered,
     failureReason: null,
   }
 }

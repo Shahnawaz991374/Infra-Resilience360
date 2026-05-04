@@ -13,6 +13,10 @@ export type CmsMediaLibraryItem = {
   matchedId?: string
   /** Original filename for strict UI catalog matching */
   fileName?: string
+  /** Optional display title from Mongo (smart match against catalog title). */
+  title?: string
+  /** Optional stable key when `matchedId` is absent (e.g. card id). */
+  externalKey?: string
   createdAt: string | null
   updatedAt?: string | null
   isActive?: boolean
