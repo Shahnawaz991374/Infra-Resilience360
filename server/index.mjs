@@ -370,7 +370,7 @@ app.get('/server-alive', (_req, res) => {
   res.status(200).type('text/plain').send('Server is alive')
 })
 
-/** Browser origins allowed when `credentials: true` (plus env `CORS_ORIGINS` comma list). */
+/** Browser origins allowed when `credentials: true` (plus env `CORS_ORIGINS` / `CORS_ORIGIN`). */
 const DEFAULT_CORS_ORIGINS = [
   'https://resilience360.vercel.app',
   'http://localhost:5173',
@@ -379,6 +379,9 @@ const DEFAULT_CORS_ORIGINS = [
   'http://127.0.0.1:4173',
   'http://localhost:8787',
   'http://127.0.0.1:8787',
+  /** Capacitor / WebView often reports bare `http://localhost` (no port) as the page origin. */
+  'http://localhost',
+  'http://127.0.0.1',
 ]
 
 const buildCorsAllowedOriginSet = () => {
@@ -416,6 +419,11 @@ const corsOriginCallback = (origin, callback) => {
     return
   }
   if (/^capacitor:\/\/localhost$/i.test(origin) || /^ionic:\/\/localhost$/i.test(origin)) {
+    callback(null, origin)
+    return
+  }
+  /** Some Android WebViews use https://localhost with Capacitor `androidScheme: 'https'`. */
+  if (/^https:\/\/127\.0\.0\.1$/i.test(origin)) {
     callback(null, origin)
     return
   }

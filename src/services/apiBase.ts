@@ -7,8 +7,9 @@ const LOCAL_DIRECT = 'http://localhost:8787'
 const envApiBase = stripTrailingSlash(String(apiBaseFromEnv ?? '').trim())
 
 /**
- * API origin: `VITE_API_URL` / `VITE_API_BASE_URL` when set, otherwise the current page origin in the
- * browser (same-origin `/api/...`). No hardcoded third-party hosts. Outside a browser, env only.
+ * API origin (Vercel + APK): `import.meta.env.VITE_API_URL` / `VITE_API_BASE_URL` when set (see
+ * `src/config/api.ts`), otherwise `window.location.origin` for same-origin `/api/...`.
+ * Production APK with API on AWS must set `VITE_API_URL` to an **https** origin at build time.
  */
 export const API_BASE =
   typeof window !== 'undefined'

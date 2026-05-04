@@ -428,7 +428,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       })
     } catch (e) {
       console.error('[media] GET failed:', e)
-      return res.status(500).json(section ? { success: false, section, media: [], items: [] } : { success: false, media: [], items: [] })
+      // 200 + empty lists so WebView / SPA clients never treat this as a hard transport failure.
+      return res.status(200).json(section ? { success: false, section, media: [], items: [] } : { success: false, media: [], items: [] })
     }
   })
 
