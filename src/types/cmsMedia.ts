@@ -1,9 +1,15 @@
+/** Core asset kinds for CMS library rows and uploads. */
+export type MediaType = 'image' | 'video' | 'audio' | 'pdf' | 'other'
+
+/** Stored Mongo `type` includes layout bucket `background`. */
+export type CmsMediaLibraryRowType = MediaType | 'background'
+
 /** Row from Mongo `cms_media_library` (S3-backed assets indexed per section). */
 export type CmsMediaLibraryItem = {
   id: string
   url: string
-  type: 'image' | 'video' | 'pdf' | 'audio' | 'other' | 'background'
-  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+  type: CmsMediaLibraryRowType
+  mediaType?: MediaType
   section: string
   s3Key: string
   contentType?: string

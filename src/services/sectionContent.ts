@@ -2,14 +2,14 @@ import { Capacitor } from '@capacitor/core'
 
 import { buildApiTargets } from './apiBase'
 import { fetchAllMedia, fetchMediaBySection } from './cmsMediaApi'
-import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+import type { CmsMediaLibraryItem, MediaType } from '../types/cmsMedia'
 
 export type SectionMediaItem = {
   id: string
   assetId?: string
   url: string
   kind?: 'video' | 'image' | 'document' | 'audio'
-  type?: 'video' | 'image' | 'pdf' | 'audio' | 'other'
+  type?: MediaType
   section?: string
   folder?: string
   s3Key?: string

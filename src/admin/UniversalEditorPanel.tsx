@@ -24,6 +24,31 @@ type EditorTab = 'content' | 'style' | 'media' | 'layout'
 type BgMediaMode = 'image' | 'video'
 type MediaLibraryPickContext = 'element' | 'bg-image' | 'bg-video' | 'icon'
 
+/** Module-level guards — compare string forms so TS does not treat `type` / `mediaType` as mutually exclusive. */
+function cmsLibraryRowIsVideo(i: CmsMediaLibraryItem): boolean {
+  const t = String(i?.type ?? '')
+  const mt = String(i?.mediaType ?? '')
+  return t === 'video' || mt === 'video' || (t === 'background' && mt === 'video')
+}
+
+function cmsLibraryRowIsImage(i: CmsMediaLibraryItem): boolean {
+  const t = String(i?.type ?? '')
+  const mt = String(i?.mediaType ?? '')
+  return t === 'image' || mt === 'image' || (t === 'background' && mt === 'image')
+}
+
+function cmsLibraryRowIsPdf(i: CmsMediaLibraryItem): boolean {
+  const t = String(i?.type ?? '')
+  const mt = String(i?.mediaType ?? '')
+  return t === 'pdf' || mt === 'pdf'
+}
+
+function cmsLibraryRowIsAudio(i: CmsMediaLibraryItem): boolean {
+  const t = String(i?.type ?? '')
+  const mt = String(i?.mediaType ?? '')
+  return t === 'audio' || mt === 'audio'
+}
+
 function directVideoChild(el: HTMLElement): HTMLVideoElement | null {
   const v = el.querySelector(':scope > video')
   return v instanceof HTMLVideoElement ? v : null
@@ -1016,30 +1041,23 @@ export function UniversalEditorPanel({
     if (learnCardVideo && learnCardMatchedId) {
       const mid = learnCardMatchedId.toLowerCase()
       return raw.filter((i) => {
-        const isVid = i.type === 'video' || i.mediaType === 'video'
         const cat = String(i.matchedId || i.folder || '').toLowerCase()
-        return isVid && cat === mid
+        return cmsLibraryRowIsVideo(i) && cat === mid
       })
     }
-    const isImageRow = (i: CmsMediaLibraryItem) =>
-      i.type === 'image' || i.mediaType === 'image' || (i.type === 'background' && i.mediaType === 'image')
-    const isVideoRow = (i: CmsMediaLibraryItem) =>
-      i.type === 'video' || i.mediaType === 'video' || (i.type === 'background' && i.mediaType === 'video')
-    const isPdfRow = (i: CmsMediaLibraryItem) => i.type === 'pdf' || i.mediaType === 'pdf'
-    const isAudioRow = (i: CmsMediaLibraryItem) => i.type === 'audio' || i.mediaType === 'audio'
     switch (libraryPickContext) {
       case 'element':
-        if (cmsType === 'video') return raw.filter(isVideoRow)
-        if (cmsType === 'image') return raw.filter(isImageRow)
-        if (cmsType === 'audio') return raw.filter(isAudioRow)
-        if (cmsType === 'pdf') return raw.filter(isPdfRow)
+        if (cmsType === 'video') return raw.filter(cmsLibraryRowIsVideo)
+        if (cmsType === 'image') return raw.filter(cmsLibraryRowIsImage)
+        if (cmsType === 'audio') return raw.filter(cmsLibraryRowIsAudio)
+        if (cmsType === 'pdf') return raw.filter(cmsLibraryRowIsPdf)
         return raw
       case 'bg-image':
-        return raw.filter(isImageRow)
+        return raw.filter(cmsLibraryRowIsImage)
       case 'bg-video':
-        return raw.filter(isVideoRow)
+        return raw.filter(cmsLibraryRowIsVideo)
       case 'icon':
-        return raw.filter(isImageRow)
+        return raw.filter(cmsLibraryRowIsImage)
       default:
         return raw
     }
@@ -2049,7 +2067,7 @@ export function UniversalEditorPanel({
                 {mediaForLibraryPicker.map((item) => {
                   const raw = String(item.url || '')
                   const u = fixApiUrl(raw) ?? raw
-                  const previewVideo = item.type === 'video' || item.mediaType === 'video'
+                  const previewVideo = cmsLibraryRowIsVideo(item)
                   const sk = String(item.s3Key || '')
                   const active = Boolean(activeLibraryS3Key && sk && activeLibraryS3Key === sk)
                   return (
