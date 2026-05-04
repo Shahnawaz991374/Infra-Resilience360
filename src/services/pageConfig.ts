@@ -5,6 +5,13 @@ import { sameOriginApiBase } from './cmsApiOrigin'
 
 const API = sameOriginApiBase()
 
+function adminFetchHeaders(): Record<string, string> {
+  return {
+    'Content-Type': 'application/json',
+    'x-admin-key': String(import.meta.env.VITE_ADMIN_API_KEY ?? 'secure-key').trim(),
+  }
+}
+
 function dedupeCmsMediaLists(
   a: CmsMediaLibraryItem[] | undefined,
   b: CmsMediaLibraryItem[] | undefined,
@@ -49,10 +56,13 @@ export function normalizeElementsFromApi(raw: unknown): Record<string, Universal
 
 export async function fetchPageConfigRecord(page: string): Promise<PageConfigRecordPayload> {
   const q = encodeURIComponent(page)
-  const url = `${API}/api/page-config?page=${q}`
+  const url = `${API}/api/cms?page=${q}`
   try {
     const res = await fetch(url, { cache: 'no-store' })
-    if (!res.ok) return { page, elements: {}, updatedAt: null }
+    if (!res.ok) {
+      console.error('[CMS] page-config load failed (Mongo-only)', page, res.status)
+      return { page, elements: {}, updatedAt: null }
+    }
     const data = (await res.json()) as Record<string, unknown>
     const rawLib = data.mediaLibrary
     const rawExtra = data.media
@@ -66,22 +76,28 @@ export async function fetchPageConfigRecord(page: string): Promise<PageConfigRec
       ...(lib.length ? { mediaLibrary: lib } : {}),
       ...(mergedMedia.length ? { mergedMedia } : {}),
     }
-  } catch {
+  } catch (err) {
+    console.error('[CMS] page-config load failed (Mongo-only)', page, err)
     return { page, elements: {}, updatedAt: null }
   }
 }
 
+/**
+ * Persist universal page elements to Mongo (`page_config`). Uses PUT /api/cms/:page (upsert on server).
+ */
 export async function postAdminPageConfig(body: PageConfigRecordPayload): Promise<PageConfigRecordPayload> {
   const payload = { page: body.page, elements: body.elements }
   console.log('📤 SAVING:', payload)
 
-  const url = `${API}/api/admin/page-config`
+  const pageKey = String(body.page || '').trim()
+  const url =
+    pageKey ?
+      `${API}/api/cms/${encodeURIComponent(pageKey)}`
+    : `${API}/api/cms`
+
   const res = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-admin-key': String(import.meta.env.VITE_ADMIN_API_KEY ?? 'secure-key').trim(),
-    },
+    method: pageKey ? 'PUT' : 'POST',
+    headers: adminFetchHeaders(),
     credentials: 'include',
     body: JSON.stringify(payload),
   })
@@ -105,6 +121,8 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
   const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
   const mergedMedia = dedupeCmsMediaLists(extra, lib)
 
+  console.log('SAVED TO MONGO:', data)
+
   window.dispatchEvent(new Event('cms-updated'))
 
   return {
@@ -113,5 +131,26 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
     ...(lib.length ? { mediaLibrary: lib } : {}),
     ...(mergedMedia.length ? { mergedMedia } : {}),
+  }
+}
+
+/** Remove a `page_config` document by Mongo `_id` or by canonical `page` slug. */
+export async function deleteAdminPageConfig(idOrPageSlug: string): Promise<{ ok: boolean; deleted: boolean }> {
+  const id = String(idOrPageSlug || '').trim()
+  if (!id) throw new Error('deleteAdminPageConfig: id is required')
+  const res = await fetch(`${API}/api/cms/${encodeURIComponent(id)}`, {
+    method: 'DELETE',
+    headers: adminFetchHeaders(),
+    credentials: 'include',
+  })
+  const text = await res.text()
+  if (!res.ok) {
+    console.error('[CMS] DELETE failed:', res.status, text)
+    throw new Error('Delete failed')
+  }
+  try {
+    return JSON.parse(text) as { ok: boolean; deleted: boolean }
+  } catch {
+    return { ok: true, deleted: false }
   }
 }

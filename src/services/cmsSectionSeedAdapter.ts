@@ -1,9 +1,9 @@
-import { getCmsMappedSection, resolveCmsFirst, type CmsMappedSectionDocument } from './cmsReadAdapter'
+import { getCmsMappedSection, type CmsMappedSectionDocument } from './cmsReadAdapter'
 import { sameOriginApiBase } from './cmsApiOrigin'
 import {
   extractLearnSeedPayloadFromSectionDocument,
   normalizeLearnVideoCmsRows,
-  validateLearnPayloadForCmsPriority,
+  validateLearnPayloadMongoAuthoritative,
 } from '../utils/learnSeedsValidation'
 
 export { validateLearnPayloadForCmsPriority } from '../utils/learnSeedsValidation'
@@ -49,8 +49,6 @@ export type CmsSectionSeeds = {
   }
 }
 
-const LEARN_SEEDS_LS_KEY = 'r360-learn-seeds-cms'
-
 export type LearnSeedsWithPriority = NonNullable<CmsSectionSeeds['learn']> & { cmsPriority: boolean }
 
 function getElement(doc: CmsMappedSectionDocument, matchedId: string) {
@@ -89,55 +87,28 @@ function mergeLearnIconMap(raw: Record<string, unknown>, fallback: Record<string
   return out
 }
 
-function buildLearnVideosCmsOnly(
-  fallbackVideos: LearnVideoSeed[],
-  rows: Array<{ matchedId: string; url: string; s3Key?: string }>,
-): LearnVideoSeed[] {
-  const byId = new Map(fallbackVideos.map((v) => [v.id, v]))
-  return rows.map((row) => {
-    const base = byId.get(row.matchedId)
-    if (!base) {
-      throw new Error(`[learn-seeds] missing static catalog card for matchedId=${row.matchedId}`)
-    }
-    const s3Key = row.s3Key?.trim()
-    return s3Key ? { ...base, url: row.url, s3Key } : { ...base, url: row.url }
-  })
-}
-
-function tryLearnCmsPriority(
-  fallback: NonNullable<CmsSectionSeeds['learn']>,
-  raw: Record<string, unknown>,
-  allowedCardIds: Set<string>,
-): LearnSeedsWithPriority | null {
-  if (!validateLearnPayloadForCmsPriority(raw, allowedCardIds)) return null
+function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWithPriority | null {
+  if (!validateLearnPayloadMongoAuthoritative(raw)) return null
   const rows = normalizeLearnVideoCmsRows(raw.videos)
-  const fb = fallback.videos ?? []
-  if (fb.length === 0) return null
-  const videos = buildLearnVideosCmsOnly(fb, rows)
-  const iconMap = mergeLearnIconMap(raw, fallback.iconMap ?? {})
+  const videos: LearnVideoSeed[] = rows.map((row) => ({
+    id: row.matchedId,
+    title: String(row.title),
+    summary: String(row.summary),
+    fileName: row.fileName?.trim() ? row.fileName : row.matchedId,
+    url: row.url,
+    s3Key: row.s3Key,
+  }))
+  const iconMap = mergeLearnIconMap(raw, {})
   return { videos, iconMap, cmsPriority: true }
 }
 
+function emptyLearnSeeds(): LearnSeedsWithPriority {
+  return { videos: [], iconMap: {}, cmsPriority: false }
+}
+
 export async function fetchLearnSeedsWithFallback(
-  fallback: NonNullable<CmsSectionSeeds['learn']>,
+  _fallback: NonNullable<CmsSectionSeeds['learn']>,
 ): Promise<LearnSeedsWithPriority> {
-  const allowedCardIds = new Set((fallback.videos ?? []).map((v) => v.id))
-
-  const persistRaw = (raw: Record<string, unknown>) => {
-    try {
-      localStorage.setItem(LEARN_SEEDS_LS_KEY, JSON.stringify(raw))
-    } catch {
-      /* ignore */
-    }
-  }
-
-  const fallbackResult: LearnSeedsWithPriority = {
-    videos: fallback.videos ?? [],
-    iconMap: fallback.iconMap ?? {},
-    cmsPriority: false,
-  }
-
-  // 1) API: section-scoped mapping document (same payload as embedded in /api/cms-mapping/defaults).
   try {
     const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
     if (res.ok) {
@@ -145,115 +116,94 @@ export async function fetchLearnSeedsWithFallback(
       const doc = data?.document
       if (doc && typeof doc === 'object') {
         const raw = extractLearnSeedPayloadFromSectionDocument(doc)
-        const merged = tryLearnCmsPriority(fallback, raw, allowedCardIds)
-        if (merged) {
-          persistRaw(raw)
-          return merged
-        }
+        const merged = tryLearnMongoAuthoritative(raw)
+        if (merged) return merged
       }
     }
-  } catch {
-    /* offline */
+  } catch (e) {
+    console.error('[learn-seeds] CMS mapping API failed (Mongo-only)', e)
   }
 
-  // 2) localStorage: last validated raw payload only enables priority after re-validation.
-  try {
-    const cached = localStorage.getItem(LEARN_SEEDS_LS_KEY)
-    if (cached) {
-      const raw = JSON.parse(cached) as Record<string, unknown>
-      const merged = tryLearnCmsPriority(fallback, raw, allowedCardIds)
-      if (merged) return merged
-    }
-  } catch {
-    /* ignore */
-  }
-
-  // 3) CMS mapping cache (learnTrain) — matchedId + url from catalog / defaults.
   const doc = await getCmsMappedSection('learnTrain')
   if (doc) {
     const raw = extractLearnSeedPayloadFromSectionDocument(doc)
-    const merged = tryLearnCmsPriority(fallback, raw, allowedCardIds)
-    if (merged) {
-      persistRaw(raw)
-      return merged
-    }
+    const merged = tryLearnMongoAuthoritative(raw)
+    if (merged) return merged
   }
 
-  return fallbackResult
+  return emptyLearnSeeds()
 }
 
 export async function fetchInfraSeedsWithFallback(
-  fallback: NonNullable<CmsSectionSeeds['infraModels']>,
+  _fallback: NonNullable<CmsSectionSeeds['infraModels']>,
 ): Promise<NonNullable<CmsSectionSeeds['infraModels']>> {
-  return resolveCmsFirst(
-    'infraModels',
-    fallback,
-    (doc) => {
-      const models = getElement(doc, 'infra-model-dataset')
-      const pdf = getElement(doc, 'infra-model-pdf-map')
-      return {
-        models: (models?.content?.models as InfraModelSeed[] | undefined) ?? undefined,
-        pdfMap: (pdf?.media?.pdfMap as Record<string, string> | undefined) ?? undefined,
-      }
-    },
-    'infra-seeds',
-  )
+  const doc = await getCmsMappedSection('infraModels')
+  if (!doc) return { models: [], pdfMap: {} }
+  const models = getElement(doc, 'infra-model-dataset')
+  const pdf = getElement(doc, 'infra-model-pdf-map')
+  const m = (models?.content?.models as InfraModelSeed[] | undefined) ?? []
+  const pdfMap = (pdf?.media?.pdfMap as Record<string, string> | undefined) ?? {}
+  return { models: m, pdfMap }
 }
 
 export async function fetchRiskSeedsWithFallback(
-  fallback: NonNullable<CmsSectionSeeds['riskMaps']>,
+  _fallback: NonNullable<CmsSectionSeeds['riskMaps']>,
 ): Promise<NonNullable<CmsSectionSeeds['riskMaps']>> {
-  return resolveCmsFirst(
-    'riskMapsReadiness',
-    fallback,
-    (doc) => {
-      const province = getElement(doc, 'province-risk-table')
-      const district = getElement(doc, 'district-centers')
-      return {
-        provinceRisk:
-          (province?.content?.provinceRisk as Record<
-            string,
-            { earthquake: string; flood: string; infraRisk: string; landslide: string }
-          > | undefined) ?? undefined,
-        districtCenters:
-          (district?.content?.districtCenters as Record<string, { lat: number; lng: number }> | undefined) ??
-          undefined,
-      }
-    },
-    'risk-seeds',
-  )
+  const doc = await getCmsMappedSection('riskMapsReadiness')
+  if (!doc) return { provinceRisk: {}, districtCenters: {} }
+  const province = getElement(doc, 'province-risk-table')
+  const district = getElement(doc, 'district-centers')
+  const provinceRisk =
+    (province?.content?.provinceRisk as Record<
+      string,
+      { earthquake: string; flood: string; infraRisk: string; landslide: string }
+    > | undefined) ?? {}
+  const districtCenters =
+    (district?.content?.districtCenters as Record<string, { lat: number; lng: number }> | undefined) ?? {}
+  return { provinceRisk, districtCenters }
 }
 
 export async function fetchPortalSeedsWithFallback(
-  fallback: NonNullable<CmsSectionSeeds['portals']>,
+  _fallback: NonNullable<CmsSectionSeeds['portals']>,
 ): Promise<NonNullable<CmsSectionSeeds['portals']>> {
-  return resolveCmsFirst(
-    'portals',
-    fallback,
-    (doc) => {
-      const pgbc = getElement(doc, 'pgbc-portal')
-      const mh = getElement(doc, 'material-hubs-portal')
-      const rc = getElement(doc, 'retrofit-calculator-portal')
-      const sc = getElement(doc, 'smart-construction-portal')
-      const dd = getElement(doc, 'disaster-dashboard-portal')
-      return {
-        pgbcSrc: sanitizePortalSource(pgbc?.content?.sourceTemplate),
-        materialHubsSrc: sanitizePortalSource(mh?.content?.sourceTemplate),
-        retrofitCalculatorSrc: sanitizePortalSource(rc?.content?.sourceTemplate),
-        smartConstructionSrc: sanitizePortalSource(sc?.content?.sourceTemplate),
-        disasterDashboardCandidates:
-          sanitizePortalSourceList(dd?.content?.sourceCandidates) ??
-          (sanitizePortalSource(dd?.content?.sourceTemplate) ? [String(dd?.content?.sourceTemplate).trim()] : undefined),
-        visibility: {
-          pgbc: pgbc?.visibility?.visible !== false,
-          materialHubs: mh?.visibility?.visible !== false,
-          retrofitCalculator: rc?.visibility?.visible !== false,
-          smartConstruction: sc?.visibility?.visible !== false,
-          disasterDashboard: dd?.visibility?.visible !== false,
-        },
-      }
+  const doc = await getCmsMappedSection('portals')
+  const emptyVisibility = {
+    pgbc: false,
+    materialHubs: false,
+    retrofitCalculator: false,
+    smartConstruction: false,
+    disasterDashboard: false,
+  }
+  if (!doc) {
+    return {
+      pgbcSrc: '',
+      materialHubsSrc: '',
+      retrofitCalculatorSrc: '',
+      smartConstructionSrc: '',
+      disasterDashboardCandidates: [],
+      visibility: emptyVisibility,
+    }
+  }
+  const pgbc = getElement(doc, 'pgbc-portal')
+  const mh = getElement(doc, 'material-hubs-portal')
+  const rc = getElement(doc, 'retrofit-calculator-portal')
+  const sc = getElement(doc, 'smart-construction-portal')
+  const dd = getElement(doc, 'disaster-dashboard-portal')
+  return {
+    pgbcSrc: sanitizePortalSource(pgbc?.content?.sourceTemplate) ?? '',
+    materialHubsSrc: sanitizePortalSource(mh?.content?.sourceTemplate) ?? '',
+    retrofitCalculatorSrc: sanitizePortalSource(rc?.content?.sourceTemplate) ?? '',
+    smartConstructionSrc: sanitizePortalSource(sc?.content?.sourceTemplate) ?? '',
+    disasterDashboardCandidates:
+      sanitizePortalSourceList(dd?.content?.sourceCandidates) ??
+      (sanitizePortalSource(dd?.content?.sourceTemplate) ? [String(dd?.content?.sourceTemplate).trim()] : []),
+    visibility: {
+      pgbc: pgbc?.visibility?.visible !== false,
+      materialHubs: mh?.visibility?.visible !== false,
+      retrofitCalculator: rc?.visibility?.visible !== false,
+      smartConstruction: sc?.visibility?.visible !== false,
+      disasterDashboard: dd?.visibility?.visible !== false,
     },
-    'portal-seeds',
-  )
+  }
 }
 

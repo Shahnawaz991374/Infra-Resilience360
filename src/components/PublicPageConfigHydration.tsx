@@ -54,7 +54,7 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
         console.info('[CMS] APPLIED page-config to DOM', pageSlug)
       }
     } catch (e) {
-      if (import.meta.env.DEV) console.warn('[CMS] page-config fetch failed', pageSlug, e)
+      console.error('[CMS] page-config fetch failed (Mongo-only)', pageSlug, e)
     }
   }, [pageSlug, applyLatest])
 
@@ -102,7 +102,7 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
       if (!pageSlug.trim()) return
       try {
         const q = encodeURIComponent(pageSlug)
-        const res = await fetch(`${sameOriginApiBase()}/api/page-config?page=${q}`, { cache: 'no-store' })
+        const res = await fetch(`${sameOriginApiBase()}/api/cms?page=${q}`, { cache: 'no-store' })
         if (!res.ok) return
         const data = (await res.json()) as { updatedAt?: string | null }
         const updatedAt =

@@ -381,11 +381,16 @@ app.use('/api/media/s3', (req, res, next) => {
 app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
 
-/** Require `x-admin-key` for every `/api/admin/*` route (except OPTIONS). */
+/** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
   if (req.method === 'OPTIONS') return next()
   const p = req.path || ''
-  if (!p.startsWith('/api/admin')) return next()
+  const method = String(req.method || '').toUpperCase()
+  const isMut = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE'
+  const isCmsWrite =
+    isMut &&
+    (p === '/api/cms' || (p.startsWith('/api/cms/') && !p.startsWith('/api/cms/mapping-status')))
+  if (!p.startsWith('/api/admin') && !isCmsWrite) return next()
   if (!assertAdminApiKey(req, res)) return
   next()
 })
@@ -411,7 +416,13 @@ app.use((req, res, next) => {
   const method = String(req.method || '').toUpperCase()
   const requestPath = String(req.path || '')
   const isMutationMethod = method === 'POST' || method === 'PUT' || method === 'PATCH' || method === 'DELETE'
-  const shouldEmit = isMutationMethod && realtimeEmitPaths.some((prefix) => requestPath.startsWith(prefix))
+  const isCmsWritePath =
+    requestPath === '/api/cms' ||
+    (requestPath.startsWith('/api/cms/') && !requestPath.startsWith('/api/cms/mapping-status'))
+  const shouldEmit =
+    isMutationMethod &&
+    (realtimeEmitPaths.some((prefix) => requestPath.startsWith(prefix)) ||
+      (isCmsWritePath && isMutationMethod))
   if (!shouldEmit) return next()
 
   res.on('finish', () => {
@@ -428,6 +439,8 @@ app.use((req, res, next) => {
         rawPage = sec
         rawSection = sec
       }
+    } else if (requestPath === '/api/cms' || (requestPath.startsWith('/api/cms/') && !requestPath.startsWith('/api/cms/mapping-status'))) {
+      rawPage = String(req.body?.page || req.params?.id || '').trim()
     }
     const page = rawPage || rawSection || 'global'
     const section = rawSection || rawPage || 'global'

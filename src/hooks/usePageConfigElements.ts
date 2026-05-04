@@ -20,7 +20,8 @@ export function usePageConfigElements(page: string) {
       const r = await fetchPageConfigRecord(page)
       setElements(r.elements ?? {})
       setUpdatedAt(r.updatedAt ?? null)
-    } catch {
+    } catch (err) {
+      console.error('[CMS] page-config load failed (Mongo-only)', page, err)
       setElements({})
       setUpdatedAt(null)
     }
@@ -57,7 +58,7 @@ export function usePageConfigElements(page: string) {
     const q = encodeURIComponent(page)
     const checkForUpdates = async () => {
       try {
-        const res = await fetch(`${sameOriginApiBase()}/api/page-config?page=${q}`, { cache: 'no-store' })
+        const res = await fetch(`${sameOriginApiBase()}/api/cms?page=${q}`, { cache: 'no-store' })
         if (!res.ok) return
         const data = (await res.json()) as { updatedAt?: string | null }
         const updatedAt =

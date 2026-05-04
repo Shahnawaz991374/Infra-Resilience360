@@ -3,22 +3,43 @@ import { resolveSectionMediaUrl } from './sectionMediaUrl'
 import { isValidS3VideoSource } from './videoSourceValidation'
 
 /**
- * Normalize CMS learn rows to { matchedId, url, s3Key? }.
+ * Normalize CMS learn rows to { matchedId, url, s3Key?, title?, summary?, fileName? }.
  * Accepts matchedId or id; url or src; optional s3Key from Mongo.
  */
 export function normalizeLearnVideoCmsRows(
   videos: unknown,
-): Array<{ matchedId: string; url: string; s3Key?: string }> {
+): Array<{
+  matchedId: string
+  url: string
+  s3Key?: string
+  title?: string
+  summary?: string
+  fileName?: string
+}> {
   if (!Array.isArray(videos)) return []
-  const out: Array<{ matchedId: string; url: string; s3Key?: string }> = []
+  const out: Array<{
+    matchedId: string
+    url: string
+    s3Key?: string
+    title?: string
+    summary?: string
+    fileName?: string
+  }> = []
   for (const item of videos) {
     if (!item || typeof item !== 'object') continue
     const o = item as Record<string, unknown>
     const matchedId = String(o.matchedId ?? o.id ?? '').trim()
     const url = String(o.url ?? o.src ?? '').trim()
     const s3Key = String(o.s3Key ?? '').trim()
+    const title = String(o.title ?? '').trim()
+    const summary = String(o.summary ?? '').trim()
+    const fileName = String(o.fileName ?? '').trim()
     if (!matchedId || !url) continue
-    out.push(s3Key ? { matchedId, url, s3Key } : { matchedId, url })
+    const row: (typeof out)[0] = s3Key ? { matchedId, url, s3Key } : { matchedId, url }
+    if (title) row.title = title
+    if (summary) row.summary = summary
+    if (fileName) row.fileName = fileName
+    out.push(row)
   }
   return out
 }
@@ -37,6 +58,26 @@ export function validateLearnPayloadForCmsPriority(
   const seen = new Set<string>()
   for (const row of rows) {
     if (!allowedCardIds.has(row.matchedId)) return false
+    if (seen.has(row.matchedId)) return false
+    seen.add(row.matchedId)
+    const resolved = resolveSectionMediaUrl(row.url).trim()
+    if (!resolved) return false
+    if (!isValidS3VideoSource(resolved)) return false
+  }
+  return true
+}
+
+/**
+ * Mongo-only learn catalog: each row must include display fields and a validated playback URL.
+ * No dependency on bundled static card ids.
+ */
+export function validateLearnPayloadMongoAuthoritative(raw: Record<string, unknown>): boolean {
+  if (!raw || typeof raw !== 'object') return false
+  const rows = normalizeLearnVideoCmsRows(raw.videos)
+  if (rows.length === 0) return false
+  const seen = new Set<string>()
+  for (const row of rows) {
+    if (!row.title || !row.summary) return false
     if (seen.has(row.matchedId)) return false
     seen.add(row.matchedId)
     const resolved = resolveSectionMediaUrl(row.url).trim()

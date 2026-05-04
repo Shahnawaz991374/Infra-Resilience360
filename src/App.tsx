@@ -432,103 +432,6 @@ function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url' | 's3
   throw new Error(`[VIDEO ERROR] Missing url and s3Key for video: ${video?.id ?? 'unknown'}`)
 }
 
-const learnVideoIconById: Record<string, string> = {
-  'flood-barriers': '🌊',
-  'monsoon-damages': '☔',
-  'global-best-practice': '🌍',
-  'building-resilience-audit': '🏗️',
-  'floodplain-recovery': '🏞️',
-  'infra-damages': '🧱',
-  'innovative-tech': '💡',
-  'innovative-tech-sound': '🔊',
-  'modular-bridge': '🛤️',
-  'resilient-structures': '🌐',
-  'stormwater-management': '💧',
-  'arc-overview': '➕',
-  'video-3': '🪖',
-}
-
-const learnTrainingVideos: LearnTrainingVideo[] = [
-  {
-    id: 'flood-barriers',
-    title: 'Flood Protection & Barriers',
-    summary: 'Practical barrier strategies and mitigation planning for flood-prone localities.',
-    fileName: '1-FLOOD PROTECTION & BARRIERS LONG (9 Min).mp4',
-  },
-  {
-    id: 'monsoon-damages',
-    title: 'Monsoon 2025 Damages in Pakistan',
-    summary: 'Damage patterns from monsoon events and key infrastructure lessons.',
-    fileName: '2. Monson 2025 Damages In Pakistan fullforms.mp4',
-  },
-  {
-    id: 'global-best-practice',
-    title: 'Global Best Practice',
-    summary: 'Short global resilience examples relevant for local adaptation in Pakistan.',
-    fileName: '3-Global BEST Practice (3 min).mp4',
-  },
-  {
-    id: 'building-resilience-audit',
-    title: 'Building Resilience through Infra Audit',
-    summary: 'How to assess critical assets and prioritize safety upgrades.',
-    fileName: 'Building resilience through infra audit.mp4',
-  },
-  {
-    id: 'floodplain-recovery',
-    title: 'Floodplains Resilient Recovery',
-    summary: 'Recovery and rebuilding approaches for floodplain communities.',
-    fileName: 'Floodplains resilient recovery.mp4',
-  },
-  {
-    id: 'infra-damages',
-    title: 'Infrastructure Damages Overview',
-    summary: 'Visual overview of common damage mechanisms and risk hotspots.',
-    fileName: 'Infra damages.mp4',
-  },
-  {
-    id: 'innovative-tech',
-    title: 'Innovative Construction Technologies',
-    summary: 'Construction technology options for safer and more durable infrastructure.',
-    fileName: 'Innovative Construction Technologies - Final.mp4',
-  },
-  {
-    id: 'innovative-tech-sound',
-    title: 'Innovative Construction Technologies (Sound Added)',
-    summary: 'Audio-enhanced version for training sessions and classroom delivery.',
-    fileName: 'Innovative Construction Technologies - sound added .mp4',
-  },
-  {
-    id: 'modular-bridge',
-    title: 'Modular Bridge Video Animation',
-    summary: 'Modular bridge concept animation for rapid deployment and resilience.',
-    fileName: 'Modular Bridge Video Animation Final.mp4',
-  },
-  {
-    id: 'resilient-structures',
-    title: 'Resilient Structures against EQ & Floods',
-    summary: 'Integrated design principles for earthquake and flood resilience.',
-    fileName: 'Resilient Structures against EQ & Floods 23-08-24.mp4',
-  },
-  {
-    id: 'stormwater-management',
-    title: 'Stormwater Management & Permeable Pavement',
-    summary: 'Drainage and permeable pavement techniques to reduce flooding impacts.',
-    fileName: 'Stormwater mgt through improved drainage and permeable pavement tech.mp4',
-  },
-  {
-    id: 'arc-overview',
-    title: 'ARC Overview',
-    summary: 'Supplementary resilience planning video for field awareness sessions.',
-    fileName: 'arc.mp4',
-  },
-  {
-    id: 'video-3',
-    title: 'Field Training Video 3',
-    summary: 'Additional field-focused training module for local teams.',
-    fileName: 'video 3.mp4',
-  },
-]
-
 const provinceRisk: Record<string, { earthquake: string; flood: string; infraRisk: string; landslide: string }> = {
   Punjab: { earthquake: 'Medium', flood: 'High', infraRisk: 'High', landslide: 'Low' },
   Sindh: { earthquake: 'Low', flood: 'Very High', infraRisk: 'Very High', landslide: 'Low' },
@@ -1673,11 +1576,11 @@ function App({
   const [retrofitDraftPages, setRetrofitDraftPages] = useState<RetrofitCmsPageRecord[]>(() =>
     JSON.parse(JSON.stringify(mergeRetrofitCmsPublicPayload(null).pages)) as RetrofitCmsPageRecord[],
   )
-  const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? learnTrainingVideos
-  const effectiveLearnVideoIconById = { ...learnVideoIconById, ...(cmsLearnOverrides?.iconMap ?? {}) }
-  const effectiveModelPDFMap = { ...modelPDFMap, ...(cmsInfraOverrides?.pdfMap ?? {}) }
-  const effectiveProvinceRisk = { ...provinceRisk, ...(cmsRiskOverrides?.provinceRisk ?? {}) }
-  const effectiveDistrictCenters = { ...districtCenters, ...(cmsRiskOverrides?.districtCenters ?? {}) }
+  const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? []
+  const effectiveLearnVideoIconById = cmsLearnOverrides?.iconMap ?? {}
+  const effectiveModelPDFMap = { ...(cmsInfraOverrides?.pdfMap ?? {}) }
+  const effectiveProvinceRisk = { ...(cmsRiskOverrides?.provinceRisk ?? {}) }
+  const effectiveDistrictCenters = { ...(cmsRiskOverrides?.districtCenters ?? {}) }
 
   useEffect(() => {
     const sync = () => {
@@ -1725,7 +1628,7 @@ function App({
     let alive = true
     const load = async () => {
       const [learn, infra, risk, portals, shell, mappingStatus] = await Promise.all([
-        fetchLearnSeedsWithFallback({ videos: learnTrainingVideos, iconMap: learnVideoIconById }),
+        fetchLearnSeedsWithFallback({ videos: [], iconMap: {} }),
         fetchInfraSeedsWithFallback({ models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }),
         fetchRiskSeedsWithFallback({ provinceRisk, districtCenters }),
         fetchPortalSeedsWithFallback({
@@ -1757,38 +1660,31 @@ function App({
         warnFallback('portals')
       }
       setCmsLearnOverrides({
-        videos:
-          Array.isArray(learn.videos) && learn.videos.length > 0 ?
-            (learn.videos as LearnTrainingVideo[])
-          : learnTrainingVideos,
-        iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : learnVideoIconById,
+        videos: Array.isArray(learn.videos) ? (learn.videos as LearnTrainingVideo[]) : [],
+        iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : {},
         cmsPriority: learn.cmsPriority === true,
       })
       setCmsInfraOverrides({
-        models:
-          Array.isArray(infra.models) && infra.models.length > 0 ?
-            (infra.models as Omit<InfraModel, 'imageDataUrl'>[])
-          : preloadedInfraModelSpecs,
-        pdfMap: { ...modelPDFMap, ...(infra.pdfMap ?? {}) },
+        models: Array.isArray(infra.models) ? (infra.models as Omit<InfraModel, 'imageDataUrl'>[]) : [],
+        pdfMap: { ...(infra.pdfMap ?? {}) },
       })
       setCmsRiskOverrides({
-        provinceRisk: { ...provinceRisk, ...(risk.provinceRisk ?? {}) },
-        districtCenters: { ...districtCenters, ...(risk.districtCenters ?? {}) },
+        provinceRisk: { ...(risk.provinceRisk ?? {}) },
+        districtCenters: { ...(risk.districtCenters ?? {}) },
       })
       setCmsPortalOverrides({
-        pgbcSrc: portals.pgbcSrc ?? '/pgbc/index.html',
-        materialHubsSrc: portals.materialHubsSrc ?? '/material-hubs/index.html',
-        retrofitCalculatorSrc: portals.retrofitCalculatorSrc ?? '/retrofit-calculator/index.html',
-        smartConstructionSrc: portals.smartConstructionSrc ?? '/smart-construction/index.html',
+        pgbcSrc: portals.pgbcSrc ?? '',
+        materialHubsSrc: portals.materialHubsSrc ?? '',
+        retrofitCalculatorSrc: portals.retrofitCalculatorSrc ?? '',
+        smartConstructionSrc: portals.smartConstructionSrc ?? '',
         disasterDashboardCandidates:
           Array.isArray(portals.disasterDashboardCandidates) ? portals.disasterDashboardCandidates : [],
         visibility: {
-          pgbc: true,
-          materialHubs: true,
-          retrofitCalculator: true,
-          smartConstruction: true,
-          disasterDashboard: true,
-          ...(portals.visibility ?? {}),
+          pgbc: portals.visibility?.pgbc !== false,
+          materialHubs: portals.visibility?.materialHubs !== false,
+          retrofitCalculator: portals.visibility?.retrofitCalculator !== false,
+          smartConstruction: portals.visibility?.smartConstruction !== false,
+          disasterDashboard: portals.visibility?.disasterDashboard !== false,
         },
       })
       setGlobalShellConfig(shell)
@@ -7427,7 +7323,7 @@ function App({
                 return (
                   <article key={video.id} className="learn-video-card" data-learn-card-id={video.id}>
                     <h3>
-                      <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? '🎬'}</span>
+                      <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? ''}</span>
                       <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
                     </h3>
                     <CmsText id={`learn.card.${video.id}.summary`} fallback={videoSummary} />

@@ -114,12 +114,22 @@ function normalizeElementsPayload(incoming) {
   return {}
 }
 
-/** Top-level merge: each element id in the POST body replaces that id’s stored document (incoming wins). */
+/**
+ * Top-level merge: each element id in the POST body replaces that id’s stored document (incoming wins).
+ * Incoming `null` removes that element id (admin delete / reorder cleanup).
+ */
 function mergePageElementMaps(prevRaw, incomingRaw) {
-  return {
-    ...normalizeElementsPayload(prevRaw),
-    ...normalizeElementsPayload(incomingRaw),
+  const prev = normalizeElementsPayload(prevRaw)
+  const incoming = normalizeElementsPayload(incomingRaw)
+  const out = { ...prev }
+  for (const [k, v] of Object.entries(incoming)) {
+    if (v === null) {
+      delete out[k]
+      continue
+    }
+    out[k] = v
   }
+  return out
 }
 
 const upload = multer({
@@ -239,20 +249,18 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   }
 
-  router.get('/page-config', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store')
-    const page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
-    if (!page) {
-      return res.status(400).json({ error: 'Query parameter "page" is required.' })
-    }
+  /** Shared Mongo read for public GET /api/page-config and GET /api/cms (single source of truth). */
+  async function readPageConfigJsonPayload(pageKey) {
+    const page = normalizePageKey(pageKey)
+    if (!page) return { error: 'missing_page' }
     try {
       if (!isMongoConnected()) {
-        return res.json({ page, elements: {}, mediaLibrary: [], updatedAt: null })
+        return { page, elements: {}, mediaLibrary: [], updatedAt: null }
       }
       const mediaLibrary = await loadMediaLibraryForPage(page)
       const doc = await PageConfig.findOne({ page }).lean().exec()
       if (!doc) {
-        return res.json({ page, elements: {}, mediaLibrary, updatedAt: null })
+        return { page, elements: {}, mediaLibrary, updatedAt: null }
       }
       const elementsRaw =
         doc.elements && typeof doc.elements === 'object' && !Array.isArray(doc.elements) ?
@@ -260,16 +268,46 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         : normalizeElementsPayload(doc.elements)
       const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
       const elements = bustS3UrlsInJson(elementsRaw, vTok)
-      return res.json({
+      return {
         page: doc.page,
         elements,
         mediaLibrary,
         updatedAt: doc.updatedAt ?? null,
-      })
+      }
     } catch (e) {
       console.error('[page-config] GET failed:', e)
-      return res.json({ page, elements: {}, mediaLibrary: [], updatedAt: null })
+      return { page, elements: {}, mediaLibrary: [], updatedAt: null }
     }
+  }
+
+  router.get('/page-config', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    const page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
+    if (!page) {
+      return res.status(400).json({ error: 'Query parameter "page" is required.' })
+    }
+    const payload = await readPageConfigJsonPayload(page)
+    return res.json(payload)
+  })
+
+  /**
+   * Public CMS read (alias of page-config). Use `page` or `section` (e.g. section=learn → page learn).
+   */
+  router.get('/cms', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
+    const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
+    if (!page && sectionRaw) {
+      page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
+    }
+    if (!page) {
+      return res.status(400).json({ error: 'Query parameter "page" or "section" is required.' })
+    }
+    const payload = await readPageConfigJsonPayload(page)
+    if (payload?.error === 'missing_page') {
+      return res.status(400).json({ error: 'Query parameter "page" or "section" is required.' })
+    }
+    return res.json(payload)
   })
 
   /** Public: media library only (Mongo truth; same data embedded in page-config too). */
@@ -352,6 +390,58 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   })
 
+  /** Merge element maps and upsert Mongo `page_config` (authoritative CMS write). */
+  async function mergeAndUpsertPageConfig(page, incomingElements) {
+    const incoming = normalizeElementsPayload(incomingElements)
+    if (process.env.NODE_ENV !== 'production') {
+      console.info('[page-config] incoming elements keys:', Object.keys(incoming))
+    }
+    const existing = await PageConfig.findOne({ page }).lean().exec()
+    const prev =
+      existing?.elements && typeof existing.elements === 'object' && !Array.isArray(existing.elements) ?
+        existing.elements
+      : normalizeElementsPayload(existing?.elements)
+
+    const merged = mergePageElementMaps(prev, incoming)
+    const now = new Date()
+
+    const saved = await PageConfig.findOneAndUpdate(
+      { page },
+      { $set: { page, elements: merged, updatedAt: now } },
+      { upsert: true, new: true, runValidators: true },
+    )
+      .lean()
+      .exec()
+
+    console.log('✅ SAVED TO MONGO:', saved)
+
+    const elements =
+      saved.elements && typeof saved.elements === 'object' && !Array.isArray(saved.elements) ?
+        saved.elements
+      : {}
+
+    const mediaLibrary = await loadMediaLibraryForPage(page)
+
+    return {
+      page: saved.page,
+      elements,
+      mediaLibrary,
+      updatedAt: saved.updatedAt ?? null,
+    }
+  }
+
+  async function resolvePageKeyForCmsWrite(body, idParam) {
+    let page = normalizePageKey(body?.page ?? '')
+    if (page) return page
+    const raw = safeString(idParam) || safeString(body?._id)
+    if (!raw) return ''
+    if (mongoose.Types.ObjectId.isValid(raw)) {
+      const d = await PageConfig.findById(raw).select('page').lean().exec()
+      return normalizePageKey(d?.page)
+    }
+    return normalizePageKey(raw)
+  }
+
   router.post('/admin/page-config', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
@@ -380,47 +470,99 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Field "page" is required.' })
     }
 
-    const incoming = normalizeElementsPayload(body.elements)
-
     try {
-      if (process.env.NODE_ENV !== 'production') {
-        console.info('[page-config] POST incoming elements keys:', Object.keys(incoming))
-      }
-      const existing = await PageConfig.findOne({ page }).lean().exec()
-      const prev =
-        existing?.elements && typeof existing.elements === 'object' && !Array.isArray(existing.elements) ?
-          existing.elements
-        : normalizeElementsPayload(existing?.elements)
-
-      const merged = mergePageElementMaps(prev, incoming)
-      const now = new Date()
-
-      const saved = await PageConfig.findOneAndUpdate(
-        { page },
-        { $set: { page, elements: merged, updatedAt: now } },
-        { upsert: true, new: true, runValidators: true },
-      )
-        .lean()
-        .exec()
-
-      console.log('✅ SAVED TO MONGO:', saved)
-
-      const elements =
-        saved.elements && typeof saved.elements === 'object' && !Array.isArray(saved.elements) ?
-          saved.elements
-        : {}
-
-      const mediaLibrary = await loadMediaLibraryForPage(page)
-
-      return res.json({
-        page: saved.page,
-        elements,
-        mediaLibrary,
-        updatedAt: saved.updatedAt ?? null,
-      })
+      const out = await mergeAndUpsertPageConfig(page, body.elements)
+      return res.json(out)
     } catch (e) {
       console.error('[page-config] POST failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save page config.' })
+    }
+  })
+
+  /** Authoritative CMS writes (same persistence as POST /api/admin/page-config). */
+  router.post('/cms', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON body.' })
+      }
+    }
+    if (!body || typeof body !== 'object') {
+      return res.status(400).json({ error: 'Expected JSON object body.' })
+    }
+    const page = await resolvePageKeyForCmsWrite(body, '')
+    if (!page) {
+      return res.status(400).json({ error: 'Field "page" (or valid _id) is required.' })
+    }
+    try {
+      const out = await mergeAndUpsertPageConfig(page, body.elements)
+      return res.json(out)
+    } catch (e) {
+      console.error('[cms] POST failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save.' })
+    }
+  })
+
+  router.put('/cms/:id', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON body.' })
+      }
+    }
+    if (!body || typeof body !== 'object') {
+      body = {}
+    }
+    const page = await resolvePageKeyForCmsWrite(body, req.params?.id)
+    if (!page) {
+      return res.status(400).json({ error: 'Unknown page id or missing page field.' })
+    }
+    try {
+      const out = await mergeAndUpsertPageConfig(page, body.elements)
+      return res.json(out)
+    } catch (e) {
+      console.error('[cms] PUT failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save.' })
+    }
+  })
+
+  router.delete('/cms/:id', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    const raw = safeString(req.params?.id)
+    if (!raw) {
+      return res.status(400).json({ error: 'id is required.' })
+    }
+    try {
+      let result
+      if (mongoose.Types.ObjectId.isValid(raw)) {
+        result = await PageConfig.deleteOne({ _id: new mongoose.Types.ObjectId(raw) })
+      } else {
+        const pk = normalizePageKey(raw)
+        if (!pk) return res.status(400).json({ error: 'Invalid page key.' })
+        result = await PageConfig.deleteOne({ page: pk })
+      }
+      return res.json({ ok: true, deleted: result.deletedCount > 0 })
+    } catch (e) {
+      console.error('[cms] DELETE failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to delete.' })
     }
   })
 

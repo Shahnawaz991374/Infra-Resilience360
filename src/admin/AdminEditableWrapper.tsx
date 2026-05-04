@@ -511,7 +511,7 @@ export function AdminEditableWrapper({
         .finally(() => {
           autoSaveInFlightRef.current = false
         })
-    }, 700)
+    }, 800)
 
     return () => {
       if (autoSaveTimerRef.current !== null) {

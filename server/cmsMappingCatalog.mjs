@@ -157,9 +157,9 @@ export function getCmsMappingDocuments() {
           section: 'learn',
           matchedId: 'learn-video-catalog',
           type: 'dataset',
-          sourceRef: 'src/App.tsx::learnTrainingVideos',
+          sourceRef: 'Mongo learnTrain mapping (videos with title, summary, matchedId, url)',
           content: {
-            seedFromSource: 'src/App.tsx::learnTrainingVideos',
+            seedFromSource: 'Mongo learnTrain mapping',
           },
           media: {
             gallery: [],
@@ -169,9 +169,9 @@ export function getCmsMappingDocuments() {
           section: 'learn',
           matchedId: 'learn-card-icons',
           type: 'media',
-          sourceRef: 'src/App.tsx::learnVideoIconById',
+          sourceRef: 'Mongo learnTrain mapping (iconMap)',
           media: {
-            seedFromSource: 'src/App.tsx::learnVideoIconById',
+            seedFromSource: 'Mongo learnTrain mapping',
           },
         }),
       ],
