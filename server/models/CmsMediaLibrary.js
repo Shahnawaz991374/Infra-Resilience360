@@ -16,11 +16,13 @@ const cmsMediaLibrarySchema = new mongoose.Schema(
     matchedId: { type: String, default: '', trim: true, index: true },
     /** Original filename for UI catalog matching */
     fileName: { type: String, default: '', trim: true },
+    /** Asset class; must stay aligned with frontend `src/types/media.ts` `MediaType` plus `background`. */
     type: {
       type: String,
       enum: ['image', 'video', 'pdf', 'audio', 'other', 'background'],
       default: 'other',
     },
+    /** Sub-kind when `type` is `background`; aligned with `MediaType` in `src/types/media.ts`. */
     mediaType: {
       type: String,
       enum: ['image', 'video', 'pdf', 'audio', 'other'],

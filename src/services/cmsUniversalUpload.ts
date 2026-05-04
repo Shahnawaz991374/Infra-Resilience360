@@ -1,5 +1,7 @@
 import { postAdminRegisterMedia } from './cmsMediaApi'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import type { CmsMediaLibraryRowType } from '../types/cmsMedia'
+import type { MediaType } from '../types/media'
 
 const API = sameOriginApiBase()
 
@@ -9,8 +11,8 @@ function adminKeyHeader(): Record<string, string> {
 
 export type CmsUniversalUploadResult = { url: string; mediaId?: string | null; s3Key?: string }
 type MediaRegisterOptions = {
-  type?: 'image' | 'video' | 'audio' | 'pdf' | 'other' | 'background'
-  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+  type?: CmsMediaLibraryRowType
+  mediaType?: MediaType
   isActive?: boolean
   /** Learn page: card id for Mongo matchedId (auto from data-learn-card-id in editor). */
   matchedId?: string

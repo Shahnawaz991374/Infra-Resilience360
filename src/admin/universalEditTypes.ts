@@ -1,5 +1,6 @@
 import type { CmsEditableType } from './cmsUiPolicy'
 import { mergeBilingual, type BilingualOrString } from '../utils/bilingualText'
+import type { MediaType } from '../types/media'
 
 /** Stored under page_config.elements[id]. MongoDB is the source of truth; URLs come from S3 uploads. */
 export type CmsMediaPayload = {
@@ -9,7 +10,7 @@ export type CmsMediaPayload = {
   url?: string
   /** S3 object key when known (library / upload). */
   s3Key?: string
-  type?: 'image' | 'video' | 'audio' | 'pdf' | 'icon'
+  type?: MediaType | 'icon'
   /** Direct child `<video>` only — never inserts nodes. */
   backgroundVideoSrc?: string
   /** Button/link child `<img>` src. */

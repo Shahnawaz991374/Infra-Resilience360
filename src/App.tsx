@@ -118,6 +118,7 @@ import { MaterialHubsPage } from './pages/portals/MaterialHubsPage'
 import { SmartConstructionPage } from './pages/portals/SmartConstructionPage'
 import EmbeddedEarthquakePage from './pages/EmbeddedEarthquakePage'
 import type { CmsMediaLibraryItem } from './types/cmsMedia'
+import type { MediaType } from './types/media'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
@@ -255,7 +256,7 @@ function toMediaTimestamp(item: Pick<CmsMediaLibraryItem, 'updatedAt' | 'created
   return 0
 }
 
-function inferMediaType(item: CmsMediaLibraryItem): 'image' | 'video' | 'other' {
+function inferMediaType(item: CmsMediaLibraryItem): Extract<MediaType, 'image' | 'video'> | 'other' {
   const mediaType = String(item.mediaType || '').toLowerCase()
   if (mediaType === 'image' || mediaType === 'video') return mediaType
   const u = String(item.url || '').toLowerCase().split('?')[0]

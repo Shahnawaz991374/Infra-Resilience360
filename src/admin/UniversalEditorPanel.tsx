@@ -16,7 +16,8 @@ import { useUniversalEdit } from './UniversalEditContext'
 import { migrateToBilingual, type BilingualOrString } from '../utils/bilingualText'
 import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
 import { ColorPicker } from '../components/ui/ColorPicker'
-import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+import type { CmsMediaLibraryItem, CmsMediaLibraryRowType } from '@/types/cmsMedia'
+import type { MediaType } from '@/types/media'
 import { fixApiUrl } from '../utils/fixApiUrl'
 import './universalEdit.css'
 
@@ -670,8 +671,8 @@ export function UniversalEditorPanel({
     file: File,
     label: string,
     registerOptions?: {
-      type?: 'image' | 'video' | 'audio' | 'pdf' | 'other' | 'background'
-      mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+      type?: CmsMediaLibraryRowType
+      mediaType?: MediaType
       isActive?: boolean
       matchedId?: string
     },

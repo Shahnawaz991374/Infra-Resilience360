@@ -1,4 +1,6 @@
-import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+import type { CmsMediaLibraryItem, CmsMediaLibraryRowType } from '../types/cmsMedia'
+import { normalizeCmsMediaLibraryItem } from '../types/cmsMedia'
+import type { MediaType } from '../types/media'
 import { sameOriginApiBase } from './cmsApiOrigin'
 
 const API = sameOriginApiBase()
@@ -74,7 +76,7 @@ export async function fetchMediaBySection(section: string): Promise<CmsMediaLibr
     const res = await fetch(url, { cache: 'no-store' })
     if (!res.ok) return []
     const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
-    return Array.isArray(data.items) ? data.items : []
+    return Array.isArray(data.items) ? data.items.map((row) => normalizeCmsMediaLibraryItem(row)) : []
   } catch {
     return []
   }
@@ -87,7 +89,7 @@ export async function fetchAllMedia(): Promise<CmsMediaLibraryItem[]> {
     const res = await fetch(url, { cache: 'no-store' })
     if (!res.ok) return []
     const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
-    return Array.isArray(data.items) ? data.items : []
+    return Array.isArray(data.items) ? data.items.map((row) => normalizeCmsMediaLibraryItem(row)) : []
   } catch {
     return []
   }
@@ -115,8 +117,8 @@ export async function fetchCmsMappingStatus(): Promise<CmsMappingStatus> {
 export async function postAdminRegisterMedia(body: {
   url: string
   section: string
-  type?: string
-  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+  type?: CmsMediaLibraryRowType
+  mediaType?: MediaType
   isActive?: boolean
   mime?: string
   /** Learn & Train: card id (required with learn video uploads). */
@@ -153,8 +155,8 @@ export async function postAdminRegisterMedia(body: {
 /** Mark media inactive in Mongo while retaining S3 object. */
 export async function postAdminDeactivateMedia(body: {
   section: string
-  type?: string
-  mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
+  type?: CmsMediaLibraryRowType
+  mediaType?: MediaType
   url?: string
 }): Promise<boolean> {
   const payload = {
