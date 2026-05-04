@@ -47,7 +47,7 @@ import {
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
 import { syncS3ToMongo } from './s3MongoSync.mjs'
-import { autoSyncLearnVideos, fixMissingUrls } from './s3AutoSync.mjs'
+import { runCmsMediaLibraryAutoSync } from './s3AutoSync.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
@@ -407,6 +407,7 @@ const realtimeEmitPaths = [
   '/api/admin/media',
   '/api/admin/media/deactivate',
   '/api/admin/media/ai-map-from-s3',
+  '/api/admin/media/repair-urls',
   '/api/admin/sync-s3',
   '/api/upload',
   '/api/admin/cms-universal-upload',
@@ -5223,8 +5224,7 @@ async function startServer() {
   const mongoReady = await waitForMongoReady()
   if (mongoReady && isS3CmsConfigured()) {
     try {
-      await autoSyncLearnVideos()
-      await fixMissingUrls()
+      await runCmsMediaLibraryAutoSync()
     } catch (err) {
       console.error('[s3-auto-sync] startup sync failed:', err?.message || err)
     }

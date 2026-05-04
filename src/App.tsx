@@ -405,31 +405,25 @@ type LearnTrainingVideo = {
   title: string
   summary: string
   fileName: string
-  /** Playback URL from CMS/Mongo mapping (`videos[].url` for this card). */
+  /** Playback URL from CMS/Mongo (`videos[].url` for this card). */
   url?: string
-  /** Canonical S3 key from Mongo when present. */
-  s3Key?: string
 }
 
-/** Learn playback: Mongo `url` or `s3Key` only — no filename guessing. */
-function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url' | 's3Key'>): string {
+/** Learn playback: Mongo `url` only — never build `/api/media/s3/...` from s3Key in the browser. */
+function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): string {
   const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
 
   const u = video?.url?.trim()
-  if (u) {
-    if (u.startsWith('http://') || u.startsWith('https://')) {
-      return u
-    }
-    return `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
+  if (!u) {
+    throw new Error(`[VIDEO ERROR] Missing url for video: ${video?.id ?? 'unknown'}`)
   }
-
-  const sk = video?.s3Key?.trim()
-  if (sk) {
-    const key = sk.replace(/^\/+/, '')
-    return `${apiBase}/api/media/s3/${key}`
+  if (u.startsWith('http://') || u.startsWith('https://')) {
+    console.log('VIDEO SRC:', u)
+    return u
   }
-
-  throw new Error(`[VIDEO ERROR] Missing url and s3Key for video: ${video?.id ?? 'unknown'}`)
+  const out = `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
+  console.log('VIDEO SRC:', out)
+  return out
 }
 
 const provinceRisk: Record<string, { earthquake: string; flood: string; infraRisk: string; landslide: string }> = {
@@ -1508,7 +1502,7 @@ function App({
   const [shelterOccupancyType, setShelterOccupancyType] = useState<'School' | 'Mosque' | 'House'>('School')
   const [designSummaryText] = useState<string | null>(null)
   const [showTrainingPrograms] = useState(false)
-  const [activeLearnVideoFile, setActiveLearnVideoFile] = useState<string | null>(null)
+  const [activeLearnVideoId, setActiveLearnVideoId] = useState<string | null>(null)
   const [isLearnVideoVisible, setIsLearnVideoVisible] = useState(false)
   const [expandedPanels, setExpandedPanels] = useState<Record<string, boolean>>({
     windStormGuide: false,
@@ -1793,8 +1787,8 @@ function App({
     activeSection === 'disasterDashboard'
   const hasPreviousSection = sectionHistory.length > 0
   const activeLearnVideo = useMemo(
-    () => effectiveLearnTrainingVideos.find((video) => video.fileName === activeLearnVideoFile) ?? null,
-    [activeLearnVideoFile, effectiveLearnTrainingVideos],
+    () => effectiveLearnTrainingVideos.find((video) => video.id === activeLearnVideoId) ?? null,
+    [activeLearnVideoId, effectiveLearnTrainingVideos],
   )
   const filteredInfraModels = useMemo(
     () => {
@@ -1921,23 +1915,23 @@ function App({
     })
   }, [selectedInfraModelId, selectedInfraModelHeroImageSrc, selectedInfraModelPdfSrc])
   const openLearnVideoPlayer = useCallback(
-    (fileName: string) => {
+    (videoId: string) => {
       setLearnVideoError(null)
-      const selected = effectiveLearnTrainingVideos.find((video) => video.fileName === fileName) ?? null
+      const selected = effectiveLearnTrainingVideos.find((video) => video.id === videoId) ?? null
       if (!selected) {
         setLearnVideoError('Video not available: catalog entry missing for this card.')
         return
       }
 
-      if (!selected?.url?.trim() && !selected?.s3Key?.trim()) {
+      if (!selected?.url?.trim()) {
         console.error('[BLOCKED VIDEO] Invalid record:', selected)
         window.alert('Video is missing source. Contact admin.')
         setLearnVideoError('Video is missing source. Contact admin.')
         return
       }
 
-      console.log('PLAYING VIDEO:', selected.url?.trim() || selected.s3Key?.trim())
-      setActiveLearnVideoFile(fileName)
+      console.log('PLAYING VIDEO (Mongo url):', selected.url.trim())
+      setActiveLearnVideoId(videoId)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
     },
@@ -1947,14 +1941,13 @@ function App({
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
-  /** Learn playback: Mongo `url` or `s3Key` only (throws → empty src + resolveError). */
+  /** Learn playback: Mongo `url` only (throws → empty src + resolveError). */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
       return { videoSrc: '', resolveError: null as string | null }
     }
     try {
       const finalUrl = resolveLearnVideoUrl(activeLearnVideo)
-      console.log('FINAL VIDEO URL:', finalUrl)
       return { videoSrc: finalUrl, resolveError: null }
     } catch (err) {
       console.error(err)
@@ -2124,8 +2117,8 @@ function App({
 
   useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return
-    if (activeLearnVideo.url?.trim() || activeLearnVideo.s3Key?.trim()) return
-    console.warn('[learn-video] missing Mongo url and s3Key:', activeLearnVideo.id)
+    if (activeLearnVideo.url?.trim()) return
+    console.warn('[learn-video] missing Mongo url:', activeLearnVideo.id)
     setLearnVideoError('Video not available')
     setIsLearnVideoLoading(false)
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
@@ -7348,7 +7341,7 @@ function App({
                       <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
                     </h3>
                     <CmsText id={`learn.card.${video.id}.summary`} fallback={videoSummary} />
-                    <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.fileName)}>
+                    <button className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.id)}>
                       <CmsText as="span" id={`learn.card.${video.id}.watchBtn`} fallback={t.learn.watchVideo} />
                     </button>
                   </article>
@@ -7399,7 +7392,7 @@ function App({
                 </video>
               : !resolveError ?
                 (() => {
-                  console.warn('[learn-video] no playback URL (Mongo url and s3Key missing):', activeLearnVideo.id)
+                  console.warn('[learn-video] no playback URL (Mongo url missing):', activeLearnVideo.id)
                   return null
                 })()
               : null}
@@ -7409,6 +7402,7 @@ function App({
                 <button
                   onClick={() => {
                     setIsLearnVideoVisible(false)
+                    setActiveLearnVideoId(null)
                     setIsLearnVideoLoading(false)
                     setLearnVideoError(null)
                   }}
@@ -7421,6 +7415,7 @@ function App({
                 <button
                   onClick={() => {
                     setIsLearnVideoVisible(false)
+                    setActiveLearnVideoId(null)
                     setIsLearnVideoLoading(false)
                     setLearnVideoError(null)
                   }}

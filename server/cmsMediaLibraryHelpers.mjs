@@ -1,7 +1,6 @@
 import mongoose from 'mongoose'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import {
-  buildApiMediaProxyUrl,
   buildPublicS3MediaUrl,
   deleteS3ObjectByKey,
   extractS3KeyFromPublicUrl,
@@ -139,7 +138,7 @@ export async function registerCmsMediaRecord({
     String(resolvedType || '').toLowerCase() === 'video' ||
     String(resolvedMediaType || '').toLowerCase() === 'video'
   if (isLearnTrainMediaSection(sec) && isVideo && !isLearnTrainCmsVideoUrlValid(effectiveUrl)) {
-    console.warn('[cms] Learn & Train video URL missing /api/media/s3/ proxy path (storing derived url)', {
+    console.warn('[cms] Learn & Train video URL should be a stable app or public media URL (check buildPublicS3MediaUrl)', {
       section: sec,
       url: effectiveUrl,
       s3Key: canon,
@@ -274,7 +273,7 @@ export async function syncUniversalCmsPrefixFromS3() {
     const canon = normalizeS3ObjectKey(key)
     const existing = await CmsMediaLibrary.findOne({ s3Key: canon }).lean().exec()
     if (existing) continue
-    const url = buildApiMediaProxyUrl(canon)
+    const url = buildPublicS3MediaUrl(canon)
     const type = inferMediaTypeFromFilename(canon)
     try {
       await CmsMediaLibrary.findOneAndUpdate(
@@ -285,7 +284,7 @@ export async function syncUniversalCmsPrefixFromS3() {
             url,
             s3Key: canon,
             type,
-            source: 'sync',
+            source: 'auto-sync',
             isActive: true,
           },
         },

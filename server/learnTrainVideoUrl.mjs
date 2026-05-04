@@ -1,6 +1,6 @@
 /**
- * Learn & Train CMS video URLs must resolve to the S3 proxy path `/api/media/s3/...`
- * (Mongo `url` is the single source of truth for playback).
+ * Learn & Train CMS video URLs: stored `url` from Mongo is the single source of truth.
+ * Accepts same-origin proxy path `/api/media/s3/...` or direct HTTPS object URLs (e.g. public bucket/CloudFront).
  */
 
 const safeString = (v) => String(v ?? '').trim()
@@ -23,10 +23,15 @@ export function isLearnTrainCmsVideoUrlValid(url) {
   const base = stripMediaUrlQueryAndHash(url)
   if (!base) return false
   if (base.startsWith('/api/media/s3/')) return true
-  try {
-    const u = new URL(base)
-    return u.pathname.startsWith('/api/media/s3/')
-  } catch {
+  if (/^https?:\/\//i.test(base)) {
+    try {
+      const u = new URL(base)
+      if (u.pathname.startsWith('/api/media/s3/')) return true
+      if (/amazonaws\.com$/i.test(u.hostname) || u.hostname.includes('cloudfront.net')) return true
+    } catch {
+      return false
+    }
     return false
   }
+  return false
 }

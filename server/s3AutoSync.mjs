@@ -1,13 +1,16 @@
 /**
- * Production S3 → `cms_media_library` sync for Learn & Train videos under `learn-and-train/`.
- * Uses AWS SDK v3; does not change upload or streaming handlers.
+ * S3 → `cms_media_library` (Mongo) — single index of CMS-visible objects.
+ * Scans learn, universal-cms, and homepage prefixes; repairs missing `url` from `s3Key`.
  */
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import { isMongoConnected } from './mongoConnection.mjs'
 import { getS3Client, getS3CmsConfig, isS3CmsConfigured, normalizeS3ObjectKey, buildPublicS3MediaUrl } from './s3CmsHelpers.mjs'
+import { inferMediaTypeFromFilename, syncUniversalCmsPrefixFromS3 } from './cmsMediaLibraryHelpers.mjs'
 
-const LEARN_PREFIX = 'learn-and-train/'
+const VIDEO_EXT = /\.(mp4|webm|mov|m4v)$/i
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg)$/i
+const AUDIO_EXT = /\.(mp3|wav|ogg|aac|m4a)$/i
 
 function inferLearnRowFields(canonKey) {
   const parts = canonKey.split('/').filter(Boolean)
@@ -18,10 +21,14 @@ function inferLearnRowFields(canonKey) {
     folder = parts[1]
     matchedId = parts[1]
   }
+  if (parts[0] === 'learn' && parts.length >= 2) {
+    folder = parts[1] || ''
+    matchedId = parts[1] || ''
+  }
   return { fileName, folder, matchedId }
 }
 
-async function listMp4Keys(client, bucket, prefix) {
+async function listKeysByPrefix(client, bucket, prefix, testExt) {
   const keys = []
   let continuationToken
   do {
@@ -34,7 +41,8 @@ async function listMp4Keys(client, bucket, prefix) {
     )
     for (const obj of res.Contents ?? []) {
       const k = obj.Key
-      if (k && /\.mp4$/i.test(k)) keys.push(k)
+      if (!k || k.endsWith('/')) continue
+      if (testExt(k)) keys.push(k)
     }
     continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined
   } while (continuationToken)
@@ -42,7 +50,7 @@ async function listMp4Keys(client, bucket, prefix) {
 }
 
 /**
- * Upsert Mongo rows for each `.mp4` under `learn-and-train/` when missing by `s3Key`.
+ * Upsert Mongo rows for each `.mp4` under `learn-and-train/` and `learn/` when missing by `s3Key`.
  */
 export async function autoSyncLearnVideos() {
   if (!isS3CmsConfigured()) {
@@ -70,16 +78,20 @@ export async function autoSyncLearnVideos() {
     return { inserted: 0, scanned: 0, error: String(e?.message || e) }
   }
 
-  let keys = []
+  let allKeys = []
   try {
-    keys = await listMp4Keys(client, bucket, LEARN_PREFIX)
+    const prefixes = ['learn-and-train/', 'learn/']
+    for (const p of prefixes) {
+      const keys = await listKeysByPrefix(client, bucket, p, (k) => VIDEO_EXT.test(k))
+      allKeys = allKeys.concat(keys)
+    }
   } catch (e) {
     console.error('[s3-auto-sync] ListObjectsV2 failed:', e?.message || e)
     return { inserted: 0, scanned: 0, error: String(e?.message || e) }
   }
 
   let inserted = 0
-  for (const rawKey of keys) {
+  for (const rawKey of allKeys) {
     try {
       const s3Key = normalizeS3ObjectKey(rawKey)
       if (!s3Key) continue
@@ -101,14 +113,90 @@ export async function autoSyncLearnVideos() {
         isActive: true,
       })
       inserted += 1
-      console.log(`Synced: ${s3Key}`)
+      console.log('[s3-auto-sync] Mongo insert (learn video):', s3Key)
     } catch (e) {
       console.error('[s3-auto-sync] row failed:', rawKey, e?.message || e)
     }
   }
 
-  console.log('[s3-auto-sync] autoSyncLearnVideos complete', { scanned: keys.length, inserted })
+  console.log('[s3-auto-sync] autoSyncLearnVideos complete', { scanned: allKeys.length, inserted })
+  return { inserted, scanned: allKeys.length }
+}
+
+/**
+ * `homepage/*` media → `cms_media_library` with section `homepage`.
+ */
+export async function autoSyncHomepageMedia() {
+  if (!isS3CmsConfigured() || !isMongoConnected()) {
+    console.warn('[s3-auto-sync] autoSyncHomepageMedia skipped')
+    return { inserted: 0, scanned: 0, skipped: true }
+  }
+  const cfg = getS3CmsConfig()
+  const bucket = String(cfg.bucket || '').trim()
+  let client
+  try {
+    client = getS3Client()
+  } catch {
+    return { inserted: 0, scanned: 0, error: 's3-client' }
+  }
+
+  let keys = []
+  try {
+    keys = await listKeysByPrefix(
+      client,
+      bucket,
+      'homepage/',
+      (k) => VIDEO_EXT.test(k) || IMAGE_EXT.test(k) || /\.pdf$/i.test(k) || AUDIO_EXT.test(k),
+    )
+  } catch (e) {
+    console.error('[s3-auto-sync] homepage list failed:', e?.message || e)
+    return { inserted: 0, scanned: 0, error: String(e?.message || e) }
+  }
+
+  let inserted = 0
+  for (const rawKey of keys) {
+    try {
+      const s3Key = normalizeS3ObjectKey(rawKey)
+      if (!s3Key) continue
+      const exists = await CmsMediaLibrary.findOne({ s3Key }).select('_id').lean().exec()
+      if (exists) continue
+      const url = buildPublicS3MediaUrl(s3Key)
+      const type = inferMediaTypeFromFilename(s3Key)
+      const parts = s3Key.split('/').filter(Boolean)
+      const folder = parts.length > 1 ? parts.slice(1, -1).join('/') : ''
+      await CmsMediaLibrary.create({
+        s3Key,
+        url,
+        section: 'homepage',
+        type,
+        source: 'auto-sync',
+        fileName: parts[parts.length - 1] || '',
+        folder,
+        matchedId: '',
+        isActive: true,
+      })
+      inserted += 1
+      console.log('[s3-auto-sync] Mongo insert (homepage):', s3Key)
+    } catch (e) {
+      console.error('[s3-auto-sync] homepage row failed:', rawKey, e?.message || e)
+    }
+  }
+  console.log('[s3-auto-sync] autoSyncHomepageMedia complete', { scanned: keys.length, inserted })
   return { inserted, scanned: keys.length }
+}
+
+/**
+ * Full pipeline: learn videos, universal-cms/*, homepage/*, then repair `url` from `s3Key`.
+ */
+export async function runCmsMediaLibraryAutoSync() {
+  console.log('[s3-auto-sync] runCmsMediaLibraryAutoSync starting')
+  const learn = await autoSyncLearnVideos()
+  const universal = await syncUniversalCmsPrefixFromS3()
+  const homepage = await autoSyncHomepageMedia()
+  const repaired = await fixMissingUrls()
+  const out = { learn, universal, homepage, repaired }
+  console.log('[s3-auto-sync] runCmsMediaLibraryAutoSync complete', out)
+  return out
 }
 
 /**
@@ -137,7 +225,7 @@ export async function fixMissingUrls() {
         const url = buildPublicS3MediaUrl(k)
         await CmsMediaLibrary.updateOne({ _id: doc._id }, { $set: { url, updatedAt: new Date() } }).exec()
         fixed += 1
-        console.log(`Fixed URL: ${k}`)
+        console.log('[s3-auto-sync] repaired url from s3Key:', k)
       } catch (e) {
         console.error('[s3-auto-sync] fixMissingUrls row error:', doc?._id, e?.message || e)
       }

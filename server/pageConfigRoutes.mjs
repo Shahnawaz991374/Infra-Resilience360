@@ -31,10 +31,10 @@ import {
   normalizePageKey,
   registerCmsMediaRecord,
   serializeMediaDoc,
-  syncUniversalCmsPrefixFromS3,
 } from './cmsMediaLibraryHelpers.mjs'
 import { runMediaAiMapFromS3 } from './mediaAiMapFromS3.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
+import { runCmsMediaLibraryAutoSync, fixMissingUrls } from './s3AutoSync.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -241,8 +241,11 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
           matchedId: page === 'learn' && mimeKind === 'video' && !isBackgroundUpload ? matchedHint : '',
         })
         mediaId = doc?._id?.toString?.() ?? null
+        const media = doc ? serializeMediaDoc(doc) : null
+        console.log('[admin/upload] Mongo insert cms_media_library:', key, mediaId)
+        return res.json({ url: libraryUrl, key, mediaId, media })
       }
-      return res.json({ url: libraryUrl, key, mediaId })
+      return res.json({ url: libraryUrl, key, mediaId: null, media: null })
     } catch (e) {
       console.error('[page-config] upload failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
@@ -748,11 +751,28 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(503).json({ error: 'S3 is not configured.' })
     }
     try {
-      const out = await syncUniversalCmsPrefixFromS3()
+      console.log('[sync-s3] runCmsMediaLibraryAutoSync starting')
+      const out = await runCmsMediaLibraryAutoSync()
       return res.json({ ok: true, ...out })
     } catch (e) {
       console.error('[sync-s3] failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Sync failed.' })
+    }
+  })
+
+  router.post('/admin/media/repair-urls', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    try {
+      console.log('[admin/media/repair-urls] fixMissingUrls starting')
+      const repaired = await fixMissingUrls()
+      return res.json({ ok: true, repaired })
+    } catch (e) {
+      console.error('[admin/media/repair-urls] failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Repair failed.' })
     }
   })
 
