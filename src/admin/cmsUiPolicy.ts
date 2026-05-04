@@ -96,6 +96,7 @@ export const ALLOWED_STYLE_KEYS = [
   'width',
   'height',
   'boxShadow',
+  'objectFit',
 ] as const
 
 /** Comma selector for collectSafeEditableElements */

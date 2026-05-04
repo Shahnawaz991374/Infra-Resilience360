@@ -129,6 +129,7 @@ function pickAllowedStyles(
     width: cs.width,
     height: cs.height,
     boxShadow: cs.boxShadow && cs.boxShadow !== 'none' ? cs.boxShadow : '',
+    objectFit: cs.objectFit && cs.objectFit !== 'fill' ? cs.objectFit : '',
   }
   const canUseBgLayers = cmsType === 'background'
   const out: NonNullable<UniversalElementPayload['styles']> = {}
@@ -391,6 +392,7 @@ function applyAllowedStyles(el: HTMLElement, styles: NonNullable<UniversalElemen
     else if (key === 'width') el.style.width = v
     else if (key === 'height') el.style.height = v
     else if (key === 'boxShadow') el.style.boxShadow = v
+    else if (key === 'objectFit') el.style.objectFit = v as CSSStyleDeclaration['objectFit']
   }
 }
 

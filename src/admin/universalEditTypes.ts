@@ -1,4 +1,5 @@
 import type { CmsEditableType } from './cmsUiPolicy'
+import type { VisualElementEditorType } from './visualCms/visualElementTypes'
 import { mergeBilingual, type BilingualOrString } from '../utils/bilingualText'
 import type { MediaType } from '../types/media'
 
@@ -19,6 +20,8 @@ export type CmsMediaPayload = {
 
 /** Per-element payload stored under page_config.elements[id] — UI presentation only. */
 export type UniversalElementPayload = {
+  /** Strict visual CMS family (optional; inferred when missing). */
+  visualEditorType?: VisualElementEditorType
   cmsType?: CmsEditableType | string
   tag?: string
   /** Legacy: plain string treated as English-only; prefer `{ en, ur }`. */
@@ -48,6 +51,8 @@ export type UniversalElementPayload = {
     width?: string
     height?: string
     boxShadow?: string
+    /** Object-fit for strict `media` type (e.g. cover / contain). */
+    objectFit?: string
   }
   /** `null` means media explicitly cleared (persisted in Mongo). */
   media?: CmsMediaPayload | null
@@ -67,6 +72,7 @@ export function mergeServerElementOverLocal(
 ): UniversalElementPayload {
   const L = local ?? {}
   return {
+    visualEditorType: L.visualEditorType !== undefined ? L.visualEditorType : server.visualEditorType,
     cmsType: L.cmsType !== undefined ? L.cmsType : server.cmsType,
     tag: L.tag !== undefined ? L.tag : server.tag,
     text: L.text !== undefined ? mergeBilingual(L.text, server.text) : server.text,

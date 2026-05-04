@@ -15,6 +15,19 @@ import type { UniversalElementPayload } from './universalEditTypes'
 import { useUniversalEdit } from './UniversalEditContext'
 import { migrateToBilingual, type BilingualOrString } from '../utils/bilingualText'
 import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
+import {
+  inferVisualElementEditorType,
+  visualEditorTypeLabel,
+} from './visualCms/visualElementTypes'
+import {
+  strictEditorShowContentTab,
+  strictEditorShowLayoutTab,
+  strictEditorShowMediaTab,
+  strictHideLayoutStyleExtras,
+  strictHideTypographyExtras,
+  strictStyleFieldGate,
+} from './visualCms/editorFieldGates'
+import { sanitizePayloadForVisualType } from './visualCms/sanitizePayloadForVisualType'
 import { ColorPicker } from '../components/ui/ColorPicker'
 import type { CmsMediaLibraryItem, CmsMediaLibraryRowType } from '@/types/cmsMedia'
 import type { MediaType } from '@/types/media'
@@ -213,6 +226,7 @@ export function UniversalEditorPanel({
   const [height, setHeight] = useState(initial.styles?.height ?? '')
   const [bgGradient, setBgGradient] = useState(initial.styles?.background ?? '')
   const [boxShadow, setBoxShadow] = useState(initial.styles?.boxShadow ?? '')
+  const [objectFit, setObjectFit] = useState(initial.styles?.objectFit ?? '')
 
   /** Raw S3 URL for &lt;img&gt;/&lt;video&gt;/&lt;audio&gt; */
   const [elementAssetUrl, setElementAssetUrl] = useState(
@@ -277,6 +291,27 @@ export function UniversalEditorPanel({
   const effectiveCmsType = isSectionLikeBackground ? 'background' : cmsType
   const iconImg = firstButtonIconImg(element)
 
+  const visualEditorType = useMemo(
+    () =>
+      inferVisualElementEditorType({
+        uiKind,
+        cmsType,
+        isTagMedia,
+        isSectionLikeBackground,
+        isPortalFormField,
+      }),
+    [uiKind, cmsType, isTagMedia, isSectionLikeBackground, isPortalFormField],
+  )
+  const styleGate = useMemo(() => strictStyleFieldGate(visualEditorType), [visualEditorType])
+  const hideTypographyExtras = useMemo(
+    () => strictHideTypographyExtras(visualEditorType),
+    [visualEditorType],
+  )
+  const hideLayoutStyleExtras = useMemo(
+    () => strictHideLayoutStyleExtras(visualEditorType),
+    [visualEditorType],
+  )
+
   useEffect(() => {
     const snap = cloneUniversalPayload(
       extractPayload(element, { existing: existingDraft ?? undefined, uiLang: uiLanguage }),
@@ -313,6 +348,7 @@ export function UniversalEditorPanel({
     setHeight(next.styles?.height ?? '')
     setBgGradient(next.styles?.background ?? '')
     setBoxShadow(next.styles?.boxShadow ?? '')
+    setObjectFit(next.styles?.objectFit ?? '')
 
     const m = next.media
     const primary = cmsMediaPrimaryUrl(m ?? undefined) ?? ''
@@ -335,7 +371,7 @@ export function UniversalEditorPanel({
     setShowResize(false)
     setActiveTab(
       isPortalFormField ? 'content'
-      : isTagMedia || isSectionLikeBackground || (showButtonChrome && Boolean(iconImg)) ? 'media'
+      : isTagMedia || isSectionLikeBackground ? 'media'
       : 'style',
     )
     try {
@@ -402,6 +438,7 @@ export function UniversalEditorPanel({
       width: width || undefined,
       height: height || undefined,
       boxShadow: boxShadow || undefined,
+      objectFit: objectFit || undefined,
     }
 
     let media: UniversalElementPayload['media'] = undefined
@@ -498,6 +535,7 @@ export function UniversalEditorPanel({
     width,
     height,
     boxShadow,
+    objectFit,
     effectiveCmsType,
     element,
     textEn,
@@ -526,10 +564,13 @@ export function UniversalEditorPanel({
 
   const flushPatch = useCallback(() => {
     if (!uni || !id) return
-    const patch = buildPatch()
+    const raw = buildPatch()
+    const patch = sanitizePayloadForVisualType(visualEditorType, raw, openSnapshotRef.current, {
+      isPortalFormField,
+    })
     uni.patchElement(pageSlug, id, patch)
     applyPayloadToElement(element, patch, uiLanguage)
-  }, [uni, id, buildPatch, pageSlug, element, uiLanguage])
+  }, [uni, id, buildPatch, pageSlug, element, uiLanguage, visualEditorType, isPortalFormField])
 
   const patchTextAndSyncDom = useCallback(
     (partial: { en?: string; ur?: string }) => {
@@ -655,7 +696,10 @@ export function UniversalEditorPanel({
 
   const handleSave = useCallback(() => {
     if (!uni || saveLockRef.current || uploading) return
-    const patch = buildPatch()
+    const raw = buildPatch()
+    const patch = sanitizePayloadForVisualType(visualEditorType, raw, openSnapshotRef.current, {
+      isPortalFormField,
+    })
     saveLockRef.current = true
     try {
       applyPayloadToElement(element, patch, uiLanguage)
@@ -665,7 +709,7 @@ export function UniversalEditorPanel({
     } finally {
       saveLockRef.current = false
     }
-  }, [uni, buildPatch, element, pageSlug, id, onClose, uploading, uiLanguage])
+  }, [uni, buildPatch, element, pageSlug, id, onClose, uploading, uiLanguage, visualEditorType, isPortalFormField])
 
   const runUpload = async (
     file: File,
@@ -988,12 +1032,13 @@ export function UniversalEditorPanel({
     [scheduleLocalFlush],
   )
 
-  const kindLabel =
+  const kindLabel = `${visualEditorTypeLabel(visualEditorType)} · ${
     uiKind === 'footer' ? 'Footer'
     : uiKind === 'button' ? 'Button / link'
     : uiKind === 'paragraph' ? 'Text'
     : uiKind === 'media' ? 'Media'
     : 'Section / card'
+  }`
 
   const bgColorPicker = /^#/.test(bg) ? bg : '#000000'
   const fgColorPicker = /^#/.test(fg) ? fg : '#ffffff'
@@ -1024,12 +1069,11 @@ export function UniversalEditorPanel({
     { id: 'layout', label: 'Layout' },
   ]
 
-  const showContentTab = showButtonChrome || showParagraphChrome || isPortalFormField
+  const showContentTab =
+    strictEditorShowContentTab(visualEditorType, isPortalFormField) &&
+    (showButtonChrome || showParagraphChrome || isPortalFormField)
   const showMediaTab =
-    showMediaChrome ||
-    isTagMedia ||
-    isSectionLikeBackground ||
-    (showButtonChrome && Boolean(iconImg))
+    strictEditorShowMediaTab(visualEditorType) && (isTagMedia || isSectionLikeBackground)
 
   const mediaForLibraryPicker = useMemo(() => {
     const raw = mediaList.filter((i) => i.isActive !== false && String(i.url || '').trim())
@@ -1306,6 +1350,7 @@ export function UniversalEditorPanel({
         {tabs.map((t) => {
           if (t.id === 'content' && !showContentTab) return null
           if (t.id === 'media' && !showMediaTab) return null
+          if (t.id === 'layout' && !strictEditorShowLayoutTab(visualEditorType)) return null
           return (
             <button
               key={t.id}
@@ -1424,74 +1469,119 @@ export function UniversalEditorPanel({
             {!isPortalFormField && (showButtonChrome || showParagraphChrome) && !textEditable ?
               <p className="r360-universal-editor-hint">Nested markup — use Style for appearance.</p>
             : null}
+            {showButtonChrome && iconImg ?
+              <div className="r360-cms-media-block" style={{ marginTop: 12 }}>
+                <div className="r360-cms-media-label">Button icon</div>
+                <div className="r360-cms-media-preview-wrap">
+                  {iconAssetUrl && !iconRemoved ?
+                    <img src={fixApiUrl(iconAssetUrl) ?? iconAssetUrl} alt="" style={{ maxWidth: '100%', maxHeight: 120 }} />
+                  : <p className="r360-universal-editor-hint">No icon</p>}
+                </div>
+                <div className="r360-cms-media-actions">
+                  <div style={{ display: 'flex', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                    <button type="button" disabled={uploading} onClick={() => iconFileInputRef.current?.click()}>
+                      Upload New
+                    </button>
+                    <button type="button" disabled={uploading} onClick={() => setLibraryPickContext('icon')}>
+                      Select Existing
+                    </button>
+                  </div>
+                  <input
+                    ref={iconFileInputRef}
+                    type="file"
+                    accept="image/*"
+                    disabled={uploading}
+                    className="r360-cms-file-input"
+                    style={{ display: 'none' }}
+                    aria-hidden
+                    onChange={(e) => {
+                      void onUploadIcon(e.target.files?.[0])
+                      e.target.value = ''
+                    }}
+                  />
+                  <button type="button" className="secondary" disabled={uploading} onClick={removeIcon}>
+                    Remove icon
+                  </button>
+                </div>
+              </div>
+            : null}
           </>
         : null}
 
         {activeTab === 'style' ?
           <>
-            <div className="row">
-              {(showButtonChrome || showParagraphChrome || showContainerChrome || showMediaChrome) ?
-                <label>
-                  Background color
-                  <ColorPicker
-                    value={bgColorPicker}
-                    label="Background hex"
-                    onChange={(v) => {
-                      setBg(v)
-                      element.style.backgroundColor = v
+            {(styleGate.backgroundColor &&
+              (showButtonChrome || showParagraphChrome || showContainerChrome || showMediaChrome)) ||
+            (styleGate.color && (showButtonChrome || showParagraphChrome || showContainerChrome)) ?
+              <div className="row">
+                {styleGate.backgroundColor &&
+                (showButtonChrome || showParagraphChrome || showContainerChrome || showMediaChrome) ?
+                  <label>
+                    Background color
+                    <ColorPicker
+                      value={bgColorPicker}
+                      label="Background hex"
+                      onChange={(v) => {
+                        setBg(v)
+                        element.style.backgroundColor = v
+                        scheduleLocalFlush()
+                      }}
+                    />
+                  </label>
+                : null}
+                {styleGate.color && (showButtonChrome || showParagraphChrome || showContainerChrome) ?
+                  <label>
+                    Text color
+                    <ColorPicker
+                      value={fgColorPicker}
+                      label="Text hex"
+                      onChange={(v) => {
+                        setFg(v)
+                        element.style.color = v
+                        scheduleLocalFlush()
+                      }}
+                    />
+                  </label>
+                : null}
+              </div>
+            : null}
+            {styleGate.backgroundColor ?
+              <div className="r360-cms-palette">
+                {['#0f172a', '#1c6ea4', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#f8fafc'].map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    className="r360-cms-palette-btn"
+                    style={{ backgroundColor: c }}
+                    title={`Set background ${c}`}
+                    onClick={() => {
+                      setBg(c)
+                      element.style.backgroundColor = c
                       scheduleLocalFlush()
                     }}
                   />
-                </label>
-              : null}
-              {(showButtonChrome || showParagraphChrome || showContainerChrome) ?
-                <label>
-                  Text color
-                  <ColorPicker
-                    value={fgColorPicker}
-                    label="Text hex"
-                    onChange={(v) => {
-                      setFg(v)
-                      element.style.color = v
-                      scheduleLocalFlush()
-                    }}
-                  />
-                </label>
-              : null}
-            </div>
-            <div className="r360-cms-palette">
-              {['#0f172a', '#1c6ea4', '#0ea5e9', '#10b981', '#f59e0b', '#ef4444', '#f8fafc'].map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  className="r360-cms-palette-btn"
-                  style={{ backgroundColor: c }}
-                  title={`Set background ${c}`}
-                  onClick={() => {
-                    setBg(c)
-                    element.style.backgroundColor = c
+                ))}
+              </div>
+            : null}
+            {!hideLayoutStyleExtras ?
+              <label>
+                Opacity
+                <input
+                  type="range"
+                  min={0}
+                  max={1}
+                  step={0.05}
+                  value={opacity}
+                  onChange={(e) => {
+                    const v = Number(e.target.value)
+                    setOpacity(v)
+                    element.style.opacity = String(v)
                     scheduleLocalFlush()
                   }}
                 />
-              ))}
-            </div>
-            <label>
-              Opacity
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={opacity}
-                onChange={(e) => {
-                  const v = Number(e.target.value)
-                  setOpacity(v)
-                  element.style.opacity = String(v)
-                  scheduleLocalFlush()
-                }}
-              />
-            </label>
-            {(showBgFields || showButtonChrome || showContainerChrome) ?
+              </label>
+            : null}
+            {(showBgFields || showButtonChrome || showContainerChrome) && !hideLayoutStyleExtras ?
               <label>
                 Gradient (CSS only — not a file URL)
                 <textarea
@@ -1510,61 +1600,67 @@ export function UniversalEditorPanel({
                 />
               </label>
             : null}
-            {(showButtonChrome || showParagraphChrome) ?
+            {(showButtonChrome || showParagraphChrome) && (styleGate.fontSize || !hideTypographyExtras) ?
               <div className="row">
-                <label>
-                  Font size
-                  <input
-                    type="text"
-                    value={fontSize}
-                    placeholder="e.g. 16px"
-                    onChange={(e) => {
-                      setFontSize(e.target.value)
-                      element.style.fontSize = e.target.value
-                      scheduleLocalFlush()
-                    }}
-                  />
-                </label>
-                <label>
-                  Font family
-                  <select
-                    value={fontFamily || ''}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      setFontFamily(v)
-                      element.style.fontFamily = v || 'inherit'
-                      scheduleLocalFlush()
-                    }}
-                  >
-                    <option value="">Default</option>
-                    <option value="Inter, Segoe UI, Tahoma, sans-serif">Inter / Segoe</option>
-                    <option value="Arial, Helvetica, sans-serif">Arial</option>
-                    <option value="Georgia, serif">Georgia</option>
-                    <option value="'Times New Roman', Times, serif">Times New Roman</option>
-                    <option value="'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif">Noto Urdu</option>
-                  </select>
-                </label>
-                <label>
-                  Weight
-                  <select
-                    value={fontWeight || ''}
-                    onChange={(e) => {
-                      const v = e.target.value
-                      setFontWeight(v)
-                      element.style.fontWeight = v || 'inherit'
-                      scheduleLocalFlush()
-                    }}
-                  >
-                    <option value="">Default</option>
-                    <option value="400">400</option>
-                    <option value="500">500</option>
-                    <option value="600">600</option>
-                    <option value="700">700</option>
-                  </select>
-                </label>
+                {styleGate.fontSize ?
+                  <label>
+                    Font size
+                    <input
+                      type="text"
+                      value={fontSize}
+                      placeholder="e.g. 16px"
+                      onChange={(e) => {
+                        setFontSize(e.target.value)
+                        element.style.fontSize = e.target.value
+                        scheduleLocalFlush()
+                      }}
+                    />
+                  </label>
+                : null}
+                {!hideTypographyExtras ?
+                  <>
+                    <label>
+                      Font family
+                      <select
+                        value={fontFamily || ''}
+                        onChange={(e) => {
+                          const v = e.target.value
+                          setFontFamily(v)
+                          element.style.fontFamily = v || 'inherit'
+                          scheduleLocalFlush()
+                        }}
+                      >
+                        <option value="">Default</option>
+                        <option value="Inter, Segoe UI, Tahoma, sans-serif">Inter / Segoe</option>
+                        <option value="Arial, Helvetica, sans-serif">Arial</option>
+                        <option value="Georgia, serif">Georgia</option>
+                        <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                        <option value="'Noto Nastaliq Urdu', 'Noto Naskh Arabic', serif">Noto Urdu</option>
+                      </select>
+                    </label>
+                    <label>
+                      Weight
+                      <select
+                        value={fontWeight || ''}
+                        onChange={(e) => {
+                          const v = e.target.value
+                          setFontWeight(v)
+                          element.style.fontWeight = v || 'inherit'
+                          scheduleLocalFlush()
+                        }}
+                      >
+                        <option value="">Default</option>
+                        <option value="400">400</option>
+                        <option value="500">500</option>
+                        <option value="600">600</option>
+                        <option value="700">700</option>
+                      </select>
+                    </label>
+                  </>
+                : null}
               </div>
             : null}
-            {(showButtonChrome || showParagraphChrome) ?
+            {(showButtonChrome || showParagraphChrome) && !hideTypographyExtras ?
               <div className="row">
                 <label>
                   Style
@@ -1615,7 +1711,7 @@ export function UniversalEditorPanel({
                 </label>
               </div>
             : null}
-            {(showButtonChrome || showParagraphChrome) ?
+            {(showButtonChrome || showParagraphChrome) && !hideTypographyExtras ?
               <div className="row">
                 <label>
                   Line height
@@ -1647,7 +1743,7 @@ export function UniversalEditorPanel({
                 </label>
               </div>
             : null}
-            {(showButtonChrome || showParagraphChrome) ?
+            {(showButtonChrome || showParagraphChrome) && !hideTypographyExtras ?
               <label>
                 Text shadow
                 <input
@@ -1663,33 +1759,35 @@ export function UniversalEditorPanel({
                 />
               </label>
             : null}
-            <label>
-              Border radius
-              <div className="row">
-                <input
-                  type="range"
-                  min={0}
-                  max={64}
-                  value={radiusPx}
-                  onChange={(e) => {
-                    const px = `${e.target.value}px`
-                    setRadius(px)
-                    element.style.borderRadius = px
-                    scheduleLocalFlush()
-                  }}
-                />
-                <input
-                  type="text"
-                  value={radius}
-                  onChange={(e) => {
-                    setRadius(e.target.value)
-                    element.style.borderRadius = e.target.value
-                    scheduleLocalFlush()
-                  }}
-                />
-              </div>
-            </label>
-            {(showContainerChrome || showButtonChrome || showMediaChrome) ?
+            {!hideLayoutStyleExtras ?
+              <label>
+                Border radius
+                <div className="row">
+                  <input
+                    type="range"
+                    min={0}
+                    max={64}
+                    value={radiusPx}
+                    onChange={(e) => {
+                      const px = `${e.target.value}px`
+                      setRadius(px)
+                      element.style.borderRadius = px
+                      scheduleLocalFlush()
+                    }}
+                  />
+                  <input
+                    type="text"
+                    value={radius}
+                    onChange={(e) => {
+                      setRadius(e.target.value)
+                      element.style.borderRadius = e.target.value
+                      scheduleLocalFlush()
+                    }}
+                  />
+                </div>
+              </label>
+            : null}
+            {(showContainerChrome || showButtonChrome || showMediaChrome) && !hideLayoutStyleExtras ?
               <label>
                 Shadow preset
                 <select
@@ -1719,7 +1817,7 @@ export function UniversalEditorPanel({
                 />
               </label>
             : null}
-            {(showContainerChrome || showButtonChrome || showMediaChrome) ?
+            {(showContainerChrome || showButtonChrome || showMediaChrome) && !hideLayoutStyleExtras ?
               <label className="r360-universal-editor-inline-toggle">
                 <input
                   type="checkbox"
@@ -1738,6 +1836,27 @@ export function UniversalEditorPanel({
                   }}
                 />
                 Glassmorphism
+              </label>
+            : null}
+            {visualEditorType === 'media' && styleGate.objectFit && isTagMedia ?
+              <label>
+                Object fit
+                <select
+                  value={objectFit || ''}
+                  onChange={(e) => {
+                    const v = e.target.value
+                    setObjectFit(v)
+                    element.style.objectFit = (v || '') as CSSStyleDeclaration['objectFit']
+                    scheduleLocalFlush()
+                  }}
+                >
+                  <option value="">Default</option>
+                  <option value="contain">Contain</option>
+                  <option value="cover">Cover</option>
+                  <option value="fill">Fill</option>
+                  <option value="none">None</option>
+                  <option value="scale-down">Scale down</option>
+                </select>
               </label>
             : null}
           </>
@@ -1921,34 +2040,6 @@ export function UniversalEditorPanel({
               </div>
             : null}
 
-            {showButtonChrome && iconImg ?
-              <div className="r360-cms-media-actions">
-                <div style={{ display: 'flex', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
-                  <button type="button" disabled={uploading} onClick={() => iconFileInputRef.current?.click()}>
-                    Upload New
-                  </button>
-                  <button type="button" disabled={uploading} onClick={() => setLibraryPickContext('icon')}>
-                    Select Existing
-                  </button>
-                </div>
-                <input
-                  ref={iconFileInputRef}
-                  type="file"
-                  accept="image/*"
-                  disabled={uploading}
-                  className="r360-cms-file-input"
-                  style={{ display: 'none' }}
-                  aria-hidden
-                  onChange={(e) => {
-                    void onUploadIcon(e.target.files?.[0])
-                    e.target.value = ''
-                  }}
-                />
-                <button type="button" className="secondary" disabled={uploading} onClick={removeIcon}>
-                  Remove icon
-                </button>
-              </div>
-            : null}
           </div>
         : null}
 
