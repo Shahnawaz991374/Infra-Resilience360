@@ -72,6 +72,7 @@ import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem 
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { fetchCmsMappingStatus, fetchMediaBySection } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
+import { resolveShellVideoPoster } from './utils/shellHeroPoster'
 import {
   computeHomePresentation,
   homepageConfigBackgroundMedia,
@@ -4967,6 +4968,10 @@ function App({
     const match = raw.match(/url\((['"]?)(.*?)\1\)/i)
     return match?.[2]?.trim() || ''
   }, [homeShellMediaStyle, isEmbeddedPortalSection])
+  const shellHeroVideoPoster = useMemo(
+    () => resolveShellVideoPoster(shellBackgroundImage),
+    [shellBackgroundImage],
+  )
   const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
     if (!homeShellMediaStyle) return {}
     const next: CSSProperties = { ...homeShellMediaStyle }
@@ -5006,6 +5011,24 @@ function App({
       }
     }
   }, [shellBackgroundImage])
+
+  useEffect(() => {
+    if (!homeVideoSrc) return
+    const head = document.head
+    const preload = document.createElement('link')
+    preload.rel = 'preload'
+    preload.as = 'image'
+    preload.href = shellHeroVideoPoster
+    preload.setAttribute('fetchpriority', 'high')
+    head.appendChild(preload)
+    return () => {
+      try {
+        head.removeChild(preload)
+      } catch {
+        /* already removed */
+      }
+    }
+  }, [homeVideoSrc, shellHeroVideoPoster])
 
   if (isQaRoute) {
     return (
@@ -7677,7 +7700,7 @@ function App({
                       controlsList="nodownload noplaybackrate noremoteplayback"
                       disablePictureInPicture
                       onContextMenu={(event) => event.preventDefault()}
-                      preload="none"
+                      preload="metadata"
                       onLoadStart={() => {
                         setIsLearnVideoLoading(true)
                         setLearnVideoError(null)
@@ -7893,6 +7916,7 @@ function App({
         {homeVideoSrc ?
           <video
             className="background-media background-video"
+            poster={shellHeroVideoPoster}
             preload="metadata"
             muted
             playsInline

@@ -3784,7 +3784,6 @@
       applyEqStaticLabels();
       bindControls();
       window.addEventListener('pagehide', disposeEarthquakePage, { once: true });
-      window.addEventListener('beforeunload', disposeEarthquakePage, { once: true });
       loadSubscribers();
       void loadPopulationRaster();
       void load('initial');

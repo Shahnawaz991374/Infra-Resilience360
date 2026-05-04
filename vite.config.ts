@@ -16,6 +16,7 @@ export default defineConfig(({ mode }) => ({
     outDir: 'dist',
     target: 'es2022',
     cssCodeSplit: true,
+    cssMinify: mode === 'production',
     sourcemap: mode === 'production' ? 'hidden' : true,
     minify: 'esbuild',
     rollupOptions: {

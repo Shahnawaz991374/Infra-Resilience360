@@ -287,7 +287,14 @@ export function HomepageEditPopoverContent({
               {cfg.isVideoEnabled && pageVideoResolved ?
                 <div className="hp-inline-editor-preview">
                   <span className="hp-inline-editor-preview-label">Video preview</span>
-                  <video src={pageVideoResolved} className="hp-inline-editor-preview-video" controls muted playsInline />
+                  <video
+                    src={pageVideoResolved}
+                    className="hp-inline-editor-preview-video"
+                    controls
+                    muted
+                    playsInline
+                    preload="metadata"
+                  />
                 </div>
               : null}
               <label>
@@ -795,7 +802,14 @@ export function HomepageEditPopoverContent({
                 <div className="hp-inline-editor-preview">
                   <span className="hp-inline-editor-preview-label">Background preview</span>
                   {bgLooksVideo ?
-                    <video src={cardBgResolved} className="hp-inline-editor-preview-video" controls muted playsInline />
+                    <video
+                      src={cardBgResolved}
+                      className="hp-inline-editor-preview-video"
+                      controls
+                      muted
+                      playsInline
+                      preload="metadata"
+                    />
                   : <img src={cardBgResolved} alt="" className="hp-inline-editor-preview-img" />}
                 </div>
               : null}

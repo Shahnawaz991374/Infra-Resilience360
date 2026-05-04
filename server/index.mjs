@@ -470,13 +470,32 @@ app.use((req, res, next) => {
   next()
 })
 
+/** Long-cache versioned portal assets; keep HTML entrypoints fresh for deploys + BFCache. */
+const publicPortalStaticHeaders = (res, filePath) => {
+  const fp = String(filePath ?? '')
+  const base = path.basename(fp)
+  if (base.toLowerCase() === 'index.html') {
+    res.setHeader('Cache-Control', 'no-cache')
+    return
+  }
+  if (/\.(js|mjs|css|woff2|woff|ttf|png|jpe?g|gif|svg|webp|avif|ico|map|json|wasm|mp4|webm|mov|m4v)$/i.test(base)) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+  }
+}
+
 app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
-app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc')))
-app.use('/material-hubs', express.static(path.join(repoRootDir, 'public', 'material-hubs')))
+app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc'), { setHeaders: publicPortalStaticHeaders }))
+app.use(
+  '/material-hubs',
+  express.static(path.join(repoRootDir, 'public', 'material-hubs'), { setHeaders: publicPortalStaticHeaders }),
+)
 /** Standalone portal (synced from `Disaster Dashboard UX Flow`); must not fall through to SPA index.html */
 app.use(
   '/disaster-dashboard',
-  express.static(path.join(repoRootDir, 'public', 'disaster-dashboard'), { index: 'index.html' }),
+  express.static(path.join(repoRootDir, 'public', 'disaster-dashboard'), {
+    index: 'index.html',
+    setHeaders: publicPortalStaticHeaders,
+  }),
 )
 
 /** Set in Railway / .env. Connection happens after HTTP bind so healthchecks can reach the process. */

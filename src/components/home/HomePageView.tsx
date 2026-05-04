@@ -8,6 +8,7 @@ import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
 import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
 import { fixApiUrl } from '../../utils/fixApiUrl'
+import { resolveShellVideoPoster } from '../../utils/shellHeroPoster'
 
 export type HomePageViewProps = {
   language: Language
@@ -80,6 +81,10 @@ export function HomePageView({
     const extracted = match?.[2]?.trim() || ''
     return fixApiUrl(extracted) ?? extracted
   }, [homeShellMediaStyle])
+  const shellHeroVideoPoster = useMemo(
+    () => resolveShellVideoPoster(shellBackgroundImage),
+    [shellBackgroundImage],
+  )
   const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
     if (!homeShellMediaStyle) return {}
     const next: CSSProperties = { ...homeShellMediaStyle }
@@ -109,6 +114,7 @@ export function HomePageView({
         {homeVideoSrc ?
           <video
             className="background-media background-video"
+            poster={shellHeroVideoPoster}
             preload="metadata"
             muted
             playsInline
