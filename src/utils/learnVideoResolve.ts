@@ -198,6 +198,15 @@ function logLearnCatalogAndPick(
     })),
     rankedTop: ranked.slice(0, 5).map((r) => ({ score: r.score, reason: r.reason, url: r.item.url?.slice(0, 100) })),
     selectedMatch: ranked[0] ? { score: ranked[0].score, reason: ranked[0].reason, url: ranked[0].item.url } : null,
+    /** Items that survived URL validation / ordering for this resolve (same as resolver `matchedItems` when success). */
+    pickedPreview:
+      picked.length > 0 ?
+        picked.slice(0, 5).map((p) => ({
+          url: String(p.url || '').slice(0, 100),
+          matchedId: p.matchedId,
+          fileName: p.fileName,
+        }))
+      : [],
     finalUrls: urls.slice(0, 4),
     note: extra,
   }
