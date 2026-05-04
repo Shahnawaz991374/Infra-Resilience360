@@ -27,7 +27,7 @@
       "title": "Retrofit Guide",
       "route": "retrofit",
       "subtitle": "",
-      "color": "#0f766e",
+      "color": "#1e40af",
       "textColor": "#f8fafc",
       "backgroundImage": "",
       "icon": "🧰",
@@ -35,7 +35,7 @@
       "size": "medium",
       "borderRadius": 14,
       "shadow": true,
-      "border": "1px solid rgba(165, 243, 252, 0.45)",
+      "border": "1px solid rgba(191, 219, 254, 0.5)",
       "enabled": true
     },
     {
