@@ -40,6 +40,30 @@ import { runCmsMediaLibraryAutoSync, fixMissingUrls } from './s3AutoSync.mjs'
 const safeString = (v) => String(v ?? '').trim()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
+/** When `page_config` has no document yet, public GET still returns a usable envelope (never 404). */
+const DEFAULT_APPLY_REGION_CMS_META = {
+  title: 'Construct in My Region',
+  sections: [{ type: 'guidance', title: 'Regional Construction Guidance' }],
+}
+
+function isElementsMapEmpty(elements) {
+  if (!elements || typeof elements !== 'object' || Array.isArray(elements)) return true
+  return Object.keys(elements).length === 0
+}
+
+/** Adds `success` and apply-region defaults so clients always get JSON 200 + stable shape. */
+function finalizePublicCmsPayload(payload) {
+  if (!payload || typeof payload !== 'object') {
+    return { success: true, page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
+  }
+  const page = typeof payload.page === 'string' ? payload.page : ''
+  const base =
+    page === 'apply-region' && isElementsMapEmpty(payload.elements) ?
+      { ...payload, ...DEFAULT_APPLY_REGION_CMS_META, page: 'apply-region' }
+    : payload
+  return { ...base, success: true }
+}
+
 function loadKnownIds() {
   try {
     const p = path.join(__dirname, 'data', 'cmsKnownIds.json')
@@ -300,7 +324,15 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       page = 'homepage'
     }
     const payload = await readPageConfigJsonPayload(page)
-    return res.json(payload)
+    if (payload?.error === 'missing_page') {
+      const fallback = await readPageConfigJsonPayload('homepage')
+      const body =
+        fallback?.error === 'missing_page' ?
+          { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
+        : fallback
+      return res.json(finalizePublicCmsPayload(body))
+    }
+    return res.json(finalizePublicCmsPayload(payload))
   })
 
   /**
@@ -319,9 +351,13 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const payload = await readPageConfigJsonPayload(page)
     if (payload?.error === 'missing_page') {
       const fallback = await readPageConfigJsonPayload('homepage')
-      return res.json(fallback?.error === 'missing_page' ? { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null } : fallback)
+      const body =
+        fallback?.error === 'missing_page' ?
+          { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
+        : fallback
+      return res.json(finalizePublicCmsPayload(body))
     }
-    return res.json(payload)
+    return res.json(finalizePublicCmsPayload(payload))
   })
 
   /** Public: media library only (Mongo truth; same data embedded in page-config too). */

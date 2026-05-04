@@ -8,6 +8,19 @@ import API_BASE_FROM_CONFIG from '../config/api'
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
+export type CmsPageJson = Record<string, unknown>
+
+/** Matches server defaults for `GET /api/cms?page=apply-region` when no Mongo row exists yet. */
+export const DEFAULT_APPLY_REGION_CMS_PAGE: CmsPageJson = {
+  page: 'apply-region',
+  elements: {},
+  mediaLibrary: [],
+  updatedAt: null,
+  success: true,
+  title: 'Construct in My Region',
+  sections: [{ type: 'guidance', title: 'Regional Construction Guidance' }],
+}
+
 function cmsFetchBases(): string[] {
   const env = stripTrailingSlash(String(API_BASE_FROM_CONFIG ?? '').trim())
   const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''
@@ -45,14 +58,13 @@ async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
     try {
       const res = await fetch(url, { cache: 'no-store' })
       if (res.ok) return res
+      console.warn('CMS failed, using fallback', res.status, url)
     } catch {
       /* try next base */
     }
   }
   return null
 }
-
-export type CmsPageJson = Record<string, unknown>
 
 export async function fetchCMS(section: string): Promise<CmsPageJson> {
   const sec = String(section ?? '').trim()
@@ -78,14 +90,18 @@ export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
   const res = await fetchCmsFirstOk(path)
   if (!res) {
     warnThrottled(`cms:page:${slug}`, '[CMS] fetchCMSPage: all bases failed, using empty fallback', slug)
-    return emptyCmsPageJson(slug)
+    const fb = slug === 'apply-region' ? DEFAULT_APPLY_REGION_CMS_PAGE : emptyCmsPageJson(slug)
+    if (slug === 'apply-region') console.log('CMS APPLY REGION (fallback):', fb)
+    return fb
   }
   try {
     const json = (await res.json()) as CmsPageJson
-    return json && typeof json === 'object' ? json : emptyCmsPageJson(slug)
+    const out = json && typeof json === 'object' ? json : emptyCmsPageJson(slug)
+    if (slug === 'apply-region') console.log('CMS APPLY REGION:', out)
+    return out
   } catch {
     warnThrottled(`cms:page-json:${slug}`, '[CMS] fetchCMSPage: invalid JSON, using empty fallback', slug)
-    return emptyCmsPageJson(slug)
+    return slug === 'apply-region' ? DEFAULT_APPLY_REGION_CMS_PAGE : emptyCmsPageJson(slug)
   }
 }
 

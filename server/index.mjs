@@ -625,6 +625,16 @@ const extractJson = (rawText) => {
   }
 }
 
+/** Like {@link extractJson} but never throws — used where a deterministic fallback must be returned. */
+const tryExtractJson = (rawText) => {
+  try {
+    return extractJson(rawText)
+  } catch (e) {
+    console.error('tryExtractJson: invalid JSON from AI', e instanceof Error ? e.message : e)
+    return null
+  }
+}
+
 const safeArray = (value) => (Array.isArray(value) ? value : [])
 
 const getAiMissingConfigMessage = (feature) => {
@@ -2726,33 +2736,93 @@ const mapGuidanceSteps = (value) =>
     .filter((step) => step.title && step.description)
     .slice(0, 5)
 
+const buildFallbackEnglishConstructionGuidance = ({
+  province,
+  city,
+  hazard,
+  structureType,
+  bestPracticeName,
+}) => {
+  const summary = `Default regional guidance for ${structureType} in ${city}, ${province}, Pakistan, with focus on ${hazard} resilience. Apply ${bestPracticeName} under qualified supervision and local building control.`
+  const materials = [
+    'Cement, fine aggregate, and coarse aggregate from approved sources; batching to specified mix designs.',
+    'Reinforcement and structural steel with traceable mill certificates where applicable.',
+    'Masonry units or precast elements meeting dimensional tolerances and local standards.',
+  ]
+  const safety = [
+    'Confirm geotechnical and floodplain constraints before foundations and retaining work.',
+    'Maintain edge protection, secure ladders/scaffolding, and clear site drainage during construction.',
+    'Stage inspections at reinforcement, pours, and connections before covering works.',
+  ]
+  const stepBlueprints = [
+    {
+      title: 'Site characterization and hazard alignment',
+      description: `Map ${hazard} exposure for ${city} (${province}): review flood history or seismic zone, utilities, access, and temporary works; align the execution plan with ${bestPracticeName}.`,
+    },
+    {
+      title: 'Foundations and substructure',
+      description: `Execute foundations suitable for ${structureType} and local soil moisture; detail damp-proofing, drains, and backfill compaction where flood risk exists.`,
+    },
+    {
+      title: 'Primary structure and lateral system',
+      description: `Erect the structural system with correct grades and spacing; verify connections, embedments, and continuity ties required for ${hazard} performance.`,
+    },
+    {
+      title: 'Building envelope and MEP rough-in',
+      description: `Close the envelope against driving rain and heat; coordinate sleeves and penetrations so the structure retains its intended load path and weather resistance.`,
+    },
+    {
+      title: 'Finishes, commissioning, and handover',
+      description: `Complete finishes without compromising structural elements; document tests, as-built drawings, and maintenance notes for the owner.`,
+    },
+  ]
+  const keyChecks = ['Drawings and specs reviewed', 'Materials certified', 'Critical stage inspection recorded']
+  const steps = stepBlueprints.map((row) => ({
+    title: row.title,
+    description: row.description,
+    keyChecks,
+  }))
+  return { summary, materials, safety, steps }
+}
+
 const translateGuidanceToUrdu = async (guidance) => {
-  const translationCompletion = await createChatCompletion({
-    openaiModel: OPENAI_MODEL,
-    huggingFaceModel: HUGGINGFACE_CHAT_MODEL,
-    temperature: 0,
-    messages: [
-      {
-        role: 'system',
-        content:
-          'You are a professional Urdu technical translator for civil engineering guidance in Pakistan. Translate faithfully and preserve exact meaning, order, and step structure. Return strict JSON only.',
-      },
-      {
-        role: 'user',
-        content:
-          `Translate this English construction guidance to Urdu script (not roman Urdu) while keeping the same structure and counts. Return strict JSON schema:\n{\n  "summaryUrdu": string,\n  "materialsUrdu": string[],\n  "safetyUrdu": string[],\n  "stepsUrdu": [\n    {\n      "title": string,\n      "description": string,\n      "keyChecks": string[]\n    }\n  ]\n}. Guidance JSON:\n${JSON.stringify(guidance)}`,
-      },
-    ],
-  })
+  try {
+    const translationCompletion = await createChatCompletion({
+      openaiModel: OPENAI_MODEL,
+      huggingFaceModel: HUGGINGFACE_CHAT_MODEL,
+      temperature: 0,
+      messages: [
+        {
+          role: 'system',
+          content:
+            'You are a professional Urdu technical translator for civil engineering guidance in Pakistan. Translate faithfully and preserve exact meaning, order, and step structure. Return ONLY valid JSON. No text, markdown, or commentary outside the JSON object.',
+        },
+        {
+          role: 'user',
+          content:
+            `Translate this English construction guidance to Urdu script (not roman Urdu) while keeping the same structure and counts. Return ONLY valid JSON matching this schema (no prose outside JSON):\n{\n  "summaryUrdu": string,\n  "materialsUrdu": string[],\n  "safetyUrdu": string[],\n  "stepsUrdu": [\n    {\n      "title": string,\n      "description": string,\n      "keyChecks": string[]\n    }\n  ]\n}. Guidance JSON:\n${JSON.stringify(guidance)}`,
+        },
+      ],
+    })
 
-  const translationText = translationCompletion.choices[0]?.message?.content ?? ''
-  const parsedTranslation = extractJson(translationText)
+    const translationText = translationCompletion.choices[0]?.message?.content ?? ''
+    console.log('AI RESPONSE RAW (construction Urdu):', String(translationText).substring(0, 2000))
+    const parsedTranslation = tryExtractJson(translationText) ?? {}
 
-  return {
-    summaryUrdu: String(parsedTranslation.summaryUrdu ?? ''),
-    materialsUrdu: safeArray(parsedTranslation.materialsUrdu).map((item) => String(item)),
-    safetyUrdu: safeArray(parsedTranslation.safetyUrdu).map((item) => String(item)),
-    stepsUrdu: mapGuidanceSteps(parsedTranslation.stepsUrdu),
+    return {
+      summaryUrdu: String(parsedTranslation.summaryUrdu ?? ''),
+      materialsUrdu: safeArray(parsedTranslation.materialsUrdu).map((item) => String(item)),
+      safetyUrdu: safeArray(parsedTranslation.safetyUrdu).map((item) => String(item)),
+      stepsUrdu: mapGuidanceSteps(parsedTranslation.stepsUrdu),
+    }
+  } catch (e) {
+    console.error('translateGuidanceToUrdu failed, using English fields as fallback.', e)
+    return {
+      summaryUrdu: '',
+      materialsUrdu: [],
+      safetyUrdu: [],
+      stepsUrdu: [],
+    }
   }
 }
 
@@ -4053,18 +4123,36 @@ app.post('/api/smart-construction/province-rates', async (req, res) => {
 })
 
 app.post('/api/guidance/construction', async (req, res) => {
+  const province = String(req.body?.province ?? 'Punjab')
+  const city = String(req.body?.city ?? 'Lahore')
+  const hazard = String(req.body?.hazard ?? 'flood')
+  const structureType = String(req.body?.structureType ?? 'Masonry House')
+  const bestPracticeName = String(req.body?.bestPracticeName ?? 'General Resilient Construction Practice')
+
+  const respondFallback = (reasonLabel) => {
+    const englishGuidance = buildFallbackEnglishConstructionGuidance({
+      province,
+      city,
+      hazard,
+      structureType,
+      bestPracticeName,
+    })
+    console.warn('[guidance/construction] Using English fallback:', reasonLabel)
+    res.json({
+      ...englishGuidance,
+      summaryUrdu: englishGuidance.summary,
+      materialsUrdu: englishGuidance.materials,
+      safetyUrdu: englishGuidance.safety,
+      stepsUrdu: englishGuidance.steps,
+    })
+  }
+
   if (!hasKey) {
-    res.status(503).json({ error: getAiMissingConfigMessage('AI construction guidance') })
+    respondFallback('AI key missing')
     return
   }
 
   try {
-    const province = String(req.body.province ?? 'Punjab')
-    const city = String(req.body.city ?? 'Lahore')
-    const hazard = String(req.body.hazard ?? 'flood')
-    const structureType = String(req.body.structureType ?? 'Masonry House')
-    const bestPracticeName = String(req.body.bestPracticeName ?? 'General Resilient Construction Practice')
-
     const completion = await createChatCompletion({
       openaiModel: OPENAI_MODEL,
       huggingFaceModel: HUGGINGFACE_CHAT_MODEL,
@@ -4073,26 +4161,44 @@ app.post('/api/guidance/construction', async (req, res) => {
         {
           role: 'system',
           content:
-            'You are a senior disaster-resilient construction engineer for Pakistan. Return strict JSON only with comprehensive, location-wise, implementation-ready engineering guidance in English.',
+            'You are a senior disaster-resilient construction engineer for Pakistan. Return ONLY valid JSON. No text, markdown, or commentary outside the JSON object. Use comprehensive, location-wise, implementation-ready engineering guidance in English.',
         },
         {
           role: 'user',
           content:
-            `Create comprehensive location-aware construction guidance for structureType=${structureType} in city=${city}, province=${province}, Pakistan for hazard=${hazard}. Best practice to apply: ${bestPracticeName}. Use deep technical reasoning: local hazard patterns, soil/drainage implications, execution sequencing, QA/QC, and practical field constraints. Return strict JSON schema:\n{\n  "summary": string,\n  "materials": string[],\n  "safety": string[],\n  "steps": [\n    {\n      "title": string,\n      "description": string,\n      "keyChecks": string[]\n    }\n  ]\n}. Constraints: exactly 5 steps; each step must be distinct and actionable; each description must explicitly include location-wise relevance and implementation guidance for Pakistan.`,
+            `Create comprehensive location-aware construction guidance for structureType=${structureType} in city=${city}, province=${province}, Pakistan for hazard=${hazard}. Best practice to apply: ${bestPracticeName}. Use deep technical reasoning: local hazard patterns, soil/drainage implications, execution sequencing, QA/QC, and practical field constraints. Return ONLY valid JSON (no prose outside JSON) matching this schema:\n{\n  "summary": string,\n  "materials": string[],\n  "safety": string[],\n  "steps": [\n    {\n      "title": string,\n      "description": string,\n      "keyChecks": string[]\n    }\n  ]\n}. Constraints: exactly 5 steps; each step must be distinct and actionable; each description must explicitly include location-wise relevance and implementation guidance for Pakistan.`,
         },
       ],
     })
 
     const text = completion.choices[0]?.message?.content ?? ''
-    const parsed = extractJson(text)
-
-    const steps = mapGuidanceSteps(parsed.steps)
-
-    const englishGuidance = {
-      summary: String(parsed.summary ?? ''),
-      materials: safeArray(parsed.materials).map((item) => String(item)),
-      safety: safeArray(parsed.safety).map((item) => String(item)),
-      steps,
+    console.log('AI RESPONSE RAW (construction EN):', String(text).substring(0, 2000))
+    const parsed = tryExtractJson(text)
+    const baseline = buildFallbackEnglishConstructionGuidance({
+      province,
+      city,
+      hazard,
+      structureType,
+      bestPracticeName,
+    })
+    let englishGuidance = baseline
+    if (parsed && typeof parsed === 'object') {
+      const steps = mapGuidanceSteps(parsed.steps)
+      if (steps.length > 0) {
+        const materials = safeArray(parsed.materials)
+          .map((item) => String(item))
+          .filter(Boolean)
+        const safety = safeArray(parsed.safety)
+          .map((item) => String(item))
+          .filter(Boolean)
+        const summary = String(parsed.summary ?? '').trim()
+        englishGuidance = {
+          summary: summary || baseline.summary,
+          materials: materials.length > 0 ? materials : baseline.materials,
+          safety: safety.length > 0 ? safety : baseline.safety,
+          steps,
+        }
+      }
     }
 
     const translated = await translateGuidanceToUrdu(englishGuidance)
@@ -4105,8 +4211,8 @@ app.post('/api/guidance/construction', async (req, res) => {
       stepsUrdu: translated.stepsUrdu.length > 0 ? translated.stepsUrdu : englishGuidance.steps,
     })
   } catch (error) {
-    const message = normalizeAiErrorMessage(error, 'Construction guidance generation failed.')
-    res.status(getAiErrorHttpStatus(error)).json({ error: message })
+    console.error('Construction guidance AI path failed:', error)
+    respondFallback(normalizeAiErrorMessage(error, 'AI request failed'))
   }
 })
 

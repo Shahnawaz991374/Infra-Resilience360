@@ -14,6 +14,10 @@ export type PageConfigRecordPayload = {
   mediaLibrary?: CmsMediaLibraryItem[]
   /** Optional extra media rows from API (`media` + `mediaLibrary` merged). */
   mergedMedia?: CmsMediaLibraryItem[]
+  /** API envelope (public GET /api/cms). */
+  success?: boolean
+  title?: string
+  sections?: Array<{ type?: string; title?: string }>
 }
 
 /** Dedupe identical page reads during a single tick (no TTL cache — always fresh after completion). */
@@ -99,13 +103,17 @@ async function loadPageConfigRecordFromNetwork(page: string): Promise<PageConfig
   const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
   const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
   const mergedMedia = dedupeCmsMediaLists(extra, lib)
-  return {
+  const out: PageConfigRecordPayload = {
     page: typeof data.page === 'string' ? data.page : page,
     elements: normalizeElementsFromApi(data.elements),
     updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
     ...(lib.length ? { mediaLibrary: lib } : {}),
     ...(mergedMedia.length ? { mergedMedia } : {}),
   }
+  if (typeof data.success === 'boolean') out.success = data.success
+  if (typeof data.title === 'string') out.title = data.title
+  if (Array.isArray(data.sections)) out.sections = data.sections as PageConfigRecordPayload['sections']
+  return out
 }
 
 export async function fetchPageConfigRecord(page: string): Promise<PageConfigRecordPayload> {
