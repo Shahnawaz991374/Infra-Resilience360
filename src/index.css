@@ -292,6 +292,10 @@ body,
   animation: none !important;
 }
 
+.lightweight .home-card-grid .home-card {
+  animation: none !important;
+}
+
 .navbar {
   display: block;
   margin-bottom: var(--space-4);
@@ -496,17 +500,17 @@ body,
 /* Language / Role / Pakistan Home — desktop: 3 columns; narrow widths override below */
 .navbar .nav-toolbar-controls {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(min(100%, 5.75rem), 1fr));
   gap: clamp(4px, 1.2vw, 8px);
-  width: min(100%, 22.5rem);
+  width: min(100%, 28rem);
   max-width: 100%;
-  align-items: center;
+  align-items: stretch;
   box-sizing: border-box;
 }
 
 @media (min-width: 901px) {
   .navbar .nav-toolbar-controls {
-    width: min(100%, 24rem);
+    width: min(100%, 30rem);
   }
 }
 
@@ -519,8 +523,9 @@ body,
   max-width: none;
   flex: unset;
   box-sizing: border-box;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: normal;
+  line-break: auto;
   font-size: clamp(0.58rem, 1.45vw, 0.72rem);
   font-weight: 600;
 }
@@ -566,12 +571,37 @@ body,
   text-overflow: ellipsis;
 }
 
-/* Urdu / RTL: toolbar labels and Pakistan Home must not clip to invisible */
+/* Urdu / RTL: stack label above control so script stays horizontal; avoid per-glyph breaks */
+[dir='rtl'] .navbar .nav-toolbar-controls {
+  width: min(100%, 32rem);
+  grid-template-columns: repeat(3, minmax(min(100%, 5.25rem), 1fr));
+  align-items: stretch;
+}
+
+[dir='rtl'] .navbar .nav-toolbar-controls label {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
 [dir='rtl'] .navbar .nav-toolbar-controls .nav-toolbar-label-text {
-  max-width: none;
-  overflow: visible;
-  text-overflow: clip;
-  white-space: normal;
+  writing-mode: horizontal-tb;
+  direction: rtl;
+  max-width: 100%;
+  flex: 0 1 auto;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: clamp(0.54rem, 1.25vw, 0.72rem);
+  line-height: 1.35;
+}
+
+[dir='rtl'] .navbar .nav-toolbar-controls select {
+  width: 100%;
+  min-width: 0;
+  font-size: clamp(0.64rem, 1.5vw, 0.82rem);
 }
 
 [dir='rtl'] .navbar .nav-toolbar-controls button {
@@ -580,6 +610,8 @@ body,
   text-overflow: clip;
   height: auto;
   min-height: clamp(1.5rem, 4vw, 1.85rem);
+  font-size: clamp(0.58rem, 1.4vw, 0.78rem);
+  line-height: 1.25;
 }
 
 /* Labels inside colored sections */
@@ -781,10 +813,53 @@ button:disabled,
   }
 }
 
+/* Moving aurora-style edge glow (homepage grid tiles) */
+@keyframes home-card-glow-orbit {
+  0% {
+    border-color: rgba(255, 255, 255, 0.32);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+      0 0 14px 1px rgba(56, 189, 248, 0.38),
+      0 10px 28px rgba(0, 0, 0, 0.28);
+  }
+  25% {
+    border-color: rgba(186, 230, 253, 0.48);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.08) inset,
+      3px -4px 22px 2px rgba(125, 211, 252, 0.5),
+      0 12px 30px rgba(0, 0, 0, 0.3);
+  }
+  50% {
+    border-color: rgba(196, 181, 253, 0.45);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.07) inset,
+      -4px 3px 22px 2px rgba(167, 139, 250, 0.48),
+      0 12px 32px rgba(0, 0, 0, 0.32);
+  }
+  75% {
+    border-color: rgba(165, 243, 252, 0.42);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.07) inset,
+      2px 4px 22px 2px rgba(34, 211, 238, 0.45),
+      0 11px 30px rgba(0, 0, 0, 0.3);
+  }
+  100% {
+    border-color: rgba(255, 255, 255, 0.32);
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.06) inset,
+      0 0 14px 1px rgba(56, 189, 248, 0.38),
+      0 10px 28px rgba(0, 0, 0, 0.28);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .home-card-grid .home-card.home-card--enter {
     animation: none !important;
     animation-delay: 0s !important;
+  }
+
+  .home-card {
+    animation: none !important;
   }
 }
 
@@ -811,10 +886,13 @@ button:disabled,
     border-color 0.42s cubic-bezier(0.22, 1, 0.36, 1),
     filter 0.42s cubic-bezier(0.22, 1, 0.36, 1),
     background 0.45s ease;
+  animation: home-card-glow-orbit 5.5s ease-in-out infinite;
 }
 
 .home-card-grid .home-card.home-card--enter {
-  animation: home-card-rise 0.68s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation:
+    home-card-rise 0.68s cubic-bezier(0.22, 1, 0.36, 1) both,
+    home-card-glow-orbit 5.5s ease-in-out infinite;
 }
 
 .home-card:hover {
@@ -4478,13 +4556,17 @@ progress {
     width: 100%;
     max-width: 100%;
     font-size: clamp(0.78rem, 1.8vw, 0.9rem);
+    word-break: normal;
+    overflow-wrap: normal;
   }
 
   .navbar .nav-toolbar-controls .nav-toolbar-label-text {
     max-width: 100%;
     overflow: visible;
     text-overflow: unset;
-    white-space: normal;
+    white-space: nowrap;
+    writing-mode: horizontal-tb;
+    line-height: 1.35;
   }
 
   .navbar .nav-toolbar-controls select {
@@ -4607,6 +4689,8 @@ progress {
     font-size: clamp(0.72rem, 2.2vw, 0.82rem);
     width: 100%;
     max-width: 100%;
+    word-break: normal;
+    overflow-wrap: normal;
   }
 
   /* Language / Role labels stay visible (selects keep aria-label) */
@@ -4616,13 +4700,15 @@ progress {
     height: auto;
     padding: 0;
     margin: 0;
-    overflow: visible;
+    overflow: hidden;
     clip: auto;
     clip-path: none;
-    white-space: normal;
+    white-space: nowrap;
+    writing-mode: horizontal-tb;
     max-width: 100%;
-    font-size: clamp(0.72rem, 2.6vw, 0.88rem);
-    line-height: 1.2;
+    font-size: clamp(0.7rem, 2.6vw, 0.88rem);
+    line-height: 1.35;
+    text-overflow: ellipsis;
   }
 
   .navbar .nav-toolbar-controls select {
