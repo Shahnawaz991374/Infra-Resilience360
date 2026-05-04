@@ -5,11 +5,11 @@
  * - learn/flood-protection.mp4
  * Requires: S3_MEDIA_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
  *
- * Supports HTTP Range (206 + Content-Range) for <video> seeking and progressive playback.
+ * Supports HTTP Range (206 + Content-Range), HEAD, OPTIONS, and CORS for <video> playback.
  */
-import { GetObjectCommand } from '@aws-sdk/client-s3'
+import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
 import express from 'express'
-import { Readable } from 'node:stream'
+import { Readable, Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { Content } from './models/Content.js'
 import { isMongoConnected } from './mongoConnection.mjs'
@@ -19,6 +19,15 @@ const router = express.Router()
 console.log('✅ S3 media route: Range-capable streaming (no full-file buffer)')
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
+
+function setS3MediaCorsHeaders(res) {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Origin, X-Requested-With, Content-Type, Accept, Range',
+  )
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS')
+}
 
 function getRequiredConfig() {
   const bucket = normalize(process.env.S3_MEDIA_BUCKET)
@@ -119,6 +128,8 @@ async function resolveCanonicalKeyForStream(rawKey) {
 }
 
 async function streamObject(req, res, key) {
+  setS3MediaCorsHeaders(res)
+
   const safeKey = await resolveCanonicalKeyForStream(key)
   const cfg = getRequiredConfig()
   if (!isConfigComplete(cfg)) {
@@ -136,17 +147,63 @@ async function streamObject(req, res, key) {
     return
   }
 
-  const rangeHeader = req.headers.range ? String(req.headers.range).trim() : undefined
-  const rangeParsed = rangeHeader ? parseRangeForLog(rangeHeader) : null
+  const range = req.headers.range ? String(req.headers.range).trim() : undefined
+  const rangeParsed = range ? parseRangeForLog(range) : null
+  const isHead = req.method === 'HEAD'
+  const s3 = getS3Client()
+
+  /** HEAD without Range: metadata only, no object body transfer. */
+  if (isHead && !range) {
+    try {
+      const headResp = await s3.send(
+        new HeadObjectCommand({
+          Bucket: cfg.bucket,
+          Key: safeKey,
+        }),
+      )
+      res.status(200)
+      res.setHeader('Content-Type', headResp.ContentType || guessContentType(safeKey))
+      res.setHeader('Accept-Ranges', 'bytes')
+      if (headResp.ETag) {
+        res.setHeader('ETag', headResp.ETag)
+      }
+      if (headResp.CacheControl) {
+        res.setHeader('Cache-Control', headResp.CacheControl)
+      } else {
+        res.setHeader('Cache-Control', 'public, max-age=31536000')
+      }
+      if (Number.isFinite(headResp.ContentLength)) {
+        res.setHeader('Content-Length', String(headResp.ContentLength))
+      }
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+      console.info('[s3-media] HEAD (metadata only)', { key: safeKey })
+      return res.end()
+    } catch (err) {
+      console.error('❌ S3 HEAD ERROR:', err)
+      if (isNotFoundError(err)) {
+        if (!res.headersSent) {
+          res.status(404).json({ error: 'Media not found', key: safeKey })
+        }
+        return
+      }
+      if (!res.headersSent) {
+        res.status(500).json({
+          error: 'Failed to head object in S3',
+          detail: String(err?.message ?? err),
+          key: safeKey,
+        })
+      }
+      return
+    }
+  }
 
   const command = new GetObjectCommand({
     Bucket: cfg.bucket,
     Key: safeKey,
-    ...(rangeHeader ? { Range: rangeHeader } : {}),
+    ...(range ? { Range: range } : {}),
   })
 
   try {
-    const s3 = getS3Client()
     const response = await s3.send(command)
 
     if (!response.Body) {
@@ -166,39 +223,71 @@ async function streamObject(req, res, key) {
       return
     }
 
-    const range = rangeHeader
     if (range) {
       res.status(206)
     } else {
       res.status(200)
     }
 
-    const contentType = response.ContentType || guessContentType(safeKey)
-    res.setHeader('Content-Type', contentType)
+    res.setHeader('Content-Type', response.ContentType || guessContentType(safeKey))
     res.setHeader('Accept-Ranges', 'bytes')
-
-    if (response.ContentRange) {
-      res.setHeader('Content-Range', response.ContentRange)
-    }
-    if (typeof response.ContentLength === 'number' && Number.isFinite(response.ContentLength)) {
-      res.setHeader('Content-Length', String(response.ContentLength))
-    }
     if (response.ETag) {
       res.setHeader('ETag', response.ETag)
     }
-    if (range && !response.ContentRange) {
-      console.warn('[s3-media] Range request but S3 response has no Content-Range header', { key: safeKey })
+    if (response.CacheControl) {
+      res.setHeader('Cache-Control', response.CacheControl)
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=31536000')
+    }
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+
+    if (range) {
+      if (response.ContentRange) {
+        res.setHeader('Content-Range', response.ContentRange)
+      } else {
+        console.warn('[s3-media] Range requested but S3 did not return Content-Range', { key: safeKey })
+      }
+      if (Number.isFinite(response.ContentLength)) {
+        res.setHeader('Content-Length', String(response.ContentLength))
+      }
+    } else {
+      if (Number.isFinite(response.ContentLength)) {
+        res.setHeader('Content-Length', String(response.ContentLength))
+      }
     }
 
     const statusSent = range ? 206 : 200
     console.info('[s3-media] stream start', {
       key: safeKey,
-      requestedRange: rangeHeader || '(none — full object)',
+      method: req.method,
+      requestedRange: range || '(none — full object)',
       rangeParsed,
       status: statusSent,
       chunkBytes: response.ContentLength,
       contentRange: response.ContentRange || null,
     })
+
+    if (isHead) {
+      const discard = new Writable({
+        write(_chunk, _encoding, callback) {
+          callback()
+        },
+      })
+      try {
+        await pipeline(bodyStream, discard)
+      } catch (pipeErr) {
+        if (res.headersSent && (pipeErr?.code === 'ERR_STREAM_PREMATURE_CLOSE' || pipeErr?.code === 'ECONNRESET')) {
+          console.warn('[s3-media] client closed connection (HEAD)', { key: safeKey })
+          return
+        }
+        throw pipeErr
+      }
+      if (!res.writableEnded) {
+        res.end()
+      }
+      console.info('[s3-media] HEAD done', { key: safeKey, status: statusSent })
+      return
+    }
 
     try {
       await pipeline(bodyStream, res)
@@ -213,7 +302,7 @@ async function streamObject(req, res, key) {
 
     console.info('[s3-media] stream done', {
       key: safeKey,
-      requestedRange: rangeHeader || '(full object)',
+      requestedRange: range || '(full object)',
       status: statusSent,
     })
   } catch (err) {
@@ -244,7 +333,17 @@ async function streamObject(req, res, key) {
   }
 }
 
-router.get(/^\/(.+)$/, async (req, res) => {
+router.all(/^\/(.+)$/, async (req, res) => {
+  setS3MediaCorsHeaders(res)
+
+  if (req.method === 'OPTIONS') {
+    return res.status(200).end()
+  }
+
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    return res.status(405).setHeader('Allow', 'GET, HEAD, OPTIONS').end()
+  }
+
   const raw = req.params?.[0]
   if (!raw) {
     res.status(400).json({ error: 'Invalid media path' })
