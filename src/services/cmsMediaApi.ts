@@ -123,6 +123,8 @@ export async function postAdminRegisterMedia(body: {
   mime?: string
   /** Learn & Train: card id (required with learn video uploads). */
   matchedId?: string
+  /** Display title stored in Mongo. */
+  title?: string
 }): Promise<boolean> {
   const payload = {
     url: body.url,
@@ -132,6 +134,7 @@ export async function postAdminRegisterMedia(body: {
     isActive: body.isActive,
     mime: body.mime,
     ...(body.matchedId ? { matchedId: body.matchedId } : {}),
+    ...(body.title !== undefined ? { title: body.title } : {}),
   }
   console.log('📤 SAVING:', payload)
 
@@ -150,6 +153,39 @@ export async function postAdminRegisterMedia(body: {
   }
 
   return true
+}
+
+/** Admin: update media row title and/or canonical `url` (S3-backed). */
+export async function patchAdminMedia(
+  id: string,
+  body: { title?: string; url?: string },
+): Promise<{ ok?: boolean; item?: CmsMediaLibraryItem; error?: string } | null> {
+  const rawId = String(id).trim()
+  if (!rawId) return null
+  const reqUrl = `${API}/api/admin/media/${encodeURIComponent(rawId)}`
+  try {
+    const res = await fetch(reqUrl, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: adminJsonHeaders(),
+      body: JSON.stringify(body),
+    })
+    const text = await res.text()
+    let data: { ok?: boolean; item?: CmsMediaLibraryItem; error?: string } = {}
+    try {
+      data = JSON.parse(text) as { ok?: boolean; item?: CmsMediaLibraryItem; error?: string }
+    } catch {
+      /* */
+    }
+    if (!res.ok) {
+      console.error('[cmsMediaApi] patch media failed:', res.status, text)
+      return { ok: false, error: data.error || text || `HTTP ${res.status}` }
+    }
+    return data
+  } catch (e) {
+    console.error('[cmsMediaApi] patch media failed:', e)
+    return null
+  }
 }
 
 /** Mark media inactive in Mongo while retaining S3 object. */

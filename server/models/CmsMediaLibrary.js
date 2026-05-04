@@ -16,6 +16,8 @@ const cmsMediaLibrarySchema = new mongoose.Schema(
     matchedId: { type: String, default: '', trim: true, index: true },
     /** Original filename for UI catalog matching */
     fileName: { type: String, default: '', trim: true },
+    /** Display title (admin / sync); API may derive from filename when empty. */
+    title: { type: String, default: '', trim: true },
     /** Asset class; must stay aligned with frontend `src/types/media.ts` `MediaType` plus `background`. */
     type: {
       type: String,

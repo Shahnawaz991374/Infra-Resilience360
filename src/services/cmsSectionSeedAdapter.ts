@@ -1,6 +1,12 @@
 import { getCmsMappedSection, type CmsMappedSectionDocument } from './cmsReadAdapter'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchMediaBySection } from './cmsMediaApi'
 import { CmsBootstrapError } from './cmsBootstrapError'
+import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+import { normalizeCmsMediaLibraryItem } from '../types/cmsMedia'
+import { isValidS3VideoSource } from '../utils/videoSourceValidation'
+import { resolveSectionMediaUrl } from '../utils/sectionMediaUrl'
+import { filenameToDisplayTitle } from '../utils/learnMediaTitle'
 import {
   extractLearnSeedPayloadFromSectionDocument,
   normalizeLearnVideoCmsRows,
@@ -18,6 +24,8 @@ export type LearnVideoSeed = {
   url?: string
   /** Canonical S3 object key when provided by CMS/Mongo. */
   s3Key?: string
+  /** Mongo `_id` for admin PATCH (title / replace). */
+  mediaId?: string
 }
 export type InfraModelSeed = {
   id: string
@@ -88,13 +96,74 @@ function mergeLearnIconMap(raw: Record<string, unknown>, fallback: Record<string
   return out
 }
 
+const LEARN_SECTION_KEYS = new Set(['learn', 'learn-and-train', 'learnandtrain', 'learntrain'])
+
+function resolveLibraryRowMediaType(item: CmsMediaLibraryItem): string {
+  const t = String(item.type || '').toLowerCase()
+  if (t === 'background') return String(item.mediaType || '').toLowerCase() || 'other'
+  return t
+}
+
+/** Build Learn & Train catalog rows from `GET /api/media?section=learn` (Mongo + S3). */
+export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[]): LearnVideoSeed[] {
+  const items = rawItems.map((r) => normalizeCmsMediaLibraryItem(r))
+  const out: LearnVideoSeed[] = []
+  const seenKey = new Set<string>()
+  for (const item of items) {
+    const sec = String(item.section || '').toLowerCase().trim()
+    if (!LEARN_SECTION_KEYS.has(sec)) continue
+    if (item.isActive === false) continue
+    if (resolveLibraryRowMediaType(item) !== 'video') continue
+    const url = String(item.url || '').trim()
+    if (!url) continue
+    const resolved = resolveSectionMediaUrl(url).trim()
+    if (!resolved || !isValidS3VideoSource(resolved)) continue
+    const matched = String(item.matchedId || '').trim()
+    const mongoId = String(item.id || '').trim()
+    const id = matched || mongoId
+    if (!id) continue
+    const dedupe = String(item.s3Key || '').trim() || url.split('?')[0]
+    if (seenKey.has(dedupe)) continue
+    seenKey.add(dedupe)
+    const title =
+      String(item.title || '').trim() ||
+      filenameToDisplayTitle(String(item.fileName || '')) ||
+      `Video ${id.slice(0, 8)}`
+    const summary = title
+    out.push({
+      id,
+      title,
+      summary,
+      fileName: String(item.fileName || '').trim() || id,
+      url,
+      s3Key: String(item.s3Key || '').trim() || undefined,
+      mediaId: mongoId || undefined,
+    })
+  }
+  return out.sort((a, b) => a.title.localeCompare(b.title))
+}
+
+async function fetchLearnIconMapFromMapping(): Promise<Record<string, string>> {
+  try {
+    const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
+    if (!res.ok) return {}
+    const data = (await res.json()) as { document?: CmsMappedSectionDocument }
+    const doc = data?.document
+    if (!doc || typeof doc !== 'object') return {}
+    const raw = extractLearnSeedPayloadFromSectionDocument(doc)
+    return mergeLearnIconMap(raw, {})
+  } catch {
+    return {}
+  }
+}
+
 function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWithPriority | null {
   if (!validateLearnPayloadMongoAuthoritative(raw)) return null
   const rows = normalizeLearnVideoCmsRows(raw.videos)
   const videos: LearnVideoSeed[] = rows.map((row) => ({
     id: row.matchedId,
     title: String(row.title),
-    summary: String(row.summary),
+    summary: String(row.summary || row.title || ''),
     fileName: row.fileName?.trim() ? row.fileName : row.matchedId,
     url: row.url,
     s3Key: row.s3Key,
@@ -103,8 +172,19 @@ function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWit
   return { videos, iconMap, cmsPriority: true }
 }
 
-/** Learn & Train — Mongo mapping only (validated). */
+/** Learn & Train — prefers `GET /api/media?section=learn` (Mongo library); falls back to learnTrain mapping document. */
 export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
+  try {
+    const items = await fetchMediaBySection('learn')
+    const fromMedia = buildLearnCatalogFromMediaItems(items)
+    if (fromMedia.length > 0) {
+      const iconMap = await fetchLearnIconMapFromMapping()
+      return { videos: fromMedia, iconMap, cmsPriority: true }
+    }
+  } catch (e) {
+    console.warn('[learn-seeds] /api/media?section=learn unavailable; using mapping document if present', e)
+  }
+
   try {
     const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
     if (res.ok) {

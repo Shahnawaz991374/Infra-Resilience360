@@ -322,6 +322,18 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
     .toLowerCase()
   if (!safe) return emptyPayload('')
 
+  /** Learn: use scoped Mongo query first (matches app catalog). */
+  if (safe === 'learn') {
+    try {
+      const scoped = await fetchMediaBySection('learn')
+      if (Array.isArray(scoped) && scoped.length > 0) {
+        return buildSectionPayloadFromMedia(safe, scoped)
+      }
+    } catch {
+      /* fall through */
+    }
+  }
+
   /** Preferred: all media from /api/media, then local section/folder filtering + latest-first selection. */
   try {
     const all = await fetchAllMedia()

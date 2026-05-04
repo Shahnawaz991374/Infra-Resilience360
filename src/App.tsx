@@ -408,6 +408,8 @@ type LearnTrainingVideo = {
   fileName: string
   /** Playback URL from CMS/Mongo (`videos[].url` for this card). */
   url?: string
+  /** Mongo `cms_media_library` row id (admin PATCH). */
+  mediaId?: string
 }
 
 /** Learn playback: Mongo `url` only — never build `/api/media/s3/...` from s3Key in the browser. */
@@ -425,6 +427,14 @@ function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): st
   const out = `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
   console.log('VIDEO SRC:', out)
   return out
+}
+
+function safeLearnVideoPlaybackUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): string | null {
+  try {
+    return resolveLearnVideoUrl(video)
+  } catch {
+    return null
+  }
 }
 
 const provinceRisk: Record<string, { earthquake: string; flood: string; infraRisk: string; landslide: string }> = {
@@ -7394,12 +7404,36 @@ function App({
 
           {!isLearnVideoVisible && (
             <div className="card-grid learn-video-grid">
-              {effectiveLearnTrainingVideos.map((video) => {
+              {effectiveLearnTrainingVideos.filter((v) => Boolean(v.url?.trim())).length === 0 ?
+                <p className="r360-universal-editor-hint" style={{ gridColumn: '1 / -1' }}>
+                  {t.learn.noVideosCms}
+                </p>
+              : null}
+              {effectiveLearnTrainingVideos
+                .filter((video) => Boolean(video.url?.trim()))
+                .map((video) => {
                 const copy = t.learnVideos[video.id as keyof typeof t.learnVideos]
                 const videoTitle = copy?.title ?? video.title
                 const videoSummary = copy?.summary ?? video.summary
+                const thumbSrc = safeLearnVideoPlaybackUrl(video)
                 return (
                   <article key={video.id} className="learn-video-card" data-learn-card-id={video.id}>
+                    {thumbSrc ?
+                      <div className="learn-video-card-thumb-wrap">
+                        <video
+                          className="learn-video-card-thumb"
+                          src={thumbSrc}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          aria-label=""
+                          tabIndex={-1}
+                        />
+                        <span className="learn-video-card-play-badge" aria-hidden>
+                          ▶
+                        </span>
+                      </div>
+                    : null}
                     <h3>
                       <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? ''}</span>
                       <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />

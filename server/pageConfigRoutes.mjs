@@ -31,6 +31,7 @@ import {
   normalizePageKey,
   registerCmsMediaRecord,
   serializeMediaDoc,
+  updateCmsMediaRecordFields,
 } from './cmsMediaLibraryHelpers.mjs'
 import { runMediaAiMapFromS3 } from './mediaAiMapFromS3.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
@@ -200,10 +201,9 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const isBackgroundUpload = explicitType === 'background'
     const matchedHint = safeString(req.body?.matchedId || req.body?.targetId || '')
     if (page === 'learn' && mimeKind === 'video' && !isBackgroundUpload && !matchedHint) {
-      return res.status(400).json({ error: 'Learn video upload requires matchedId (card id) on the form (matchedId or targetId).' })
-    }
-    if (page === 'learn' && mimeKind === 'video' && !isBackgroundUpload && !isKnownMatchedId('learn', matchedHint)) {
-      return res.status(400).json({ error: `Invalid matchedId "${matchedHint}" for learn.` })
+      return res.status(400).json({
+        error: 'Learn video upload requires targetId or matchedId (topic slug, e.g. flood-barriers).',
+      })
     }
     if ((page === 'infra-models' || page === 'inframodels') && (mimeKind === 'image' || mimeKind === 'pdf') && !matchedHint) {
       return res.status(400).json({ error: 'Infra upload requires matchedId (stable model id).' })
@@ -212,11 +212,15 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: `Invalid matchedId "${matchedHint}" for infra-models.` })
     }
     if (!isBackgroundUpload && Object.prototype.hasOwnProperty.call(CMS_KNOWN_IDS, page)) {
-      if (!matchedHint) {
-        return res.status(400).json({ error: `matchedId is required for section "${page}".` })
-      }
-      if (!isKnownMatchedId(page, matchedHint)) {
-        return res.status(400).json({ error: `Invalid matchedId "${matchedHint}" for section "${page}".` })
+      if (page === 'learn' && mimeKind === 'video') {
+        /* Learn videos: any non-empty topic slug (Mongo / S3 is source of truth). */
+      } else {
+        if (!matchedHint) {
+          return res.status(400).json({ error: `matchedId is required for section "${page}".` })
+        }
+        if (!isKnownMatchedId(page, matchedHint)) {
+          return res.status(400).json({ error: `Invalid matchedId "${matchedHint}" for section "${page}".` })
+        }
       }
     }
 
@@ -227,6 +231,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       if (isMongoConnected()) {
         const folderHint = safeString(req.body?.folder || req.body?.targetId || '')
         const fileNameHint = safeString(req.body?.fileName || originalName)
+        const titleHint = safeString(req.body?.title)
         const doc = await registerCmsMediaRecord({
           section: page,
           url: libraryUrl,
@@ -239,6 +244,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
           folder: page === 'learn' && mimeKind === 'video' && !isBackgroundUpload ? matchedHint || folderHint : folderHint,
           fileName: fileNameHint,
           matchedId: page === 'learn' && mimeKind === 'video' && !isBackgroundUpload ? matchedHint : '',
+          title: titleHint,
         })
         mediaId = doc?._id?.toString?.() ?? null
         const media = doc ? serializeMediaDoc(doc) : null
@@ -324,7 +330,6 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const toMediaRow = (row) => {
       const item = serializeMediaDoc(row)
       if (!item) return null
-      console.log('[API MEDIA URL]', row._id, row.url)
       if (!safeString(item.url)) {
         console.warn('[API MEDIA missing url]', String(row._id ?? ''), row.fileName || row.matchedId || '')
       }
@@ -610,6 +615,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const folderReg = safeString(body?.folder)
     const matchedIdReg = safeString(body?.matchedId)
     const fileNameReg = safeString(body?.fileName)
+    const titleReg = safeString(body?.title)
     if (section === 'learn' && type === 'video') {
       const pathOnly = url.split(/[?#]/)[0].toLowerCase()
       if (!/\.(mp4|webm|mov|m4v)$/i.test(pathOnly)) {
@@ -618,7 +624,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       const cardId = matchedIdReg || folderReg
       if (!cardId) {
         return res.status(400).json({
-          error: 'Learn video requires matchedId (card id). Select a training card before uploading, or pass matchedId.',
+          error: 'Learn video requires matchedId or folder (topic slug, e.g. flood-barriers).',
         })
       }
     }
@@ -633,11 +639,15 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       : section === 'disasterdashboard' ? 'disaster-dashboard'
       : section
     if (Object.prototype.hasOwnProperty.call(CMS_KNOWN_IDS, normalizedSectionForKnown)) {
-      if (!matchedIdReg) {
-        return res.status(400).json({ error: `matchedId is required for section "${normalizedSectionForKnown}".` })
-      }
-      if (!isKnownMatchedId(normalizedSectionForKnown, matchedIdReg)) {
-        return res.status(400).json({ error: `Invalid matchedId "${matchedIdReg}" for section "${normalizedSectionForKnown}".` })
+      if (normalizedSectionForKnown === 'learn') {
+        /* Learn: catalog is dynamic from Mongo; do not enforce cmsKnownIds.json for new rows. */
+      } else {
+        if (!matchedIdReg) {
+          return res.status(400).json({ error: `matchedId is required for section "${normalizedSectionForKnown}".` })
+        }
+        if (!isKnownMatchedId(normalizedSectionForKnown, matchedIdReg)) {
+          return res.status(400).json({ error: `Invalid matchedId "${matchedIdReg}" for section "${normalizedSectionForKnown}".` })
+        }
       }
     }
     try {
@@ -653,11 +663,45 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         folder: folderReg,
         fileName: fileNameReg,
         matchedId: matchedIdReg,
+        title: titleReg,
       })
       return res.json({ ok: true, item: serializeMediaDoc(doc) })
     } catch (e) {
       console.error('[admin/media] POST failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to register media.' })
+    }
+  })
+
+  /** Update Mongo metadata for a library row (title and/or S3-backed url). */
+  router.patch('/admin/media/:id', async (req, res) => {
+    const session = requireAdminSession(req, res)
+    if (!session) return
+    if (!isMongoConnected()) {
+      return res.status(503).json({ error: 'MongoDB is not connected.' })
+    }
+    let body = req.body
+    if (typeof body === 'string') {
+      try {
+        body = JSON.parse(body)
+      } catch {
+        return res.status(400).json({ error: 'Invalid JSON body.' })
+      }
+    }
+    const id = safeString(req.params?.id)
+    if (!mongoose.isValidObjectId(id)) {
+      return res.status(400).json({ error: 'Invalid media id.' })
+    }
+    const title = 'title' in body ? safeString(body?.title) : undefined
+    const url = 'url' in body ? safeString(body?.url) : undefined
+    try {
+      const out = await updateCmsMediaRecordFields(id, { title, url })
+      if (!out.ok) {
+        return res.status(400).json({ error: out.error || 'Update failed.' })
+      }
+      return res.json({ ok: true, item: out.item })
+    } catch (e) {
+      console.error('[admin/media] PATCH failed:', e)
+      return res.status(500).json({ error: e instanceof Error ? e.message : 'Update failed.' })
     }
   })
 

@@ -1861,6 +1861,35 @@ h4 {
   gap: 9px;
 }
 
+.learn-video-card-thumb-wrap {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid rgba(172, 205, 255, 0.35);
+  aspect-ratio: 16 / 9;
+  background: rgba(8, 12, 40, 0.55);
+}
+
+.learn-video-card-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  pointer-events: none;
+}
+
+.learn-video-card-play-badge {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 2rem;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 40%, rgba(8, 10, 30, 0.35) 100%);
+}
+
 .learn-video-card h3 {
   margin: 0;
   font-size: clamp(1.02rem, 0.96rem + 0.2vw, 1.15rem);

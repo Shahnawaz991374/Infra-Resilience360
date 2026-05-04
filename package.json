@@ -27,7 +27,8 @@
     "disaster-dashboard:sync": "node scripts/sync-disaster-dashboard.mjs",
     "disaster-dashboard:rebuild": "npm run disaster-dashboard:sync",
     "disaster-dashboard:seed": "node scripts/seed-disaster-dashboard-pages.mjs",
-    "disaster-subtitles": "node scripts/generate-disaster-subtitles.mjs"
+    "disaster-subtitles": "node scripts/generate-disaster-subtitles.mjs",
+    "cms:sync-s3": "node scripts/run-sync-s3.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1030.0",

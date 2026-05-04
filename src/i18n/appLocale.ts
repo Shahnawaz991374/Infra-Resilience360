@@ -106,6 +106,8 @@ const en = {
     fullScreen: '⛶ Full Screen',
     hideVideo: '⏹️ Hide Video',
     videoUnsupported: 'Your browser does not support the video tag.',
+    noVideosCms:
+      'No training videos are published in the CMS yet. Use Admin → Sync S3, then confirm videos appear under Learn.',
   },
   learnVideos: {
     'flood-barriers': {
@@ -924,6 +926,8 @@ const ur: AppLocaleStrings = {
     fullScreen: '⛶ فُل اسکرین',
     hideVideo: '⏹️ ویڈیو چھپائیں',
     videoUnsupported: 'آپ کا براؤزر ویڈیو ٹیگ کی حمایت نہیں کرتا۔',
+    noVideosCms:
+      'CMS میں ابھی کوئی تربیتی ویڈیو شائع نہیں۔ ایڈمن سے S3 سنک کریں، پھر Learn سیکشن میں ویڈیوز چیک کریں۔',
   },
   learnVideos: {
     'flood-barriers': {

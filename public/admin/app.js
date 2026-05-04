@@ -211,6 +211,20 @@ const apiForm = async (url, formData, method = 'POST') => {
   return payload
 }
 
+const fetchLearnCmsMediaVideos = async () => {
+  const res = await fetch(toApiUrl('/api/media?section=learn'), { cache: 'no-store' })
+  if (!res.ok) throw new Error(`Media list failed: ${res.status}`)
+  const data = await res.json().catch(() => ({}))
+  const items = Array.isArray(data.items) ? data.items : Array.isArray(data.media) ? data.media : []
+  return items.filter((row) => {
+    const t = String(row.type || '').toLowerCase()
+    const mt = String(row.mediaType || '').toLowerCase()
+    const isVideo = t === 'video' || (t === 'background' && mt === 'video')
+    const u = String(row.url || '').trim()
+    return isVideo && u
+  })
+}
+
 const fetchContentManifest = async (sectionKey) => {
   const enc = encodeURIComponent(sectionKey)
   if (sectionKey === 'disasterdashboard') {
@@ -619,7 +633,11 @@ const attachDeleteHandlers = (root, sectionKey, reload) => {
       await runWithFeedback(
         btn,
         async () => {
-          await deleteManifestAsset(sectionKey, id)
+          if (sectionKey === 'learn') {
+            await api(`/api/admin/media/${encodeURIComponent(id)}`, { method: 'DELETE' })
+          } else {
+            await deleteManifestAsset(sectionKey, id)
+          }
           await reload()
         },
         { successMessage: 'Asset deleted successfully' },
@@ -702,7 +720,14 @@ const renderManifestGrid = async (def) => {
 
 const renderLearnSection = async (def) => {
   sectionBody.innerHTML = '<div class="loading-inline">Loading videos…</div>'
-  const manifest = await fetchContentManifest(def.contentKey)
+  let videos = []
+  try {
+    videos = await fetchLearnCmsMediaVideos()
+  } catch (e) {
+    console.warn('[admin learn] /api/media?section=learn failed, falling back to manifest', e)
+    const manifest = await fetchContentManifest(def.contentKey)
+    videos = manifest.videos || []
+  }
   const wrap = document.createElement('div')
   wrap.className = 'card panel-block'
   wrap.innerHTML = `
@@ -710,17 +735,38 @@ const renderLearnSection = async (def) => {
       <h3>Training videos</h3>
       <button type="button" id="learnUploadBtn">Upload video</button>
     </div>
+    <p class="muted">Source: Mongo <code>cms_media_library</code> via <code>/api/media?section=learn</code></p>
     <div id="learnGrid" class="media-grid"></div>
   `
   sectionBody.innerHTML = ''
   sectionBody.appendChild(wrap)
 
   const grid = wrap.querySelector('#learnGrid')
-  grid.innerHTML = (manifest.videos || [])
-    .map((it) => mediaItem(it, 'video'))
-    .join('') || '<p class="muted">No videos in database — upload or run Sync S3.</p>'
+  grid.innerHTML =
+    videos.map((it) => learnMediaCard(it)).join('') ||
+    '<p class="muted">No videos in database — upload or run Sync S3.</p>'
 
   const reload = async () => renderLearnSection(def)
+
+  wrap.querySelectorAll('[data-save-title]').forEach((btn) => {
+    btn.onclick = async () => {
+      const id = btn.getAttribute('data-save-title')
+      const input = wrap.querySelector(`input[data-title-id="${id}"]`)
+      const title = input?.value?.trim() ?? ''
+      if (!id) return
+      await runWithFeedback(
+        btn,
+        async () => {
+          await api(`/api/admin/media/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ title }),
+          })
+          await reload()
+        },
+        { successMessage: 'Title saved' },
+      )
+    }
+  })
 
   wrap.querySelector('#learnUploadBtn').onclick = () => {
     openEditor({
@@ -728,13 +774,12 @@ const renderLearnSection = async (def) => {
       fields: [
         {
           name: 'targetId',
-          label: 'Video id (matchedId)',
-          type: 'select',
+          label: 'Topic id (slug, e.g. flood-barriers)',
+          type: 'text',
           required: true,
-          options: KNOWN_MATCHED_IDS.learn.map((id) => ({ value: id, label: id })),
-          value: KNOWN_MATCHED_IDS.learn[0],
+          value: KNOWN_MATCHED_IDS.learn[0] || 'training',
         },
-        { name: 'title', label: 'Title' },
+        { name: 'title', label: 'Display title' },
         { name: 'file', label: 'Video file', type: 'file', required: true },
       ],
       onSubmit: async (values) => {
@@ -753,6 +798,27 @@ const renderLearnSection = async (def) => {
   }
 
   attachDeleteHandlers(wrap, def.contentKey, reload)
+}
+
+const learnMediaCard = (item) => {
+  const url = item.url || ''
+  const id = item.id || item._id || ''
+  const title = item.title || item.fileName || id || 'Video'
+  return `
+    <article class="media-card" data-asset="${id}">
+      <div class="media-thumb"><video src="${url}" muted playsinline preload="metadata"></video></div>
+      <div class="media-meta">
+        <label style="display:block;font-size:12px;margin-bottom:4px;">Title
+          <input type="text" data-title-id="${id}" value="${String(title).replace(/"/g, '&quot;')}" style="width:100%;" />
+        </label>
+        <div class="media-actions">
+          ${url ? `<a class="secondary" href="${url}" target="_blank" rel="noreferrer">Open</a>` : ''}
+          <button type="button" class="secondary" data-save-title="${id}">Save title</button>
+          <button type="button" class="danger" data-del="${id}">Delete</button>
+        </div>
+      </div>
+    </article>
+  `
 }
 
 const renderInfraSection = async (def) => {

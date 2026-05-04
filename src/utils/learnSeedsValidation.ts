@@ -77,7 +77,7 @@ export function validateLearnPayloadMongoAuthoritative(raw: Record<string, unkno
   if (rows.length === 0) return false
   const seen = new Set<string>()
   for (const row of rows) {
-    if (!row.title || !row.summary) return false
+    if (!row.title?.trim()) return false
     if (seen.has(row.matchedId)) return false
     seen.add(row.matchedId)
     const resolved = resolveSectionMediaUrl(row.url).trim()

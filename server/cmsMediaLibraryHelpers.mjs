@@ -8,6 +8,7 @@ import {
   normalizeS3ObjectKey,
 } from './s3CmsHelpers.mjs'
 import { isLearnTrainCmsVideoUrlValid, isLearnTrainMediaSection } from './learnTrainVideoUrl.mjs'
+import { filenameToDisplayTitle } from './learnMediaTitle.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -100,6 +101,7 @@ export function serializeMediaDoc(doc) {
     folder: doc.folder ? String(doc.folder) : undefined,
     ...(matchedId ? { matchedId } : {}),
     fileName: doc.fileName ? String(doc.fileName) : undefined,
+    title: doc.title ? String(doc.title) : undefined,
     createdAt: doc.createdAt ? new Date(doc.createdAt).toISOString() : null,
     updatedAt: doc.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
     isActive: doc.isActive !== false,
@@ -122,6 +124,7 @@ export async function registerCmsMediaRecord({
   folder = '',
   fileName = '',
   matchedId = '',
+  title = '',
 }) {
   const sec = normalizePageKey(section)
   const canon = normalizeS3ObjectKey(s3Key)
@@ -171,6 +174,10 @@ export async function registerCmsMediaRecord({
     )
   }
   const fileNameTrim = safeString(fileName)
+  const titleTrim = safeString(title)
+  const displayTitle =
+    titleTrim ||
+    (fileNameTrim ? filenameToDisplayTitle(fileNameTrim) : sec === 'learn' && resolvedType === 'video' && mid ? filenameToDisplayTitle(mid) : '')
 
   const doc = await CmsMediaLibrary.findOneAndUpdate(
     { s3Key: canon },
@@ -190,6 +197,7 @@ export async function registerCmsMediaRecord({
             matchedIdTrim
           : '',
         fileName: fileNameTrim,
+        ...(displayTitle ? { title: displayTitle } : {}),
       },
     },
     { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true },
@@ -197,25 +205,15 @@ export async function registerCmsMediaRecord({
     .lean()
     .exec()
 
-  if (sec === 'learn' && resolvedType === 'video' && mid && doc?._id) {
-    await CmsMediaLibrary.updateMany(
-      {
-        section: 'learn',
-        type: 'video',
-        matchedId: mid,
-        _id: { $ne: doc._id },
-      },
-      { $set: { isActive: false } },
-    ).exec()
-  }
-
   return doc
 }
 
 export async function listMediaBySection(section) {
   const sec = normalizePageKey(section)
   if (!sec) return []
-  return CmsMediaLibrary.find({ section: sec }).sort({ updatedAt: -1, createdAt: -1 }).lean().exec()
+  const sectionQuery =
+    sec === 'learn' ? { $in: ['learn', 'learn-and-train', 'learnandtrain', 'learntrain'] } : sec
+  return CmsMediaLibrary.find({ section: sectionQuery }).sort({ updatedAt: -1, createdAt: -1 }).lean().exec()
 }
 
 export async function listAllMedia() {
@@ -281,19 +279,32 @@ export async function syncUniversalCmsPrefixFromS3() {
     const pathParts = canon.split('/').filter(Boolean)
     const fileName = pathParts.length ? pathParts[pathParts.length - 1] : ''
     const folder = pathParts.length > 2 ? pathParts.slice(2, -1).join('/') : ''
+    const setPayload = {
+      url,
+      section,
+      type,
+      source: 'auto-sync',
+      isActive: true,
+      fileName,
+      folder,
+    }
+    if (section === 'learn' && type === 'video') {
+      const folderSlug = folder.split('/').filter(Boolean).pop() || folder
+      if (folderSlug) setPayload.matchedId = folderSlug
+      try {
+        const existing = await CmsMediaLibrary.findOne({ s3Key: canon }).select('title').lean().exec()
+        if (!safeString(existing?.title)) {
+          setPayload.title = filenameToDisplayTitle(fileName)
+        }
+      } catch {
+        setPayload.title = filenameToDisplayTitle(fileName)
+      }
+    }
     try {
       const r = await CmsMediaLibrary.updateOne(
         { s3Key: canon },
         {
-          $set: {
-            url,
-            section,
-            type,
-            source: 'auto-sync',
-            isActive: true,
-            fileName,
-            folder,
-          },
+          $set: setPayload,
           $setOnInsert: { s3Key: canon, matchedId: '', contentType: '' },
         },
         { upsert: true },
@@ -305,4 +316,31 @@ export async function syncUniversalCmsPrefixFromS3() {
   }
   console.log('[sync-s3] syncUniversalCmsPrefixFromS3 complete', { scanned: keys.length, upserted })
   return { scanned: keys.length, upserted }
+}
+
+/**
+ * Admin: update display title and/or canonical URL (must stay S3-backed).
+ */
+export async function updateCmsMediaRecordFields(rawId, { title, url } = {}) {
+  if (!mongoose.isValidObjectId(rawId)) {
+    return { ok: false, error: 'Invalid id.' }
+  }
+  const $set = {}
+  if (title !== undefined) {
+    $set.title = safeString(title)
+  }
+  if (url !== undefined) {
+    const u = safeString(url)
+    if (!u) return { ok: false, error: 'url cannot be empty.' }
+    const key = extractS3KeyFromPublicUrl(u)
+    if (!key) return { ok: false, error: 'url must be an S3-backed CMS URL.' }
+    $set.url = u.split('?')[0]
+    $set.s3Key = normalizeS3ObjectKey(key)
+  }
+  if (Object.keys($set).length === 0) {
+    return { ok: false, error: 'No updates.' }
+  }
+  const doc = await CmsMediaLibrary.findByIdAndUpdate(rawId, { $set }, { new: true }).lean().exec()
+  if (!doc) return { ok: false, error: 'Not found.' }
+  return { ok: true, item: serializeMediaDoc(doc) }
 }
