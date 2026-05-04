@@ -40,7 +40,7 @@
 
 /* Min-height only (no fixed height); iframe shares --embed-frame-min via flex column */
 .embedded-earthquake-page__frame-wrap {
-  --embed-frame-min: clamp(420px, calc(100dvh - 140px), 820px);
+  --embed-frame-min: clamp(520px, calc(100dvh - 96px), min(92dvh, 1200px));
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
@@ -66,7 +66,7 @@
 
 @media (max-width: 900px) {
   .embedded-earthquake-page__frame-wrap {
-    --embed-frame-min: clamp(380px, calc(100dvh - 120px), 720px);
+    --embed-frame-min: clamp(440px, calc(100dvh - 88px), min(88dvh, 1000px));
   }
 }
 
@@ -83,6 +83,6 @@
   }
 
   .embedded-earthquake-page__frame-wrap {
-    --embed-frame-min: clamp(360px, calc(100dvh - 100px), 640px);
+    --embed-frame-min: clamp(400px, calc(100dvh - 80px), min(82dvh, 900px));
   }
 }
