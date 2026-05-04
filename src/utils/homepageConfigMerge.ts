@@ -212,6 +212,7 @@ function mergeDefaultCardWithMongo(def: HomepageConfigCard, mongo: HomepageConfi
     'height',
     'border',
     'backgroundGradient',
+    'textAlign',
   ] as const
   for (const k of Object.keys(mongo) as (keyof HomepageConfigCard)[]) {
     if (k === 'id' || k === 'route') continue

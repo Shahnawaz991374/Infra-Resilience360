@@ -40,6 +40,20 @@ const cardSchema = new mongoose.Schema(
     borderRadius: { type: Number, min: 0, max: 48 },
     /** When false, card uses flat styling (no elevation shadow). */
     shadow: { type: Boolean, default: true },
+    fontFamily: { type: String, default: '' },
+    fontSize: { type: String, default: '' },
+    fontWeight: { type: String, default: '' },
+    textAlign: { type: String, default: '' },
+    lineHeight: { type: String, default: '' },
+    letterSpacing: { type: String, default: '' },
+    padding: { type: String, default: '' },
+    margin: { type: String, default: '' },
+    width: { type: String, default: '' },
+    height: { type: String, default: '' },
+    /** CSS border shorthand (e.g. frosted outline). */
+    border: { type: String, default: '' },
+    /** Full CSS background (gradient overlay, etc.). */
+    backgroundGradient: { type: String, default: '' },
     enabled: { type: Boolean, default: true },
   },
   { _id: false },

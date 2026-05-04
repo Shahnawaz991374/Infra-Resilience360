@@ -17,6 +17,12 @@ export type HomepageFooterConfig = {
   ur?: HomepageFooterLocaleBlock
 }
 
+/**
+ * Homepage grid tile — persisted in MongoDB `homepage_config.cards` (single source of truth
+ * when CMS is enabled). `backgroundImage` / `icon` may reference S3 URLs registered in
+ * `cms_media_library` for section `homepage`; the admin homepage editor uploads to S3 and
+ * stores the resolved URL here. Use `transparency` (0–1) with hex `color` for glass panels.
+ */
 export type HomepageConfigCard = {
   id: string
   title: BilingualOrString

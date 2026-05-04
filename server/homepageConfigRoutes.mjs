@@ -121,6 +121,25 @@ function sanitizeCards(incoming) {
         transparency: clamp01(c?.transparency),
         size: normCardSize(c?.size),
         shadow: c?.shadow === false ? false : true,
+        fontFamily: safeString(c?.fontFamily) || undefined,
+        fontSize: safeString(c?.fontSize) || undefined,
+        fontWeight: safeString(c?.fontWeight) || undefined,
+        textAlign:
+          safeString(c?.textAlign) === 'center'
+            ? 'center'
+            : safeString(c?.textAlign) === 'right'
+              ? 'right'
+              : safeString(c?.textAlign) === 'left'
+                ? 'left'
+                : undefined,
+        lineHeight: safeString(c?.lineHeight) || undefined,
+        letterSpacing: safeString(c?.letterSpacing) || undefined,
+        padding: safeString(c?.padding) || undefined,
+        margin: safeString(c?.margin) || undefined,
+        width: safeString(c?.width) || undefined,
+        height: safeString(c?.height) || undefined,
+        border: safeString(c?.border) || undefined,
+        backgroundGradient: safeString(c?.backgroundGradient) || undefined,
         enabled: c?.enabled !== false,
       }
       if (br !== undefined) out.borderRadius = br
@@ -136,7 +155,26 @@ function sanitizeCards(incoming) {
 function mergeDefaultCardWithMongo(def, mongo) {
   if (!mongo) return { ...def }
   const out = { ...def }
-  const skipEmptyOverwrite = ['title', 'icon', 'color', 'subtitle', 'textColor', 'backgroundImage']
+  const skipEmptyOverwrite = [
+    'title',
+    'icon',
+    'color',
+    'subtitle',
+    'textColor',
+    'backgroundImage',
+    'fontFamily',
+    'fontSize',
+    'fontWeight',
+    'lineHeight',
+    'letterSpacing',
+    'padding',
+    'margin',
+    'width',
+    'height',
+    'border',
+    'backgroundGradient',
+    'textAlign',
+  ]
   for (const k of Object.keys(mongo)) {
     if (k === 'id' || k === 'route') continue
     const v = mongo[k]

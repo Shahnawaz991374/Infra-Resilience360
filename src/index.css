@@ -772,6 +772,12 @@ button:disabled,
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
 }
 
+/* CMS-tinted tiles (Mongo homepage_config.cards): stronger glass over hero media */
+.home-shell .home-card.home-card--cms-surface {
+  backdrop-filter: blur(14px) saturate(1.08);
+  -webkit-backdrop-filter: blur(14px) saturate(1.08);
+}
+
 .home-card.home-card--sm {
   min-height: 118px;
   padding: var(--space-3);

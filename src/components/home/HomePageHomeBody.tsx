@@ -117,10 +117,17 @@ export function HomePageHomeBody({
           if (row.customWidth) cardStyle = { ...cardStyle, width: row.customWidth }
           if (row.customHeight) cardStyle = { ...cardStyle, height: row.customHeight }
           if (row.customBorder) cardStyle = { ...cardStyle, border: row.customBorder }
+          const hasInlineBgOverride = Boolean(row.customColor || row.customBackgroundGradient || row.customBgImage)
           if (row.shadowEnabled === false) {
             cardStyle = { ...cardStyle, boxShadow: 'none' }
+          } else if (hasInlineBgOverride) {
+            cardStyle = {
+              ...cardStyle,
+              boxShadow:
+                (cardStyle as { boxShadow?: string })?.boxShadow ??
+                '0 12px 36px rgba(2, 10, 35, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15)',
+            }
           }
-          const hasInlineBgOverride = Boolean(row.customColor || row.customBackgroundGradient || row.customBgImage)
           if (merged.styles && !hasInlineBgOverride) {
             const st = merged.styles
             cardStyle = {
@@ -155,7 +162,7 @@ export function HomePageHomeBody({
             <button
               key={row.cardId || key}
               type="button"
-              className={`home-card ${toneClass} ${sizeClass} ${editMode ? 'hp-edit-target' : ''}`.trim()}
+              className={`home-card ${toneClass} ${sizeClass} ${hasInlineBgOverride ? 'home-card--cms-surface' : ''} ${editMode ? 'hp-edit-target' : ''}`.trim()}
               style={cardStyle}
               data-hp-card={key}
               data-cms-id={cmsId}
