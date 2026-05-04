@@ -5692,7 +5692,10 @@ function App({
     if (activeSection === 'infraModels') {
       return (
         <div className="panel section-panel section-design-toolkit section-infra-models">
-          <CmsSectionHeading fallback={t.sections.infraModels} />
+          <div className="infra-models-hero-slab">
+            <CmsSectionHeading fallback={t.sections.infraModels} />
+            <CmsText id="sectionIntro" fallback={t.homeCards.infraModels.subtitle} className="section-lead" />
+          </div>
           <div className="infra-video-panel">
             <CmsText as="h3" id="block.overviewTitle" fallback={t.infraModels.overviewTitle} />
             <CmsText id="block.overviewBody" fallback={t.infraModels.overviewBody} />
@@ -5762,13 +5765,14 @@ function App({
             )}
             {!showInfraLayoutVideo && infraLayoutVideoError && <p role="alert">{infraLayoutVideoError}</p>}
           </div>
-          <button onClick={loadResilienceInfraModels} disabled={isLoadingInfraModels}>
-            {isLoadingInfraModels ? t.infraModels.loadMoreGenerating : t.infraModels.loadMore}
-          </button>
-          {isLoadingSharedInfraModels && <p>{t.infraModels.loadingShared}</p>}
-          {infraModelsSyncMessage && <p>{infraModelsSyncMessage}</p>}
-
-          {infraModelsError && <p>{infraModelsError}</p>}
+          <div className="infra-models-toolbar-slab">
+            <button type="button" onClick={loadResilienceInfraModels} disabled={isLoadingInfraModels}>
+              {isLoadingInfraModels ? t.infraModels.loadMoreGenerating : t.infraModels.loadMore}
+            </button>
+            {isLoadingSharedInfraModels && <p>{t.infraModels.loadingShared}</p>}
+            {infraModelsSyncMessage && <p>{infraModelsSyncMessage}</p>}
+            {infraModelsError && <p role="alert">{infraModelsError}</p>}
+          </div>
 
           <div className="retrofit-model-output">
             <CmsText as="h3" id="block.researchHeading" fallback={t.infraModels.researchHeading} />

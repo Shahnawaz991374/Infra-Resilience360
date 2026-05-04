@@ -4933,6 +4933,83 @@ button.r360-page-bg-edit-fab:hover {
   background-image: none !important;
 }
 
+/**
+ * Design Toolkit + Infra Models share `section-design-toolkit section-infra-models`.
+ * The audit rule above strips card backgrounds; restore high-contrast glass so copy stays
+ * readable over the global CMS video without hiding the video.
+ */
+.content-layer .section-panel.section-design-toolkit.section-infra-models .retrofit-model-output,
+.content-layer .section-panel.section-design-toolkit.section-infra-models .retrofit-ai-guidance {
+  background: linear-gradient(180deg, rgba(22, 32, 54, 0.96) 0%, rgba(14, 22, 42, 0.94) 100%) !important;
+  border: 1px solid rgba(96, 165, 250, 0.42) !important;
+  box-shadow:
+    0 12px 32px rgba(2, 8, 26, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+
+.content-layer .section-panel.section-design-toolkit.section-infra-models .infra-video-panel {
+  background: linear-gradient(180deg, rgba(22, 32, 54, 0.96) 0%, rgba(14, 22, 42, 0.92) 100%) !important;
+  border: 1px solid rgba(96, 165, 250, 0.42) !important;
+  box-shadow:
+    0 12px 32px rgba(2, 8, 26, 0.48),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+}
+
+.content-layer .section-panel.section-design-toolkit.section-infra-models .infra-models-viewer {
+  background: linear-gradient(165deg, rgba(16, 26, 48, 0.96) 0%, rgba(12, 20, 40, 0.93) 100%) !important;
+  border: 1px solid rgba(96, 165, 250, 0.42) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 16px 38px rgba(2, 8, 26, 0.52) !important;
+}
+
+.content-layer .section-panel.section-design-toolkit.section-infra-models .infra-model-detail-card {
+  background: linear-gradient(180deg, rgba(26, 36, 58, 0.97) 0%, rgba(16, 24, 44, 0.95) 100%) !important;
+  border: 1px solid rgba(96, 165, 250, 0.4) !important;
+  box-shadow: 0 14px 34px rgba(2, 8, 24, 0.5) !important;
+}
+
+.content-layer .section-panel.section-design-toolkit.section-infra-models .infra-model-name-btn {
+  background: linear-gradient(180deg, rgba(30, 40, 62, 0.95) 0%, rgba(18, 26, 46, 0.94) 100%) !important;
+  border: 1px solid rgba(100, 116, 139, 0.48) !important;
+  box-shadow: 0 8px 22px rgba(2, 8, 22, 0.4) !important;
+}
+
+.content-layer .section-panel.section-design-toolkit.section-infra-models .infra-model-name-btn.is-active {
+  background: linear-gradient(180deg, rgba(20, 52, 58, 0.96) 0%, rgba(16, 28, 48, 0.96) 100%) !important;
+  border-color: rgba(45, 212, 191, 0.65) !important;
+}
+
+/* Infra-only: heading + sync row sit on video unless slabbed */
+.infra-models-hero-slab,
+.infra-models-toolbar-slab {
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px solid rgba(96, 165, 250, 0.42);
+  background: linear-gradient(180deg, rgba(20, 30, 52, 0.96) 0%, rgba(14, 22, 42, 0.93) 100%);
+  box-shadow: 0 12px 30px rgba(2, 8, 24, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.infra-models-hero-slab .section-lead {
+  color: rgba(226, 236, 255, 0.92);
+}
+
+.infra-models-toolbar-slab {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+
+.infra-models-toolbar-slab > p {
+  margin: 0;
+  flex: 1 1 220px;
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: rgba(226, 236, 255, 0.94);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Cross-platform: WebView / iOS / Android — additive responsiveness only     */
 /* -------------------------------------------------------------------------- */
