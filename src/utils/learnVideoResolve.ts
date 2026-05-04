@@ -65,12 +65,22 @@ function isVideoLikeLearnRow(item: SectionMediaItem): boolean {
   return /\.(mp4|webm|mov|m4v)$/i.test(u)
 }
 
-/** Optional last-resort URL (uses API proxy path shape; object must exist in S3). */
+/** Relative proxy path (caller should pass through `resolveSectionMediaUrl` + `finalizeRemoteMediaUrl` for native / cache-bust). */
 function buildFallbackLearnPlaybackUrl(video: LearnVideoLike): string {
   const fromFile = learnMatchSlugKey(basenameFromPathOrUrl(video.fileName))
   const stem = fromFile || learnMatchSlugKey(video.id)
   const file = stem ? `${stem}.mp4` : 'video.mp4'
   return `/api/media/s3/learn-and-train/${file}`
+}
+
+/** Absolute (when configured) learn fallback — always safe for `<video src>` so the browser issues a request. */
+export function buildGuaranteedLearnFallbackUrl(
+  video: LearnVideoLike,
+  playbackTimestamp: number,
+  contentUpdatedAt?: string,
+): string {
+  const rel = buildFallbackLearnPlaybackUrl(video)
+  return finalizeRemoteMediaUrl(resolveSectionMediaUrl(rel), playbackTimestamp, contentUpdatedAt)
 }
 
 function cardSlugSet(video: LearnVideoLike): string[] {
@@ -252,20 +262,21 @@ export function resolveLearnVideoPlayback(
     const finalized = finalizeRemoteMediaUrl(rawUrl, playbackTimestamp, contentUpdatedAt)
     const { kept, dropped } = filterUrlsWithReason([finalized])
     if (kept.length > 0) {
+      const urls = [...new Set(kept)]
+      console.log('Resolved video URL:', urls[0])
       return {
-        urls: [...new Set(kept)],
+        urls,
         matchedItems: [],
         failureReason: null,
       }
     }
+    const fb = buildGuaranteedLearnFallbackUrl(video, playbackTimestamp, contentUpdatedAt)
+    console.log('Resolved video URL (cms direct invalid, using fallback):', fb)
     return {
-      urls: [],
+      urls: [fb],
       matchedItems: [],
-      failureReason:
-        dropped.length > 0 ?
-          `CMS video URL failed validation: ${dropped.map((d) => d.reason).join('; ')}`
-        : 'CMS direct video URL was empty.',
-      detail: JSON.stringify(dropped.slice(0, 3)),
+      failureReason: null,
+      detail: dropped.length > 0 ? JSON.stringify(dropped.slice(0, 3)) : undefined,
     }
   }
 
@@ -293,6 +304,7 @@ export function resolveLearnVideoPlayback(
     const fbTry = filterUrlsWithReason([finalizeOne(fb)])
     if (fbTry.kept.length > 0) {
       logLearnCatalogAndPick(video, learnRows, ranked, [], fbTry.kept, 'usedFilenameFallback')
+      console.log('Resolved video URL:', fbTry.kept[0])
       return {
         urls: fbTry.kept,
         matchedItems: [],
@@ -306,24 +318,20 @@ export function resolveLearnVideoPlayback(
   }
 
   if (kept.length === 0) {
+    const fb = buildGuaranteedLearnFallbackUrl(video, playbackTimestamp, contentUpdatedAt)
     logLearnCatalogAndPick(
       video,
       learnRows,
       ranked,
       ordered,
-      [],
-      learnRows.length === 0 ? 'noLearnRows' : 'allCandidatesFailedValidation',
+      [fb],
+      learnRows.length === 0 ? 'forcedFallbackNoLearnRows' : 'forcedFallbackNoValidMatch',
     )
+    console.log('Resolved video URL (forced fallback):', fb)
     return {
-      urls: [],
-      matchedItems: ordered,
-      failureReason:
-        learnRows.length === 0 ?
-          'No learn-section video rows with URLs in Mongo for this app build.'
-        : dropped.length > 0 ?
-          `Resolved match(es) but all URLs failed validation: ${dropped.map((d) => d.reason).join('; ')}`
-        : 'No Mongo row matched this catalog card (id, title, filename, externalKey, or s3Key).',
-      detail: JSON.stringify(dropped.slice(0, 3)),
+      urls: [fb],
+      matchedItems: [],
+      failureReason: null,
     }
   }
 
@@ -331,9 +339,11 @@ export function resolveLearnVideoPlayback(
   const matchedItems = ordered.filter((it) => keptSet.has(finalizeOne(String(it.url ?? '').trim())))
 
   logLearnCatalogAndPick(video, learnRows, ranked, matchedItems, kept)
+  const outUrls = [...new Set(kept)]
+  console.log('Resolved video URL:', outUrls[0])
 
   return {
-    urls: [...new Set(kept)],
+    urls: outUrls,
     matchedItems: matchedItems.length > 0 ? matchedItems : ordered,
     failureReason: null,
   }
