@@ -5709,49 +5709,27 @@ function App({
               <>
                 {isInfraLayoutVideoLoading && <p>Loading video...</p>}
                 {infraLayoutVideoError && <p role="alert">{infraLayoutVideoError}</p>}
-                {(activeInfraMediaItem?.type ?? 'video') === 'video' ? (
-                  <video
-                    key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc}
-                    className="infra-layout-video"
-                    controls
-                    playsInline
-                    preload="metadata"
-                    onLoadStart={() => {
-                      setIsInfraLayoutVideoLoading(true)
-                      setInfraLayoutVideoError(null)
-                    }}
-                    onCanPlay={() => setIsInfraLayoutVideoLoading(false)}
-                    onLoadedData={() => setIsInfraLayoutVideoLoading(false)}
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    onError={(e) => {
-                      console.error('VIDEO ERROR:', e.currentTarget.src)
-                      handleInfraLayoutVideoLoadError(e)
-                    }}
-                  >
-                    <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc} />
-                    {t.videoUnsupported}
-                  </video>
-                ) : (activeInfraMediaItem?.type ?? '') === 'image' ? (
-                  <img
-                    className="infra-layout-video"
-                    src={activeInfraMediaSrc}
-                    alt={t.infraModels.overviewTitle}
-                    loading="lazy"
-                    decoding="async"
-                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  />
-                ) : (activeInfraMediaItem?.type ?? '') === 'audio' ? (
-                  <audio className="infra-layout-video" src={activeInfraMediaSrc} controls preload="metadata">
-                    {t.videoUnsupported}
-                  </audio>
-                ) : (
-                  <iframe
-                    className="infra-layout-video"
-                    src={activeInfraMediaSrc}
-                    title={t.infraModels.overviewTitle}
-                    loading="eager"
-                  />
-                )}
+                <video
+                  key={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc}
+                  className="infra-layout-video"
+                  controls
+                  playsInline
+                  preload="metadata"
+                  onLoadStart={() => {
+                    setIsInfraLayoutVideoLoading(true)
+                    setInfraLayoutVideoError(null)
+                  }}
+                  onCanPlay={() => setIsInfraLayoutVideoLoading(false)}
+                  onLoadedData={() => setIsInfraLayoutVideoLoading(false)}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => {
+                    console.error('VIDEO ERROR:', e.currentTarget.src)
+                    handleInfraLayoutVideoLoadError(e)
+                  }}
+                >
+                  <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc} />
+                  {t.videoUnsupported}
+                </video>
                 <CmsText id="block.videoPurpose" fallback={t.infraModels.videoPurpose} />
                 <button
                   type="button"
