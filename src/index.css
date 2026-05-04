@@ -244,7 +244,8 @@ body,
   margin-bottom: var(--space-4);
   padding: var(--space-3);
   background: rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(8px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border-bottom: 2px solid var(--turquoise);
   border-radius: var(--radius-card);
   position: relative;
@@ -292,7 +293,8 @@ body,
 .home-navbar {
   border-radius: 18px;
   background: rgba(0, 0, 0, 0.17);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
@@ -308,7 +310,8 @@ body,
 .best-practices-navbar {
   border-radius: 16px;
   background: rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(142, 120, 201, 0.45);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
@@ -316,7 +319,8 @@ body,
 .readiness-navbar {
   border-radius: 16px;
   background: rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(138, 119, 201, 0.46);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
 }
@@ -694,8 +698,8 @@ button:disabled,
   gap: var(--space-3);
   text-align: left;
   background: rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
   color: var(--white);
@@ -847,8 +851,8 @@ button:disabled,
 /* Glass Card Effect */
 .glass-card {
   background: rgba(0, 0, 0, 0.1);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(255, 255, 255, 0.25);
   border-radius: 14px;
   padding: 20px;
@@ -2861,7 +2865,8 @@ summary {
 .risk-maps-navbar {
   border-radius: 16px;
   background: rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(10px);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid rgba(82, 134, 219, 0.4);
   box-shadow: inset 0 1px 0 rgba(214, 235, 255, 0.14);
 }
@@ -5170,3 +5175,59 @@ p {
 embed {
   max-width: 100%;
 }
+
+/* -------------------------------------------------------------------------- */
+/* CMS-driven layout primitives (#root scoped — use on section shells)         */
+/* -------------------------------------------------------------------------- */
+#root .cms-section {
+  position: relative;
+  padding: clamp(40px, 8vw, 60px) clamp(12px, 3vw, 20px);
+  box-sizing: border-box;
+}
+
+#root .cms-section-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.25;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center;
+}
+
+#root .cms-section-inner {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+#root .cms-container {
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding: 0 16px;
+  box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+  #root .cms-container {
+    padding: 0 12px;
+  }
+}
+
+#root .cms-pro-card {
+  border-radius: 12px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  transition:
+    transform var(--motion-base, 220ms) var(--ease-standard, ease),
+    box-shadow var(--motion-base, 220ms) var(--ease-standard, ease);
+  box-sizing: border-box;
+}
+
+#root .cms-pro-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
+}
+

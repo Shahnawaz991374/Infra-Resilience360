@@ -5641,7 +5641,8 @@ function App({
                     className="infra-layout-video"
                     src={activeInfraMediaSrc}
                     alt={t.infraModels.overviewTitle}
-                    loading="eager"
+                    loading="lazy"
+                    decoding="async"
                     style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   />
                 ) : (activeInfraMediaItem?.type ?? '') === 'audio' ? (
@@ -5794,7 +5795,13 @@ function App({
                       {infraResearchImages.map((image) => (
                         <article key={image.view} className="retrofit-defect-card">
                           <h4>{image.view}</h4>
-                          <img src={image.imageDataUrl} alt={`${infraResearchResult.modelName} ${image.view}`} className="retrofit-preview" />
+                          <img
+                            src={image.imageDataUrl}
+                            alt={`${infraResearchResult.modelName} ${image.view}`}
+                            className="retrofit-preview"
+                            loading="lazy"
+                            decoding="async"
+                          />
                         </article>
                       ))}
                     </div>
@@ -6823,7 +6830,13 @@ function App({
                     {mergedRetrofit.imageN} {index + 1}
                   </h4>
                   <div className="retrofit-preview-wrap">
-                    <img src={preview} alt={`${mergedRetrofit.imageN} ${index + 1}`} className="retrofit-preview" />
+                    <img
+                      src={preview}
+                      alt={`${mergedRetrofit.imageN} ${index + 1}`}
+                      className="retrofit-preview"
+                      loading="lazy"
+                      decoding="async"
+                    />
                   </div>
                   <p>
                     <strong>{mergedRetrofit.clickForMore}</strong>
@@ -7369,7 +7382,7 @@ function App({
                   controlsList="nodownload noplaybackrate noremoteplayback"
                   disablePictureInPicture
                   onContextMenu={(event) => event.preventDefault()}
-                  preload="auto"
+                  preload="metadata"
                   onLoadStart={() => {
                     setIsLearnVideoLoading(true)
                     setLearnVideoError(null)

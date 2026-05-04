@@ -2,6 +2,7 @@
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchCMSPageSafe } from './cmsService'
 
 const API = sameOriginApiBase()
 
@@ -55,15 +56,11 @@ export function normalizeElementsFromApi(raw: unknown): Record<string, Universal
 }
 
 export async function fetchPageConfigRecord(page: string): Promise<PageConfigRecordPayload> {
-  const q = encodeURIComponent(page)
-  const url = `${API}/api/cms?page=${q}`
   try {
-    const res = await fetch(url, { cache: 'no-store' })
-    if (!res.ok) {
-      console.error('[CMS] page-config load failed (Mongo-only)', page, res.status)
+    const data = (await fetchCMSPageSafe(page)) ?? {}
+    if (!data || Object.keys(data).length === 0) {
       return { page, elements: {}, updatedAt: null }
     }
-    const data = (await res.json()) as Record<string, unknown>
     const rawLib = data.mediaLibrary
     const rawExtra = data.media
     const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []

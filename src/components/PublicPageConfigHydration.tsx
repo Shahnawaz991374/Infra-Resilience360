@@ -3,7 +3,7 @@ import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { sectionKeyToPageSlug } from '../admin/sectionPageSlug'
 import { fetchPageConfigRecord } from '../services/pageConfig'
 import { applyPublicPageConfigToDom } from '../services/applyPublicPageConfig'
-import { sameOriginApiBase } from '../services/cmsApiOrigin'
+import { fetchCMSPageSafe } from '../services/cmsService'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { SectionKey } from '../types/sectionKeys'
 
@@ -101,12 +101,10 @@ export function PublicPageConfigHydration({ activeSection, uiLanguage }: Props) 
       if (document.visibilityState !== 'visible') return
       if (!pageSlug.trim()) return
       try {
-        const q = encodeURIComponent(pageSlug)
-        const res = await fetch(`${sameOriginApiBase()}/api/cms?page=${q}`, { cache: 'no-store' })
-        if (!res.ok) return
-        const data = (await res.json()) as { updatedAt?: string | null }
+        const data = await fetchCMSPageSafe(pageSlug)
+        if (!data) return
         const updatedAt =
-          data?.updatedAt != null ? String(data.updatedAt) : null
+          data.updatedAt != null ? String(data.updatedAt as string) : null
         if (!updatedAt) return
         if (lastUpdatedPollRef.current !== null && updatedAt !== lastUpdatedPollRef.current) {
           if (import.meta.env.DEV) {

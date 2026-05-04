@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { fetchPageConfigRecord } from '../services/pageConfig'
-import { sameOriginApiBase } from '../services/cmsApiOrigin'
+import { fetchCMSPageSafe } from '../services/cmsService'
 
 /** Longer interval reduces noise and server load; updates still arrive via events/BroadcastChannel. */
 const CMS_POLL_MS = 10_000
@@ -55,14 +55,12 @@ export function usePageConfigElements(page: string) {
   useEffect(() => {
     if (!page.trim()) return
     lastUpdatedRef.current = null
-    const q = encodeURIComponent(page)
     const checkForUpdates = async () => {
       try {
-        const res = await fetch(`${sameOriginApiBase()}/api/cms?page=${q}`, { cache: 'no-store' })
-        if (!res.ok) return
-        const data = (await res.json()) as { updatedAt?: string | null }
+        const data = await fetchCMSPageSafe(page)
+        if (!data) return
         const updatedAt =
-          data?.updatedAt != null ? String(data.updatedAt) : null
+          data.updatedAt != null ? String(data.updatedAt as string) : null
         if (!updatedAt) return
         if (lastUpdatedRef.current !== null && updatedAt !== lastUpdatedRef.current) {
           if (import.meta.env.DEV) {
