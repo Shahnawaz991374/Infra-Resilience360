@@ -344,18 +344,28 @@ router.all(/^\/(.+)$/, async (req, res) => {
     return res.status(405).setHeader('Allow', 'GET, HEAD, OPTIONS').end()
   }
 
-  const raw = req.params?.[0]
-  if (!raw) {
+  const rawPath = String(req.params?.[0] ?? '')
+  console.log('[s3-media] requested path param:', rawPath)
+
+  const cleanPath = rawPath.split('?')[0].split('#')[0]
+  if (!cleanPath) {
     res.status(400).json({ error: 'Invalid media path' })
     return
   }
+
   let key
   try {
-    key = decodeURIComponent(String(raw))
+    key = decodeURIComponent(cleanPath)
   } catch {
     res.status(400).json({ error: 'Invalid media path' })
     return
   }
+
+  /** Collapse accidental repeated `learn-and-train/` prefix (never prepend another). */
+  key = String(key).replace(/^(learn-and-train\/)+/i, 'learn-and-train/')
+
+  console.log('[s3-media] cleaned S3 key:', key)
+
   if (!isValidS3Key(key)) {
     res.status(400).json({ error: 'Invalid media path' })
     return
