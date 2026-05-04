@@ -312,6 +312,8 @@ export interface CostBreakdown {
   plasterCost: number;
   structuralCost: number;
   laborCost: number;
+  foundationCost: number;
+  contractorMarginCost: number;
   total: number;
 }
 
@@ -424,11 +426,25 @@ export interface CalculationResult {
 const FT3_TO_M3 = 0.0283168;
 const M3_TO_FT3 = 35.3147;
 const CEMENT_BAG_VOLUME_M3 = 0.0347;
-const BRICK_DENSITY_PER_M3 = 500;
-const MORTAR_SHARE = 0.27;
+/** Pakistan field practice: ~550–600 bricks/m³ of masonry (midpoint 575). */
+const BRICK_DENSITY_PER_M3 = 575;
+/** Mortar volume as share of gross masonry volume (typical 0.30–0.35 on site). */
+const MORTAR_SHARE = 0.32;
 const MASONRY_MIX_CEMENT_PART = 1;
 const MASONRY_MIX_SAND_PART = 6;
-const CONCRETE_DRY_FACTOR = 1.54;
+/** Dry-volume factor for site concrete batching (1.6–1.65). */
+const CONCRETE_DRY_FACTOR = 1.62;
+/** Site wastage on procured materials (cutting, breakage, re-work). */
+const MATERIAL_SITE_WASTAGE_FACTOR = 1.125;
+/** Labor inefficiency (supervision gaps, re-starts, weather). */
+const LABOR_SITE_INEFFICIENCY_FACTOR = 1.2;
+/** Allowance for foundations / unseen substructure (~10–15% of direct build). */
+const FOUNDATION_ALLOWANCE_RATE = 0.125;
+/** Contractor margin & overhead (~10–25%). */
+const CONTRACTOR_MARGIN_RATE = 0.175;
+/** Productivity band for Pakistan residential sites (sq ft equivalent per worker-day). */
+const LABOR_PRODUCTIVITY_MIN_SQFT = 60;
+const LABOR_PRODUCTIVITY_MAX_SQFT = 80;
 
 const DEFAULT_FOOTING: FootingConfig = {
   type: 'strip',
@@ -460,8 +476,40 @@ const asPositiveNumber = (value: unknown, fallback: number): number => {
 
 const safe = (value: unknown): number => {
   const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : 0;
+  if (!Number.isFinite(numeric) || Number.isNaN(numeric)) return 0;
+  return numeric;
 };
+
+/** Coerce any intermediate calculation to a finite number (prevents NaN in totals). */
+const finiteOrZero = (value: number): number => (Number.isFinite(value) && !Number.isNaN(value) ? value : 0);
+
+/** Scale PKR line items to match main estimate (wastage, foundation, margin, region). */
+const scalePkr = (amount: number, scaleFactor: number): number =>
+  Math.ceil(finiteOrZero(amount * finiteOrZero(scaleFactor)));
+
+/** PKR uplift by province (market friction, logistics, seasonal demand). */
+const getProvinceCostMultiplier = (province?: string): number => {
+  const p = String(province ?? '').toLowerCase()
+  if (p.includes('sindh')) return 1.05
+  if (p === 'kp' || p.includes('khyber') || p.includes('pakhtunkhwa')) return 1.1
+  if (p.includes('baloch')) return 1.2
+  return 1.0
+};
+
+/**
+ * Reinforcement intensity (kg steel / ft² built-up) aligned with Pakistan residential practice.
+ * Ranges: RCC slab 2.5–4, full RCC frame 3–5, confined masonry 2–3 kg/ft².
+ */
+const steelKgPerSqFtForConstruction = (input: ConstructionInput): number => {
+  const t = String(input.constructionType ?? '')
+  if (t === 'rcc_frame') return 4
+  if (t === 'masonry_confined') return 2.5
+  if (t === 'masonry_gader') return 3.25
+  if (t === 'mud_house') return 1
+  return input.ceilingConfig?.ceilingType === 'rcc_slab' ? 3.25 : 3
+};
+
+const BRICKS_PER_CFT_NET_WALL = BRICK_DENSITY_PER_M3 / M3_TO_FT3;
 
 const normalizeRoomCategory = (roomType: string, category?: RoomCategory): RoomCategory => {
   if (category) return category;
@@ -1032,28 +1080,9 @@ const estimateMaterials = (
   }
 
   const ceiling = input.ceilingConfig!;
-  const steelBaseFromConstruction =
-    input.constructionType === 'rcc_frame'
-      ? geometry.builtUpAreaSqFt * 2.3
-      : input.constructionType === 'masonry_confined'
-      ? geometry.builtUpAreaSqFt * 1.05
-      : 0.55 * geometry.builtUpAreaSqFt;
-
-  const steelBeamFactor = ceiling.ceilingType === 't_beam_girder'
-    ? (ceiling.barDiameterMm / 10) * (12 / Math.max(3, ceiling.barSpacingIn)) * 0.35
-    : ceiling.ceilingType === 'rcc_slab'
-    ? (ceiling.barDiameterMm / 10) * (12 / Math.max(3, ceiling.barSpacingIn)) * 0.18
-    : 0;
-
-  const roomSteel = templates.reduce((sum, room) => {
-    const roomCeiling = room.ceilingConfig ?? ceiling;
-    const roomFactor = roomCeiling.ceilingType === 't_beam_girder'
-      ? (roomCeiling.barDiameterMm / 10) * (12 / Math.max(3, roomCeiling.barSpacingIn)) * 0.35
-      : roomCeiling.ceilingType === 'rcc_slab'
-      ? (roomCeiling.barDiameterMm / 10) * (12 / Math.max(3, roomCeiling.barSpacingIn)) * 0.18
-      : 0;
-    return sum + room.lengthFt * room.widthFt * roomFactor;
-  }, 0);
+  const builtUpSqFt = Math.max(0, finiteOrZero(geometry.builtUpAreaSqFt));
+  const kgPerSqft = steelKgPerSqFtForConstruction(input);
+  let steelFromShellKg = finiteOrZero(builtUpSqFt * kgPerSqft);
 
   const beamSteelKg = templates.reduce((sum, room) => {
     const beamEnabled = Boolean(room.rccBeam?.enabled ?? room.rccBeamAboveOpenings ?? false);
@@ -1075,7 +1104,14 @@ const estimateMaterials = (
     return sum + columns * heightFt * columnBars * 0.45;
   }, 0);
 
-  const steel = Math.ceil(steelBaseFromConstruction + roomSteel + beamSteelKg + columnSteelKg + (input.boundaryWall?.materialType === 'rcc' ? geometry.boundaryFoundationVolumeCft * FT3_TO_M3 * 35 : 0));
+  const supplementalSteelKg =
+    finiteOrZero(beamSteelKg) * 0.35 + finiteOrZero(columnSteelKg) * 0.35 + finiteOrZero(
+      input.boundaryWall?.materialType === 'rcc' ? geometry.boundaryFoundationVolumeCft * FT3_TO_M3 * 35 : 0,
+    );
+
+  const steel = Math.ceil(
+    finiteOrZero(steelFromShellKg + supplementalSteelKg),
+  );
 
   const beamRft = Math.ceil(templates.reduce((sum, room) => {
     const beamEnabled = Boolean(room.rccBeam?.enabled ?? room.rccBeamAboveOpenings ?? false);
@@ -1184,19 +1220,31 @@ const estimateLabor = (
   rooms: number,
   rates: ProvinceRateCard,
 ): LaborEstimate => {
-  const baselineWork = geometry.floorAreaSqFt + geometry.ceilingAreaSqFt + geometry.netTotalMasonryVolumeCft / (Math.max(4.5, input.wallThicknessIn ?? 9) / 12);
+  const wallThicknessFt = Math.max(0.375, finiteOrZero((Number(input.wallThicknessIn) || 9) / 12))
+  const baselineWork = finiteOrZero(
+    geometry.floorAreaSqFt +
+      geometry.ceilingAreaSqFt +
+      finiteOrZero(geometry.netTotalMasonryVolumeCft) / Math.max(0.01, wallThicknessFt),
+  )
   const complexityFactor =
     input.ceilingConfig?.ceilingType === 't_beam_girder'
       ? 1.32
       : input.ceilingConfig?.ceilingType === 'wooden'
-      ? 1.15
-      : 1.25;
+        ? 1.15
+        : 1.25
 
-  const workers = Math.max(3, Math.round((baselineWork / 100) * rates.laborRates.workersPer100SqFt));
-  const daysRaw = baselineWork / (workers * Math.max(1, rates.laborRates.productivitySqFtPerWorkerDay));
-  const durationDays = Math.max(8, Math.ceil(daysRaw * complexityFactor));
-  const averageDailyWage = (rates.laborRates.dailyWageMason + rates.laborRates.dailyWageHelper) / 2;
-  const totalLaborCost = Math.ceil(workers * durationDays * averageDailyWage);
+  const productivity = Math.min(
+    LABOR_PRODUCTIVITY_MAX_SQFT,
+    Math.max(LABOR_PRODUCTIVITY_MIN_SQFT, rates.laborRates.productivitySqFtPerWorkerDay || 70),
+  )
+  const personDays = finiteOrZero(baselineWork / Math.max(1, productivity))
+  const workers = Math.max(3, Math.ceil(baselineWork / Math.max(1, productivity)));
+  const daysRaw = finiteOrZero((personDays / Math.max(1, workers)) * complexityFactor)
+  const durationDays = Math.max(8, Math.ceil(daysRaw))
+  const averageDailyWage = finiteOrZero((rates.laborRates.dailyWageMason + rates.laborRates.dailyWageHelper) / 2)
+  const totalLaborCost = Math.ceil(
+    finiteOrZero(workers * durationDays * averageDailyWage * LABOR_SITE_INEFFICIENCY_FACTOR),
+  )
 
   return {
     workers: `${Math.max(2, workers - 1)}-${workers + (rooms > 5 ? 2 : 1)} workers`,
@@ -1207,50 +1255,120 @@ const estimateLabor = (
   };
 };
 
+type EstimateCostResult = {
+  breakdown: CostBreakdown;
+  /** Scales per-room / boundary / circulation PKR so they match the main estimate adjustments. */
+  scaleFactor: number;
+};
+
 const estimateCost = (
   materials: MaterialEstimate,
   openings: OpeningsSummary,
   tile: TileEstimate,
   labor: LaborEstimate,
   rates: ProvinceRateCard,
-): CostBreakdown => {
-  const brickCost = Math.ceil(materials.bricks * rates.materialRates.brickPerPiece);
-  const cementCost = Math.ceil(materials.cementBags * rates.materialRates.cementPerBag);
-  const sandCost = Math.ceil(materials.sand * rates.materialRates.sandPerCft);
-  const aggregateCost = Math.ceil(materials.aggregate * rates.materialRates.aggregatePerCft);
-  const steelCost = Math.ceil(materials.steel * rates.materialRates.steelPerKg);
-  const tileCost = Math.ceil(tile.tiledAreaSqFt * rates.materialRates.tilePerSqFt);
-  const doorsCost = Math.ceil(openings.doorAreaSqFt * rates.materialRates.doorPerSqFt);
-  const windowsCost = Math.ceil(openings.windowAreaSqFt * rates.materialRates.windowPerSqFt);
-  const woodCost = Math.ceil(materials.woodCft * rates.materialRates.woodPerCft);
-  const plasterCost = Math.ceil(materials.plasterAreaSqFt * rates.materialRates.plasterPerSqFt);
-  const structuralCost = Math.ceil(materials.beamRft * rates.materialRates.beamPerRft);
-  const laborCost = labor.totalLaborCost;
-  const total = brickCost + cementCost + sandCost + aggregateCost + steelCost + tileCost + doorsCost + windowsCost + woodCost + plasterCost + structuralCost + laborCost;
+  province: string,
+): EstimateCostResult => {
+  const r = rates.materialRates
+  const rawBrickCost = Math.ceil(finiteOrZero(materials.bricks * r.brickPerPiece))
+  const rawCementCost = Math.ceil(finiteOrZero(materials.cementBags * r.cementPerBag))
+  const rawSandCost = Math.ceil(finiteOrZero(materials.sand * r.sandPerCft))
+  const rawAggregateCost = Math.ceil(finiteOrZero(materials.aggregate * r.aggregatePerCft))
+  const rawSteelCost = Math.ceil(finiteOrZero(materials.steel * r.steelPerKg))
+  const rawTileCost = Math.ceil(finiteOrZero(tile.tiledAreaSqFt * r.tilePerSqFt))
+  const rawDoorsCost = Math.ceil(finiteOrZero(openings.doorAreaSqFt * r.doorPerSqFt))
+  const rawWindowsCost = Math.ceil(finiteOrZero(openings.windowAreaSqFt * r.windowPerSqFt))
+  const rawWoodCost = Math.ceil(finiteOrZero(materials.woodCft * r.woodPerCft))
+  const rawPlasterCost = Math.ceil(finiteOrZero(materials.plasterAreaSqFt * r.plasterPerSqFt))
+  const rawStructuralCost = Math.ceil(finiteOrZero(materials.beamRft * r.beamPerRft))
+  const rawLaborCost = Math.ceil(finiteOrZero(labor.totalLaborCost / LABOR_SITE_INEFFICIENCY_FACTOR))
+
+  const w = MATERIAL_SITE_WASTAGE_FACTOR
+  const brickCost = Math.ceil(rawBrickCost * w)
+  const cementCost = Math.ceil(rawCementCost * w)
+  const sandCost = Math.ceil(rawSandCost * w)
+  const aggregateCost = Math.ceil(rawAggregateCost * w)
+  const steelCost = Math.ceil(rawSteelCost * w)
+  const tileCost = Math.ceil(rawTileCost * w)
+  const doorsCost = Math.ceil(rawDoorsCost * w)
+  const windowsCost = Math.ceil(rawWindowsCost * w)
+  const woodCost = Math.ceil(rawWoodCost * w)
+  const plasterCost = Math.ceil(rawPlasterCost * w)
+  const structuralCost = Math.ceil(rawStructuralCost * w)
+  const laborCost = Math.ceil(finiteOrZero(labor.totalLaborCost))
+
+  const directAfterWastage = finiteOrZero(
+    brickCost +
+      cementCost +
+      sandCost +
+      aggregateCost +
+      steelCost +
+      tileCost +
+      doorsCost +
+      windowsCost +
+      woodCost +
+      plasterCost +
+      structuralCost +
+      laborCost,
+  )
+  const foundationCost = Math.ceil(directAfterWastage * FOUNDATION_ALLOWANCE_RATE)
+  const subWithFoundation = finiteOrZero(directAfterWastage + foundationCost)
+  const contractorMarginCost = Math.ceil(subWithFoundation * CONTRACTOR_MARGIN_RATE)
+  const beforeRegion = finiteOrZero(subWithFoundation + contractorMarginCost)
+  const regionMult = getProvinceCostMultiplier(province)
+  const total = Math.ceil(finiteOrZero(beforeRegion * regionMult))
+
+  const rawSum = finiteOrZero(
+    rawBrickCost +
+      rawCementCost +
+      rawSandCost +
+      rawAggregateCost +
+      rawSteelCost +
+      rawTileCost +
+      rawDoorsCost +
+      rawWindowsCost +
+      rawWoodCost +
+      rawPlasterCost +
+      rawStructuralCost +
+      rawLaborCost,
+  )
+  const scaleFactor = rawSum > 0 ? finiteOrZero(total / rawSum) : 1
 
   return {
-    brickCost,
-    cementCost,
-    sandCost,
-    aggregateCost,
-    steelCost,
-    tileCost,
-    doorsCost,
-    windowsCost,
-    woodCost,
-    plasterCost,
-    structuralCost,
-    laborCost,
-    total,
-  };
-};
+    breakdown: {
+      brickCost,
+      cementCost,
+      sandCost,
+      aggregateCost,
+      steelCost,
+      tileCost,
+      doorsCost,
+      windowsCost,
+      woodCost,
+      plasterCost,
+      structuralCost,
+      laborCost,
+      foundationCost,
+      contractorMarginCost,
+      total,
+    },
+    scaleFactor,
+  }
+}
 
 const buildSpaceCosts = (
   spaces: SpaceEstimate[],
   rates: ProvinceRateCard,
   templates: RoomTemplateInput[],
-): SpaceCostBreakdown[] =>
-  spaces.map((space, index) => {
+  materials: MaterialEstimate,
+  totalFloorAreaSqFt: number,
+  scaleFactor: number,
+): SpaceCostBreakdown[] => {
+  const allocFloor = Math.max(1e-6, finiteOrZero(totalFloorAreaSqFt));
+  const steelPerSqftKg = finiteOrZero(materials.steel) / allocFloor;
+  const sf = finiteOrZero(scaleFactor) || 1;
+
+  return spaces.map((space, index) => {
     const room = templates.find((item) => item.id === space.id);
     const L = safe(room?.lengthFt);
     const W = safe(room?.widthFt);
@@ -1264,10 +1382,10 @@ const buildSpaceCosts = (
     const openingsVolumeCft = (doorAreaSqFt + windowAreaSqFt) * T;
     const netWallVolumeCft = Math.max(0, wallVolumeCft - openingsVolumeCft);
 
-    const bricksQty = Math.max(0, netWallVolumeCft * 13.5);
-    const mortarQty = Math.max(0, netWallVolumeCft * 0.25);
-    const cementQty = Math.max(0, mortarQty / 7);
-    const sandQty = Math.max(0, mortarQty * (6 / 7));
+    const bricksQty = Math.max(0, netWallVolumeCft * BRICKS_PER_CFT_NET_WALL);
+    const mortarQty = Math.max(0, netWallVolumeCft * MORTAR_SHARE);
+    const cementQty = Math.max(0, mortarQty / (MASONRY_MIX_CEMENT_PART + MASONRY_MIX_SAND_PART));
+    const sandQty = Math.max(0, mortarQty * (MASONRY_MIX_SAND_PART / (MASONRY_MIX_CEMENT_PART + MASONRY_MIX_SAND_PART)));
     const floorAreaSqFt = Math.max(0, L * W);
 
     const footingWidthFt = Math.max(0, safe(room?.footing?.widthFt));
@@ -1293,26 +1411,47 @@ const buildSpaceCosts = (
     const columnSizeFt = (columns?.columnSize ?? room?.column?.size) === '12x12' ? 1 : 0.75;
     const columnVolumeCft = columnsEnabled ? 4 * columnSizeFt * columnSizeFt * H : 0;
     const rccVolumeCft = footingVolumeCft + slabVolumeCft + beamVolumeCft + columnVolumeCft;
-    const steelQty = Math.max(0, rccVolumeCft * 100);
+    const steelQty = Math.max(0, floorAreaSqFt * steelPerSqftKg);
 
     const plasterAreaSqFt = Math.max(0, perimeterFt * H - (doorAreaSqFt + windowAreaSqFt));
     const waterproofEnabled = Boolean(room?.finishing?.waterproofingEnabled ?? room?.waterproofing ?? false);
     const waterproofAreaSqFt = waterproofEnabled ? footingAreaSqFt : 0;
 
     const title = `${space.roomType.toUpperCase()} ${index + 1}`;
-    const brickCost = Math.ceil(bricksQty * safe(rates.materialRates.brickPerPiece));
-    const cementCost = Math.ceil(cementQty * safe(rates.materialRates.cementPerBag));
-    const sandCost = Math.ceil(sandQty * safe(rates.materialRates.sandPerCft));
-    const aggregateCost = Math.ceil(footingVolumeCft * 0.4 * safe(rates.materialRates.aggregatePerCft));
-    const steelCost = Math.ceil(steelQty * safe(rates.materialRates.steelPerKg));
-    const plasterCost = Math.ceil(plasterAreaSqFt * safe(rates.materialRates.plasterPerSqFt));
-    const tileCost = Math.ceil(floorAreaSqFt * safe(rates.materialRates.tilePerSqFt));
-    const doorsCost = Math.ceil((room?.doors ?? []).reduce((sum, door) => sum + Math.max(0, safe(door.count)) * safe(rates.materialRates.doorWoodPerUnit), 0));
-    const windowsCost = Math.ceil((room?.windows ?? []).reduce((sum, windowItem) => sum + Math.max(0, safe(windowItem.count)) * safe(rates.materialRates.windowAluminumPerUnit), 0));
-    const structuralCost = Math.ceil((beamVolumeCft + columnVolumeCft + slabVolumeCft) * safe(rates.materialRates.concretePerCft));
-    const footingCost = Math.ceil(footingVolumeCft * safe(rates.materialRates.concretePerCft));
-    const waterproofCost = Math.ceil(waterproofAreaSqFt * safe(rates.materialRates.waterproofPerSqFt));
-    const total = brickCost + cementCost + sandCost + aggregateCost + steelCost + plasterCost + tileCost + doorsCost + windowsCost + structuralCost + waterproofCost;
+    const brickCost = scalePkr(Math.ceil(bricksQty * safe(rates.materialRates.brickPerPiece)), sf);
+    const cementCost = scalePkr(Math.ceil(cementQty * safe(rates.materialRates.cementPerBag)), sf);
+    const sandCost = scalePkr(Math.ceil(sandQty * safe(rates.materialRates.sandPerCft)), sf);
+    const aggregateCost = scalePkr(Math.ceil(footingVolumeCft * 0.4 * safe(rates.materialRates.aggregatePerCft)), sf);
+    const steelCost = scalePkr(Math.ceil(steelQty * safe(rates.materialRates.steelPerKg)), sf);
+    const plasterCost = scalePkr(Math.ceil(plasterAreaSqFt * safe(rates.materialRates.plasterPerSqFt)), sf);
+    const tileCost = scalePkr(Math.ceil(floorAreaSqFt * safe(rates.materialRates.tilePerSqFt)), sf);
+    const doorsCost = scalePkr(
+      Math.ceil((room?.doors ?? []).reduce((sum, door) => sum + Math.max(0, safe(door.count)) * safe(rates.materialRates.doorWoodPerUnit), 0)),
+      sf,
+    );
+    const windowsCost = scalePkr(
+      Math.ceil((room?.windows ?? []).reduce((sum, windowItem) => sum + Math.max(0, safe(windowItem.count)) * safe(rates.materialRates.windowAluminumPerUnit), 0)),
+      sf,
+    );
+    const structuralCost = scalePkr(
+      Math.ceil((beamVolumeCft + columnVolumeCft + slabVolumeCft) * safe(rates.materialRates.concretePerCft)),
+      sf,
+    );
+    const footingCost = scalePkr(Math.ceil(footingVolumeCft * safe(rates.materialRates.concretePerCft)), sf);
+    const waterproofCost = scalePkr(Math.ceil(waterproofAreaSqFt * safe(rates.materialRates.waterproofPerSqFt)), sf);
+    const total = finiteOrZero(
+      brickCost +
+        cementCost +
+        sandCost +
+        aggregateCost +
+        steelCost +
+        plasterCost +
+        tileCost +
+        doorsCost +
+        windowsCost +
+        structuralCost +
+        waterproofCost,
+    );
 
     return {
       id: space.id,
@@ -1351,8 +1490,14 @@ const buildSpaceCosts = (
       total,
     };
   });
+};
 
-const buildBoundaryBreakdown = (input: ConstructionInput, rates: ProvinceRateCard): BoundaryWallBreakdown => {
+const buildBoundaryBreakdown = (
+  input: ConstructionInput,
+  rates: ProvinceRateCard,
+  scaleFactor: number = 1,
+): BoundaryWallBreakdown => {
+  const sf = finiteOrZero(scaleFactor) || 1;
   if (!input.boundaryWall?.enabled) {
     return {
       enabled: false,
@@ -1372,27 +1517,27 @@ const buildBoundaryBreakdown = (input: ConstructionInput, rates: ProvinceRateCar
   }
 
   const totalArea = Math.max(0, safe(input.totalPlotAreaSqFt));
-  const sideFt = Math.sqrt(totalArea);
-  const perimeterFt = 4 * sideFt;
+  const sideFt = totalArea > 0 ? Math.sqrt(totalArea) : 0;
+  const perimeterFt = 4 * finiteOrZero(sideFt);
   const thicknessFt = Math.max(0.2, Math.max(4.5, safe(input.boundaryWall.thicknessIn)) / 12);
   const heightFt = Math.max(5, safe(input.boundaryWall.heightFt));
-  const wallVolumeCft = perimeterFt * heightFt * thicknessFt;
+  const wallVolumeCft = finiteOrZero(perimeterFt * heightFt * thicknessFt);
 
-  const bricksQty = wallVolumeCft * 13.5;
-  const mortarQty = wallVolumeCft * 0.25;
-  const cementQty = mortarQty / 7;
-  const sandQty = mortarQty * (6 / 7);
+  const bricksQty = wallVolumeCft * BRICKS_PER_CFT_NET_WALL;
+  const mortarQty = wallVolumeCft * MORTAR_SHARE;
+  const cementQty = mortarQty / (MASONRY_MIX_CEMENT_PART + MASONRY_MIX_SAND_PART);
+  const sandQty = mortarQty * (MASONRY_MIX_SAND_PART / (MASONRY_MIX_CEMENT_PART + MASONRY_MIX_SAND_PART));
   const gateCount = Math.max(1, safe(input.boundaryWall.gatesCount));
-  const gateCost = Math.ceil(gateCount * safe(rates.materialRates.doorWoodPerUnit));
+  const gateCost = scalePkr(Math.ceil(gateCount * safe(rates.materialRates.doorWoodPerUnit)), sf);
 
-  const brickCost = Math.ceil(bricksQty * safe(rates.materialRates.brickPerPiece));
-  const cementCost = Math.ceil(cementQty * safe(rates.materialRates.cementPerBag));
-  const sandCost = Math.ceil(sandQty * safe(rates.materialRates.sandPerCft));
-  const total = brickCost + cementCost + sandCost + gateCost;
+  const brickCost = scalePkr(Math.ceil(bricksQty * safe(rates.materialRates.brickPerPiece)), sf);
+  const cementCost = scalePkr(Math.ceil(cementQty * safe(rates.materialRates.cementPerBag)), sf);
+  const sandCost = scalePkr(Math.ceil(sandQty * safe(rates.materialRates.sandPerCft)), sf);
+  const total = finiteOrZero(brickCost + cementCost + sandCost + gateCost);
 
   return {
     enabled: true,
-    sideFt: Number(sideFt.toFixed(2)),
+    sideFt: Number(finiteOrZero(sideFt).toFixed(2)),
     perimeterFt: Number(perimeterFt.toFixed(2)),
     wallVolumeCft: Number(wallVolumeCft.toFixed(2)),
     bricksQty: Number(bricksQty.toFixed(2)),
@@ -1666,15 +1811,26 @@ export function calculateConstructionPlan(
   const openingsSummaryData = openingsSummary(openings.roomDoors, openings.roomWindows, openings.boundaryDoors, openings.boundaryWindows);
   const foundation = getFoundationRecommendation(input.soil, input.hazards, lang);
   const labor = estimateLabor(input, geometry, roomCountSummary.totalRooms, rates);
-  const costBreakdown = estimateCost(materials, openingsSummaryData, tile, labor, rates);
-  const spaceCosts = buildSpaceCosts(spaces, rates, templates);
-  const boundaryBreakdown = buildBoundaryBreakdown(input, rates);
+  const provinceKey = input.location?.province || '';
+  const { breakdown: costBreakdown, scaleFactor } = estimateCost(
+    materials,
+    openingsSummaryData,
+    tile,
+    labor,
+    rates,
+    provinceKey,
+  );
+  const spaceCosts = buildSpaceCosts(spaces, rates, templates, materials, geometry.floorAreaSqFt, scaleFactor);
+  const boundaryBreakdown = buildBoundaryBreakdown(input, rates, scaleFactor);
   const resilienceTips = getResilienceTips(input.hazards, input.soil, input.constructionType, lang);
 
   const plotArea = Math.max(0, Number(input.totalPlotAreaSqFt) || 0);
   const totalArea = plotArea > 0 ? Math.min(plotArea, geometry.floorAreaSqFt) : geometry.floorAreaSqFt;
   const boundaryWallCost = boundaryBreakdown.total;
-  const loungeCost = Math.ceil(Math.max(0, geometry.circulationAreaSqFt) * (rates.materialRates.tilePerSqFt * 0.35 + rates.materialRates.cementPerBag * 0.01));
+  const loungeCost = scalePkr(
+    Math.ceil(Math.max(0, geometry.circulationAreaSqFt) * (rates.materialRates.tilePerSqFt * 0.35 + rates.materialRates.cementPerBag * 0.01)),
+    scaleFactor,
+  );
 
   return {
     totalArea: Number(totalArea.toFixed(1)),

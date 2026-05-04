@@ -494,6 +494,8 @@ export default function Results() {
             <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.plaster}</span><span className="font-semibold">Rs {results.costBreakdown.plasterCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.structural}</span><span className="font-semibold">Rs {results.costBreakdown.structuralCost.toLocaleString()}</span></div>
             <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.labor}</span><span className="font-semibold">Rs {results.costBreakdown.laborCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.foundationAllowance}</span><span className="font-semibold">Rs {results.costBreakdown.foundationCost.toLocaleString()}</span></div>
+            <div className="flex justify-between border-b border-gray-100 py-2"><span>{r.contractorMargin}</span><span className="font-semibold">Rs {results.costBreakdown.contractorMarginCost.toLocaleString()}</span></div>
           </div>
 
           <div className="mt-4 rounded-lg bg-indigo-50 border border-indigo-200 p-4 space-y-2 text-sm">
