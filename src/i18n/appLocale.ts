@@ -36,6 +36,10 @@ const en = {
   commonBackToHome: '⬅ Back to Home',
   pakistanHome: '🏠 Pakistan Home',
   ndmaLogoAlt: 'NDMA Logo',
+  /** `{NDMA}` marks where the emphasized agency label is inserted. */
+  ndmaAuthorityBadgeText: 'Powered by {NDMA} for Disaster Preparedness & Resilience',
+  ndmaAuthorityBadgeOrgMark: 'NDMA',
+  ndmaAuthorityBadgeAria: 'Partnership: powered by NDMA for disaster preparedness and resilience',
   sections: {
     bestPractices: '📘 Best Practices',
     riskMaps: '🗺️ Risk Zone Maps',
@@ -858,6 +862,9 @@ const ur: AppLocaleStrings = {
   commonBackToHome: '⬅ مرکزی صفحہ پر واپس',
   pakistanHome: '🏠 پاکستان — مرکزی صفحہ',
   ndmaLogoAlt: 'این ڈی ایم اے لوگو',
+  ndmaAuthorityBadgeText: 'ڈزاسٹر تیاری اور استحکام کے لیے {NDMA} کی معاونت سے',
+  ndmaAuthorityBadgeOrgMark: 'NDMA',
+  ndmaAuthorityBadgeAria: 'سرکاری اشتراک: ڈزاسٹر تیاری اور استحکام کے لیے این ڈی ایم اے کی معاونت',
   sections: {
     bestPractices: '📘 بہترین طریقے',
     riskMaps: '🗺️ خطرے کے نقشے',

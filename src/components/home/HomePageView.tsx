@@ -6,6 +6,7 @@ import type { RoleOption } from '../../constants/homepageGrid'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
+import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
 import { fixApiUrl } from '../../utils/fixApiUrl'
 
 export type HomePageViewProps = {
@@ -223,6 +224,8 @@ export function HomePageView({
           </div>
         </div>
       </header>
+
+      <NdmaAuthorityBadge t={t} isUrdu={isUrdu} />
 
       <main>
         <HomePageHomeBody

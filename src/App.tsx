@@ -78,6 +78,7 @@ import {
   resolveSectionShellBackdrop,
 } from './utils/homepagePresentation'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
+import { NdmaAuthorityBadge } from './components/home/NdmaAuthorityBadge'
 import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
 import { CmsText } from './components/cms/CmsText'
 import { PageConfigElementsProvider } from './context/PageConfigElementsContext'
@@ -8042,6 +8043,8 @@ function App({
           </div>
         </div>
       </header>
+
+      {isHomeView ? <NdmaAuthorityBadge t={t} isUrdu={isUrdu} /> : null}
 
       <main>
         {!activeSection && (
