@@ -112,40 +112,41 @@ export function DisasterGuidance({
   const videoPathKey = useMemo(() => String(disaster ?? '').trim().toLowerCase(), [disaster]);
 
   const media = useMemo(() => {
+    const sep = (u: string) => (u.includes('?') ? '&' : '?');
+    const bust = (u: string) => `${u}${sep(u)}t=${guidanceVideoBust}`;
+    const videoCandidatesFromManifest = getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust);
+    const audioCandidatesFromManifest = getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust);
+    const imageFromManifest = toWebSafeUrl(resolveGuidanceImagePath(videoPathKey));
+
     const o = mediaOverride;
     if (o && (o.image || o.video || o.audio)) {
-      const img = o.image ? toWebSafeUrl(o.image) : undefined;
-      const vid = o.video ? toWebSafeUrl(o.video) : undefined;
-      const aud = o.audio ? toWebSafeUrl(o.audio) : undefined;
-      const sep = (u: string) => (u.includes('?') ? '&' : '?');
-      const bust = (u: string) => `${u}${sep(u)}t=${guidanceVideoBust}`;
+      const cmsImg = o.image ? toWebSafeUrl(String(o.image)) : undefined;
+      const cmsVid = o.video ? toWebSafeUrl(String(o.video)) : undefined;
+      const cmsAud = o.audio ? toWebSafeUrl(String(o.audio)) : undefined;
       return {
-        image: img,
-        videoCandidates: vid ? [bust(vid)] : [],
-        audioCandidates: aud ? [bust(aud)] : [],
+        image: cmsImg || imageFromManifest,
+        videoCandidates: cmsVid ? [bust(cmsVid)] : videoCandidatesFromManifest,
+        audioCandidates: cmsAud ? [bust(cmsAud)] : audioCandidatesFromManifest,
         subtitleEn: undefined,
         subtitleUr: undefined,
       };
     }
-    const videoCandidates = getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust);
-    const audioCandidates = getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust);
-    const imageFromApi = toWebSafeUrl(resolveGuidanceImagePath(videoPathKey));
     if (!folderName) {
       return {
-        image: undefined,
-        videoCandidates,
-        audioCandidates,
+        image: imageFromManifest,
+        videoCandidates: videoCandidatesFromManifest,
+        audioCandidates: audioCandidatesFromManifest,
         subtitleEn: undefined,
-        subtitleUr: undefined
+        subtitleUr: undefined,
       };
     }
 
     return {
-      image: imageFromApi,
-      videoCandidates,
-      audioCandidates,
+      image: imageFromManifest,
+      videoCandidates: videoCandidatesFromManifest,
+      audioCandidates: audioCandidatesFromManifest,
       subtitleEn: undefined,
-      subtitleUr: undefined
+      subtitleUr: undefined,
     };
   }, [folderName, videoPathKey, guidanceVideoBust, apiMediaGen, mediaOverride]);
 

@@ -363,9 +363,13 @@ function mergeDisasterDashboardManifest(base) {
 function firstNonEmptyMediaUrl(...candidates) {
   for (const c of candidates) {
     if (typeof c === 'string' && c.trim()) return c.trim()
+    if (c && typeof c === 'object' && !Array.isArray(c) && typeof c.url === 'string' && c.url.trim()) {
+      return c.url.trim()
+    }
     if (Array.isArray(c)) {
       for (const x of c) {
         if (typeof x === 'string' && x.trim()) return x.trim()
+        if (x && typeof x === 'object' && typeof x.url === 'string' && x.url.trim()) return x.url.trim()
       }
     }
   }

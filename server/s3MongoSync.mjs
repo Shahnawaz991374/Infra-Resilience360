@@ -40,8 +40,9 @@ function classifyS3Key(rawKey) {
   if ((root === 'disaster-dashboard' || root === 'for-disaster-dashboard') && parts.length >= 3) {
     const disasterType = parts[1]
     const row = { name: disasterType, type: 'disaster' }
-    if (ext === 'mp4') row.video = url
-    if (ext === 'm4a') row.audio = url
+    if (ext === 'mp4' || ext === 'webm' || ext === 'mov') row.video = url
+    if (ext === 'm4a' || ext === 'mp3' || ext === 'aac' || ext === 'wav' || ext === 'ogg') row.audio = url
+    if (['jpeg', 'jpg', 'png', 'webp', 'gif'].includes(ext)) row.image = url
     return Object.keys(row).length > 2 ? row : null
   }
 
@@ -173,6 +174,7 @@ export async function buildHybridSectionPayload(section) {
       const key = toSlug(row.name) || 'general'
       groupedByFolder[key] = {
         ...(groupedByFolder[key] || {}),
+        ...(row.image ? { image: row.image } : {}),
         ...(row.video ? { video: row.video } : {}),
         ...(row.audio ? { audio: row.audio } : {}),
       }
@@ -181,7 +183,7 @@ export async function buildHybridSectionPayload(section) {
       section: sec,
       updatedAt: nowIso,
       videos: rows.filter((r) => r.video).map((r) => ({ id: toSlug(r.name), url: r.video, kind: 'video', title: r.name })),
-      images: [],
+      images: rows.filter((r) => r.image).map((r) => ({ id: toSlug(r.name), url: r.image, kind: 'image', title: r.name })),
       audio: rows.filter((r) => r.audio).map((r) => ({ id: toSlug(r.name), url: r.audio, kind: 'document', title: r.name })),
       documents: [],
       groupedByFolder,

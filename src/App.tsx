@@ -1470,9 +1470,7 @@ function App({
   const [isLightweight, setIsLightweight] = useState<boolean>(
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
-  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() =>
-    readAdminDeepLinkSection() ? 'Admin (Full Access)' : 'Engineer / Planner',
-  )
+  const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() => 'Admin (Full Access)')
   const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() =>
     mergeHomepagePublicPayload(null),

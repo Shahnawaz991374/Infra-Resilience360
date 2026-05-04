@@ -77,7 +77,12 @@ export function inferSectionFolderFromKey(key) {
     }
   }
 
-  if ((root === 'for-disaster-dashboard' || root === 'disasterdashboard') && parts.length >= 2) {
+  if (
+    (root === 'for-disaster-dashboard' ||
+      root === 'disasterdashboard' ||
+      root === 'disaster-dashboard') &&
+    parts.length >= 2
+  ) {
     const folder = folderSlugFromSegment(parts[1])
     return { section: 'disasterdashboard', folder, title }
   }
