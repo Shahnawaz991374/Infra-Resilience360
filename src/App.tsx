@@ -7815,7 +7815,7 @@ function App({
 
     if (activeSection === 'disasterDashboard') {
       return (
-        <div className="panel section-panel section-pgbc">
+        <div className="panel section-panel section-pgbc section-disaster-dashboard">
           <CmsSectionHeading fallback={t.sections.disasterDashboard} />
           <CmsText id="sectionIntro" fallback={t.homeCards.disasterDashboard.subtitle} className="section-lead" />
           <Suspense fallback={null}>

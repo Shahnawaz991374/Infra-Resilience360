@@ -2542,6 +2542,20 @@ h4 {
   background: #ffffff;
 }
 
+/* Disaster Dashboard iframe: transparent frame + panel so shell hero video shows through */
+.content-layer .panel.section-panel.section-disaster-dashboard,
+.content-layer .panel.section-panel.section-disaster-dashboard .portal-page-disaster-dashboard,
+.content-layer .panel.section-panel.section-disaster-dashboard .portal-page-root {
+  background: transparent !important;
+  background-image: none !important;
+}
+
+.portal-page-disaster-dashboard .pgbc-portal-frame {
+  background: transparent !important;
+  background-color: transparent !important;
+  border-color: rgba(186, 210, 255, 0.35);
+}
+
 @media (max-width: 700px) {
   .pgbc-portal-frame {
     --r360-shell-chrome: clamp(10.5rem, 32dvh, 17rem);
@@ -5526,7 +5540,8 @@ button.r360-page-bg-edit-fab:hover {
 .content-layer .section-retrofit,
 .content-layer .section-readiness,
 .content-layer .section-learn,
-.content-layer .section-apply-region {
+.content-layer .section-apply-region,
+.content-layer .section-disaster-dashboard {
   background: transparent !important;
   background-image: none !important;
 }

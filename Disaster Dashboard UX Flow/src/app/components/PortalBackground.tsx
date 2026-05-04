@@ -50,6 +50,16 @@ export default function PortalBackground({
     background: 'linear-gradient(165deg, rgb(15 23 42) 0%, rgb(30 41 59) 55%, rgb(15 23 42) 100%)',
   } as const
 
+  const isEmbeddedShell =
+    typeof window !== 'undefined' && window.self !== window.top
+
+  /** Parent app provides the hero video; skip portal video/image/gradient and dim overlays. */
+  if (isEmbeddedShell) {
+    return (
+      <div className="relative min-h-screen w-full overflow-x-hidden bg-transparent">{children}</div>
+    )
+  }
+
   return (
     <div className="relative min-h-screen w-full overflow-hidden">
       {resolvedVideo && !resolvedImage ? (
