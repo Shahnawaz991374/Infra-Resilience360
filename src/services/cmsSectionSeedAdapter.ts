@@ -1,5 +1,6 @@
 import { getCmsMappedSection, type CmsMappedSectionDocument } from './cmsReadAdapter'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { CmsBootstrapError } from './cmsBootstrapError'
 import {
   extractLearnSeedPayloadFromSectionDocument,
   normalizeLearnVideoCmsRows,
@@ -102,13 +103,8 @@ function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWit
   return { videos, iconMap, cmsPriority: true }
 }
 
-function emptyLearnSeeds(): LearnSeedsWithPriority {
-  return { videos: [], iconMap: {}, cmsPriority: false }
-}
-
-export async function fetchLearnSeedsWithFallback(
-  _fallback: NonNullable<CmsSectionSeeds['learn']>,
-): Promise<LearnSeedsWithPriority> {
+/** Learn & Train — Mongo mapping only (validated). */
+export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
   try {
     const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
     if (res.ok) {
@@ -121,24 +117,35 @@ export async function fetchLearnSeedsWithFallback(
       }
     }
   } catch (e) {
-    console.error('[learn-seeds] CMS mapping API failed (Mongo-only)', e)
+    console.error('[learn-seeds] CMS mapping API failed', e)
+    throw new CmsBootstrapError('learn', e instanceof Error ? e.message : 'network')
   }
 
   const doc = await getCmsMappedSection('learnTrain')
-  if (doc) {
-    const raw = extractLearnSeedPayloadFromSectionDocument(doc)
-    const merged = tryLearnMongoAuthoritative(raw)
-    if (merged) return merged
+  if (!doc) {
+    throw new CmsBootstrapError('learn', 'Missing learnTrain mapping document')
   }
-
-  return emptyLearnSeeds()
+  const raw = extractLearnSeedPayloadFromSectionDocument(doc)
+  const merged = tryLearnMongoAuthoritative(raw)
+  if (!merged) {
+    throw new CmsBootstrapError('learn', 'Learn videos failed Mongo validation (url/s3Key required)')
+  }
+  return merged
 }
 
-export async function fetchInfraSeedsWithFallback(
-  _fallback: NonNullable<CmsSectionSeeds['infraModels']>,
-): Promise<NonNullable<CmsSectionSeeds['infraModels']>> {
+/** @deprecated Pass-through to {@link fetchLearnSeedsStrict}; static argument ignored. */
+export async function fetchLearnSeedsWithFallback(
+  _fallback: NonNullable<CmsSectionSeeds['learn']>,
+): Promise<LearnSeedsWithPriority> {
+  return fetchLearnSeedsStrict()
+}
+
+/** Infra models — Mongo mapping only. */
+export async function fetchInfraSeedsStrict(): Promise<NonNullable<CmsSectionSeeds['infraModels']>> {
   const doc = await getCmsMappedSection('infraModels')
-  if (!doc) return { models: [], pdfMap: {} }
+  if (!doc) {
+    throw new CmsBootstrapError('infra-models', 'Missing infraModels mapping document')
+  }
   const models = getElement(doc, 'infra-model-dataset')
   const pdf = getElement(doc, 'infra-model-pdf-map')
   const m = (models?.content?.models as InfraModelSeed[] | undefined) ?? []
@@ -146,11 +153,19 @@ export async function fetchInfraSeedsWithFallback(
   return { models: m, pdfMap }
 }
 
-export async function fetchRiskSeedsWithFallback(
-  _fallback: NonNullable<CmsSectionSeeds['riskMaps']>,
-): Promise<NonNullable<CmsSectionSeeds['riskMaps']>> {
+/** @deprecated Use {@link fetchInfraSeedsStrict}. */
+export async function fetchInfraSeedsWithFallback(
+  _fallback: NonNullable<CmsSectionSeeds['infraModels']>,
+): Promise<NonNullable<CmsSectionSeeds['infraModels']>> {
+  return fetchInfraSeedsStrict()
+}
+
+/** Risk maps — Mongo mapping only. */
+export async function fetchRiskSeedsStrict(): Promise<NonNullable<CmsSectionSeeds['riskMaps']>> {
   const doc = await getCmsMappedSection('riskMapsReadiness')
-  if (!doc) return { provinceRisk: {}, districtCenters: {} }
+  if (!doc) {
+    throw new CmsBootstrapError('risk-maps', 'Missing riskMapsReadiness mapping document')
+  }
   const province = getElement(doc, 'province-risk-table')
   const district = getElement(doc, 'district-centers')
   const provinceRisk =
@@ -163,26 +178,18 @@ export async function fetchRiskSeedsWithFallback(
   return { provinceRisk, districtCenters }
 }
 
-export async function fetchPortalSeedsWithFallback(
-  _fallback: NonNullable<CmsSectionSeeds['portals']>,
-): Promise<NonNullable<CmsSectionSeeds['portals']>> {
+/** @deprecated Use {@link fetchRiskSeedsStrict}. */
+export async function fetchRiskSeedsWithFallback(
+  _fallback: NonNullable<CmsSectionSeeds['riskMaps']>,
+): Promise<NonNullable<CmsSectionSeeds['riskMaps']>> {
+  return fetchRiskSeedsStrict()
+}
+
+/** Portals — Mongo mapping only. */
+export async function fetchPortalSeedsStrict(): Promise<NonNullable<CmsSectionSeeds['portals']>> {
   const doc = await getCmsMappedSection('portals')
-  const emptyVisibility = {
-    pgbc: false,
-    materialHubs: false,
-    retrofitCalculator: false,
-    smartConstruction: false,
-    disasterDashboard: false,
-  }
   if (!doc) {
-    return {
-      pgbcSrc: '',
-      materialHubsSrc: '',
-      retrofitCalculatorSrc: '',
-      smartConstructionSrc: '',
-      disasterDashboardCandidates: [],
-      visibility: emptyVisibility,
-    }
+    throw new CmsBootstrapError('portals', 'Missing portals mapping document')
   }
   const pgbc = getElement(doc, 'pgbc-portal')
   const mh = getElement(doc, 'material-hubs-portal')
@@ -205,5 +212,12 @@ export async function fetchPortalSeedsWithFallback(
       disasterDashboard: dd?.visibility?.visible !== false,
     },
   }
+}
+
+/** @deprecated Use {@link fetchPortalSeedsStrict}. */
+export async function fetchPortalSeedsWithFallback(
+  _fallback: NonNullable<CmsSectionSeeds['portals']>,
+): Promise<NonNullable<CmsSectionSeeds['portals']>> {
+  return fetchPortalSeedsStrict()
 }
 

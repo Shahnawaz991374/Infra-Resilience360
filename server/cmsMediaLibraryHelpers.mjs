@@ -85,15 +85,13 @@ export function serializeMediaDoc(doc) {
   const isVideo =
     typeLower === 'video' || (typeLower === 'background' && mediaLower === 'video')
   const canonKey = normalizeS3ObjectKey(String(doc.s3Key || ''))
+  /** Public URLs must come from Mongo `url` (run admin repair-urls if empty). */
   let baseUrl = typeof doc.url === 'string' ? doc.url.split('?')[0] : doc.url
-  if (!safeString(baseUrl) && canonKey) {
-    baseUrl = buildPublicS3MediaUrl(canonKey)
-  }
   const url = isVideo ? baseUrl : withCacheBustUrl(baseUrl || doc.url, vTok)
   const urlOut = url == null ? '' : String(url)
   return {
     id,
-    url: !safeString(urlOut) && canonKey ? buildPublicS3MediaUrl(canonKey) : urlOut,
+    url: urlOut,
     type: doc.type,
     mediaType: doc.mediaType || undefined,
     section: doc.section,

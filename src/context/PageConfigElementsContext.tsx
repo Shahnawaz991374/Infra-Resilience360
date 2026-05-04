@@ -2,11 +2,16 @@ import { createContext, useContext, type ReactNode } from 'react'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { Language } from '../types/sectionKeys'
 
+export type PageConfigLoadStatus = 'loading' | 'ready' | 'error'
+
 export type PageConfigElementsContextValue = {
   pageSlug: string
   elements: Record<string, UniversalElementPayload>
   reload: () => Promise<void>
   language: Language
+  /** Mongo `page_config` fetch state for this slug (no static copy). */
+  loadStatus: PageConfigLoadStatus
+  loadError: string | null
 }
 
 const PageConfigElementsContext = createContext<PageConfigElementsContextValue | null>(null)

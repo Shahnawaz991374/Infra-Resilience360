@@ -103,7 +103,6 @@ import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } f
 import { resolveMedia } from './utils/resolveMedia'
 import { subscribeUiUpdated } from './services/uiRealtimeSocket'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
-import { warnFallback } from './utils/warnFallback'
 import { sameOriginApiBase } from './services/cmsApiOrigin'
 import {
   fetchInfraSeedsWithFallback,
@@ -111,6 +110,7 @@ import {
   fetchPortalSeedsWithFallback,
   fetchRiskSeedsWithFallback,
 } from './services/cmsSectionSeedAdapter'
+import { CmsBootstrapError } from './services/cmsBootstrapError'
 import { fetchGlobalShellConfig, type GlobalShellConfig } from './services/globalShellConfig'
 import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
 import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
@@ -1550,6 +1550,8 @@ function App({
     disasterDashboardCandidates: string[]
     visibility: Record<string, boolean>
   } | null>(null)
+  const [cmsSeedStatus, setCmsSeedStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [cmsSeedErrorMessage, setCmsSeedErrorMessage] = useState<string | null>(null)
   const [globalShellConfig, setGlobalShellConfig] = useState<GlobalShellConfig | null>(null)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
   const retrofitSectionRef = useRef<HTMLDivElement | null>(null)
@@ -1627,6 +1629,9 @@ function App({
   useEffect(() => {
     let alive = true
     const load = async () => {
+      setCmsSeedStatus('loading')
+      setCmsSeedErrorMessage(null)
+      try {
       const [learn, infra, risk, portals, shell, mappingStatus] = await Promise.all([
         fetchLearnSeedsWithFallback({ videos: [], iconMap: {} }),
         fetchInfraSeedsWithFallback({ models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }),
@@ -1649,16 +1654,6 @@ function App({
         fetchCmsMappingStatus(),
       ])
       if (!alive) return
-      if (!learn.cmsPriority) warnFallback('learn')
-      if (!infra.models || infra.models.length === 0 || !infra.pdfMap) {
-        warnFallback('infra-models')
-      }
-      if (!risk.provinceRisk || !risk.districtCenters) {
-        warnFallback('risk-maps')
-      }
-      if (!portals.visibility) {
-        warnFallback('portals')
-      }
       setCmsLearnOverrides({
         videos: Array.isArray(learn.videos) ? (learn.videos as LearnTrainingVideo[]) : [],
         iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : {},
@@ -1692,6 +1687,14 @@ function App({
         isCmsFullyMapped: Boolean(mappingStatus?.isCmsFullyMapped),
         sections: mappingStatus?.sections || {},
       })
+      setCmsSeedStatus('ready')
+      } catch (e) {
+        if (!alive) return
+        const msg =
+          e instanceof CmsBootstrapError ? e.message : e instanceof Error ? e.message : 'CMS initialization failed'
+        setCmsSeedErrorMessage(msg)
+        setCmsSeedStatus('error')
+      }
     }
     void load()
     const onCms = () => {
@@ -4600,6 +4603,8 @@ function App({
     elements: pageConfigElements,
     reload: reloadPageConfigElements,
     updatedAt: pageConfigUpdatedAt,
+    loadStatus: pageConfigLoadStatus,
+    loadError: pageConfigLoadError,
   } = usePageConfigElements(pageSlugForCms)
 
   const pgbcPortalSrc = useMemo(() => {
@@ -4663,8 +4668,10 @@ function App({
       elements: pageConfigElements,
       reload: reloadPageConfigElements,
       language,
+      loadStatus: pageConfigLoadStatus,
+      loadError: pageConfigLoadError,
     }),
-    [pageSlugForCms, pageConfigElements, reloadPageConfigElements, language],
+    [pageSlugForCms, pageConfigElements, reloadPageConfigElements, language, pageConfigLoadStatus, pageConfigLoadError],
   )
 
   useEffect(() => {
@@ -7597,6 +7604,30 @@ function App({
         </label>
         <CmsText id="block.backendMode" fallback={t.settings.backendMode} />
         <CmsText id="block.kioskMode" fallback={t.settings.kioskMode} />
+      </div>
+    )
+  }
+
+  if (cmsSeedStatus === 'loading') {
+    return (
+      <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
+        <div className="content-layer" style={{ padding: 24, maxWidth: 560, margin: '10vh auto' }}>
+          <p style={{ opacity: 0.85 }}>Loading configuration from server…</p>
+        </div>
+      </div>
+    )
+  }
+  if (cmsSeedStatus === 'error') {
+    return (
+      <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
+        <div className="content-layer" style={{ padding: 24, maxWidth: 640, margin: '8vh auto' }}>
+          <h2 style={{ marginTop: 0 }}>Configuration unavailable</h2>
+          <p style={{ opacity: 0.9 }}>{cmsSeedErrorMessage ?? 'Mongo CMS mapping could not be loaded.'}</p>
+          <p style={{ opacity: 0.75, fontSize: '0.92rem' }}>
+            Ensure MongoDB is connected and CMS mapping documents exist (learnTrain, infraModels, riskMapsReadiness,
+            portals).
+          </p>
+        </div>
       </div>
     )
   }

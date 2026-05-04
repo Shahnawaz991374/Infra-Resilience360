@@ -46,8 +46,10 @@ export function subscribeUiUpdated(handler: (payload: UiUpdatedPayload) => void)
     handler(payload ?? {})
   }
   s.on('ui_updated', wrapped)
+  s.on('cms:update', wrapped)
   return () => {
     s.off('ui_updated', wrapped)
+    s.off('cms:update', wrapped)
   }
 }
 

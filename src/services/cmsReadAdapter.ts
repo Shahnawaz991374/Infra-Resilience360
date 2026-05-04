@@ -30,7 +30,6 @@ type CmsMappingDefaultsResponse = {
   sections?: Record<string, CmsMappedSectionDocument>
 }
 
-let mappingCache: CmsMappingDefaultsResponse | null = null
 let inflight: Promise<CmsMappingDefaultsResponse | null> | null = null
 
 function isNonEmpty(value: unknown): boolean {
@@ -61,11 +60,11 @@ function mergeCmsFirst<T>(cmsValue: T, fallbackValue: T): T {
 }
 
 export function invalidateCmsMappingCache() {
-  mappingCache = null
+  /* Mapping is not retained between calls; do not clear inflight (avoids racing an in-flight fetch). */
 }
 
+/** Always hits the network (inflight dedupe only) — Mongo mapping is source of truth. */
 export async function fetchCmsMappingDefaults(): Promise<CmsMappingDefaultsResponse | null> {
-  if (mappingCache) return mappingCache
   if (inflight) return inflight
   inflight = (async () => {
     try {
@@ -75,7 +74,6 @@ export async function fetchCmsMappingDefaults(): Promise<CmsMappingDefaultsRespo
       if (!data || typeof data !== 'object' || !data.sections || typeof data.sections !== 'object') {
         return null
       }
-      mappingCache = data
       return data
     } catch {
       return null

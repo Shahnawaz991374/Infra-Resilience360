@@ -20,12 +20,10 @@ function pickFooterLine(
   footer: HomepageFooterConfig | undefined,
   lang: Language,
   key: 'taglineBefore' | 'taglineStrong' | 'taglineAfter' | 'versionLine',
-  fallback: string,
 ): string {
   const block = lang === 'ur' ? footer?.ur : footer?.en
   const v = block?.[key]?.trim()
-  if (v) return v
-  return fallback
+  return v || ''
 }
 
 function resolveCardLocaleStrict(raw: unknown, language: Language, fallback: string): string {
@@ -70,15 +68,15 @@ export function HomePageHomeBody({
           const cmsId = cardCmsId(key)
           const cms = getCmsElement(homepageElements, cmsId)
 
-          const baseTitle = row.customTitle ?? t.homeCards[key].title
-          const baseSubtitle = row.customSubtitle ?? t.homeCards[key].subtitle
+          const baseTitle = row.customTitle ?? ''
+          const baseSubtitle = row.customSubtitle ?? ''
           const defaultData: UniversalElementPayload = {
             text: migrateToBilingual(baseTitle),
             placeholder: migrateToBilingual(baseSubtitle),
           }
           const merged = mergeCms(defaultData, cms)
-          const title = resolveCardLocaleStrict(merged.text, language, baseTitle)
-          const subtitle = resolveCardLocaleStrict(merged.placeholder, language, baseSubtitle)
+          const title = resolveCardLocaleStrict(merged.text, language, '')
+          const subtitle = resolveCardLocaleStrict(merged.placeholder, language, '')
 
           const cmsBgUrl = merged.media?.url || merged.media?.src
           const toneClass =
@@ -237,13 +235,13 @@ export function HomePageHomeBody({
       >
         <p>
           <span dir={isUrdu ? 'rtl' : 'ltr'} style={isUrdu ? { display: 'inline-block', textAlign: 'right' } : undefined}>
-          {pickFooterLine(footerCms, language, 'taglineBefore', t.footerTaglineBefore)}{' '}
-          <strong>{pickFooterLine(footerCms, language, 'taglineStrong', t.footerTaglineStrong)}</strong>{' '}
-          {pickFooterLine(footerCms, language, 'taglineAfter', t.footerTaglineAfter)}
+          {pickFooterLine(footerCms, language, 'taglineBefore')}{' '}
+          <strong>{pickFooterLine(footerCms, language, 'taglineStrong')}</strong>{' '}
+          {pickFooterLine(footerCms, language, 'taglineAfter')}
           </span>
         </p>
         <p dir={isUrdu ? 'rtl' : 'ltr'} style={{ margin: 0, fontSize: '0.82rem', opacity: 0.8, ...(isUrdu ? { textAlign: 'right' } : {}) }}>
-          {pickFooterLine(footerCms, language, 'versionLine', t.buildVersion)}
+          {pickFooterLine(footerCms, language, 'versionLine')}
         </p>
         <button
           type="button"

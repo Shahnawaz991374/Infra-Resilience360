@@ -33,5 +33,7 @@ export function emitUiUpdated(meta = {}) {
   }
   if (!payload.timestamp || !payload.section) return
   io.emit('ui_updated', payload)
+  /** Alias for CMS clients: same payload, explicit name. */
+  io.emit('cms:update', payload)
 }
 

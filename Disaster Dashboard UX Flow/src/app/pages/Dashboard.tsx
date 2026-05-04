@@ -72,8 +72,8 @@ export default function Dashboard() {
               <ShieldAlert className="w-10 h-10 text-white" />
             </div>
           </div>
-          <h1 className="mb-3 text-3xl font-semibold tracking-tight text-slate-900 sm:text-4xl">{t.title}</h1>
-          <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-600 sm:text-lg">
+          <h1 className="mb-3 text-3xl font-semibold tracking-tight text-white drop-shadow-sm sm:text-4xl">{t.title}</h1>
+          <p className="mx-auto max-w-2xl text-base leading-relaxed text-slate-300 sm:text-lg">
             {t.subtitle}
           </p>
         </div>

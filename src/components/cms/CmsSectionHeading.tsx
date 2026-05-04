@@ -4,29 +4,45 @@ import { migrateToBilingual, resolveBilingual } from '../../utils/bilingualText'
 import { mergeCms } from '../../utils/mergeCms'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
 
+const emptyPayload: UniversalElementPayload = {
+  text: migrateToBilingual(''),
+}
+
 /**
- * Section title with optional Mongo override for this page (`elements[id].text`).
- * Default element id `mainTitle` — one primary title per `page_config` document.
+ * Section title from Mongo `page_config.elements[id].text` only (default id `mainTitle`).
  */
 export function CmsSectionHeading({
   as: Comp = 'h2',
   id = 'mainTitle',
-  fallback,
+  fallback: _unused,
   className,
 }: {
   as?: 'h2' | 'div' | 'span'
   id?: string
-  fallback: string
+  /** Kept for call-site compatibility; content is not read from this prop. */
+  fallback?: string
   className?: string
 }) {
   const ctx = usePageConfigElementsContext()
-  const el = getCmsElement(ctx?.elements, id)
-  const lang = ctx?.language ?? 'en'
-  const defaultData: UniversalElementPayload = {
-    text: migrateToBilingual(fallback),
+  if (!ctx) return null
+  if (ctx.loadStatus === 'loading') {
+    return (
+      <Comp className={className} aria-busy="true" data-cms-id={id}>
+        …
+      </Comp>
+    )
   }
-  const merged = mergeCms(defaultData, el)
-  const text = resolveBilingual(merged.text, lang, fallback)
+  if (ctx.loadStatus === 'error') {
+    return (
+      <Comp className={className} data-cms-error="1" data-cms-id={id}>
+        —
+      </Comp>
+    )
+  }
+  const el = getCmsElement(ctx.elements, id)
+  const lang = ctx.language
+  const merged = mergeCms(emptyPayload, el)
+  const text = resolveBilingual(merged.text, lang, '')
   return (
     <Comp
       className={className}

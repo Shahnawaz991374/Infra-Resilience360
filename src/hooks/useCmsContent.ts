@@ -35,28 +35,29 @@ export function readPortalIframeUrl(
   return String(m?.url || m?.src || '').trim()
 }
 
+const emptyTextPayload: UniversalElementPayload = { text: migrateToBilingual('') }
+
 function readElementTextFromRecord(
   record: PageConfigRecordPayload | null,
   elementId: string,
-  fallback: string,
+  _fallback: string,
   language: 'en' | 'ur',
 ): string {
-  if (!record) return fallback
+  if (!record) return ''
   const el = getCmsElement(record.elements, elementId)
-  const merged = mergeCms({ text: migrateToBilingual(fallback) }, el)
-  return resolveBilingual(merged.text, language, fallback)
+  const merged = mergeCms(emptyTextPayload, el)
+  return resolveBilingual(merged.text, language, '')
 }
 
 function readElementMediaUrlFromRecord(
   record: PageConfigRecordPayload | null,
   elementId: string,
-  fallback: string,
+  _fallback: string,
 ): string {
-  if (!record) return fallback
+  if (!record) return ''
   const el = getCmsElement(record.elements, elementId)
   const m = el?.media
-  const u = String(m?.url || m?.src || '').trim()
-  return u || fallback
+  return String(m?.url || m?.src || '').trim()
 }
 
 /**
@@ -125,7 +126,7 @@ export function useCmsContent(section: string, opts?: UseCmsContentOptions) {
   )
 
   const iframeUrl = useCallback(
-    (elementId: string, fallback: string) => readPortalIframeUrl(data?.elements, elementId) || fallback,
+    (elementId: string, _fallback = '') => readPortalIframeUrl(data?.elements, elementId),
     [data],
   )
 

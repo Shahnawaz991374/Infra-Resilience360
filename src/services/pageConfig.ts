@@ -2,7 +2,7 @@
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 import { sameOriginApiBase } from './cmsApiOrigin'
-import { fetchCMSPageSafe } from './cmsService'
+import { fetchCMSPage } from './cmsService'
 
 const API = sameOriginApiBase()
 
@@ -16,10 +16,10 @@ export type PageConfigRecordPayload = {
   mergedMedia?: CmsMediaLibraryItem[]
 }
 
-/** Dedupe identical page reads (parallel hooks / React StrictMode) without weakening admin saves. */
+/** Dedupe identical page reads during a single tick (no TTL cache — always fresh after completion). */
 const pageConfigFetchCache = new Map<string, { expires: number; data: PageConfigRecordPayload }>()
 const pageConfigInflight = new Map<string, Promise<PageConfigRecordPayload>>()
-const PAGE_CONFIG_CACHE_MS = 4000
+const PAGE_CONFIG_CACHE_MS = 0
 
 export function invalidatePageConfigFetchCache(page?: string) {
   const key = String(page ?? '')
@@ -90,26 +90,21 @@ export function normalizeElementsFromApi(raw: unknown): Record<string, Universal
 }
 
 async function loadPageConfigRecordFromNetwork(page: string): Promise<PageConfigRecordPayload> {
-  try {
-    const data = (await fetchCMSPageSafe(page)) ?? {}
-    if (!data || Object.keys(data).length === 0) {
-      return { page, elements: {}, updatedAt: null }
-    }
-    const rawLib = data.mediaLibrary
-    const rawExtra = data.media
-    const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
-    const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
-    const mergedMedia = dedupeCmsMediaLists(extra, lib)
-    return {
-      page: typeof data.page === 'string' ? data.page : page,
-      elements: normalizeElementsFromApi(data.elements),
-      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
-      ...(lib.length ? { mediaLibrary: lib } : {}),
-      ...(mergedMedia.length ? { mergedMedia } : {}),
-    }
-  } catch (err) {
-    console.error('[CMS] page-config load failed (Mongo-only)', page, err)
-    return { page, elements: {}, updatedAt: null }
+  const data = (await fetchCMSPage(page)) as Record<string, unknown>
+  if (!data || typeof data !== 'object') {
+    throw new Error(`[CMS] Invalid page_config response for ${page}`)
+  }
+  const rawLib = data.mediaLibrary
+  const rawExtra = data.media
+  const lib = Array.isArray(rawLib) ? (rawLib as CmsMediaLibraryItem[]) : []
+  const extra = Array.isArray(rawExtra) ? (rawExtra as CmsMediaLibraryItem[]) : []
+  const mergedMedia = dedupeCmsMediaLists(extra, lib)
+  return {
+    page: typeof data.page === 'string' ? data.page : page,
+    elements: normalizeElementsFromApi(data.elements),
+    updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : null,
+    ...(lib.length ? { mediaLibrary: lib } : {}),
+    ...(mergedMedia.length ? { mergedMedia } : {}),
   }
 }
 
@@ -151,6 +146,7 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
     method: pageKey ? 'PUT' : 'POST',
     headers: adminFetchHeaders(),
     credentials: 'include',
+    cache: 'no-store',
     body: JSON.stringify(payload),
   })
 
@@ -196,6 +192,7 @@ export async function deleteAdminPageConfig(idOrPageSlug: string): Promise<{ ok:
     method: 'DELETE',
     headers: adminFetchHeaders(),
     credentials: 'include',
+    cache: 'no-store',
   })
   const text = await res.text()
   if (!res.ok) {

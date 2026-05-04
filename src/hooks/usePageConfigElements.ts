@@ -2,28 +2,37 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { fetchPageConfigRecord, invalidatePageConfigFetchCache } from '../services/pageConfig'
-import { fetchCMSPageSafe } from '../services/cmsService'
+import { fetchCMSPage } from '../services/cmsService'
+import type { PageConfigLoadStatus } from '../context/PageConfigElementsContext'
 
-/** Longer interval reduces noise and server load; updates still arrive via events/BroadcastChannel. */
+/** Longer interval as backup; primary updates use Socket.IO `cms:update` / `ui_updated` and BroadcastChannel. */
 const CMS_POLL_MS = 10_000
 
 /**
- * Loads Mongo `page_config.elements` for a single `page` slug and refetches on `cms-updated`.
+ * Loads Mongo `page_config.elements` for a single `page` slug and refetches on `cms-updated`
+ * (from `App.tsx` when Socket.IO `cms:update` / `ui_updated` fires), BroadcastChannel, and `updatedAt` polling.
  */
 export function usePageConfigElements(page: string) {
   const [elements, setElements] = useState<Record<string, UniversalElementPayload>>({})
   const [updatedAt, setUpdatedAt] = useState<string | null>(null)
+  const [loadStatus, setLoadStatus] = useState<PageConfigLoadStatus>('loading')
+  const [loadError, setLoadError] = useState<string | null>(null)
   const lastUpdatedRef = useRef<string | null>(null)
 
   const reload = useCallback(async () => {
+    setLoadStatus('loading')
+    setLoadError(null)
     try {
       const r = await fetchPageConfigRecord(page)
       setElements(r.elements ?? {})
       setUpdatedAt(r.updatedAt ?? null)
+      setLoadStatus('ready')
     } catch (err) {
       console.error('[CMS] page-config load failed (Mongo-only)', page, err)
       setElements({})
       setUpdatedAt(null)
+      setLoadStatus('error')
+      setLoadError(err instanceof Error ? err.message : 'Failed to load page configuration')
     }
   }, [page])
 
@@ -35,7 +44,6 @@ export function usePageConfigElements(page: string) {
     }
     window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
 
-    /** Admin runs in another tab (`admin.html`); `cms-updated` does not cross tabs — mirror PublicPageConfigHydration. */
     let ch: BroadcastChannel | null = null
     try {
       ch = new BroadcastChannel('r360-page-config')
@@ -51,7 +59,7 @@ export function usePageConfigElements(page: string) {
       window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
       ch?.close()
     }
-  }, [reload])
+  }, [reload, page])
 
   /** Cross-device / other browsers: Mongo `updatedAt` is the source of truth. */
   useEffect(() => {
@@ -59,18 +67,18 @@ export function usePageConfigElements(page: string) {
     lastUpdatedRef.current = null
     const checkForUpdates = async () => {
       try {
-        const data = await fetchCMSPageSafe(page)
-        if (!data) return
-        const updatedAt =
+        const data = (await fetchCMSPage(page)) as { updatedAt?: unknown }
+        const updatedAtPoll =
           data.updatedAt != null ? String(data.updatedAt as string) : null
-        if (!updatedAt) return
-        if (lastUpdatedRef.current !== null && updatedAt !== lastUpdatedRef.current) {
+        if (!updatedAtPoll) return
+        if (lastUpdatedRef.current !== null && updatedAtPoll !== lastUpdatedRef.current) {
           if (import.meta.env.DEV) {
-            console.log('[cms] page-config updatedAt changed → reload', updatedAt)
+            console.log('[cms] page-config updatedAt changed → reload', updatedAtPoll)
           }
+          invalidatePageConfigFetchCache(page)
           void reload()
         }
-        lastUpdatedRef.current = updatedAt
+        lastUpdatedRef.current = updatedAtPoll
       } catch (e) {
         console.error('Polling failed', e)
       }
@@ -95,5 +103,5 @@ export function usePageConfigElements(page: string) {
     }
   }, [reload])
 
-  return { elements, reload, updatedAt }
+  return { elements, reload, updatedAt, loadStatus, loadError }
 }

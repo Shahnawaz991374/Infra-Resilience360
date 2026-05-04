@@ -70,15 +70,28 @@ export function HomepageWysiwygApp() {
 
   const t = appLocale[language]
 
-  const { elements: homepagePageConfigElements, reload: reloadHomepagePageConfig } = usePageConfigElements('homepage')
+  const {
+    elements: homepagePageConfigElements,
+    reload: reloadHomepagePageConfig,
+    loadStatus: homepagePageConfigLoadStatus,
+    loadError: homepagePageConfigLoadError,
+  } = usePageConfigElements('homepage')
   const homepagePageConfigBundle = useMemo(
     () => ({
       pageSlug: 'homepage' as const,
       elements: homepagePageConfigElements,
       reload: reloadHomepagePageConfig,
       language,
+      loadStatus: homepagePageConfigLoadStatus,
+      loadError: homepagePageConfigLoadError,
     }),
-    [homepagePageConfigElements, reloadHomepagePageConfig, language],
+    [
+      homepagePageConfigElements,
+      reloadHomepagePageConfig,
+      language,
+      homepagePageConfigLoadStatus,
+      homepagePageConfigLoadError,
+    ],
   )
 
   const reload = useCallback(async () => {
