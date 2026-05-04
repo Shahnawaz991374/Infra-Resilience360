@@ -97,7 +97,7 @@ import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofit
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
-import { buildGuaranteedLearnFallbackUrl, resolveLearnVideoPlayback } from './utils/learnVideoResolve'
+import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
 import { ensureAbsoluteLearnVideoUrl } from './utils/ensureAbsoluteLearnVideoUrl'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
@@ -405,8 +405,8 @@ type LearnTrainingVideo = {
   title: string
   summary: string
   fileName: string
-  /** When CMS priority mode: direct URL from validated mapping/API (matchedId + url). */
-  cmsDirectUrl?: string
+  /** Playback URL from CMS/Mongo mapping (`videos[].url` for this card). */
+  url?: string
 }
 
 const learnVideoIconById: Record<string, string> = {
@@ -1591,11 +1591,8 @@ function App({
     designSafeShelterCapacityPlanner: false,
     designRecommendedFoundation: false,
   })
-  const [learnVideoPlaybackSrc, setLearnVideoPlaybackSrc] = useState('')
   const [infraLayoutPlaybackSrc, setInfraLayoutPlaybackSrc] = useState('')
-  const [learnVideoSourceIndex, setLearnVideoSourceIndex] = useState(0)
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
-  const [learnVideoMediaRetry, setLearnVideoMediaRetry] = useState(0)
   const [infraLayoutMediaRetry, setInfraLayoutMediaRetry] = useState(0)
   const [learnVideoError, setLearnVideoError] = useState<string | null>(null)
   const [infraLayoutVideoError, setInfraLayoutVideoError] = useState<string | null>(null)
@@ -1650,7 +1647,6 @@ function App({
   )
   const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? learnTrainingVideos
   const effectiveLearnVideoIconById = { ...learnVideoIconById, ...(cmsLearnOverrides?.iconMap ?? {}) }
-  const learnCmsPriorityMode = Boolean(cmsLearnOverrides?.cmsPriority)
   const effectiveModelPDFMap = { ...modelPDFMap, ...(cmsInfraOverrides?.pdfMap ?? {}) }
   const effectiveProvinceRisk = { ...provinceRisk, ...(cmsRiskOverrides?.provinceRisk ?? {}) }
   const effectiveDistrictCenters = { ...districtCenters, ...(cmsRiskOverrides?.districtCenters ?? {}) }
@@ -1859,7 +1855,6 @@ function App({
   const isRiskMapsView = activeSection === 'riskMaps'
   const isLiveEarthquakeMapView = activeSection === 'liveEarthquakeMap'
   const isReadinessView = activeSection === 'readiness'
-  const isLearnFullyMapped = cmsMappingStatus.sections?.learn?.isFullyMapped === true
   const isInfraFullyMapped = cmsMappingStatus.sections?.['infra-models']?.isFullyMapped === true
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
@@ -2005,13 +2000,7 @@ function App({
         return
       }
 
-      const resolved = resolveLearnVideoPlayback(
-        selected,
-        sectionContentBySection.learn?.videos,
-        Date.now(),
-        sectionContentBySection.learn?.updatedAt,
-        { cmsPriority: learnCmsPriorityMode, isCmsFullyMapped: isLearnFullyMapped },
-      )
+      const resolved = resolveLearnVideoPlayback(selected, sectionContentBySection.learn?.videos)
       const first = resolved.urls[0] ?? ''
       if (import.meta.env.DEV) {
         console.info('[learn-video] playback resolve', {
@@ -2019,115 +2008,35 @@ function App({
           cardId: selected.id,
           urls: resolved.urls.slice(0, 3),
           first: first || '(empty)',
-          matchedS3Keys: resolved.matchedItems.map((m) => m.s3Key).slice(0, 3),
           failureReason: resolved.failureReason,
         })
       }
-      const ensured =
-        first ||
-        buildGuaranteedLearnFallbackUrl(selected, Date.now(), sectionContentBySection.learn?.updatedAt)
+      if (!first) {
+        setLearnVideoError(
+          resolved.failureReason ?? 'Video not available: missing playback URL from catalog (Mongo).',
+        )
+        return
+      }
 
       setActiveLearnVideoFile(fileName)
-      setLearnVideoPlaybackSrc(ensured)
-      setLearnVideoSourceIndex(0)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
     },
-    [
-      effectiveLearnTrainingVideos,
-      isLearnFullyMapped,
-      learnCmsPriorityMode,
-      sectionContentBySection.learn?.updatedAt,
-      sectionContentBySection.learn?.videos,
-    ],
+    [effectiveLearnTrainingVideos, sectionContentBySection.learn?.videos],
   )
-
-  const learnPlaybackTimestamp =
-    (Date.parse(String(sectionContentBySection.learn?.updatedAt || '')) || 0) +
-    (activeLearnVideoFile ? 1 : 0) +
-    learnVideoMediaRetry
 
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
-  const activeLearnVideoSourceCandidates = useMemo(() => {
-    if (!activeLearnVideo) return []
-    const resolved = resolveLearnVideoPlayback(
-      activeLearnVideo,
-      sectionContentBySection.learn?.videos,
-      learnPlaybackTimestamp,
-      sectionContentBySection.learn?.updatedAt,
-      { cmsPriority: learnCmsPriorityMode, isCmsFullyMapped: isLearnFullyMapped },
-    )
-    return resolved.urls
-  }, [activeLearnVideo, sectionContentBySection.learn, learnPlaybackTimestamp, learnCmsPriorityMode, isLearnFullyMapped])
-
-  const activeLearnVideoSrc = activeLearnVideoSourceCandidates[learnVideoSourceIndex] ?? ''
-
-  const activeLearnMediaItem = useMemo(() => {
-    if (!activeLearnVideo) return null
-    if (learnCmsPriorityMode && activeLearnVideo.cmsDirectUrl?.trim()) {
-      return {
-        id: `cms-direct:${activeLearnVideo.id}`,
-        url: activeLearnVideo.cmsDirectUrl.trim(),
-        type: 'video' as const,
-        kind: 'video' as const,
-      }
-    }
-    const resolved = resolveLearnVideoPlayback(
-      activeLearnVideo,
-      sectionContentBySection.learn?.videos,
-      learnPlaybackTimestamp,
-      sectionContentBySection.learn?.updatedAt,
-      { cmsPriority: learnCmsPriorityMode, isCmsFullyMapped: isLearnFullyMapped },
-    )
-    return resolved.matchedItems[0] ?? null
-  }, [
-    activeLearnVideo,
-    learnCmsPriorityMode,
-    isLearnFullyMapped,
-    learnPlaybackTimestamp,
-    sectionContentBySection.learn?.updatedAt,
-    sectionContentBySection.learn?.videos,
-  ])
-
-  const activeLearnMediaSrc = useMemo(() => {
-    if (!resolveMedia(activeLearnMediaItem)) return ''
-    return finalizeRemoteMediaUrl(
-      resolveSectionMediaUrl(resolveMedia(activeLearnMediaItem)),
-      learnPlaybackTimestamp,
-      sectionContentBySection.learn?.updatedAt,
-    )
-  }, [activeLearnMediaItem, learnPlaybackTimestamp, sectionContentBySection.learn?.updatedAt])
-
-  /** Raw chain + absolute URL for Learn `<video src>` (Vercel / static hosts need https API URL). */
+  /** Raw Mongo `url` + absolute URL for Learn `<video src>` (static hosts need https API URL). */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
-      return { rawSrc: '', videoSrc: '' }
+      return { videoSrc: '' }
     }
-    const rawSrc = String(
-      activeLearnVideoSrc ||
-        learnVideoPlaybackSrc ||
-        activeLearnMediaSrc ||
-        buildGuaranteedLearnFallbackUrl(
-          activeLearnVideo,
-          learnPlaybackTimestamp,
-          sectionContentBySection.learn?.updatedAt,
-        ) ||
-        '',
-    ).trim()
+    const rawSrc = String(activeLearnVideo.url ?? '').trim()
     const videoSrc = ensureAbsoluteLearnVideoUrl(rawSrc)
-    return { rawSrc, videoSrc }
-  }, [
-    activeSection,
-    isLearnVideoVisible,
-    activeLearnVideo,
-    activeLearnVideoSrc,
-    learnVideoPlaybackSrc,
-    activeLearnMediaSrc,
-    learnPlaybackTimestamp,
-    sectionContentBySection.learn?.updatedAt,
-  ])
+    return { videoSrc }
+  }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
   const infraLayoutVideoSourceCandidates = useMemo(() => {
     const basePath = import.meta.env.BASE_URL
@@ -2223,32 +2132,19 @@ function App({
     })
   }, [language])
 
-  const handleLearnVideoLoadError = useCallback(
-    (event: SyntheticEvent<HTMLVideoElement>) => {
-      const el = event.currentTarget
-      const src = el?.currentSrc || el?.src || ''
-      const message = getVideoFailureMessage(src, el?.error?.code)
-      setLearnVideoError(message)
-      console.error('[learn-video] playback error', {
-        currentSrc: src,
-        errorCode: el?.error?.code,
-        errorMessage: el?.error?.message,
-        uiMessage: message,
-      })
-      setIsLearnVideoLoading(false)
-      setLearnVideoSourceIndex((previous) => {
-        if (activeLearnVideoSourceCandidates.length === 0) {
-          return 0
-        }
-        if (previous >= activeLearnVideoSourceCandidates.length - 1) {
-          setLearnVideoMediaRetry((r) => r + 1)
-          return 0
-        }
-        return previous + 1
-      })
-    },
-    [activeLearnVideoSourceCandidates],
-  )
+  const handleLearnVideoLoadError = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const el = event.currentTarget
+    const src = el?.currentSrc || el?.src || ''
+    const message = getVideoFailureMessage(src, el?.error?.code)
+    setLearnVideoError(message)
+    console.error('[learn-video] playback error', {
+      currentSrc: src,
+      errorCode: el?.error?.code,
+      errorMessage: el?.error?.message,
+      uiMessage: message,
+    })
+    setIsLearnVideoLoading(false)
+  }, [])
 
   const handleInfraLayoutVideoLoadError = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
     const el = event.currentTarget
@@ -2300,25 +2196,6 @@ function App({
       return previous
     })
   }, [disasterDashboardPortalCandidates])
-
-  useEffect(() => {
-    if (!isLearnVideoVisible) {
-      setLearnVideoSourceIndex(0)
-      setIsLearnVideoLoading(false)
-      return
-    }
-
-    const next = activeLearnVideoSourceCandidates[0] ?? ''
-    if (!next) {
-      /* Keep `learnVideoPlaybackSrc` from openLearnVideoPlayer; do not clear when candidates are briefly empty. */
-      return
-    }
-
-    setLearnVideoError(null)
-    setIsLearnVideoLoading(true)
-    setLearnVideoSourceIndex(0)
-    setLearnVideoPlaybackSrc(next)
-  }, [activeLearnVideoSourceCandidates, isLearnVideoVisible])
 
   useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !learnPlayerPlayback.videoSrc) return
@@ -7501,10 +7378,9 @@ function App({
     }
 
     if (activeSection === 'learn') {
-      const { rawSrc, videoSrc } = learnPlayerPlayback
+      const { videoSrc } = learnPlayerPlayback
       if (isLearnVideoVisible && activeLearnVideo) {
-        console.log('RAW VIDEO SRC:', rawSrc)
-        console.log('SANITIZED VIDEO SRC:', videoSrc)
+        console.log('FINAL VIDEO URL FROM MONGO:', activeLearnVideo.url)
       }
       return (
         <div className="panel section-panel section-learn">

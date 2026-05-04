@@ -13,8 +13,8 @@ export type LearnVideoSeed = {
   title: string
   summary: string
   fileName: string
-  /** When CMS priority mode: direct playback URL from mapping/API (matchedId + url). */
-  cmsDirectUrl?: string
+  /** Playback URL from CMS/Mongo (`videos[].url` for matchedId). */
+  url?: string
 }
 export type InfraModelSeed = {
   id: string
@@ -97,7 +97,7 @@ function buildLearnVideosCmsOnly(
     if (!base) {
       throw new Error(`[learn-seeds] missing static catalog card for matchedId=${row.matchedId}`)
     }
-    return { ...base, cmsDirectUrl: row.url }
+    return { ...base, url: row.url }
   })
 }
 
