@@ -39,7 +39,7 @@ export type MlRetrofitEstimate = {
 
 const localBackendFallback = 'http://localhost:8787'
 
-const configuredApiBase = String(import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '')
+const configuredApiBase = String(import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? '')
   .trim()
   .replace(/\/+$/, '')
 

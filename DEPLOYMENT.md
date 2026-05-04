@@ -1,109 +1,62 @@
-# Resilience360 Deployment Setup Guide
+# Resilience360 deployment guide
 
 ## Overview
-This repository contains multiple applications:
-1. **Retrofit Calculator** - Frontend app (deployed to GitHub Pages)
-2. **Backend Server** - Node.js API (deployed to Render.io)
-3. **Other Portals** - Additional web applications
 
-## Frontend Deployment (GitHub Pages)
-✅ **Status**: Automatic deployment on push to `main` branch
+This repository includes:
 
-Access the Retrofit Calculator at:
-https://shanu222.github.io/Resilience360/retrofit-calculator/
+1. **Main SPA** — Vite/React (e.g. Vercel for production UI).
+2. **Node API** — `server/index.mjs` (deploy on **AWS** or any host that supports Node + HTTPS).
+3. **Portals** — Retrofit Calculator, Disaster Dashboard, and other bundles under `public/` or sibling apps.
 
-## Backend Deployment (Render.io)
+## Frontend (Vercel or static CDN)
 
-### Required Environment Variables
-Set these in your Render.io dashboard for the `resilience360-backend` service:
+- **Vercel hosts the UI only.** All `/api/*` traffic must go to your **AWS** (or other) API origin.
+- Set at **build time**:
 
-```
-OPENAI_API_KEY          # Your OpenAI API key (for vision analysis)
-RESEND_API_KEY          # Resend email API key (optional)
-BREVO_API_KEY           # Brevo email API key (optional)
-HUGGINGFACE_API_KEY     # Hugging Face API key (optional, alternative to OpenAI)
-RECOVERY_EMAIL_PROVIDER # 'resend' or 'brevo'
-RECOVERY_FROM_EMAIL     # Email address for recovery notifications
-RECOVERY_FROM_NAME      # Name to show in recovery emails
-MATERIAL_HUBS_SUPABASE_URL      # Supabase URL
-MATERIAL_HUBS_SUPABASE_ANON_KEY # Supabase anonymous key
-MATERIAL_HUBS_ADMIN_EMAILS      # Comma-separated admin emails
-```
-
-### Troubleshooting Backend Deployment
-
-**Issue**: Deployment fails or server won't start
-**Solution**: 
-1. Check environment variables are set in Render.io dashboard
-2. View deployment logs in Render.io console
-3. Ensure at least OPENAI_API_KEY or HUGGINGFACE_API_KEY is set
-
-**Note**: Without API keys, the server will start but vision analysis won't work
-
-## Local Development
-
-### Start Backend
 ```bash
-npm install
-npm run server
-```
-Server runs on `http://localhost:8787`
-
-### Start Frontend Dev Server (for Retrofit Calculator)
-```bash
-cd "Retrofit Calculator"
-npm install
-npm run dev
+VITE_API_BASE_URL=https://your-api-host.example.com
+# Optional alias (ignored if VITE_API_BASE_URL is set):
+# VITE_API_URL=https://your-api-host.example.com
 ```
 
-### Build Frontend
-```bash
-cd "Retrofit Calculator"
-npm run build
-```
-Output files are in `dist/` - copy to `public/retrofit-calculator/` for GitHub Pages deployment
+- No trailing slash. Rebuild after changing this value.
 
-## API Endpoints
+## Backend (AWS)
 
-### Health Check
-```
+### Environment variables (typical)
+
+- `MONGODB_URI` — CMS / page config.
+- `OPENAI_API_KEY` or `OPENAI_API_KEYS` — **server only** (vision and other AI routes).
+- `CORS_ORIGIN` / `CORS_ORIGINS` — production and preview UI origins (comma-separated).
+- `S3_MEDIA_BUCKET`, `AWS_REGION`, credentials — media and CMS uploads as documented in `.env.example`.
+- `PORT` — listening port (default `8787` for local dev).
+
+### Health check
+
+```http
 GET /health
+GET /api/health
 ```
-Returns `200 OK` if server is running
 
-### Vision Analysis (Retrofit Calculator)
-```
-POST /analyze-building-image
+### Vision (Retrofit / portal clients)
+
+```http
+POST /api/vision/analyze
 Content-Type: multipart/form-data
-
-Parameters:
-- image: File (required) - JPEG/PNG image of building
-- location?: string - Province/City for cost estimation
-- scope?: string - 'basic' | 'standard' | 'comprehensive'
 ```
 
-Returns analysis with detected defects and cost estimates
+Field: `image` (file). Additional fields match existing API contracts.
 
-## Deployment Workflow
+## Local development
 
-1. **Make Changes**: Commit to `main` branch
-2. **Push**: `git push origin main`
-3. **Automatic Deployment**:
-   - GitHub Pages: ≈ 1-2 minutes for frontend
-   - Render.io: ≈ 5-10 minutes for backend
-4. **Verify**:
-   - Frontend: Visit the GitHub Pages link
-   - Backend: Check `/health` endpoint
+```bash
+npm install
+npm run server    # API on http://localhost:8787
+npm run dev       # Vite (proxies /api to 8787 when using same-origin)
+```
 
-## Current Deployment Status
+## Workflow
 
-- ✅ Frontend: Deployed to GitHub Pages
-- ⏳ Backend: Deploying to Render.io (watch logs for completion)
-- 🔧 Configuration: Set all required env vars in Render.io dashboard
-
-## Next Steps
-
-1. Set environment variables in Render.io dashboard
-2. Wait for backend deployment to complete
-3. Test the Retrofit Calculator at GitHub Pages
-4. Monitor logs for any runtime errors
+1. Deploy API to your HTTPS host; set secrets there.
+2. Point `VITE_API_BASE_URL` at that host; build and deploy the frontend.
+3. Confirm CORS allows your exact browser origin (Vercel production + previews as needed).

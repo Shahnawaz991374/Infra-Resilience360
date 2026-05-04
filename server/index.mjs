@@ -84,7 +84,7 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-/** Railway injects `PORT`; default 8787 to match Vite `/api` proxy and local tooling. */
+/** Cloud hosts inject `PORT`; default 8787 to match Vite `/api` proxy and local tooling. */
 const PORT = Number(process.env.PORT) || 8787
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
@@ -577,7 +577,7 @@ app.use(
   }),
 )
 
-/** Set in Railway / .env. Connection happens after HTTP bind so healthchecks can reach the process. */
+/** Set in process environment (.env or host config). Connection happens after HTTP bind so healthchecks can reach the process. */
 const mongoUri = normalizeEnvValue(process.env.MONGODB_URI ?? '')
 
 /** Prefer fenced ```json blocks; also accept ``` with no language tag. */
@@ -3454,6 +3454,7 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
   console.info('[vision/analyze] received file:', req.file.originalname, req.file.mimetype, req.file.size, 'bytes')
 
   const requestId = randomBytes(8).toString('hex')
+  console.info('[AI] Request sent', { route: '/api/vision/analyze', requestId })
   const provinceEarly = String(req.body.province ?? 'Punjab')
 
   if (!hasKey) {
@@ -5724,7 +5725,7 @@ async function startServer() {
       '🌐 API base:',
       process.env.PUBLIC_API_BASE_URL || '(co-host /api on same origin as the web app, or set PUBLIC_API_BASE_URL)',
     )
-    console.log(`🚀 Server running on port ${PORT}`)
+    console.info('[API] Listening', { port: PORT, entry: 'server/index.mjs' })
     if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
       startEarthquakeAlertNotifier()
       console.log('Earthquake alert notifier: enabled')

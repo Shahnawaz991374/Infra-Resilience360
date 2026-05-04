@@ -6,7 +6,7 @@
 - **Frontend**: React 19 + TypeScript + Vite
 - **Native Bridge**: Capacitor 8 (Android/iOS)
 - **Offline Support**: Service Workers + PWA
-- **Backend**: Node.js/Express on Render.com
+- **Backend**: Node.js/Express on your API host (e.g. AWS)
 - **Database**: PostgreSQL (Supabase) + JSON file storage
 - **AI**: OpenAI (GPT-4 Vision) + HuggingFace fallback
 - **Maps**: Leaflet + OpenStreetMap
@@ -350,7 +350,7 @@ cd android
 1. **Crash Reporting**: Firebase Crashlytics
 2. **Analytics**: Firebase Analytics or Mixpanel
 3. **Performance**: Firebase Performance Monitoring
-4. **Server Monitoring**: Render.com dashboard
+4. **Server Monitoring**: Your API host’s logs and metrics (e.g. AWS CloudWatch)
 5. **API Monitoring**: Custom logging in backend
 
 ### Key Metrics to Track

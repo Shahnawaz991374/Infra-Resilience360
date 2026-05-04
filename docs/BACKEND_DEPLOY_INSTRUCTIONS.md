@@ -6,11 +6,10 @@ This project backend is in:
 
 Because GitHub Pages deploys static frontend only, deploy backend to a Node host with GitHub auto-deploy.
 
-## Option A: Render (recommended)
+## Option A: Node host (e.g. AWS ECS, EC2, Elastic Beanstalk)
 
 ### 1) Create service
-- Go to Render Dashboard -> New -> Web Service
-- Connect GitHub repo: shanu222/Resilience360
+- Provision a Node-capable HTTPS service and connect GitHub repo: shanu222/Resilience360
 - Branch: main
 - Root directory: (leave empty)
 - Runtime: Node
@@ -20,7 +19,7 @@ Because GitHub Pages deploys static frontend only, deploy backend to a Node host
 - Start Command: npm run server
 
 ### 3) Environment variables
-Set these in Render -> Environment:
+Set these in your host’s environment UI (or parameter store):
 - AI_PROVIDER=openai
 - OPENAI_API_KEY=<your production key>
 - OPENAI_VISION_MODEL=gpt-4.1-mini (optional)
@@ -32,7 +31,7 @@ Set these in Render -> Environment:
 	- HUGGINGFACE_VISION_MODEL=<vision model id>
 	- HUGGINGFACE_IMAGE_MODEL=<text-to-image model id>
 - Any additional vars from .env.example used by backend
-- PORT is managed by Render automatically
+- PORT is usually provided by the host (default 8787 for local / containers)
 
 For portal credential recovery email (PGBC), add:
 - RECOVERY_FROM_EMAIL=<verified sender email>
@@ -59,14 +58,14 @@ Notes:
 - Every push to main triggers a new backend deployment automatically
 
 ### 5) Verify
-- Open: https://<your-render-service>/health
+- Open: `https://<your-api-host>/health`
 - Should return healthy response before wiring frontend calls
-- Test recovery API with POST https://<your-render-service>/api/recovery/send-credentials
+- Test recovery API with POST `https://<your-api-host>/api/recovery/send-credentials`
 
-## Option B: Railway
+## Option B: Alternate PaaS
 
 ### 1) New project
-- Create new Railway project from GitHub repo
+- Create a project from this GitHub repo using your provider’s flow
 - Select branch main
 
 ### 2) Service settings

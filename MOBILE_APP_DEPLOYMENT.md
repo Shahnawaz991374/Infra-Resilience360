@@ -552,7 +552,7 @@ adb shell am start-profile com.resilience360.app
 
 ### Monitoring
 - Check Firebase Crashlytics for errors
-- Monitor backend logs on Render.com
+- Monitor backend logs on your API host (e.g. AWS)
 - Review user ratings and feedback on Play Store
 
 ### Regular Updates

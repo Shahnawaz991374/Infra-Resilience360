@@ -1,8 +1,8 @@
 /**
  * Global CMS reads for Mongo-backed `page_config` (GET /api/cms).
- * Tries `window.location.origin` first, then `VITE_API_URL` / `VITE_API_BASE_URL` when they differ
- * (fixes static hosts mis-pointed at a dead API domain). Never throws on HTTP or JSON errors —
- * returns an empty page payload so hooks do not spin on failures.
+ * When `VITE_API_BASE_URL` / `VITE_API_URL` is set (Vercel + remote API), that origin is tried **first**,
+ * then the page origin as fallback. Never throws on HTTP or JSON errors — returns an empty page
+ * payload so hooks do not spin on failures.
  */
 import API_BASE_FROM_CONFIG from '../config/api'
 
@@ -59,11 +59,13 @@ function cmsFetchBases(): string[] {
   const env = stripTrailingSlash(String(API_BASE_FROM_CONFIG ?? '').trim())
   const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''
   const bases: string[] = []
-  if (origin) bases.push(origin)
-  if (env && env !== origin) bases.push(env)
+  if (env) bases.push(env)
+  if (origin && origin !== env) bases.push(origin)
   if (bases.length === 0) bases.push('')
   return [...new Set(bases)]
 }
+
+let cmsLoadedOkLogged = false
 
 const warnedKeys = new Map<string, number>()
 const WARN_THROTTLE_MS = 60_000
@@ -111,6 +113,10 @@ export async function fetchCMS(section: string): Promise<CmsPageJson> {
   }
   try {
     const json = (await res.json()) as CmsPageJson
+    if (!cmsLoadedOkLogged) {
+      cmsLoadedOkLogged = true
+      console.info('[CMS] Loaded successfully', { section: sec })
+    }
     return json && typeof json === 'object' ? json : emptyCmsPageJson(sec)
   } catch {
     warnThrottled(`cms:section-json:${sec}`, '[CMS] fetchCMS: invalid JSON, using empty fallback', sec)
@@ -129,6 +135,10 @@ export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
   try {
     const json = (await res.json()) as CmsPageJson
     const out = json && typeof json === 'object' ? json : emptyCmsPageJson(slug)
+    if (!cmsLoadedOkLogged) {
+      cmsLoadedOkLogged = true
+      console.info('[CMS] Loaded successfully', { page: slug })
+    }
     return out
   } catch {
     warnThrottled(`cms:page-json:${slug}`, '[CMS] fetchCMSPage: invalid JSON, using empty fallback', slug)
