@@ -671,8 +671,9 @@
   background: linear-gradient(180deg, rgba(10, 22, 48, 0.96), rgba(4, 10, 28, 0.94));
   color: #e8f1ff;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  gap: 0.5rem;
   margin-bottom: 0.36rem;
   padding: 0.4rem 0.5rem;
   cursor: pointer;
@@ -690,32 +691,50 @@
 
 .earthquake-activity-left {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 0.45rem;
   text-align: left;
+  flex: 1 1 0%;
+  min-width: 0;
+}
+
+.earthquake-activity-text {
+  min-width: 0;
+  flex: 1 1 auto;
 }
 
 .earthquake-activity-left strong {
   display: block;
   font-size: 1.04rem;
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  word-break: normal;
 }
 
 .earthquake-activity-left small {
   display: block;
+  margin-top: 0.12rem;
   max-width: 100%;
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  word-break: normal;
   color: #afc3e2;
   font-size: 0.82rem;
+  line-height: 1.35;
 }
 
 .earthquake-flag {
+  flex: 0 0 auto;
   font-size: 1.42rem;
+  line-height: 1;
 }
 
 .earthquake-activity-mag {
-  min-width: 72px;
+  flex: 0 0 auto;
+  min-width: 4.75rem;
   text-align: right;
 }
 
@@ -725,11 +744,17 @@
   padding: 0.14rem 0.48rem;
   font-size: 1.18rem;
   letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .earthquake-activity-mag small {
+  display: block;
+  margin-top: 0.1rem;
   font-size: 0.8rem;
   color: #b7caea;
+  line-height: 1.25;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .quake-mag-tier-veryhigh {

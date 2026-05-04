@@ -401,8 +401,10 @@ export default function GlobalEarthquakeGlobe({
                     type="button"
                   >
                     <div className="earthquake-activity-left">
-                      <span className="earthquake-flag">{countryFlag(country)}</span>
-                      <div>
+                      <span className="earthquake-flag" aria-hidden>
+                        {countryFlag(country)}
+                      </span>
+                      <div className="earthquake-activity-text">
                         <strong>{country}</strong>
                         <small>{quake.place}</small>
                       </div>
