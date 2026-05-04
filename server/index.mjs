@@ -507,22 +507,116 @@ app.use(
 /** Set in Railway / .env. Connection happens after HTTP bind so healthchecks can reach the process. */
 const mongoUri = normalizeEnvValue(process.env.MONGODB_URI ?? '')
 
+/** Prefer fenced ```json blocks; also accept ``` with no language tag. */
+const stripMarkdownJsonFence = (rawText) => {
+  const text = String(rawText ?? '')
+  const tryFence = (re) => {
+    const m = text.match(re)
+    return m ? String(m[1] ?? '').trim() : ''
+  }
+  return (
+    tryFence(/```json\s*([\s\S]*?)```/i) ||
+    tryFence(/```\s*([\s\S]*?)```/) ||
+    text.trim()
+  )
+}
+
+/**
+ * First complete JSON object or array in `text`, respecting strings and nesting.
+ * Fixes prose + JSON, Gemini/HF plain text, and `lastIndexOf('}')` breaking on `}` inside strings.
+ */
+const extractFirstJsonFragment = (text) => {
+  const s = String(text ?? '')
+  let i = 0
+  while (i < s.length && /\s/.test(s[i])) i += 1
+  const startChar = s[i]
+  if (startChar !== '{' && startChar !== '[') return null
+
+  const stack = [startChar === '{' ? '}' : ']']
+  const start = i
+  i += 1
+  let inString = false
+  let escape = false
+
+  while (i < s.length && stack.length > 0) {
+    const c = s[i]
+    if (escape) {
+      escape = false
+      i += 1
+      continue
+    }
+    if (inString) {
+      if (c === '\\') escape = true
+      else if (c === '"') inString = false
+      i += 1
+      continue
+    }
+    if (c === '"') {
+      inString = true
+      i += 1
+      continue
+    }
+    if (c === '{') {
+      stack.push('}')
+      i += 1
+      continue
+    }
+    if (c === '[') {
+      stack.push(']')
+      i += 1
+      continue
+    }
+    if (c === '}' || c === ']') {
+      const expected = stack[stack.length - 1]
+      if (c !== expected) return null
+      stack.pop()
+      i += 1
+      if (stack.length === 0) {
+        return s.slice(start, i)
+      }
+      continue
+    }
+    i += 1
+  }
+  return null
+}
+
 const extractJson = (rawText) => {
   if (!rawText) {
     throw new Error('Empty model response')
   }
 
-  const fenced = rawText.match(/```json\s*([\s\S]*?)```/i)
-  const candidate = fenced ? fenced[1] : rawText
-  const start = candidate.indexOf('{')
-  const end = candidate.lastIndexOf('}')
+  const candidate = stripMarkdownJsonFence(rawText)
+  if (!candidate) {
+    throw new Error('Empty model response')
+  }
 
-  if (start < 0 || end < 0 || end <= start) {
-    console.error('Failed to parse JSON. Raw response:', rawText.substring(0, 500))
+  try {
+    const direct = JSON.parse(candidate)
+    if (Array.isArray(direct) && direct.length === 1 && direct[0] !== null && typeof direct[0] === 'object' && !Array.isArray(direct[0])) {
+      return direct[0]
+    }
+    return direct
+  } catch {
+    /* fall through */
+  }
+
+  const fragment = extractFirstJsonFragment(candidate)
+  if (!fragment) {
+    console.error('Failed to extract JSON. Raw (preview):', String(rawText).substring(0, 800))
     throw new Error('Could not parse structured JSON response. Check server logs for details.')
   }
 
-  return JSON.parse(candidate.slice(start, end + 1))
+  try {
+    const parsed = JSON.parse(fragment)
+    if (Array.isArray(parsed) && parsed.length === 1 && parsed[0] !== null && typeof parsed[0] === 'object' && !Array.isArray(parsed[0])) {
+      return parsed[0]
+    }
+    return parsed
+  } catch (err) {
+    console.error('JSON.parse failed on extracted fragment (preview):', fragment.substring(0, 500), err)
+    throw new Error('Could not parse structured JSON response. Check server logs for details.')
+  }
 }
 
 const safeArray = (value) => (Array.isArray(value) ? value : [])
