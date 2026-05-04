@@ -87,6 +87,9 @@ export function HomePageView({
     delete next.backgroundPosition
     delete next.backgroundAttachment
     delete next.backgroundRepeat
+    delete next.backdropFilter
+    delete (next as { WebkitBackdropFilter?: string }).WebkitBackdropFilter
+    delete next.filter
     return next
   }, [homeShellMediaStyle])
   const [shellBackgroundReady, setShellBackgroundReady] = useState(false)

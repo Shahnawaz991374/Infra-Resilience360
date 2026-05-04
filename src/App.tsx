@@ -4838,6 +4838,10 @@ function App({
     delete next.backgroundPosition
     delete next.backgroundAttachment
     delete next.backgroundRepeat
+    /** Keep full-bleed video sharp: Mongo may store backdrop/blur on shell styles — never apply to overlay. */
+    delete next.backdropFilter
+    delete (next as { WebkitBackdropFilter?: string }).WebkitBackdropFilter
+    delete next.filter
     return next
   }, [homeShellMediaStyle])
   const [shellBackgroundReady, setShellBackgroundReady] = useState(false)
@@ -7768,7 +7772,12 @@ function App({
             <div className="brand">
               <img src={globalShellConfig?.logoUrl ?? '/NDMA-logo.png'} alt={t.ndmaLogoAlt} className="ndma-logo" />
               <div className="logo-badge">{t.logoText}</div>
-              {isHomeView || isBestPracticesView || isLearnView || isRiskMapsView || isLiveEarthquakeMapView ? (
+              {isHomeView ||
+              isBestPracticesView ||
+              isLearnView ||
+              isRiskMapsView ||
+              isLiveEarthquakeMapView ||
+              isReadinessView ? (
                 <div
                   className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
                   role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}

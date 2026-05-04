@@ -193,12 +193,26 @@ body {
   object-fit: cover;
 }
 
+/* Override global `video { height: auto }` so cover video stays full-bleed and sharp */
+.background-layer video.background-video {
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  min-height: 100%;
+  object-fit: cover;
+  filter: none;
+  -webkit-filter: none;
+}
+
 .background-overlay {
   position: absolute;
   inset: 0;
   z-index: 1;
   opacity: 0.92;
   transition: opacity 220ms var(--ease-standard);
+  /* Shell video/image must stay sharp; never frosted-glass the full-bleed layer */
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .background-overlay.is-ready {
@@ -346,11 +360,20 @@ body,
 
 .readiness-navbar {
   border-radius: 16px;
-  background: rgba(0, 0, 0, 0.15);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(10, 16, 40, 0.88);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
   border: 1px solid rgba(138, 119, 201, 0.46);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.readiness-view .hero-title {
+  color: #eef4ff;
+}
+
+.readiness-view .hero-subtitle {
+  color: rgba(226, 236, 255, 0.92);
+  font-weight: 600;
 }
 
 .best-practices-view .hero-title {
@@ -4927,6 +4950,9 @@ button.r360-page-bg-edit-fab:hover {
       inset: 0;
       width: 100%;
       height: 100%;
+      max-width: none;
+      min-height: 100%;
+      object-fit: cover;
     }
   }
 }
