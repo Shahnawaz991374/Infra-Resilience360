@@ -4803,7 +4803,7 @@ function App({
         language,
       )
     }
-    const base = disasterDashboardIframeSrcBase?.trim()
+    const base = String(disasterDashboardIframeSrcBase ?? '').trim()
     if (base) return base
     const fallback = buildDisasterDashboardPortalCandidates()[0] ?? ''
     return appendPortalLangParam(fallback, language)

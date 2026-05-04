@@ -63,7 +63,7 @@ export function usePageConfigElements(page: string) {
 
   /** Cross-device / other browsers: Mongo `updatedAt` is the source of truth. */
   useEffect(() => {
-    if (!page.trim()) return
+    if (!String(page ?? '').trim()) return
     lastUpdatedRef.current = null
     const checkForUpdates = async () => {
       const data = (await fetchCMSPageSafe(page)) as { updatedAt?: unknown } | null

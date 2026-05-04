@@ -12,6 +12,16 @@ import {
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl } from './sectionMediaUrl'
 import { resolveBilingual, resolveBilingualPreferStaticForActiveLang } from './bilingualText'
 
+/** CMS / JSON may surface numbers or objects where the schema expects CSS strings. */
+function strTrim(v: unknown): string {
+  return String(v ?? '').trim()
+}
+
+function optionalStr(v: unknown): string | undefined {
+  const s = strTrim(v)
+  return s || undefined
+}
+
 /** Homepage-only background from `HomepageConfig` (hero shell on the grid view). */
 export function homepageConfigBackgroundMedia(
   homepageConfig: HomepageConfigPayload,
@@ -168,7 +178,7 @@ export function computeHomePresentation(params: {
       homeDynamicCards.push(c)
       homeCardRows.push({
         key: c.route as SectionKey,
-        cardId: c.id?.trim() || undefined,
+        cardId: optionalStr(c.id),
         customTitle:
           resolveBilingualPreferStaticForActiveLang(
             c.title,
@@ -181,26 +191,26 @@ export function computeHomePresentation(params: {
             language,
             t.homeCards[c.route as SectionKey]?.subtitle ?? '',
           ).trim() || undefined,
-        customColor: c.color?.trim() || undefined,
-        customIcon: c.icon?.trim() || undefined,
-        customTextColor: c.textColor?.trim() || undefined,
-        customBgImage: c.backgroundImage?.trim() || undefined,
+        customColor: optionalStr(c.color),
+        customIcon: optionalStr(c.icon),
+        customTextColor: optionalStr(c.textColor),
+        customBgImage: optionalStr(c.backgroundImage),
         transparency: typeof c.transparency === 'number' ? c.transparency : 0.45,
         cardSize: c.size === 'small' || c.size === 'large' ? c.size : 'medium',
         borderRadius: typeof c.borderRadius === 'number' ? c.borderRadius : undefined,
         shadowEnabled: c.shadow !== false,
-        customFontFamily: c.fontFamily?.trim() || undefined,
-        customFontSize: c.fontSize?.trim() || undefined,
-        customFontWeight: c.fontWeight?.trim() || undefined,
+        customFontFamily: optionalStr(c.fontFamily),
+        customFontSize: optionalStr(c.fontSize),
+        customFontWeight: optionalStr(c.fontWeight),
         customTextAlign: c.textAlign ?? undefined,
-        customLineHeight: c.lineHeight?.trim() || undefined,
-        customLetterSpacing: c.letterSpacing?.trim() || undefined,
-        customPadding: c.padding?.trim() || undefined,
-        customMargin: c.margin?.trim() || undefined,
-        customWidth: c.width?.trim() || undefined,
-        customHeight: c.height?.trim() || undefined,
-        customBorder: c.border?.trim() || undefined,
-        customBackgroundGradient: c.backgroundGradient?.trim() || undefined,
+        customLineHeight: optionalStr(c.lineHeight),
+        customLetterSpacing: optionalStr(c.letterSpacing),
+        customPadding: optionalStr(c.padding),
+        customMargin: optionalStr(c.margin),
+        customWidth: optionalStr(c.width),
+        customHeight: optionalStr(c.height),
+        customBorder: optionalStr(c.border),
+        customBackgroundGradient: optionalStr(c.backgroundGradient),
       })
     } else {
       homeCardRows.push({ key: route as SectionKey })
@@ -237,8 +247,8 @@ export function computeHomePresentation(params: {
   const homeShellThemeVars: CSSProperties | undefined = !isHomeView ?
       undefined
     : (() => {
-        const p = homepageConfig.colors?.primary?.trim()
-        const s = homepageConfig.colors?.secondary?.trim()
+        const p = strTrim(homepageConfig.colors?.primary)
+        const s = strTrim(homepageConfig.colors?.secondary)
         if (!p && !s) return undefined
         return {
           ['--home-primary' as string]: p || '#005f73',
