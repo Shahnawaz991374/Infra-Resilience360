@@ -7,12 +7,9 @@
  * GET: explicit HTTP Range handling (206 + Content-Range) for HTML5 video.
  * HEAD / OPTIONS: metadata and CORS for <video> / cross-origin playback.
  */
-import { GetObjectCommand, HeadObjectCommand, ListObjectsV2Command } from '@aws-sdk/client-s3'
+import { GetObjectCommand, HeadObjectCommand } from '@aws-sdk/client-s3'
 import express from 'express'
 import { Readable } from 'node:stream'
-import { Content } from './models/Content.js'
-import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
-import { isMongoConnected } from './mongoConnection.mjs'
 import { getS3Client, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 
 const router = express.Router()
@@ -50,8 +47,17 @@ const isNotFoundError = (err) =>
 function guessContentType(key) {
   const lower = String(key).toLowerCase()
   if (lower.endsWith('.mp4')) return 'video/mp4'
+  if (lower.endsWith('.m4v')) return 'video/x-m4v'
+  if (lower.endsWith('.mov')) return 'video/quicktime'
   if (lower.endsWith('.m4a')) return 'audio/mp4'
   if (lower.endsWith('.webm')) return 'video/webm'
+  if (lower.endsWith('.mp3')) return 'audio/mpeg'
+  if (lower.endsWith('.wav')) return 'audio/wav'
+  if (lower.endsWith('.ogg')) return 'audio/ogg'
+  if (lower.endsWith('.pdf')) return 'application/pdf'
+  if (lower.endsWith('.png')) return 'image/png'
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
+  if (lower.endsWith('.webp')) return 'image/webp'
   return 'application/octet-stream'
 }
 
@@ -85,102 +91,15 @@ function asNodeReadable(stream) {
 }
 
 /**
- * Resolve object key: exact Head first, Mongo hint, then list learn-and-train/ by filename suffix.
+ * Resolve object key: exact path only (must exist in S3). No filename guessing or alternate-key scans.
  */
 async function resolveCanonicalKeyForStream(s3, bucket, rawKey) {
   const key = normalizeS3ObjectKey(rawKey)
-  console.log('REQUESTED KEY:', key)
-
-  try {
-    await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
-    return key
-  } catch {
-    /* try fallbacks */
+  if (!key) {
+    throw new Error('Invalid or empty S3 key')
   }
-
-  const basename = key.split('/').pop() || ''
-  if (basename && isMongoConnected()) {
-    try {
-      const esc = basename.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const doc = await CmsMediaLibrary.findOne({
-        section: 'learn',
-        type: 'video',
-        $or: [
-          { s3Key: { $regex: `${esc}$`, $options: 'i' } },
-          { url: { $regex: esc, $options: 'i' } },
-          { fileName: { $regex: esc, $options: 'i' } },
-        ],
-      })
-        .select('s3Key')
-        .lean()
-        .exec()
-      const cmsKey = doc?.s3Key ? normalizeS3ObjectKey(doc.s3Key) : ''
-      if (cmsKey) {
-        try {
-          await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: cmsKey }))
-          console.log('Resolved via Mongo:', cmsKey)
-          return cmsKey
-        } catch {
-          /* continue */
-        }
-      }
-    } catch (err) {
-      console.error('[s3-media] CmsMediaLibrary key lookup failed:', err)
-    }
-  }
-
-  if (isMongoConnected()) {
-    try {
-      const doc = await Content.findOne({
-        $or: [{ s3KeyNormalized: key }, { s3Key: key }],
-      })
-        .select('s3Key')
-        .lean()
-      const mk = doc?.s3Key ? normalizeS3ObjectKey(doc.s3Key) : ''
-      if (mk && mk !== key) {
-        try {
-          await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: mk }))
-          console.log('Resolved key:', mk)
-          return mk
-        } catch {
-          /* continue to list */
-        }
-      }
-    } catch (err) {
-      console.error('[s3-media] MongoDB key lookup failed:', err)
-    }
-  }
-
-  const fileName = key.split('/').pop()
-  if (!fileName) {
-    throw new Error(`S3 key not found: ${key}`)
-  }
-
-  const fileNameLower = fileName.toLowerCase()
-  let continuationToken
-  /** @type {{ Key?: string } | undefined} */
-  let match
-  do {
-    const list = await s3.send(
-      new ListObjectsV2Command({
-        Bucket: bucket,
-        Prefix: 'learn-and-train/',
-        ContinuationToken: continuationToken,
-      }),
-    )
-    match = list.Contents?.find(
-      (obj) => obj.Key && obj.Key.toLowerCase().endsWith(fileNameLower),
-    )
-    if (match?.Key) break
-    continuationToken = list.IsTruncated ? list.NextContinuationToken : undefined
-  } while (continuationToken)
-
-  if (match?.Key) {
-    console.log('Resolved key:', match.Key)
-    return match.Key
-  }
-
-  throw new Error(`S3 key not found: ${key}`)
+  await s3.send(new HeadObjectCommand({ Bucket: bucket, Key: key }))
+  return key
 }
 
 /**
@@ -189,15 +108,18 @@ async function resolveCanonicalKeyForStream(s3, bucket, rawKey) {
  */
 function parseByteRange(rangeHeader, fileSize) {
   const raw = String(rangeHeader ?? '').trim()
-  if (!raw || !/^bytes=/i.test(raw)) return null
-  const firstSpec = raw.replace(/^bytes=/i, '').split(',')[0].trim()
+  if (!raw || !/^bytes\s*=\s*/i.test(raw)) return null
+  const firstSpec = raw.replace(/^bytes\s*=\s*/i, '').split(',')[0].trim()
+  if (!firstSpec) return null
   const [a, b] = firstSpec.split('-', 2)
 
   if (firstSpec.startsWith('-')) {
     const suffix = parseInt(firstSpec.slice(1), 10)
     if (!Number.isFinite(suffix) || suffix <= 0) return null
     const start = Math.max(0, fileSize - suffix)
-    return { start, end: fileSize - 1 }
+    const end = fileSize - 1
+    if (start > end || start < 0) return null
+    return { start, end }
   }
 
   const start = a === '' ? 0 : parseInt(a, 10)
@@ -254,8 +176,13 @@ async function streamObject(req, res, key) {
           Key: safeKey,
         }),
       )
+      let ct = headResp.ContentType || guessContentType(safeKey)
+      const ctl = String(ct).toLowerCase()
+      if (!ctl || ctl === 'application/octet-stream' || ctl === 'binary/octet-stream') {
+        ct = guessContentType(safeKey)
+      }
       res.status(200)
-      res.setHeader('Content-Type', headResp.ContentType || guessContentType(safeKey))
+      res.setHeader('Content-Type', ct)
       res.setHeader('Accept-Ranges', 'bytes')
       if (headResp.ETag) res.setHeader('ETag', headResp.ETag)
       res.setHeader('Cache-Control', headResp.CacheControl || 'public, max-age=31536000')
@@ -295,11 +222,15 @@ async function streamObject(req, res, key) {
 
     const fileSize = head.ContentLength
     if (!Number.isFinite(fileSize) || fileSize <= 0) {
-      if (!res.headersSent) res.status(404).json({ error: 'Media not found', key: safeKey })
+      if (!res.headersSent) res.status(404).json({ error: 'Media not found or empty object', key: safeKey })
       return
     }
 
-    const contentType = head.ContentType || guessContentType(safeKey)
+    let contentType = head.ContentType || guessContentType(safeKey)
+    const ctLower = String(contentType).toLowerCase()
+    if (!ctLower || ctLower === 'application/octet-stream' || ctLower === 'binary/octet-stream') {
+      contentType = guessContentType(safeKey)
+    }
     res.setHeader('Accept-Ranges', 'bytes')
 
     if (!range) {
@@ -339,6 +270,14 @@ async function streamObject(req, res, key) {
 
     const { start, end } = parsed
     const chunkSize = end - start + 1
+    if (chunkSize <= 0) {
+      if (!res.headersSent) {
+        res.status(416)
+        res.setHeader('Content-Range', `bytes */${fileSize}`)
+        res.end()
+      }
+      return
+    }
 
     if (isHead) {
       const headers206h = {

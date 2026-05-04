@@ -6,6 +6,50 @@ import { fetchCMSPageSafe } from './cmsService'
 
 const API = sameOriginApiBase()
 
+export type PageConfigRecordPayload = {
+  page: string
+  elements: Record<string, UniversalElementPayload>
+  updatedAt: string | null
+  /** S3-backed assets registered for this page slug (Mongo media library). */
+  mediaLibrary?: CmsMediaLibraryItem[]
+  /** Optional extra media rows from API (`media` + `mediaLibrary` merged). */
+  mergedMedia?: CmsMediaLibraryItem[]
+}
+
+/** Dedupe identical page reads (parallel hooks / React StrictMode) without weakening admin saves. */
+const pageConfigFetchCache = new Map<string, { expires: number; data: PageConfigRecordPayload }>()
+const pageConfigInflight = new Map<string, Promise<PageConfigRecordPayload>>()
+const PAGE_CONFIG_CACHE_MS = 4000
+
+export function invalidatePageConfigFetchCache(page?: string) {
+  const key = String(page ?? '')
+    .trim()
+    .toLowerCase()
+  if (!key) {
+    pageConfigFetchCache.clear()
+    return
+  }
+  pageConfigFetchCache.delete(key)
+}
+
+function cacheKeyForPage(page: string) {
+  const k = String(page || 'homepage')
+    .trim()
+    .toLowerCase()
+  return k || 'homepage'
+}
+
+function readCachedPageConfig(page: string): PageConfigRecordPayload | null {
+  const k = cacheKeyForPage(page)
+  const row = pageConfigFetchCache.get(k)
+  if (!row || row.expires <= Date.now()) return null
+  return row.data
+}
+
+function writeCachedPageConfig(page: string, data: PageConfigRecordPayload) {
+  pageConfigFetchCache.set(cacheKeyForPage(page), { data, expires: Date.now() + PAGE_CONFIG_CACHE_MS })
+}
+
 function adminFetchHeaders(): Record<string, string> {
   return {
     'Content-Type': 'application/json',
@@ -27,16 +71,6 @@ function dedupeCmsMediaLists(
   return [...byKey.values()]
 }
 
-export type PageConfigRecordPayload = {
-  page: string
-  elements: Record<string, UniversalElementPayload>
-  updatedAt: string | null
-  /** S3-backed assets registered for this page slug (Mongo media library). */
-  mediaLibrary?: CmsMediaLibraryItem[]
-  /** Optional extra media rows from API (`media` + `mediaLibrary` merged). */
-  mergedMedia?: CmsMediaLibraryItem[]
-}
-
 /** Normalize API elements field (legacy array or map). */
 export function normalizeElementsFromApi(raw: unknown): Record<string, UniversalElementPayload> {
   if (!raw) return {}
@@ -55,7 +89,7 @@ export function normalizeElementsFromApi(raw: unknown): Record<string, Universal
   return {}
 }
 
-export async function fetchPageConfigRecord(page: string): Promise<PageConfigRecordPayload> {
+async function loadPageConfigRecordFromNetwork(page: string): Promise<PageConfigRecordPayload> {
   try {
     const data = (await fetchCMSPageSafe(page)) ?? {}
     if (!data || Object.keys(data).length === 0) {
@@ -77,6 +111,27 @@ export async function fetchPageConfigRecord(page: string): Promise<PageConfigRec
     console.error('[CMS] page-config load failed (Mongo-only)', page, err)
     return { page, elements: {}, updatedAt: null }
   }
+}
+
+export async function fetchPageConfigRecord(page: string): Promise<PageConfigRecordPayload> {
+  const cached = readCachedPageConfig(page)
+  if (cached) return cached
+
+  const k = cacheKeyForPage(page)
+  let inflight = pageConfigInflight.get(k)
+  if (!inflight) {
+    inflight = (async () => {
+      try {
+        const result = await loadPageConfigRecordFromNetwork(page)
+        writeCachedPageConfig(page, result)
+        return result
+      } finally {
+        pageConfigInflight.delete(k)
+      }
+    })()
+    pageConfigInflight.set(k, inflight)
+  }
+  return inflight
 }
 
 /**
@@ -122,6 +177,8 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
 
   window.dispatchEvent(new Event('cms-updated'))
 
+  invalidatePageConfigFetchCache(typeof data.page === 'string' ? data.page : body.page)
+
   return {
     page: typeof data.page === 'string' ? data.page : body.page,
     elements: normalizeElementsFromApi(data.elements),
@@ -145,6 +202,7 @@ export async function deleteAdminPageConfig(idOrPageSlug: string): Promise<{ ok:
     console.error('[CMS] DELETE failed:', res.status, text)
     throw new Error('Delete failed')
   }
+  invalidatePageConfigFetchCache()
   try {
     return JSON.parse(text) as { ok: boolean; deleted: boolean }
   } catch {

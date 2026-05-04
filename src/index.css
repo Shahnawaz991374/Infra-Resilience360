@@ -66,8 +66,13 @@ html {
   padding: 0;
   width: 100%;
   max-width: 100%;
-  height: auto;
+  height: 100%;
   min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-color: #050a14;
   background: none;
   background-image: none;
   background-size: cover;
@@ -95,10 +100,15 @@ body {
   min-width: 0;
   width: 100%;
   max-width: 100%;
-  height: auto;
+  flex: 1 1 auto;
+  height: 100%;
   min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
   background: none;
-  background-color: transparent;
+  background-color: #050a14;
   color: var(--white);
   overflow-x: hidden;
   overflow-y: auto;
@@ -113,23 +123,41 @@ body {
 #root {
   width: 100%;
   max-width: 100%;
-  height: auto;
+  flex: 1 1 auto;
+  height: 100%;
   min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
   margin: 0;
   padding: 0;
-  background-color: transparent;
+  background-color: #050a14;
   overflow-x: hidden;
   overflow-y: visible;
   display: flex;
   flex-direction: column;
 }
 
+/* Fills #root — flex column so .page-wrapper can grow with content */
+.app-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 100%;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .page-wrapper {
   position: relative;
   width: 100%;
-  height: auto;
   min-height: 100%;
+  min-height: 100vh;
   min-height: 100dvh;
+  flex: 1 1 auto;
   z-index: 0;
   isolation: isolate;
   display: flex;
@@ -142,8 +170,8 @@ body {
   position: absolute;
   inset: 0;
   width: 100%;
-  height: 100%;
   min-height: 100%;
+  min-height: 100dvh;
   z-index: 0;
   overflow: clip;
   background: linear-gradient(180deg, #0a1225 0%, #081126 100%);
@@ -152,7 +180,7 @@ body {
 
 .background-media {
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   object-fit: cover;
   display: block;
   background: transparent;
@@ -161,7 +189,7 @@ body {
 .background-layer img,
 .background-layer video {
   width: 100%;
-  height: 100%;
+  min-height: 100%;
   object-fit: cover;
 }
 
@@ -181,8 +209,8 @@ body {
   position: relative;
   z-index: 1;
   min-height: 100%;
-  height: auto;
-  flex: 1;
+  min-height: 100dvh;
+  flex: 1 1 auto;
   width: 100%;
   display: flex;
   flex-direction: column;
@@ -211,7 +239,7 @@ body,
   padding: clamp(var(--space-2), 1.6vw, var(--space-4));
   padding-top: calc(clamp(var(--space-2), 1.6vw, var(--space-4)) + env(safe-area-inset-top, 0px));
   min-height: 100%;
-  height: auto;
+  flex: 1 1 auto;
   background-color: transparent;
   background-image: none;
 }
@@ -442,15 +470,16 @@ body,
 }
 
 .navbar .nav-toolbar-controls label {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
   min-width: 0;
   max-width: none;
   flex: unset;
   box-sizing: border-box;
   overflow-wrap: anywhere;
   word-break: break-word;
-  flex-direction: row;
-  align-items: center;
-  gap: 6px;
   font-size: clamp(0.58rem, 1.45vw, 0.72rem);
   font-weight: 600;
 }
@@ -492,14 +521,6 @@ body,
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  font-size: var(--type-label);
-  font-weight: 600;
-  color: #305270;
 }
 
 /* Labels inside colored sections */
@@ -4889,19 +4910,21 @@ main,
 .earthquake-monitor-body,
 .earthquake-monitor-foot,
 .embedded-earthquake-page,
-.embedded-earthquake-page__frame-wrap,
-.embedded-earthquake-page__frame {
+.embedded-earthquake-page__frame-wrap {
   width: 100%;
   max-width: 100%;
   min-width: 0;
   height: auto;
 }
 
-/* Remove rigid viewport/fixed-height behavior from layout sections. */
+/* Remove rigid max-height caps on primary shells (they must grow with content). */
 .app-shell,
 .content-layer,
-.page-wrapper,
-.embedded-earthquake-page,
+.page-wrapper {
+  max-height: none !important;
+}
+
+/* Flex children that own their own scroll: allow shrink inside flex columns */
 .embedded-earthquake-page__frame,
 .embedded-earthquake-page__frame-wrap,
 .section-readiness .alerts,
@@ -4915,8 +4938,7 @@ main,
 .content-layer,
 .page-wrapper,
 .embedded-earthquake-page,
-.embedded-earthquake-page__frame,
-.embedded-earthquake-page__frame-wrap {
+.embedded-earthquake-page__frame {
   overflow-y: visible !important;
 }
 

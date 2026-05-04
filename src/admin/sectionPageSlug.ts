@@ -23,3 +23,18 @@ export function sectionKeyToPageSlug(section: SectionKey | null): string {
   if (section === null) return 'homepage'
   return SECTION_TO_SLUG[section] ?? 'unknown-section'
 }
+
+/**
+ * Resolves a `section` label (camelCase {@link SectionKey}, kebab slug, or `homepage`) to the canonical `page_config` page slug.
+ */
+export function cmsQuerySectionToPageSlug(raw: string): string {
+  const s = String(raw ?? '').trim()
+  if (!s || s.toLowerCase() === 'homepage' || s.toLowerCase() === 'home') return 'homepage'
+  const lower = s.toLowerCase()
+  const byValue = (Object.entries(SECTION_TO_SLUG) as [SectionKey, string][]).find(([, slug]) => slug === lower)
+  if (byValue) return byValue[1]
+  if (Object.prototype.hasOwnProperty.call(SECTION_TO_SLUG, s)) {
+    return SECTION_TO_SLUG[s as SectionKey]
+  }
+  return lower.replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 120) || 'homepage'
+}

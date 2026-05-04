@@ -80,6 +80,7 @@ import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
 import { CmsText } from './components/cms/CmsText'
 import { PageConfigElementsProvider } from './context/PageConfigElementsContext'
 import { usePageConfigElements } from './hooks/usePageConfigElements'
+import { CMS_PORTAL_IFRAME_IDS, readPortalIframeUrl } from './hooks/useCmsContent'
 import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
 import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
 import {
@@ -1996,7 +1997,7 @@ function App({
     return base.endsWith('/') ? base : `${base}/`
   }, [])
 
-  const pgbcPortalSrc = useMemo(
+  const pgbcPortalSrcBase = useMemo(
     () =>
       appendPortalLangParam(
         cmsPortalOverrides?.pgbcSrc ? `${normalizedAppBase}${cmsPortalOverrides.pgbcSrc.replace(/^\//, '')}` : `${normalizedAppBase}pgbc/index.html`,
@@ -2004,7 +2005,7 @@ function App({
       ),
     [normalizedAppBase, language, cmsPortalOverrides?.pgbcSrc],
   )
-  const materialHubsPortalSrc = useMemo(
+  const materialHubsPortalSrcBase = useMemo(
     () =>
       appendPortalLangParam(
         cmsPortalOverrides?.materialHubsSrc ?
@@ -2014,7 +2015,7 @@ function App({
       ),
     [normalizedAppBase, language, cmsPortalOverrides?.materialHubsSrc],
   )
-  const retrofitCalculatorPortalSrc = useMemo(
+  const retrofitCalculatorPortalSrcBase = useMemo(
     () =>
       appendPortalLangParam(
         cmsPortalOverrides?.retrofitCalculatorSrc ?
@@ -2024,7 +2025,7 @@ function App({
       ),
     [normalizedAppBase, language, cmsPortalOverrides?.retrofitCalculatorSrc],
   )
-  const smartConstructionPortalSrc = useMemo(
+  const smartConstructionPortalSrcBase = useMemo(
     () =>
       appendPortalLangParam(
         cmsPortalOverrides?.smartConstructionSrc ?
@@ -2034,7 +2035,7 @@ function App({
       ),
     [normalizedAppBase, language, cmsPortalOverrides?.smartConstructionSrc],
   )
-  const disasterDashboardIframeSrc = useMemo(
+  const disasterDashboardIframeSrcBase = useMemo(
     () => appendPortalLangParam(activeDisasterDashboardPortalSrc, language),
     [activeDisasterDashboardPortalSrc, language],
   )
@@ -4600,6 +4601,62 @@ function App({
     reload: reloadPageConfigElements,
     updatedAt: pageConfigUpdatedAt,
   } = usePageConfigElements(pageSlugForCms)
+
+  const pgbcPortalSrc = useMemo(() => {
+    const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.pgbc)
+    if (fromMongo) {
+      return appendPortalLangParam(
+        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        language,
+      )
+    }
+    return pgbcPortalSrcBase
+  }, [pageConfigElements, pgbcPortalSrcBase, normalizedAppBase, language])
+
+  const materialHubsPortalSrc = useMemo(() => {
+    const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.materialHubs)
+    if (fromMongo) {
+      return appendPortalLangParam(
+        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        language,
+      )
+    }
+    return materialHubsPortalSrcBase
+  }, [pageConfigElements, materialHubsPortalSrcBase, normalizedAppBase, language])
+
+  const retrofitCalculatorPortalSrc = useMemo(() => {
+    const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.retrofitCalculator)
+    if (fromMongo) {
+      return appendPortalLangParam(
+        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        language,
+      )
+    }
+    return retrofitCalculatorPortalSrcBase
+  }, [pageConfigElements, retrofitCalculatorPortalSrcBase, normalizedAppBase, language])
+
+  const smartConstructionPortalSrc = useMemo(() => {
+    const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.smartConstruction)
+    if (fromMongo) {
+      return appendPortalLangParam(
+        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        language,
+      )
+    }
+    return smartConstructionPortalSrcBase
+  }, [pageConfigElements, smartConstructionPortalSrcBase, normalizedAppBase, language])
+
+  const disasterDashboardIframeSrc = useMemo(() => {
+    const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.disasterDashboard)
+    if (fromMongo) {
+      return appendPortalLangParam(
+        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        language,
+      )
+    }
+    return disasterDashboardIframeSrcBase
+  }, [pageConfigElements, disasterDashboardIframeSrcBase, normalizedAppBase, language])
+
   const pageConfigContextValue = useMemo(
     () => ({
       pageSlug: pageSlugForCms,
@@ -4861,7 +4918,7 @@ function App({
     }
 
     if (activeSection === 'liveEarthquakeMap') {
-      return <EmbeddedEarthquakePage title={t.riskMap.liveEarthquakeAlerts} />
+      return <EmbeddedEarthquakePage title={t.riskMap.liveEarthquakeAlerts} language={language} />
     }
 
     if (activeSection === 'riskMaps') {

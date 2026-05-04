@@ -285,9 +285,13 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
 
   router.get('/page-config', async (req, res) => {
     res.setHeader('Cache-Control', 'no-store')
-    const page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
+    let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
+    const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
+    if (!page && sectionRaw) {
+      page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
+    }
     if (!page) {
-      return res.status(400).json({ error: 'Query parameter "page" is required.' })
+      return res.status(400).json({ error: 'Query parameter "page", "slug", or "section" is required.' })
     }
     const payload = await readPageConfigJsonPayload(page)
     return res.json(payload)

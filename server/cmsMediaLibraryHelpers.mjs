@@ -25,21 +25,28 @@ export function inferMediaTypeFromMime(mime) {
   return 'other'
 }
 
-function inferMediaTypeFromFilename(name) {
+export function inferMediaTypeFromFilename(name) {
   const base = String(name || '').split(/[/\\]/).pop() || ''
   const ext = base.includes('.') ? base.slice(base.lastIndexOf('.') + 1).toLowerCase() : ''
   if (['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'].includes(ext)) return 'image'
   if (['mp4', 'webm', 'mov', 'm4v'].includes(ext)) return 'video'
-  if (['mp3', 'wav', 'ogg', 'aac'].includes(ext)) return 'audio'
+  if (['mp3', 'wav', 'ogg', 'aac', 'm4a'].includes(ext)) return 'audio'
   if (ext === 'pdf') return 'pdf'
   return 'other'
 }
 
-/** `universal-cms/{section}/...` → section slug */
+/**
+ * `universal-cms/{section}/...` → Mongo `section` slug.
+ * Maps universal-cms/learn and learn-and-train folder names → `learn`; homepage stays homepage.
+ */
 export function inferSectionFromUniversalKey(key) {
   const parts = normalizeS3ObjectKey(key).split('/').filter(Boolean)
   if (parts[0] !== 'universal-cms' || parts.length < 2) return null
-  return normalizePageKey(parts[1])
+  const seg = normalizePageKey(parts[1])
+  if (seg === 'learn' || seg === 'learn-and-train' || seg === 'learnandtrain' || seg === 'learntrain') {
+    return 'learn'
+  }
+  return seg
 }
 
 /** Stable cache-bust query for proxied S3 URLs (Mongo `updatedAt` or id). */
@@ -262,38 +269,42 @@ export async function deleteCmsMediaByPublicUrl(url) {
 }
 
 /**
- * List `universal-cms/` in S3 and insert missing rows into Mongo.
+ * List `universal-cms/` in S3 and upsert Mongo rows (always refresh `url` + section + type from key).
  */
 export async function syncUniversalCmsPrefixFromS3() {
   const keys = await listAllObjectKeysUnderPrefix('universal-cms')
-  let added = 0
+  let upserted = 0
   for (const key of keys) {
     const section = inferSectionFromUniversalKey(key)
     if (!section) continue
     const canon = normalizeS3ObjectKey(key)
-    const existing = await CmsMediaLibrary.findOne({ s3Key: canon }).lean().exec()
-    if (existing) continue
     const url = buildPublicS3MediaUrl(canon)
     const type = inferMediaTypeFromFilename(canon)
+    const pathParts = canon.split('/').filter(Boolean)
+    const fileName = pathParts.length ? pathParts[pathParts.length - 1] : ''
+    const folder = pathParts.length > 2 ? pathParts.slice(2, -1).join('/') : ''
     try {
-      await CmsMediaLibrary.findOneAndUpdate(
+      const r = await CmsMediaLibrary.updateOne(
         { s3Key: canon },
         {
-          $setOnInsert: {
-            section,
+          $set: {
             url,
-            s3Key: canon,
+            section,
             type,
             source: 'auto-sync',
             isActive: true,
+            fileName,
+            folder,
           },
+          $setOnInsert: { s3Key: canon, matchedId: '', contentType: '' },
         },
         { upsert: true },
-      )
-      added += 1
+      ).exec()
+      if (Number(r.upsertedCount || 0) > 0 || Number(r.modifiedCount || 0) > 0) upserted += 1
     } catch (e) {
-      if (e?.code !== 11000) console.error('[sync-s3] upsert failed:', e)
+      if (e?.code !== 11000) console.error('[sync-s3] universal upsert failed:', canon, e)
     }
   }
-  return { scanned: keys.length, added }
+  console.log('[sync-s3] syncUniversalCmsPrefixFromS3 complete', { scanned: keys.length, upserted })
+  return { scanned: keys.length, upserted }
 }

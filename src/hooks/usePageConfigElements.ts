@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
-import { fetchPageConfigRecord } from '../services/pageConfig'
+import { fetchPageConfigRecord, invalidatePageConfigFetchCache } from '../services/pageConfig'
 import { fetchCMSPageSafe } from '../services/cmsService'
 
 /** Longer interval reduces noise and server load; updates still arrive via events/BroadcastChannel. */
@@ -30,6 +30,7 @@ export function usePageConfigElements(page: string) {
   useEffect(() => {
     void reload()
     const onCms = () => {
+      invalidatePageConfigFetchCache(page)
       void reload()
     }
     window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
@@ -39,6 +40,7 @@ export function usePageConfigElements(page: string) {
     try {
       ch = new BroadcastChannel('r360-page-config')
       ch.onmessage = () => {
+        invalidatePageConfigFetchCache(page)
         void reload()
       }
     } catch {
