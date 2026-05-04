@@ -103,6 +103,7 @@ import { resolveMedia } from './utils/resolveMedia'
 import { subscribeUiUpdated } from './services/uiRealtimeSocket'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
 import { warnFallback } from './utils/warnFallback'
+import { sameOriginApiBase } from './services/cmsApiOrigin'
 import {
   fetchInfraSeedsWithFallback,
   fetchLearnSeedsWithFallback,
@@ -1999,13 +2000,14 @@ function App({
       }
 
       const rawUrl = selected.url?.trim()
-      if (!rawUrl) {
-        console.warn('NO VIDEO URL IN MONGO:', selected)
+      const fn = selected.fileName?.trim()
+      if (!rawUrl && !fn) {
+        console.warn('NO VIDEO URL OR FILENAME IN CATALOG:', selected)
         setLearnVideoError('Video not available')
         return
       }
 
-      console.log('PLAYING VIDEO:', rawUrl)
+      console.log('PLAYING VIDEO:', rawUrl || `(filename fallback: ${fn})`)
       setActiveLearnVideoFile(fileName)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
@@ -2016,18 +2018,30 @@ function App({
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
-  /** Mongo `url` resolved to absolute `<video src>` when needed (API base for relative paths). */
+  /** Mongo `url` or filename-based S3 proxy fallback → absolute `<video src>`. */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
       return { videoSrc: '' }
     }
-    const rawUrl = activeLearnVideo.url?.trim()
-    const videoSrc = rawUrl
-      ? rawUrl.startsWith('http')
+    const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
+    const rawUrl = activeLearnVideo.url?.trim() ?? ''
+    if (rawUrl) {
+      const videoSrc = rawUrl.startsWith('http')
         ? rawUrl
-        : `${String(import.meta.env.VITE_API_URL || window.location.origin).replace(/\/$/, '')}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`
-      : ''
-    return { videoSrc }
+        : `${apiBase}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`
+      return { videoSrc }
+    }
+    const fileName = activeLearnVideo.fileName?.trim() ?? ''
+    if (fileName) {
+      const clean = fileName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9.-]/g, '')
+      const rel = `/api/media/s3/learn-and-train/${clean}`
+      const videoSrc = `${apiBase}${rel}`
+      if (import.meta.env.DEV) {
+        console.info('[learn-video] filename fallback src', videoSrc)
+      }
+      return { videoSrc }
+    }
+    return { videoSrc: '' }
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
   const infraLayoutVideoSourceCandidates = useMemo(() => {
@@ -2191,8 +2205,8 @@ function App({
 
   useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return
-    if (activeLearnVideo.url?.trim()) return
-    console.warn('NO VIDEO URL IN MONGO:', activeLearnVideo)
+    if (activeLearnVideo.url?.trim() || activeLearnVideo.fileName?.trim()) return
+    console.warn('NO VIDEO URL OR FILENAME:', activeLearnVideo)
     setLearnVideoError('Video not available')
     setIsLearnVideoLoading(false)
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
@@ -7444,7 +7458,7 @@ function App({
                   {t.videoUnsupported}
                 </video>
               : (() => {
-                  console.warn('NO VIDEO URL IN MONGO:', activeLearnVideo)
+                  console.warn('NO VIDEO URL OR FILENAME FOR PLAYBACK:', activeLearnVideo)
                   return null
                 })()}
               {isLearnVideoLoading && <p>Loading video...</p>}

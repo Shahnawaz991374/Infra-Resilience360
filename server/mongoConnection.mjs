@@ -157,6 +157,30 @@ export function isMongoConnected() {
 }
 
 /**
+ * Wait until mongoose reports connected, or timeout. Call after `initMongoConnection(uri)`.
+ * Returns false if URI missing or timeout (server may still start; routes guard on `isMongoConnected`).
+ */
+export async function waitForMongoReady(timeoutMs = 90_000) {
+  if (!mongoUri) {
+    console.warn('[mongo] waitForMongoReady: no MONGODB_URI — skipping wait')
+    return false
+  }
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (mongoose.connection.readyState === 1) {
+      return true
+    }
+    await runConnect('wait-for-ready')
+    if (mongoose.connection.readyState === 1) {
+      return true
+    }
+    await new Promise((r) => setTimeout(r, 200))
+  }
+  console.error('[mongo] waitForMongoReady: timed out before connected')
+  return false
+}
+
+/**
  * Snapshot for logs and route guards (readyState matches mongoose: 0–3).
  */
 export function getMongoConnectionState() {

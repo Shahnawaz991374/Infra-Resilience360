@@ -21,7 +21,7 @@ import {
   prepareFcmMessage,
   readRegisteredDevices,
 } from './notifications.mjs'
-import { initMongoConnection, isMongoConnected } from './mongoConnection.mjs'
+import { initMongoConnection, isMongoConnected, waitForMongoReady } from './mongoConnection.mjs'
 import {
   loadMaterialHubsAdminPayload,
   createMaterialHub,
@@ -47,6 +47,7 @@ import {
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
 import { syncS3ToMongo } from './s3MongoSync.mjs'
+import { autoSyncLearnVideos, fixMissingUrls } from './s3AutoSync.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
@@ -5198,8 +5199,20 @@ app.use((req, res) => {
   res.sendFile(path.resolve(indexPath))
 })
 
-function startServer() {
+async function startServer() {
   initMongoConnection(mongoUri)
+  const mongoReady = await waitForMongoReady()
+  if (mongoReady && isS3CmsConfigured()) {
+    try {
+      await autoSyncLearnVideos()
+      await fixMissingUrls()
+    } catch (err) {
+      console.error('[s3-auto-sync] startup sync failed:', err?.message || err)
+    }
+  } else if (!mongoReady && mongoUri) {
+    console.warn('[s3-auto-sync] Mongo not ready at startup — learn auto-sync skipped (will retry on next deploy or when DB is up)')
+  }
+
   initRealtimeHub(httpServer)
 
   httpServer.listen(PORT, '0.0.0.0', () => {
@@ -5221,4 +5234,7 @@ function startServer() {
   })
 }
 
-startServer()
+startServer().catch((err) => {
+  console.error('[server] startServer failed:', err)
+  process.exit(1)
+})

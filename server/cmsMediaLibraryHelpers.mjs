@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import {
   buildApiMediaProxyUrl,
+  buildPublicS3MediaUrl,
   deleteS3ObjectByKey,
   extractS3KeyFromPublicUrl,
   listAllObjectKeysUnderPrefix,
@@ -81,7 +82,7 @@ export function serializeMediaDoc(doc) {
   const url = isVideo ? baseUrl : withCacheBustUrl(doc.url, vTok)
   return {
     id,
-    url,
+    url: url == null ? '' : String(url),
     type: doc.type,
     mediaType: doc.mediaType || undefined,
     section: doc.section,
@@ -115,7 +116,15 @@ export async function registerCmsMediaRecord({
 }) {
   const sec = normalizePageKey(section)
   const canon = normalizeS3ObjectKey(s3Key)
-  if (!sec || !url || !canon) return null
+  const effectiveUrl = safeString(url) || (canon ? buildPublicS3MediaUrl(canon) : '')
+  if (!sec || !canon || !effectiveUrl) {
+    console.error('[cms_media_library] registerCmsMediaRecord missing section, s3Key, or resolvable url', {
+      section: sec,
+      s3Key: canon,
+      urlIn: url,
+    })
+    return null
+  }
   const resolvedType = type || 'other'
   const resolvedMediaType =
     resolvedType === 'background' ? (mediaType && mediaType !== 'other' ? mediaType : inferMediaTypeFromFilename(canon))
@@ -124,10 +133,10 @@ export async function registerCmsMediaRecord({
   const isVideo =
     String(resolvedType || '').toLowerCase() === 'video' ||
     String(resolvedMediaType || '').toLowerCase() === 'video'
-  if (isLearnTrainMediaSection(sec) && isVideo && !isLearnTrainCmsVideoUrlValid(url)) {
-    console.warn('[cms] Learn & Train video URL missing /api/media/s3/ proxy path (stored as-is; fix script or re-upload)', {
+  if (isLearnTrainMediaSection(sec) && isVideo && !isLearnTrainCmsVideoUrlValid(effectiveUrl)) {
+    console.warn('[cms] Learn & Train video URL missing /api/media/s3/ proxy path (storing derived url)', {
       section: sec,
-      url,
+      url: effectiveUrl,
       s3Key: canon,
     })
   }
@@ -159,7 +168,7 @@ export async function registerCmsMediaRecord({
     {
       $set: {
         section: sec,
-        url,
+        url: effectiveUrl,
         contentType: safeString(contentType),
         type: resolvedType,
         mediaType: resolvedMediaType,

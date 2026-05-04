@@ -14,6 +14,7 @@ import {
 } from './s3CmsHelpers.mjs'
 import multer from 'multer'
 import { Content } from './models/Content.js'
+import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import { buildHybridSectionPayload, upsertS3MediaFromKey } from './s3MongoSync.mjs'
@@ -708,8 +709,9 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       let mediaSection = section
       if (section === 'inframodels') mediaSection = 'infra-models'
       else if (section === 'disasterdashboard') mediaSection = 'disaster-dashboard'
+      let mediaLibResult = null
       try {
-        await registerCmsMediaRecord({
+        mediaLibResult = await registerCmsMediaRecord({
           section: normalizePageKey(mediaSection),
           url,
           s3Key,
@@ -722,7 +724,34 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
           fileName: safeOriginal,
         })
       } catch (mirrorErr) {
-        console.warn('[cms] mirror legacy upload to cms_media_library failed:', mirrorErr?.message || mirrorErr)
+        console.error('[cms] registerCmsMediaRecord failed:', mirrorErr?.message || mirrorErr)
+      }
+      if (!mediaLibResult && isMongoConnected()) {
+        const sectionNorm = normalizePageKey(mediaSection)
+        const resolvedType = type === 'pdf' ? 'pdf' : type === 'image' ? 'image' : type === 'audio' ? 'audio' : 'video'
+        try {
+          await CmsMediaLibrary.findOneAndUpdate(
+            { s3Key },
+            {
+              $set: {
+                url,
+                section: sectionNorm,
+                contentType: req.file.mimetype || 'application/octet-stream',
+                type: resolvedType,
+                isActive: true,
+                source: 'upload',
+                folder,
+                matchedId: externalKey || '',
+                fileName: safeOriginal,
+                updatedAt: new Date(),
+              },
+            },
+            { upsert: true, new: true, setDefaultsOnInsert: true, runValidators: true },
+          ).exec()
+          console.log('[cms] cms_media_library recovered via force upsert', { s3Key })
+        } catch (forceErr) {
+          console.error('[cms] CRITICAL: cms_media_library force upsert failed:', forceErr?.message || forceErr)
+        }
       }
       res.status(201).json({
         success: true,
