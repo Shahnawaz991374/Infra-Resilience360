@@ -1,29 +1,22 @@
-import API_BASE from '../config/api'
-import { buildApiUrl } from '../services/apiBase'
-import { isLearnTrainCatalogVideoUrl, stripMediaUrlQueryAndHash } from './learnTrainVideoUrl'
-
 /**
- * Absolute Learn `<video src>` for static hosts. Only accepts Mongo/CMS URLs whose path is `/api/media/s3/...`.
- * Strips all query strings and hashes.
+ * Learn `<video src>`: resolve relative `/api/...` against API base so static hosts issue a real request.
  */
-export function ensureAbsoluteLearnVideoUrl(url: string | undefined): string {
-  const cleaned = stripMediaUrlQueryAndHash(url)
-  if (!cleaned || !isLearnTrainCatalogVideoUrl(cleaned)) return ''
+export function ensureAbsoluteLearnVideoUrl(raw?: string): string {
+  if (!raw) return ''
 
+  const cleaned = raw.trim()
+
+  // Allow full URLs directly
   if (/^https?:\/\//i.test(cleaned)) {
-    try {
-      const built = new URL(cleaned)
-      return `${built.origin}${built.pathname}`
-    } catch {
-      return ''
-    }
+    return cleaned
   }
 
-  if (!cleaned.startsWith('/api/media/s3/')) return ''
-
-  try {
-    return buildApiUrl(cleaned)
-  } catch {
-    return `${API_BASE}${cleaned.startsWith('/') ? cleaned : `/${cleaned}`}`
+  // Allow API-relative paths
+  if (cleaned.startsWith('/api/')) {
+    const base = import.meta.env.VITE_API_URL || window.location.origin
+    return base.replace(/\/$/, '') + cleaned
   }
+
+  // Otherwise block
+  return ''
 }
