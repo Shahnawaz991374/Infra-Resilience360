@@ -98,6 +98,7 @@ import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
 import { buildGuaranteedLearnFallbackUrl, resolveLearnVideoPlayback } from './utils/learnVideoResolve'
+import { ensureAbsoluteLearnVideoUrl } from './utils/ensureAbsoluteLearnVideoUrl'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
@@ -2099,19 +2100,24 @@ function App({
     )
   }, [activeLearnMediaItem, learnPlaybackTimestamp, sectionContentBySection.learn?.updatedAt])
 
-  /** Single source for Learn `<video src>` — never cleared to empty while the player is open. */
-  const learnPlayerVideoSrc = useMemo(() => {
-    if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return ''
-    const primary =
+  /** Raw chain + absolute URL for Learn `<video src>` (Vercel / static hosts need https API URL). */
+  const learnPlayerPlayback = useMemo(() => {
+    if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
+      return { rawSrc: '', videoSrc: '' }
+    }
+    const rawSrc = String(
       activeLearnVideoSrc ||
-      learnVideoPlaybackSrc ||
-      activeLearnMediaSrc ||
-      buildGuaranteedLearnFallbackUrl(
-        activeLearnVideo,
-        learnPlaybackTimestamp,
-        sectionContentBySection.learn?.updatedAt,
-      )
-    return String(primary ?? '').trim()
+        learnVideoPlaybackSrc ||
+        activeLearnMediaSrc ||
+        buildGuaranteedLearnFallbackUrl(
+          activeLearnVideo,
+          learnPlaybackTimestamp,
+          sectionContentBySection.learn?.updatedAt,
+        ) ||
+        '',
+    ).trim()
+    const videoSrc = ensureAbsoluteLearnVideoUrl(rawSrc)
+    return { rawSrc, videoSrc }
   }, [
     activeSection,
     isLearnVideoVisible,
@@ -2315,12 +2321,12 @@ function App({
   }, [activeLearnVideoSourceCandidates, isLearnVideoVisible])
 
   useEffect(() => {
-    if (activeSection !== 'learn' || !isLearnVideoVisible || !learnPlayerVideoSrc) return
+    if (activeSection !== 'learn' || !isLearnVideoVisible || !learnPlayerPlayback.videoSrc) return
     const el = learnVideoRef.current
     if (el) {
       el.load()
     }
-  }, [learnPlayerVideoSrc, activeSection, isLearnVideoVisible])
+  }, [learnPlayerPlayback.videoSrc, activeSection, isLearnVideoVisible])
 
   useEffect(() => {
     if (!showInfraLayoutVideo) {
@@ -7495,9 +7501,10 @@ function App({
     }
 
     if (activeSection === 'learn') {
-      const videoSrc = learnPlayerVideoSrc
+      const { rawSrc, videoSrc } = learnPlayerPlayback
       if (isLearnVideoVisible && activeLearnVideo) {
-        console.log('FINAL VIDEO SRC:', videoSrc)
+        console.log('RAW VIDEO SRC:', rawSrc)
+        console.log('SANITIZED VIDEO SRC:', videoSrc)
       }
       return (
         <div className="panel section-panel section-learn">
@@ -7536,32 +7543,41 @@ function App({
                 id="block.learnPlayerTitle"
                 fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
               />
-              <video
-                key={videoSrc}
-                ref={learnVideoRef}
-                className="infra-layout-video learn-training-video"
-                src={videoSrc}
-                controls
-                autoPlay
-                playsInline
-                controlsList="nodownload noplaybackrate noremoteplayback"
-                disablePictureInPicture
-                onContextMenu={(event) => event.preventDefault()}
-                preload="auto"
-                onLoadStart={() => {
-                  setIsLearnVideoLoading(true)
-                  setLearnVideoError(null)
-                }}
-                onCanPlay={() => setIsLearnVideoLoading(false)}
-                onLoadedData={() => setIsLearnVideoLoading(false)}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                onError={(e) => {
-                  console.error('Video error', e)
-                  handleLearnVideoLoadError(e)
-                }}
-              >
-                {t.videoUnsupported}
-              </video>
+              {!videoSrc.startsWith('http') ?
+                (() => {
+                  if (videoSrc) {
+                    console.warn('Invalid video src blocked:', videoSrc)
+                  }
+                  return null
+                })()
+              : (
+                <video
+                  key={videoSrc}
+                  ref={learnVideoRef}
+                  className="infra-layout-video learn-training-video"
+                  src={videoSrc}
+                  controls
+                  autoPlay
+                  playsInline
+                  controlsList="nodownload noplaybackrate noremoteplayback"
+                  disablePictureInPicture
+                  onContextMenu={(event) => event.preventDefault()}
+                  preload="auto"
+                  onLoadStart={() => {
+                    setIsLearnVideoLoading(true)
+                    setLearnVideoError(null)
+                  }}
+                  onCanPlay={() => setIsLearnVideoLoading(false)}
+                  onLoadedData={() => setIsLearnVideoLoading(false)}
+                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  onError={(e) => {
+                    console.error('Video error', e)
+                    handleLearnVideoLoadError(e)
+                  }}
+                >
+                  {t.videoUnsupported}
+                </video>
+              )}
               {isLearnVideoLoading && <p>Loading video...</p>}
               {learnVideoError && <p role="alert">{learnVideoError}</p>}
               <div className="learn-video-player-actions">
