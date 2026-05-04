@@ -1,6 +1,7 @@
 /**
- * Lists S3 under disaster-dashboard/{folder}/ and writes guidance URLs onto Mongo
- * `DisasterDashboardPage` (content.guidanceMedia + content.media). URLs use /api/media/s3/ proxy.
+ * Lists S3 under both `disaster-dashboard/{folder}/` and `resilience360/disaster-dashboard/{folder}/`,
+ * merges + dedupes by key, then writes guidance URLs onto Mongo `DisasterDashboardPage`
+ * (content.guidanceMedia + content.media). URLs use /api/media/s3/ proxy (via buildPublicS3Url → media.url).
  */
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
@@ -18,6 +19,46 @@ function detectMediaTypeFromKey(key) {
   if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp') || lower.endsWith('.gif'))
     return 'image'
   return 'unknown'
+}
+
+/** @param {string[]} parts normalized key segments */
+function parseDisasterDashboardFolderFromParts(parts) {
+  if (parts.length < 3) return ''
+  const [a, b] = parts
+  if (a === 'resilience360' && b === 'disaster-dashboard') {
+    return parts.length >= 4 ? String(parts[2] || '') : ''
+  }
+  if (a === 'disaster-dashboard' || a === 'for-disaster-dashboard') {
+    return String(b || '')
+  }
+  return ''
+}
+
+/** True if key is under a supported disaster-dashboard tree in S3. */
+function isSupportedDisasterDashboardKey(parts) {
+  if (parts.length < 3) return false
+  const [a, b] = parts
+  if (a === 'resilience360' && b === 'disaster-dashboard') return parts.length >= 4
+  return a === 'disaster-dashboard' || a === 'for-disaster-dashboard'
+}
+
+async function listAllS3ObjectsForPrefix(client, bucket, prefix) {
+  const out = []
+  let continuationToken
+  do {
+    const res = await client.send(
+      new ListObjectsV2Command({
+        Bucket: bucket,
+        Prefix: prefix,
+        ContinuationToken: continuationToken,
+      }),
+    )
+    for (const obj of res.Contents ?? []) {
+      if (obj.Key && !obj.Key.endsWith('/')) out.push(obj)
+    }
+    continuationToken = res.IsTruncated ? res.NextContinuationToken : undefined
+  } while (continuationToken)
+  return out
 }
 
 /** Map S3 second-segment folder name → canonical `hazardId` on DisasterDashboardPage. */
@@ -39,7 +80,8 @@ export function s3FolderToHazardId(folderRaw) {
 }
 
 /**
- * Scan `disaster-dashboard/**` in S3 and upsert `content.guidanceMedia` (+ `content.media`) per hazard.
+ * Scan S3 under `resilience360/disaster-dashboard/**` and `disaster-dashboard/**` (merged, deduped by key),
+ * then upsert `content.guidanceMedia` (+ `content.media`) per hazard on `DisasterDashboardPage`.
  * @returns {Promise<{ ok: boolean, reason?: string, hazardsUpdated: number, objectsSeen: number }>}
  */
 export async function syncDisasterDashboardGuidanceMediaFromS3() {
@@ -59,43 +101,44 @@ export async function syncDisasterDashboardGuidanceMediaFromS3() {
   /** @type {Map<string, { image?: string, video?: string, audio?: string, items: { s3Key: string, url: string, type: string }[] }>} */
   const byHazard = new Map()
 
-  let continuationToken
-  let objectsSeen = 0
-  do {
-    const out = await client.send(
-      new ListObjectsV2Command({
-        Bucket: bucket,
-        Prefix: 'disaster-dashboard/',
-        ContinuationToken: continuationToken,
-      }),
-    )
-    for (const obj of out.Contents ?? []) {
-      const key = obj.Key
-      if (!key || key.endsWith('/')) continue
-      objectsSeen += 1
-      const canon = normalizeS3ObjectKey(key)
-      const parts = canon.split('/').filter(Boolean)
-      if (parts.length < 3) continue
-      const root = parts[0]
-      if (root !== 'disaster-dashboard' && root !== 'for-disaster-dashboard') continue
-      const folderSeg = parts[1]
-      const hazardId = s3FolderToHazardId(folderSeg)
-      if (!hazardId) continue
-      const kind = detectMediaTypeFromKey(canon)
-      if (kind === 'unknown') continue
-      const url = buildPublicS3Url(canon)
-      let row = byHazard.get(hazardId)
-      if (!row) {
-        row = { items: [] }
-        byHazard.set(hazardId, row)
-      }
-      row.items.push({ s3Key: canon, url, type: kind })
-      if (kind === 'video' && !row.video) row.video = url
-      else if (kind === 'audio' && !row.audio) row.audio = url
-      else if (kind === 'image' && !row.image) row.image = url
+  const prefixes = ['resilience360/disaster-dashboard/', 'disaster-dashboard/']
+  const allObjects = []
+  for (const prefix of prefixes) {
+    const batch = await listAllS3ObjectsForPrefix(client, bucket, prefix)
+    allObjects.push(...batch)
+  }
+
+  const unique = Array.from(new Map(allObjects.map((o) => [o.Key, o])).values())
+  const objectsSeen = unique.length
+
+  /** @type {{ s3Key: string, url: string, type: string }[]} */
+  const flatMedia = []
+
+  for (const obj of unique) {
+    const key = obj.Key
+    if (!key) continue
+    const canon = normalizeS3ObjectKey(key)
+    const parts = canon.split('/').filter(Boolean)
+    if (!isSupportedDisasterDashboardKey(parts)) continue
+    const folderSeg = parseDisasterDashboardFolderFromParts(parts)
+    const hazardId = s3FolderToHazardId(folderSeg)
+    if (!hazardId) continue
+    const kind = detectMediaTypeFromKey(canon)
+    if (kind === 'unknown') continue
+    const url = buildPublicS3Url(canon)
+    flatMedia.push({ s3Key: canon, url, type: kind })
+    let row = byHazard.get(hazardId)
+    if (!row) {
+      row = { items: [] }
+      byHazard.set(hazardId, row)
     }
-    continuationToken = out.IsTruncated ? out.NextContinuationToken : undefined
-  } while (continuationToken)
+    row.items.push({ s3Key: canon, url, type: kind })
+    if (kind === 'video' && !row.video) row.video = url
+    else if (kind === 'audio' && !row.audio) row.audio = url
+    else if (kind === 'image' && !row.image) row.image = url
+  }
+
+  console.log('[disaster-dashboard S3 sync] Loaded media keys:', flatMedia.map((m) => m.s3Key))
 
   let hazardsUpdated = 0
   for (const [hazardId, media] of byHazard.entries()) {
