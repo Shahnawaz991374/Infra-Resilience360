@@ -297,7 +297,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
     }
     if (!page) {
-      return res.status(400).json({ error: 'Query parameter "page", "slug", or "section" is required.' })
+      page = 'homepage'
     }
     const payload = await readPageConfigJsonPayload(page)
     return res.json(payload)
@@ -314,11 +314,12 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
     }
     if (!page) {
-      return res.status(400).json({ error: 'Query parameter "page" or "section" is required.' })
+      page = 'homepage'
     }
     const payload = await readPageConfigJsonPayload(page)
     if (payload?.error === 'missing_page') {
-      return res.status(400).json({ error: 'Query parameter "page" or "section" is required.' })
+      const fallback = await readPageConfigJsonPayload('homepage')
+      return res.json(fallback?.error === 'missing_page' ? { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null } : fallback)
     }
     return res.json(payload)
   })

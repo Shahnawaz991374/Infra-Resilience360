@@ -1,41 +1,110 @@
 /**
  * Global CMS reads for Mongo-backed `page_config` (GET /api/cms).
- * Use `fetchCMS` with a section slug, or `fetchCMSPage` with the canonical page key.
+ * Tries `window.location.origin` first, then `VITE_API_URL` / `VITE_API_BASE_URL` when they differ
+ * (fixes static hosts mis-pointed at a dead API domain). Never throws on HTTP or JSON errors —
+ * returns an empty page payload so hooks do not spin on failures.
  */
-import { sameOriginApiBase } from './cmsApiOrigin'
+import API_BASE_FROM_CONFIG from '../config/api'
 
-const API = () => sameOriginApiBase()
+const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
+
+function cmsFetchBases(): string[] {
+  const env = stripTrailingSlash(String(API_BASE_FROM_CONFIG ?? '').trim())
+  const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''
+  const bases: string[] = []
+  if (origin) bases.push(origin)
+  if (env && env !== origin) bases.push(env)
+  if (bases.length === 0) bases.push('')
+  return [...new Set(bases)]
+}
+
+const warnedKeys = new Map<string, number>()
+const WARN_THROTTLE_MS = 60_000
+
+function warnThrottled(key: string, message: string, detail?: unknown) {
+  const now = Date.now()
+  const last = warnedKeys.get(key) ?? 0
+  if (now - last < WARN_THROTTLE_MS) return
+  warnedKeys.set(key, now)
+  console.warn(message, detail ?? '')
+}
+
+function emptyCmsPageJson(page: string): Record<string, unknown> {
+  const slug = String(page || 'homepage').trim() || 'homepage'
+  return {
+    page: slug,
+    elements: {},
+    mediaLibrary: [],
+    updatedAt: null,
+  }
+}
+
+async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
+  for (const base of cmsFetchBases()) {
+    const url = base ? `${base}${pathAndQuery}` : pathAndQuery
+    try {
+      const res = await fetch(url, { cache: 'no-store' })
+      if (res.ok) return res
+    } catch {
+      /* try next base */
+    }
+  }
+  return null
+}
 
 export type CmsPageJson = Record<string, unknown>
 
 export async function fetchCMS(section: string): Promise<CmsPageJson> {
-  const res = await fetch(`${API()}/api/cms?section=${encodeURIComponent(section)}`, { cache: 'no-store' })
-  if (!res.ok) throw new Error(`CMS fetch failed: ${res.status}`)
-  return (await res.json()) as CmsPageJson
-}
-
-export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
-  const res = await fetch(`${API()}/api/cms?page=${encodeURIComponent(page)}`, { cache: 'no-store' })
-  if (!res.ok) throw new Error(`CMS fetch failed: ${res.status}`)
-  return (await res.json()) as CmsPageJson
-}
-
-/** Same contract as {@link fetchCMSPage} but returns `null` instead of throwing (loading shells). */
-export async function fetchCMSPageSafe(page: string): Promise<CmsPageJson | null> {
+  const sec = String(section ?? '').trim()
+  if (!sec) return emptyCmsPageJson('homepage')
+  const path = `/api/cms?section=${encodeURIComponent(sec)}`
+  const res = await fetchCmsFirstOk(path)
+  if (!res) {
+    warnThrottled(`cms:section:${sec}`, '[CMS] fetchCMS: all bases failed, using empty fallback', sec)
+    return emptyCmsPageJson(sec || 'global')
+  }
   try {
-    return await fetchCMSPage(page)
-  } catch (e) {
-    console.error('[CMS] fetch failed', page, e)
-    return null
+    const json = (await res.json()) as CmsPageJson
+    return json && typeof json === 'object' ? json : emptyCmsPageJson(sec)
+  } catch {
+    warnThrottled(`cms:section-json:${sec}`, '[CMS] fetchCMS: invalid JSON, using empty fallback', sec)
+    return emptyCmsPageJson(sec)
   }
 }
 
-/** Same as {@link fetchCMS} but returns `null` on failure. */
-export async function fetchCMSSectionSafe(section: string): Promise<CmsPageJson | null> {
+export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
+  const slug = String(page || 'homepage').trim() || 'homepage'
+  const path = `/api/cms?page=${encodeURIComponent(slug)}`
+  const res = await fetchCmsFirstOk(path)
+  if (!res) {
+    warnThrottled(`cms:page:${slug}`, '[CMS] fetchCMSPage: all bases failed, using empty fallback', slug)
+    return emptyCmsPageJson(slug)
+  }
+  try {
+    const json = (await res.json()) as CmsPageJson
+    return json && typeof json === 'object' ? json : emptyCmsPageJson(slug)
+  } catch {
+    warnThrottled(`cms:page-json:${slug}`, '[CMS] fetchCMSPage: invalid JSON, using empty fallback', slug)
+    return emptyCmsPageJson(slug)
+  }
+}
+
+/** Same contract as {@link fetchCMSPage} but never throws (network-safe). */
+export async function fetchCMSPageSafe(page: string): Promise<CmsPageJson> {
+  try {
+    return await fetchCMSPage(page)
+  } catch (e) {
+    warnThrottled(`cms:safe:${page}`, '[CMS] fetchCMSPageSafe unexpected error', e)
+    return emptyCmsPageJson(page)
+  }
+}
+
+/** Same as {@link fetchCMS} but never throws. */
+export async function fetchCMSSectionSafe(section: string): Promise<CmsPageJson> {
   try {
     return await fetchCMS(section)
   } catch (e) {
-    console.error('[CMS] fetch failed', section, e)
-    return null
+    warnThrottled(`cms:safe-section:${section}`, '[CMS] fetchCMSSectionSafe unexpected error', e)
+    return emptyCmsPageJson(section)
   }
 }

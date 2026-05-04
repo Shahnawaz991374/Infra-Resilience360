@@ -66,8 +66,7 @@ export function usePageConfigElements(page: string) {
     if (!String(page ?? '').trim()) return
     lastUpdatedRef.current = null
     const checkForUpdates = async () => {
-      const data = (await fetchCMSPageSafe(page)) as { updatedAt?: unknown } | null
-      if (!data) return
+      const data = (await fetchCMSPageSafe(page)) as { updatedAt?: unknown }
       const updatedAtPoll =
         data.updatedAt != null ? String(data.updatedAt as string) : null
       if (!updatedAtPoll) return
