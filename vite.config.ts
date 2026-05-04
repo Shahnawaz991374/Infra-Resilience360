@@ -14,11 +14,29 @@ export default defineConfig({
   base,
   build: {
     outDir: 'dist',
+    target: 'es2022',
+    cssCodeSplit: true,
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html'),
         admin: path.resolve(__dirname, 'admin.html'),
         adminHomepage: path.resolve(__dirname, 'admin-homepage.html'),
+      },
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          const norm = id.replace(/\\/g, '/')
+          if (norm.includes('/react-dom/') || norm.includes('/react/')) return 'vendor-react'
+          if (norm.includes('leaflet')) return 'vendor-leaflet'
+          if (norm.includes('react-globe') || norm.includes('/three/') || norm.includes('three-globe')) return 'vendor-globe'
+          if (norm.includes('firebase')) return 'vendor-firebase'
+          if (norm.includes('geotiff')) return 'vendor-geotiff'
+          if (norm.includes('jspdf') || norm.includes('html2canvas')) return 'vendor-pdf'
+          if (norm.includes('docx') || norm.includes('exceljs') || norm.includes('mammoth')) return 'vendor-office'
+          if (norm.includes('lucide-react')) return 'vendor-icons'
+          if (norm.includes('@turf/')) return 'vendor-turf'
+          return 'vendor'
+        },
       },
     },
   },

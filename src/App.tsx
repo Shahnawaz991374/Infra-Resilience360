@@ -29,7 +29,6 @@ import {
   Paragraph,
   TextRun,
 } from 'docx'
-import RiskMap from './components/RiskMap'
 import ResponsiveQa from './components/ResponsiveQa'
 import UserLocationMiniMap from './components/UserLocationMiniMap'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
@@ -86,17 +85,13 @@ import { usePageConfigElements } from './hooks/usePageConfigElements'
 import { CMS_PORTAL_IFRAME_IDS, readPortalIframeUrl } from './hooks/useCmsContent'
 import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
 import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
-import {
-  HomepageAdminEditLayer,
-  type HomepageAdminEditHandle,
-} from './admin/homepage/HomepageAdminEditLayer'
+import type { HomepageAdminEditHandle } from './admin/homepage/HomepageAdminEditLayer'
 import { useAdminUniversalPage } from './admin/AdminUniversalPageContext'
 import { sectionKeyToPageSlug } from './admin/sectionPageSlug'
 import { SHELL_PAGE_BACKGROUND_ID } from './constants/cmsShell'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
 import { useRetrofitCms } from './hooks/useRetrofitCms'
-import { RetrofitCmsAdminLayer } from './components/retrofitCms/RetrofitCmsAdminLayer'
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
@@ -117,16 +112,34 @@ import {
 } from './services/cmsSectionSeedAdapter'
 import { CmsBootstrapError } from './services/cmsBootstrapError'
 import { fetchGlobalShellConfig, type GlobalShellConfig } from './services/globalShellConfig'
-import { BuildingCodesPage } from './pages/portals/BuildingCodesPage'
-import { CostEstimatorPage } from './pages/portals/CostEstimatorPage'
-import { DisasterDashboardPage } from './pages/portals/DisasterDashboardPage'
-import { MaterialHubsPage } from './pages/portals/MaterialHubsPage'
-import { SmartConstructionPage } from './pages/portals/SmartConstructionPage'
-import EmbeddedEarthquakePage from './pages/EmbeddedEarthquakePage'
 import type { CmsMediaLibraryItem } from './types/cmsMedia'
 import type { MediaType } from './types/media'
 
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
+
+const RiskMap = lazy(() => import('./components/RiskMap'))
+const BuildingCodesPage = lazy(() =>
+  import('./pages/portals/BuildingCodesPage').then((m) => ({ default: m.BuildingCodesPage })),
+)
+const CostEstimatorPage = lazy(() =>
+  import('./pages/portals/CostEstimatorPage').then((m) => ({ default: m.CostEstimatorPage })),
+)
+const DisasterDashboardPage = lazy(() =>
+  import('./pages/portals/DisasterDashboardPage').then((m) => ({ default: m.DisasterDashboardPage })),
+)
+const MaterialHubsPage = lazy(() =>
+  import('./pages/portals/MaterialHubsPage').then((m) => ({ default: m.MaterialHubsPage })),
+)
+const SmartConstructionPage = lazy(() =>
+  import('./pages/portals/SmartConstructionPage').then((m) => ({ default: m.SmartConstructionPage })),
+)
+const EmbeddedEarthquakePage = lazy(() => import('./pages/EmbeddedEarthquakePage'))
+const HomepageAdminEditLayer = lazy(() =>
+  import('./admin/homepage/HomepageAdminEditLayer').then((m) => ({ default: m.HomepageAdminEditLayer })),
+)
+const RetrofitCmsAdminLayer = lazy(() =>
+  import('./components/retrofitCms/RetrofitCmsAdminLayer').then((m) => ({ default: m.RetrofitCmsAdminLayer })),
+)
 
 const modelPDFMap: Record<string, string> = {
   'Bamboo Frame with Wattle and Daub': '/assets/models/bamboo-frame-wattle-daub.pdf',
@@ -5081,7 +5094,11 @@ function App({
     }
 
     if (activeSection === 'liveEarthquakeMap') {
-      return <EmbeddedEarthquakePage title={t.riskMap.liveEarthquakeAlerts} language={language} />
+      return (
+        <Suspense fallback={null}>
+          <EmbeddedEarthquakePage title={t.riskMap.liveEarthquakeAlerts} language={language} />
+        </Suspense>
+      )
     }
 
     if (activeSection === 'riskMaps') {
@@ -5180,6 +5197,7 @@ function App({
               {t.riskMap.fullscreenMap}
             </button>
           </div>
+          <Suspense fallback={null}>
           <RiskMap
             layer={mapLayer}
             selectedProvince={selectedProvince}
@@ -5197,6 +5215,7 @@ function App({
             onSelectDistrict={setSelectedDistrict}
             uiLabels={riskMapUiLabels}
           />
+          </Suspense>
           <div className="risk-source-strip">
             <p>
               {t.riskMap.boundaryStrip} {selectedProvince}
@@ -6896,6 +6915,7 @@ function App({
           style={retrofitCmsSectionStyle}
         >
           {retrofitAdminEdit && retrofitCmsPayload && (
+            <Suspense fallback={null}>
             <RetrofitCmsAdminLayer
               rootRef={retrofitSectionRef}
               language={language}
@@ -6913,6 +6933,7 @@ function App({
               }}
               openRetrofitCalculatorPage={openRetrofitCalculatorPage}
             />
+            </Suspense>
           )}
           <div id="retrofit-page-main" className="retrofit-cms-page" data-r360-cms-page="main">
             <CmsText id="sectionIntro" fallback="" hideIfEmpty className="section-lead" />
@@ -7702,6 +7723,7 @@ function App({
         <div className="panel section-panel section-pgbc">
           <CmsSectionHeading fallback={t.sections.pgbc} />
           <CmsText id="sectionIntro" fallback={t.homeCards.pgbc.subtitle} className="section-lead" />
+          <Suspense fallback={null}>
           <BuildingCodesPage
             src={pgbcPortalSrc}
             title={t.portals.pgbcFrameTitle}
@@ -7709,6 +7731,7 @@ function App({
             isAdminMode={isAdminMode}
             isEditMode={isEditMode}
           />
+          </Suspense>
         </div>
       )
     }
@@ -7718,6 +7741,7 @@ function App({
         <div className="panel section-panel section-pgbc">
           <CmsSectionHeading fallback={t.sections.materialHubs} />
           <CmsText id="sectionIntro" fallback={t.homeCards.materialHubs.subtitle} className="section-lead" />
+          <Suspense fallback={null}>
           <MaterialHubsPage
             src={materialHubsPortalSrc}
             title={t.portals.materialHubsFrameTitle}
@@ -7725,6 +7749,7 @@ function App({
             isAdminMode={isAdminMode}
             isEditMode={isEditMode}
           />
+          </Suspense>
         </div>
       )
     }
@@ -7734,6 +7759,7 @@ function App({
         <div className="panel section-panel section-pgbc">
           <CmsSectionHeading fallback={t.sections.retrofitCalculator} />
           <CmsText id="sectionIntro" fallback={t.homeCards.retrofitCalculator.subtitle} className="section-lead" />
+          <Suspense fallback={null}>
           <CostEstimatorPage
             src={retrofitCalculatorPortalSrc}
             title={t.portals.retrofitCalculatorFrameTitle}
@@ -7741,6 +7767,7 @@ function App({
             isAdminMode={isAdminMode}
             isEditMode={isEditMode}
           />
+          </Suspense>
         </div>
       )
     }
@@ -7750,6 +7777,7 @@ function App({
         <div className="panel section-panel section-pgbc">
           <CmsSectionHeading fallback={t.sections.smartConstruction} />
           <CmsText id="sectionIntro" fallback={t.homeCards.smartConstruction.subtitle} className="section-lead" />
+          <Suspense fallback={null}>
           <SmartConstructionPage
             src={smartConstructionPortalSrc}
             title={t.portals.smartConstructionFrameTitle}
@@ -7757,6 +7785,7 @@ function App({
             isAdminMode={isAdminMode}
             isEditMode={isEditMode}
           />
+          </Suspense>
         </div>
       )
     }
@@ -7766,6 +7795,7 @@ function App({
         <div className="panel section-panel section-pgbc">
           <CmsSectionHeading fallback={t.sections.disasterDashboard} />
           <CmsText id="sectionIntro" fallback={t.homeCards.disasterDashboard.subtitle} className="section-lead" />
+          <Suspense fallback={null}>
           <DisasterDashboardPage
             src={disasterDashboardIframeSrc}
             title={t.portals.disasterDashboardFrameTitle}
@@ -7774,6 +7804,7 @@ function App({
             isEditMode={isEditMode}
             onFrameError={handleDisasterDashboardPortalLoadError}
           />
+          </Suspense>
         </div>
       )
     }
@@ -7884,6 +7915,8 @@ function App({
             decoding="async"
             fetchPriority="high"
             loading="eager"
+            width={1920}
+            height={1080}
             onLoad={() => setShellBackgroundReady(true)}
             onError={() => setShellBackgroundReady(true)}
           />
@@ -7910,7 +7943,15 @@ function App({
         <div className="navbar-top">
           <div className="navbar-start">
             <div className="brand">
-              <img src={globalShellConfig?.logoUrl ?? '/NDMA-logo.png'} alt={t.ndmaLogoAlt} className="ndma-logo" />
+              <img
+                src={globalShellConfig?.logoUrl ?? '/NDMA-logo.png'}
+                alt={t.ndmaLogoAlt}
+                className="ndma-logo"
+                width={120}
+                height={48}
+                decoding="async"
+                fetchPriority="high"
+              />
               <div className="logo-badge">{t.logoText}</div>
               {isHomeView ||
               isBestPracticesView ||
@@ -8025,6 +8066,7 @@ function App({
     </div>
     </div>
     {isAdminMode ?
+      <Suspense fallback={null}>
       <HomepageAdminEditLayer
         ref={homepageAdminEditRef}
         cfg={homepageConfig}
@@ -8033,6 +8075,7 @@ function App({
         registerSave={registerAdminSave}
         onSelectionChange={onAdminSelectionChange}
       />
+      </Suspense>
     : null}
     </>
     </PageConfigElementsProvider>

@@ -1,3 +1,4 @@
+import compression from 'compression'
 import cors from 'cors'
 import dotenv from 'dotenv'
 import express from 'express'
@@ -366,6 +367,17 @@ app.get('/server-alive', (_req, res) => {
 })
 
 app.use(cors())
+
+app.use(
+  compression({
+    threshold: 2048,
+    filter: (req, res) => {
+      const p = String(req.url || '').split('?')[0]
+      if (p.startsWith('/api/media/s3')) return false
+      return compression.filter(req, res)
+    },
+  }),
+)
 
 app.use((req, _res, next) => {
   console.log(`${req.method} ${req.url}`)
@@ -5139,9 +5151,24 @@ const frontendStaticPath = ADMIN_SERVICE_MODE ? adminPublicDir : distPath
 
 const isRestrictedPublicPath = () => false
 
+/** PDF MIME + long-cache hashed build assets; keep HTML entrypoints revalidating for deploys + bfcache. */
 const staticPdfHeaders = (res, filePath) => {
-  if (String(filePath).toLowerCase().endsWith('.pdf')) {
+  const fp = String(filePath ?? '')
+  const lower = fp.toLowerCase()
+  if (lower.endsWith('.pdf')) {
     res.setHeader('Content-Type', 'application/pdf')
+  }
+  const base = path.basename(fp)
+  if (base === 'index.html' || base === 'admin.html' || base === 'admin-homepage.html') {
+    res.setHeader('Cache-Control', 'no-cache')
+    return
+  }
+  if (/^sw\.js$/i.test(base) || /^workbox-[a-z0-9]+\.js$/i.test(base) || /^manifest\.webmanifest$/i.test(base)) {
+    res.setHeader('Cache-Control', 'no-cache')
+    return
+  }
+  if (/\.(js|mjs|css|woff2|woff|ttf|png|jpe?g|gif|svg|webp|avif|ico|map|json|wasm)$/i.test(base)) {
+    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
   }
 }
 
@@ -5166,6 +5193,7 @@ app.get('/admin.html', (req, res) => {
     console.error('admin.html NOT FOUND at:', filePath)
     return res.status(500).type('text/plain').send('admin.html missing')
   }
+  res.setHeader('Cache-Control', 'no-cache')
   res.sendFile(path.resolve(filePath))
 })
 
@@ -5216,6 +5244,7 @@ app.use((req, res) => {
     console.error('index.html NOT FOUND at:', indexPath)
     return res.status(500).type('text/plain').send('index.html missing')
   }
+  res.setHeader('Cache-Control', 'no-cache')
   res.sendFile(path.resolve(indexPath))
 })
 

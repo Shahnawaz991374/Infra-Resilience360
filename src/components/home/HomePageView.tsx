@@ -126,6 +126,9 @@ export function HomePageView({
             alt=""
             loading="eager"
             decoding="async"
+            fetchPriority="high"
+            width={1920}
+            height={1080}
             onLoad={() => setShellBackgroundReady(true)}
             onError={() => setShellBackgroundReady(true)}
           />
@@ -142,7 +145,15 @@ export function HomePageView({
         <div className="navbar-top">
           <div className="navbar-start">
             <div className="brand">
-              <img src="/NDMA-logo.png" alt={t.ndmaLogoAlt} className="ndma-logo" />
+              <img
+                src="/NDMA-logo.png"
+                alt={t.ndmaLogoAlt}
+                className="ndma-logo"
+                width={120}
+                height={48}
+                decoding="async"
+                fetchPriority="high"
+              />
               <div className="logo-badge">{t.logoText}</div>
               <div
                 className={`hero-title-wrap${adminEdit ? ' hp-edit-target' : ''}`}
