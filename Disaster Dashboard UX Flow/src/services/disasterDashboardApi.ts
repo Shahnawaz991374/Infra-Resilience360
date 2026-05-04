@@ -8,6 +8,8 @@ export type DisasterPageSummary = {
   updatedAt: string
   icon?: string
   cardColorClass?: string
+  description?: string
+  backgroundImage?: string
 }
 
 export type DisasterDashboardPageDoc = {
@@ -41,9 +43,12 @@ async function fetchJsonFirstOk(urls: string[]): Promise<Response | null> {
 export async function fetchDisasterDashboardPages(): Promise<DisasterPageSummary[] | null> {
   const res = await fetchJsonFirstOk(buildApiTargets('/api/disaster-dashboard'))
   if (!res) return null
-  const data = (await res.json()) as { pages?: DisasterPageSummary[] }
+  const data = (await res.json()) as { pages?: DisasterPageSummary[]; status?: string }
+  console.log('Dashboard API response:', data)
   const pages = Array.isArray(data.pages) ? data.pages : []
-  return pages.filter((p) => String(p.hazardId).toLowerCase() !== 'portal')
+  const hazards = pages.filter((p) => String(p.hazardId).toLowerCase() !== 'portal')
+  console.log('Dashboard API hazard pages:', hazards)
+  return hazards
 }
 
 export async function fetchDisasterDashboardPage(pageId: string): Promise<DisasterDashboardPageDoc | null> {

@@ -45,16 +45,22 @@ export default function Dashboard() {
   }, []);
 
   const displayRows = useMemo(() => {
-    if (apiPages === null) {
-      return staticDisasters.map((d) => ({
+    const fromStatic = () =>
+      staticDisasters.map((d) => ({
         id: d.id,
         name: d.name,
         icon: d.icon,
         color: d.color,
       }));
+
+    if (apiPages === null) {
+      return fromStatic();
     }
     if (apiPages !== undefined) {
-      if (apiPages.length === 0) return [];
+      if (apiPages.length === 0) {
+        console.warn('No hazards found from API, using bundled fallback');
+        return fromStatic();
+      }
       return apiPages.map((p) => ({
         id: p.hazardId,
         name: p.title,
@@ -62,13 +68,12 @@ export default function Dashboard() {
         color: String(p.cardColorClass ?? 'bg-slate-500'),
       }));
     }
-    return staticDisasters.map((d) => ({
-      id: d.id,
-      name: d.name,
-      icon: d.icon,
-      color: d.color,
-    }));
+    return fromStatic();
   }, [apiPages, staticDisasters]);
+
+  useEffect(() => {
+    console.log('Hazards used (dashboard grid):', displayRows);
+  }, [displayRows]);
 
   return (
     <PortalBackground>
@@ -96,22 +101,16 @@ export default function Dashboard() {
         </div>
 
         {/* Disaster Grid */}
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {displayRows.length === 0 ? (
-            <div className="col-span-full rounded-2xl border border-white/30 bg-white/10 p-8 text-center text-slate-100 backdrop-blur-sm">
-              <p className="text-sm">{t.footer}</p>
-            </div>
-          ) : (
-            displayRows.map((disaster) => (
-              <DisasterCard
-                key={disaster.id}
-                id={disaster.id}
-                name={disaster.name}
-                icon={disaster.icon}
-                color={disaster.color}
-              />
-            ))
-          )}
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
+          {displayRows.map((disaster) => (
+            <DisasterCard
+              key={disaster.id}
+              id={disaster.id}
+              name={disaster.name}
+              icon={disaster.icon}
+              color={disaster.color}
+            />
+          ))}
         </div>
 
         {/* Footer Note */}
