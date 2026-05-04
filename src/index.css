@@ -518,25 +518,27 @@ body,
 
 .navbar .nav-toolbar-controls .nav-toolbar-label-text {
   flex: 0 1 auto;
-  max-width: clamp(2.25rem, 16vw, 5rem);
+  /* Leave room for row layout on wide screens without crushing the word "Language" */
+  max-width: min(11rem, 42%);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .navbar .nav-toolbar-controls select {
-  flex: 1 1 0;
-  min-width: 0;
+  flex: 1 1 auto;
+  min-width: min(100%, 6.5rem);
   width: auto;
   max-width: 100%;
   box-sizing: border-box;
   min-height: clamp(1.5rem, 4vw, 1.85rem);
   height: clamp(1.5rem, 4vw, 1.85rem);
-  padding: 3px 6px;
-  line-height: 1.2;
-  font-size: clamp(0.68rem, 1.85vw, 0.82rem);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Extra inline-end space for native dropdown indicator (esp. iOS Safari) */
+  padding: 4px 2.25rem 4px 8px;
+  line-height: 1.25;
+  font-size: clamp(0.72rem, 1.65vw, 0.86rem);
+  /* overflow:hidden clips <select>’s painted value on small / themed UIs */
+  overflow: visible;
 }
 
 .navbar .nav-toolbar-controls button {
@@ -2196,22 +2198,27 @@ h4 {
   box-sizing: border-box;
 }
 
+/* Embedded portals (PGBC, Disaster Dashboard, etc.): fill viewport below shell chrome; avoid vh-only on mobile */
 .pgbc-portal-frame {
-  min-height: 76vh;
-  height: 76vh;
+  --r360-shell-chrome: clamp(9.25rem, 26dvh, 15rem);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  min-height: calc(100svh - var(--r360-shell-chrome));
+  height: calc(100dvh - var(--r360-shell-chrome));
+  max-height: none;
   border: 1px solid #cddff0;
   border-radius: 10px;
   background: #ffffff;
 }
 
-@media (max-width: 900px) {
-  .pgbc-portal-frame {
-    min-height: 70vh;
-    height: 70vh;
-  }
-}
-
 @media (max-width: 700px) {
+  .pgbc-portal-frame {
+    --r360-shell-chrome: clamp(10.5rem, 32dvh, 17rem);
+    border-radius: 8px;
+  }
+
   .section-pgbc .inline-controls {
     flex-direction: column;
     align-items: stretch;
@@ -2221,12 +2228,23 @@ h4 {
     width: 100%;
     text-align: center;
   }
+}
 
-  .pgbc-portal-frame {
-    min-height: 68vh;
-    height: 68vh;
-    border-radius: 8px;
-  }
+.page-wrapper.page-section .app-shell > main > .section-panel.section-pgbc:has(.r360-embedded-portal-frame) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+  overflow: visible;
+}
+
+.page-wrapper.page-section .app-shell > main > .section-panel.section-pgbc:has(.r360-embedded-portal-frame) .portal-page-root {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .section-infra-models {
@@ -4202,17 +4220,82 @@ progress {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  /* Stack brand + toolbar so Language/Role selects stay full-width (landscape phones, small tablets) */
   .navbar-top {
+    flex-direction: column;
+    align-items: stretch;
     gap: 10px 14px;
   }
 
+  .navbar-start,
   .navbar-end {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: 100%;
     max-width: 100%;
   }
 
-  .navbar .nav-toolbar-controls {
+  .navbar-end {
+    justify-content: stretch;
+    max-width: 100%;
+  }
+
+  .brand {
     width: 100%;
     max-width: 100%;
+  }
+
+  .hero-title-wrap {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .navbar .nav-toolbar-controls {
+    display: grid;
+    grid-template-columns: 1fr;
+    width: 100%;
+    max-width: 100%;
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .navbar .nav-toolbar-controls label {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 100%;
+    max-width: 100%;
+    font-size: clamp(0.78rem, 1.8vw, 0.9rem);
+  }
+
+  .navbar .nav-toolbar-controls .nav-toolbar-label-text {
+    max-width: 100%;
+    overflow: visible;
+    text-overflow: unset;
+    white-space: normal;
+  }
+
+  .navbar .nav-toolbar-controls select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    height: auto;
+    padding: 10px 12px;
+    padding-inline-end: 2.5rem;
+    font-size: clamp(0.85rem, 2vw, 0.98rem);
+    line-height: 1.35;
+    overflow: visible;
+  }
+
+  .navbar .nav-toolbar-controls button {
+    width: 100%;
+    min-height: 44px;
+    height: auto;
+    padding: 10px 12px;
+    font-size: clamp(0.85rem, 2vw, 0.98rem);
+    white-space: normal;
+    line-height: 1.25;
   }
 
   .nav-controls:not(.nav-toolbar-controls) {
@@ -4335,9 +4418,12 @@ progress {
     min-height: 44px;
     height: auto;
     padding: 8px 10px;
+    padding-inline-end: 2.5rem;
     font-size: clamp(0.78rem, 2.4vw, 0.9rem);
     white-space: normal;
     line-height: 1.25;
+    overflow: visible;
+    text-overflow: clip;
   }
 
   .navbar .nav-toolbar-controls button {
@@ -4657,11 +4743,6 @@ progress {
     flex: 1 1 100%;
     width: 100%;
   }
-
-  .pgbc-portal-frame {
-    min-height: 60vh;
-    height: 60vh;
-  }
 }
 
 @media (max-width: 520px) {
@@ -4711,6 +4792,11 @@ progress {
     height: auto;
     padding: 8px 10px;
     font-size: clamp(0.8rem, 2.4vw, 0.92rem);
+  }
+
+  .navbar .nav-toolbar-controls select {
+    padding-inline-end: 2.5rem;
+    overflow: visible;
   }
 
   .navbar .nav-toolbar-controls label {
@@ -5488,7 +5574,9 @@ p {
 }
 
 @media (max-width: 900px) {
-  .content-layer .panel.section-panel {
+  /* Do not apply horizontal scroll clipping to embedded portal sections: `overflow-x: auto`
+     makes `overflow-y: visible` compute to `auto`, which clips tall iframes (Disaster Dashboard, PGBC, …). */
+  .content-layer .panel.section-panel:not(:has(.r360-embedded-portal-frame)) {
     overflow-x: auto;
     overflow-y: visible;
     min-width: 0;
