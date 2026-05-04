@@ -7,7 +7,7 @@ function adminKeyHeader(): Record<string, string> {
   return { 'x-admin-key': String(import.meta.env.VITE_ADMIN_API_KEY ?? 'secure-key').trim() }
 }
 
-export type CmsUniversalUploadResult = { url: string; mediaId?: string | null }
+export type CmsUniversalUploadResult = { url: string; mediaId?: string | null; s3Key?: string }
 type MediaRegisterOptions = {
   type?: 'image' | 'video' | 'audio' | 'pdf' | 'other' | 'background'
   mediaType?: 'image' | 'video' | 'audio' | 'pdf' | 'other'
@@ -46,9 +46,9 @@ export async function uploadCmsUniversalMedia(
     throw new Error(reason)
   }
 
-  let data: { url?: string; mediaId?: string | null }
+  let data: { url?: string; mediaId?: string | null; key?: string }
   try {
-    data = JSON.parse(text) as { url?: string; mediaId?: string | null }
+    data = JSON.parse(text) as { url?: string; mediaId?: string | null; key?: string }
   } catch {
     throw new Error('Upload succeeded but response JSON was invalid.')
   }
@@ -74,7 +74,8 @@ export async function uploadCmsUniversalMedia(
       throw new Error('Media uploaded to S3 but MongoDB registration failed.')
     }
     window.dispatchEvent(new Event('cms-updated'))
-    return { url: data.url, mediaId: data.mediaId ?? null }
+    const s3Key = typeof data.key === 'string' && data.key.trim() ? data.key.trim() : undefined
+    return { url: data.url, mediaId: data.mediaId ?? null, s3Key }
   }
   throw new Error('Upload response did not contain a media URL.')
 }

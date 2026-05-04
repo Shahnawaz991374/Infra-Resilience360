@@ -5,8 +5,10 @@ import { mergeBilingual, type BilingualOrString } from '../utils/bilingualText'
 export type CmsMediaPayload = {
   /** Primary file URL (image/video/audio or background image URL). */
   src?: string
-  /** Alias for src (APIs may persist either). */
+  /** Mongo / CMS canonical URL (prefer over src for playback). */
   url?: string
+  /** S3 object key when known (library / upload). */
+  s3Key?: string
   type?: 'image' | 'video' | 'audio' | 'pdf' | 'icon'
   /** Direct child `<video>` only — never inserts nodes. */
   backgroundVideoSrc?: string

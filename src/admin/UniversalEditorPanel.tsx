@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { CMS_FLUSH_DRAFT_EVENT, getEditorUiKind, type EditorUiKind } from './cmsEditorScope'
 import { uploadCmsUniversalMedia } from '../services/cmsUniversalUpload'
-import { postAdminDeactivateMedia, postAdminRegisterMedia } from '../services/cmsMediaApi'
+import { fetchMediaBySection, postAdminDeactivateMedia, postAdminRegisterMedia } from '../services/cmsMediaApi'
 import {
   applyPayloadToElement,
   cloneUniversalPayload,
@@ -16,10 +16,13 @@ import { useUniversalEdit } from './UniversalEditContext'
 import { migrateToBilingual, type BilingualOrString } from '../utils/bilingualText'
 import { canEditElementText, getCmsType, isPortalCmsInput } from './cmsUiPolicy'
 import { ColorPicker } from '../components/ui/ColorPicker'
+import type { CmsMediaLibraryItem } from '../types/cmsMedia'
+import { fixApiUrl } from '../utils/fixApiUrl'
 import './universalEdit.css'
 
 type EditorTab = 'content' | 'style' | 'media' | 'layout'
 type BgMediaMode = 'image' | 'video'
+type MediaLibraryPickContext = 'element' | 'bg-image' | 'bg-video' | 'icon'
 
 function directVideoChild(el: HTMLElement): HTMLVideoElement | null {
   const v = el.querySelector(':scope > video')
@@ -205,6 +208,20 @@ export function UniversalEditorPanel({
   const [bgMediaRemoved, setBgMediaRemoved] = useState(initial.media === null)
   const [iconRemoved, setIconRemoved] = useState(initial.media === null)
 
+  const [libraryPickContext, setLibraryPickContext] = useState<MediaLibraryPickContext | null>(null)
+  const [mediaList, setMediaList] = useState<CmsMediaLibraryItem[]>([])
+  const [mediaLibLoading, setMediaLibLoading] = useState(false)
+  const [mediaLibError, setMediaLibError] = useState(false)
+  const [elementMediaS3Key, setElementMediaS3Key] = useState(() => String(initial.media?.s3Key || '').trim())
+  const [backgroundImageS3Key, setBackgroundImageS3Key] = useState('')
+  const [backgroundVideoS3Key, setBackgroundVideoS3Key] = useState('')
+  const [iconMediaS3Key, setIconMediaS3Key] = useState('')
+
+  const elementFileInputRef = useRef<HTMLInputElement>(null)
+  const bgImageFileInputRef = useRef<HTMLInputElement>(null)
+  const bgVideoFileInputRef = useRef<HTMLInputElement>(null)
+  const iconFileInputRef = useRef<HTMLInputElement>(null)
+
   const [pos, setPos] = useState(() => positionFixedEditorNearElement(element))
   const [uploading, setUploading] = useState(false)
   const [uploadKind, setUploadKind] = useState<string | null>(null)
@@ -279,6 +296,11 @@ export function UniversalEditorPanel({
     setBackgroundMode(m?.backgroundVideoSrc ? 'video' : 'image')
     setIconAssetUrl(m?.iconSrc ?? '')
 
+    setElementMediaS3Key(String(m?.s3Key || '').trim())
+    setBackgroundImageS3Key(m?.backgroundVideoSrc ? '' : String(m?.s3Key || '').trim())
+    setBackgroundVideoS3Key(m?.backgroundVideoSrc ? String(m?.s3Key || '').trim() : '')
+    setIconMediaS3Key('')
+
     setElementMediaRemoved(m === null && isTagMedia)
     setBgMediaRemoved(m === null && isSectionLikeBackground)
     setIconRemoved(m === null && Boolean(iconImg))
@@ -306,6 +328,30 @@ export function UniversalEditorPanel({
     uiLanguage,
     id,
   ])
+
+  useEffect(() => {
+    if (!libraryPickContext) return
+    let cancelled = false
+    setMediaLibLoading(true)
+    setMediaLibError(false)
+    void fetchMediaBySection(pageSlugNorm)
+      .then((rows) => {
+        if (!cancelled) {
+          console.log('MEDIA LOADED:', rows)
+          setMediaList(rows)
+        }
+      })
+      .catch((err) => {
+        console.error('MEDIA LOAD FAILED:', err)
+        if (!cancelled) setMediaLibError(true)
+      })
+      .finally(() => {
+        if (!cancelled) setMediaLibLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [libraryPickContext, pageSlugNorm])
 
   const buildPatch = useCallback((): UniversalElementPayload => {
     const styles: UniversalElementPayload['styles'] = {
@@ -343,9 +389,12 @@ export function UniversalEditorPanel({
           : cmsType === 'video' ? 'video'
           : cmsType === 'pdf' ? 'pdf'
           : 'audio'
+        const u = elementAssetUrl.trim()
         media = {
-          src: elementAssetUrl,
+          url: u,
+          src: u,
           type: t,
+          ...(elementMediaS3Key ? { s3Key: elementMediaS3Key } : {}),
         }
       }
     } else if (isSectionLikeBackground) {
@@ -355,15 +404,21 @@ export function UniversalEditorPanel({
       } else {
         const m: NonNullable<Exclude<UniversalElementPayload['media'], null>> = {}
         if (backgroundMode === 'image' && backgroundImageUrl) {
-          m.src = backgroundImageUrl
+          const u = backgroundImageUrl.trim()
+          m.src = u
+          m.url = u
           m.type = 'image'
-          styles.backgroundImage = `url("${backgroundImageUrl}")`
+          if (backgroundImageS3Key) m.s3Key = backgroundImageS3Key
+          styles.backgroundImage = `url("${fixApiUrl(u) ?? u}")`
         } else {
           styles.backgroundImage = null
         }
         if (backgroundMode === 'video' && backgroundVideoUrl) {
-          m.backgroundVideoSrc = backgroundVideoUrl
+          const u = backgroundVideoUrl.trim()
+          m.backgroundVideoSrc = u
+          m.url = u
           if (!m.type) m.type = 'video'
+          if (backgroundVideoS3Key) m.s3Key = backgroundVideoS3Key
         }
         if (cmsMediaPrimaryUrl(m) || m.backgroundVideoSrc) {
           media = m
@@ -375,7 +430,8 @@ export function UniversalEditorPanel({
       if (iconRemoved) {
         media = null
       } else if (iconAssetUrl) {
-        media = { iconSrc: iconAssetUrl, type: 'image' }
+        const u = iconAssetUrl.trim()
+        media = { iconSrc: u, url: u, src: u, type: 'image', ...(iconMediaS3Key ? { s3Key: iconMediaS3Key } : {}) }
       }
     }
 
@@ -436,6 +492,10 @@ export function UniversalEditorPanel({
     iconImg,
     iconRemoved,
     iconAssetUrl,
+    iconMediaS3Key,
+    elementMediaS3Key,
+    backgroundImageS3Key,
+    backgroundVideoS3Key,
   ])
 
   const flushPatch = useCallback(() => {
@@ -590,7 +650,7 @@ export function UniversalEditorPanel({
       isActive?: boolean
       matchedId?: string
     },
-  ) => {
+  ): Promise<{ url: string; s3Key?: string } | null> => {
     setUploading(true)
     setUploadKind(label)
     setUploadError('')
@@ -598,8 +658,9 @@ export function UniversalEditorPanel({
       const up = await uploadCmsUniversalMedia(file, pageSlug, registerOptions)
       if (!up?.url) {
         setUploadError(`Failed to upload ${label}. Please try again.`)
+        return null
       }
-      return up?.url ?? null
+      return { url: up.url, s3Key: up.s3Key }
     } catch (error) {
       const message = error instanceof Error ? error.message : `Failed to upload ${label}. Please try again.`
       setUploadError(message)
@@ -613,7 +674,7 @@ export function UniversalEditorPanel({
   const onUploadElementAsset = async (f: File | undefined) => {
     if (!f || !uni) return
     const isVideo = f.type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(String(f.name || ''))
-    let url: string | null = null
+    let res: { url: string; s3Key?: string } | null = null
     if (pageSlugNorm === 'learn' && isVideo) {
       if (!learnCardMatchedId) {
         setUploadError(
@@ -621,23 +682,26 @@ export function UniversalEditorPanel({
         )
         return
       }
-      url = await runUpload(f, 'video', {
+      res = await runUpload(f, 'video', {
         type: 'video',
         mediaType: 'video',
         isActive: true,
         matchedId: learnCardMatchedId,
       })
     } else {
-      url = await runUpload(f, 'asset')
+      res = await runUpload(f, 'asset')
     }
-    if (!url) return
+    if (!res?.url) return
+    const url = res.url
+    const displayUrl = fixApiUrl(url) ?? url
     cancelDebouncedFlush()
     setElementMediaRemoved(false)
     setElementAssetUrl(url)
+    setElementMediaS3Key(String(res.s3Key || '').trim())
     if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
-      element.src = url
+      element.src = displayUrl
     } else if (element instanceof HTMLEmbedElement && cmsType === 'pdf') {
-      element.src = url
+      element.src = displayUrl
       element.type = 'application/pdf'
     }
     const mt: NonNullable<UniversalElementPayload['media']>['type'] =
@@ -645,85 +709,84 @@ export function UniversalEditorPanel({
       : cmsType === 'video' ? 'video'
       : cmsType === 'pdf' ? 'pdf'
       : 'audio'
-    uni.patchElement(pageSlug, id, { cmsType: effectiveCmsType, tag: elTag, media: { src: url, type: mt } })
-    applyPayloadToElement(
-      element,
-      extractPayload(element, {
-        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
-        uiLang: uiLanguage,
-      }),
-      uiLanguage,
-    )
+    uni.patchElement(pageSlug, id, {
+      cmsType: effectiveCmsType,
+      tag: elTag,
+      media: { url, src: url, type: mt, ...(res.s3Key ? { s3Key: res.s3Key } : {}) },
+    })
+    const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+    if (snap) applyPayloadToElement(element, snap, uiLanguage)
   }
 
   const onUploadBackgroundImage = async (f: File | undefined) => {
     if (!f || !uni) return
-    const url = await runUpload(f, 'background image', {
+    const res = await runUpload(f, 'background image', {
       type: 'background',
       mediaType: 'image',
       isActive: true,
     })
-    if (!url) return
+    if (!res?.url) return
+    const url = res.url
+    const displayUrl = fixApiUrl(url) ?? url
     cancelDebouncedFlush()
     setBackgroundMode('image')
     setBgMediaRemoved(false)
     setBackgroundImageUrl(url)
+    setBackgroundImageS3Key(String(res.s3Key || '').trim())
     setBackgroundVideoUrl('')
-    element.style.backgroundImage = `url("${url}")`
+    setBackgroundVideoS3Key('')
+    element.style.backgroundImage = `url("${displayUrl}")`
     uni.patchElement(pageSlug, id, {
       cmsType: effectiveCmsType,
       tag: elTag,
-      media: { src: url, type: 'image' },
-      styles: { backgroundImage: `url("${url}")` },
+      media: { url, src: url, type: 'image', ...(res.s3Key ? { s3Key: res.s3Key } : {}) },
+      styles: { backgroundImage: `url("${displayUrl}")` },
     })
-    applyPayloadToElement(
-      element,
-      extractPayload(element, {
-        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
-        uiLang: uiLanguage,
-      }),
-      uiLanguage,
-    )
+    const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+    if (snap) applyPayloadToElement(element, snap, uiLanguage)
   }
 
   const onUploadBackgroundVideo = async (f: File | undefined) => {
     if (!f || !uni) return
-    const url = await runUpload(f, 'background video', {
+    const res = await runUpload(f, 'background video', {
       type: 'background',
       mediaType: 'video',
       isActive: true,
     })
-    if (!url) return
+    if (!res?.url) return
+    const url = res.url
+    const displayUrl = fixApiUrl(url) ?? url
     cancelDebouncedFlush()
     setBackgroundMode('video')
     setBgMediaRemoved(false)
     setBackgroundImageUrl('')
+    setBackgroundImageS3Key('')
     setBackgroundVideoUrl(url)
+    setBackgroundVideoS3Key(String(res.s3Key || '').trim())
     const fv = directVideoChild(element)
     if (fv) {
       const source = fv.querySelector('source')
       if (source instanceof HTMLSourceElement) {
-        source.src = url
+        source.src = displayUrl
         fv.load()
       } else {
-        fv.src = url
+        fv.src = displayUrl
       }
     }
     element.style.backgroundImage = 'none'
     uni.patchElement(pageSlug, id, {
       cmsType: effectiveCmsType,
       tag: elTag,
-      media: { backgroundVideoSrc: url, type: 'video' },
+      media: {
+        backgroundVideoSrc: url,
+        url,
+        type: 'video',
+        ...(res.s3Key ? { s3Key: res.s3Key } : {}),
+      },
       styles: { backgroundImage: null },
     })
-    applyPayloadToElement(
-      element,
-      extractPayload(element, {
-        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
-        uiLang: uiLanguage,
-      }),
-      uiLanguage,
-    )
+    const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+    if (snap) applyPayloadToElement(element, snap, uiLanguage)
   }
 
   const activateExistingBackground = useCallback(
@@ -775,21 +838,22 @@ export function UniversalEditorPanel({
 
   const onUploadIcon = async (f: File | undefined) => {
     if (!f || !iconImg || !uni) return
-    const url = await runUpload(f, 'icon')
-    if (!url) return
+    const res = await runUpload(f, 'icon')
+    if (!res?.url) return
+    const url = res.url
+    const displayUrl = fixApiUrl(url) ?? url
     cancelDebouncedFlush()
     setIconRemoved(false)
     setIconAssetUrl(url)
-    iconImg.src = url
-    uni.patchElement(pageSlug, id, { cmsType: effectiveCmsType, tag: elTag, media: { iconSrc: url, type: 'image' } })
-    applyPayloadToElement(
-      element,
-      extractPayload(element, {
-        existing: uni.getEditedSnapshot()[pageSlug]?.[id],
-        uiLang: uiLanguage,
-      }),
-      uiLanguage,
-    )
+    setIconMediaS3Key(String(res.s3Key || '').trim())
+    iconImg.src = displayUrl
+    uni.patchElement(pageSlug, id, {
+      cmsType: effectiveCmsType,
+      tag: elTag,
+      media: { iconSrc: url, url, src: url, type: 'image', ...(res.s3Key ? { s3Key: res.s3Key } : {}) },
+    })
+    const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+    if (snap) applyPayloadToElement(element, snap, uiLanguage)
   }
 
   const removeElementMedia = () => {
@@ -797,6 +861,7 @@ export function UniversalEditorPanel({
     cancelDebouncedFlush()
     setElementMediaRemoved(true)
     setElementAssetUrl('')
+    setElementMediaS3Key('')
     if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
       element.removeAttribute('src')
     } else if (element instanceof HTMLEmbedElement) {
@@ -822,6 +887,8 @@ export function UniversalEditorPanel({
     setBgMediaRemoved(true)
     setBackgroundImageUrl('')
     setBackgroundVideoUrl('')
+    setBackgroundImageS3Key('')
+    setBackgroundVideoS3Key('')
     setBackgroundMode('image')
     element.style.backgroundImage = 'none'
     const fv = directVideoChild(element)
@@ -873,6 +940,7 @@ export function UniversalEditorPanel({
     cancelDebouncedFlush()
     setIconRemoved(true)
     setIconAssetUrl('')
+    setIconMediaS3Key('')
     iconImg.removeAttribute('src')
     uni.patchElement(pageSlug, id, { media: null })
     applyPayloadToElement(
@@ -937,6 +1005,159 @@ export function UniversalEditorPanel({
     isSectionLikeBackground ||
     (showButtonChrome && Boolean(iconImg))
 
+  const mediaForLibraryPicker = useMemo(() => {
+    const raw = mediaList.filter((i) => i.isActive !== false && String(i.url || '').trim())
+    if (!libraryPickContext) return []
+    const learnCardVideo =
+      pageSlugNorm === 'learn' &&
+      libraryPickContext === 'element' &&
+      cmsType === 'video' &&
+      Boolean(learnCardMatchedId)
+    if (learnCardVideo && learnCardMatchedId) {
+      const mid = learnCardMatchedId.toLowerCase()
+      return raw.filter((i) => {
+        const isVid = i.type === 'video' || i.mediaType === 'video'
+        const cat = String(i.matchedId || i.folder || '').toLowerCase()
+        return isVid && cat === mid
+      })
+    }
+    const isImageRow = (i: CmsMediaLibraryItem) =>
+      i.type === 'image' || i.mediaType === 'image' || (i.type === 'background' && i.mediaType === 'image')
+    const isVideoRow = (i: CmsMediaLibraryItem) =>
+      i.type === 'video' || i.mediaType === 'video' || (i.type === 'background' && i.mediaType === 'video')
+    const isPdfRow = (i: CmsMediaLibraryItem) => i.type === 'pdf' || i.mediaType === 'pdf'
+    const isAudioRow = (i: CmsMediaLibraryItem) => i.type === 'audio' || i.mediaType === 'audio'
+    switch (libraryPickContext) {
+      case 'element':
+        if (cmsType === 'video') return raw.filter(isVideoRow)
+        if (cmsType === 'image') return raw.filter(isImageRow)
+        if (cmsType === 'audio') return raw.filter(isAudioRow)
+        if (cmsType === 'pdf') return raw.filter(isPdfRow)
+        return raw
+      case 'bg-image':
+        return raw.filter(isImageRow)
+      case 'bg-video':
+        return raw.filter(isVideoRow)
+      case 'icon':
+        return raw.filter(isImageRow)
+      default:
+        return raw
+    }
+  }, [mediaList, libraryPickContext, pageSlugNorm, cmsType, learnCardMatchedId])
+
+  const applyLibrarySelection = useCallback(
+    (item: CmsMediaLibraryItem) => {
+      const rawUrl = String(item.url || '').trim()
+      if (!rawUrl) {
+        console.error('Invalid media (no URL):', item)
+        return
+      }
+      if (!uni || !libraryPickContext) return
+      const displayUrl = fixApiUrl(rawUrl) ?? rawUrl
+      const sk = String(item.s3Key || '').trim()
+      const mt = item.type || item.mediaType || 'other'
+      cancelDebouncedFlush()
+      const ctx = libraryPickContext
+      if (ctx === 'element') {
+        setElementMediaRemoved(false)
+        setElementAssetUrl(rawUrl)
+        setElementMediaS3Key(sk)
+        if (element instanceof HTMLImageElement || element instanceof HTMLVideoElement || element instanceof HTMLAudioElement) {
+          element.src = displayUrl
+        } else if (element instanceof HTMLEmbedElement && cmsType === 'pdf') {
+          element.src = displayUrl
+          element.type = 'application/pdf'
+        }
+        const tagMt: NonNullable<UniversalElementPayload['media']>['type'] =
+          cmsType === 'image' ? 'image'
+          : cmsType === 'video' ? 'video'
+          : cmsType === 'pdf' ? 'pdf'
+          : 'audio'
+        uni.patchElement(pageSlug, id, {
+          cmsType: effectiveCmsType,
+          tag: elTag,
+          media: { url: rawUrl, src: rawUrl, type: tagMt, ...(sk ? { s3Key: sk } : {}) },
+        })
+        const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+        if (snap) applyPayloadToElement(element, snap, uiLanguage)
+      } else if (ctx === 'bg-image') {
+        setBackgroundMode('image')
+        setBgMediaRemoved(false)
+        setBackgroundImageUrl(rawUrl)
+        setBackgroundImageS3Key(sk)
+        setBackgroundVideoUrl('')
+        setBackgroundVideoS3Key('')
+        element.style.backgroundImage = `url("${displayUrl}")`
+        uni.patchElement(pageSlug, id, {
+          cmsType: effectiveCmsType,
+          tag: elTag,
+          media: { url: rawUrl, src: rawUrl, type: 'image', ...(sk ? { s3Key: sk } : {}) },
+          styles: { backgroundImage: `url("${displayUrl}")` },
+        })
+        const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+        if (snap) applyPayloadToElement(element, snap, uiLanguage)
+      } else if (ctx === 'bg-video') {
+        setBackgroundMode('video')
+        setBgMediaRemoved(false)
+        setBackgroundImageUrl('')
+        setBackgroundImageS3Key('')
+        setBackgroundVideoUrl(rawUrl)
+        setBackgroundVideoS3Key(sk)
+        element.style.backgroundImage = 'none'
+        const fv = directVideoChild(element)
+        if (fv) {
+          const source = fv.querySelector('source')
+          if (source instanceof HTMLSourceElement) {
+            source.src = displayUrl
+            fv.load()
+          } else {
+            fv.src = displayUrl
+          }
+        }
+        uni.patchElement(pageSlug, id, {
+          cmsType: effectiveCmsType,
+          tag: elTag,
+          media: {
+            backgroundVideoSrc: rawUrl,
+            url: rawUrl,
+            type: 'video',
+            ...(sk ? { s3Key: sk } : {}),
+          },
+          styles: { backgroundImage: null },
+        })
+        const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+        if (snap) applyPayloadToElement(element, snap, uiLanguage)
+      } else if (ctx === 'icon' && iconImg) {
+        setIconRemoved(false)
+        setIconAssetUrl(rawUrl)
+        setIconMediaS3Key(sk)
+        iconImg.src = displayUrl
+        uni.patchElement(pageSlug, id, {
+          cmsType: effectiveCmsType,
+          tag: elTag,
+          media: { iconSrc: rawUrl, url: rawUrl, src: rawUrl, type: 'image', ...(sk ? { s3Key: sk } : {}) },
+        })
+        const snap = uni.getEditedSnapshot()[pageSlug]?.[id]
+        if (snap) applyPayloadToElement(element, snap, uiLanguage)
+      }
+      console.log('SELECTED MEDIA:', rawUrl, mt)
+      setLibraryPickContext(null)
+    },
+    [
+      uni,
+      libraryPickContext,
+      cancelDebouncedFlush,
+      element,
+      cmsType,
+      pageSlug,
+      id,
+      effectiveCmsType,
+      elTag,
+      uiLanguage,
+      iconImg,
+    ],
+  )
+
   const mediaStatus = (): string => {
     if (isTagMedia) {
       if (elementMediaRemoved || !elementAssetUrl) return 'No media'
@@ -967,18 +1188,27 @@ export function UniversalEditorPanel({
     : 'None'
 
   const renderMediaPreview = () => {
+    const previewSrc = (u: string) => fixApiUrl(u) ?? u
     if (isTagMedia) {
       if (elementMediaRemoved || !elementAssetUrl) {
         return <div className="r360-cms-media-empty">No media uploaded</div>
       }
       if (cmsType === 'image') {
-        return <img className="r360-cms-media-preview" src={elementAssetUrl} alt="" />
+        return <img className="r360-cms-media-preview" src={previewSrc(elementAssetUrl)} alt="" />
       }
       if (cmsType === 'video') {
+        const vs = previewSrc(elementAssetUrl)
         return (
-          <video className="r360-cms-media-preview" muted playsInline controls>
-            <source src={elementAssetUrl} />
-          </video>
+          <video
+            className="r360-cms-media-preview"
+            src={vs}
+            controls
+            preload="metadata"
+            playsInline
+            muted
+            style={{ width: '100%' }}
+            onError={(e) => console.error('VIDEO PLAY ERROR:', elementAssetUrl, e)}
+          />
         )
       }
       if (cmsType === 'pdf') {
@@ -986,7 +1216,7 @@ export function UniversalEditorPanel({
           <embed
             className="r360-cms-media-preview"
             type="application/pdf"
-            src={elementAssetUrl}
+            src={previewSrc(elementAssetUrl)}
             title="PDF preview"
           />
         )
@@ -998,21 +1228,35 @@ export function UniversalEditorPanel({
         return <div className="r360-cms-media-empty">No media uploaded</div>
       }
       if (backgroundMode === 'video' && backgroundVideoUrl) {
+        const vs = previewSrc(backgroundVideoUrl)
         return (
-          <video className="r360-cms-media-preview" muted playsInline controls>
-            <source src={backgroundVideoUrl} />
-          </video>
+          <video
+            className="r360-cms-media-preview"
+            src={vs}
+            controls
+            preload="metadata"
+            playsInline
+            muted
+            style={{ width: '100%' }}
+            onError={(e) => console.error('VIDEO PLAY ERROR:', backgroundVideoUrl, e)}
+          />
         )
       }
       if (backgroundMode === 'image' && backgroundImageUrl) {
-        return <img className="r360-cms-media-preview" src={backgroundImageUrl} alt="" />
+        return <img className="r360-cms-media-preview" src={previewSrc(backgroundImageUrl)} alt="" />
       }
     }
     if (showButtonChrome && iconImg) {
       if (iconRemoved || !iconAssetUrl) {
         return <div className="r360-cms-media-empty">No icon image</div>
       }
-      return <img className="r360-cms-media-preview r360-cms-media-preview--icon" src={iconAssetUrl} alt="" />
+      return (
+        <img
+          className="r360-cms-media-preview r360-cms-media-preview--icon"
+          src={previewSrc(iconAssetUrl)}
+          alt=""
+        />
+      )
     }
     return <div className="r360-cms-media-empty">No media for this element</div>
   }
@@ -1492,16 +1736,27 @@ export function UniversalEditorPanel({
 
             {showMediaChrome || isTagMedia ?
               <div className="r360-cms-media-actions">
-                <label className="r360-cms-btn-upload">
-                  <input
-                    type="file"
-                    accept="image/*,video/*,audio/*,application/pdf"
-                    disabled={uploading}
-                    className="r360-cms-file-input"
-                    onChange={(e) => void onUploadElementAsset(e.target.files?.[0])}
-                  />
-                  Upload file
-                </label>
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                  <button type="button" disabled={uploading} onClick={() => elementFileInputRef.current?.click()}>
+                    Upload New
+                  </button>
+                  <button type="button" disabled={uploading} onClick={() => setLibraryPickContext('element')}>
+                    Select Existing
+                  </button>
+                </div>
+                <input
+                  ref={elementFileInputRef}
+                  type="file"
+                  accept="image/*,video/*,audio/*,application/pdf"
+                  disabled={uploading}
+                  className="r360-cms-file-input"
+                  style={{ display: 'none' }}
+                  aria-hidden
+                  onChange={(e) => {
+                    void onUploadElementAsset(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
                 <button type="button" className="secondary" disabled={uploading} onClick={removeElementMedia}>
                   Remove media
                 </button>
@@ -1583,6 +1838,50 @@ export function UniversalEditorPanel({
                 <p className="r360-cms-media-status">
                   Active Background: <strong>{activeBackgroundLabel}</strong>
                 </p>
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() =>
+                      backgroundMode === 'image' ? bgImageFileInputRef.current?.click() : bgVideoFileInputRef.current?.click()
+                    }
+                  >
+                    Upload New
+                  </button>
+                  <button
+                    type="button"
+                    disabled={uploading}
+                    onClick={() => setLibraryPickContext(backgroundMode === 'image' ? 'bg-image' : 'bg-video')}
+                  >
+                    Select Existing
+                  </button>
+                </div>
+                <input
+                  ref={bgImageFileInputRef}
+                  type="file"
+                  accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                  disabled={uploading || backgroundMode !== 'image'}
+                  className="r360-cms-file-input"
+                  style={{ display: 'none' }}
+                  aria-hidden
+                  onChange={(e) => {
+                    void onUploadBackgroundImage(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
+                <input
+                  ref={bgVideoFileInputRef}
+                  type="file"
+                  accept=".mp4,.webm,video/mp4,video/webm"
+                  disabled={uploading || backgroundMode !== 'video'}
+                  className="r360-cms-file-input"
+                  style={{ display: 'none' }}
+                  aria-hidden
+                  onChange={(e) => {
+                    void onUploadBackgroundVideo(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
                 <div
                   className={`r360-cms-dropzone ${isBgDropOver ? 'is-over' : ''}`}
                   onDragOver={(e) => {
@@ -1597,26 +1896,6 @@ export function UniversalEditorPanel({
                 >
                   Drag and drop {backgroundMode === 'image' ? 'JPG/PNG/WEBP' : 'MP4/WEBM'} background here
                 </div>
-                <label className="r360-cms-btn-upload">
-                  <input
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    disabled={uploading || backgroundMode !== 'image'}
-                    className="r360-cms-file-input"
-                    onChange={(e) => void onUploadBackgroundImage(e.target.files?.[0])}
-                  />
-                  Upload image
-                </label>
-                <label className="r360-cms-btn-upload">
-                  <input
-                    type="file"
-                    accept=".mp4,.webm,video/mp4,video/webm"
-                    disabled={uploading || backgroundMode !== 'video'}
-                    className="r360-cms-file-input"
-                    onChange={(e) => void onUploadBackgroundVideo(e.target.files?.[0])}
-                  />
-                  Upload video
-                </label>
                 <button type="button" className="secondary" disabled={uploading} onClick={removeBackgroundMedia}>
                   Remove background media
                 </button>
@@ -1625,16 +1904,27 @@ export function UniversalEditorPanel({
 
             {showButtonChrome && iconImg ?
               <div className="r360-cms-media-actions">
-                <label className="r360-cms-btn-upload">
-                  <input
-                    type="file"
-                    accept="image/*"
-                    disabled={uploading}
-                    className="r360-cms-file-input"
-                    onChange={(e) => void onUploadIcon(e.target.files?.[0])}
-                  />
-                  Upload icon image
-                </label>
+                <div style={{ display: 'flex', gap: '10px', marginBottom: '10px', flexWrap: 'wrap' }}>
+                  <button type="button" disabled={uploading} onClick={() => iconFileInputRef.current?.click()}>
+                    Upload New
+                  </button>
+                  <button type="button" disabled={uploading} onClick={() => setLibraryPickContext('icon')}>
+                    Select Existing
+                  </button>
+                </div>
+                <input
+                  ref={iconFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  disabled={uploading}
+                  className="r360-cms-file-input"
+                  style={{ display: 'none' }}
+                  aria-hidden
+                  onChange={(e) => {
+                    void onUploadIcon(e.target.files?.[0])
+                    e.target.value = ''
+                  }}
+                />
                 <button type="button" className="secondary" disabled={uploading} onClick={removeIcon}>
                   Remove icon
                 </button>
@@ -1722,11 +2012,74 @@ export function UniversalEditorPanel({
     </div>
   )
 
+  const activeLibraryS3Key =
+    libraryPickContext === 'element' ? elementMediaS3Key
+    : libraryPickContext === 'bg-image' ? backgroundImageS3Key
+    : libraryPickContext === 'bg-video' ? backgroundVideoS3Key
+    : libraryPickContext === 'icon' ? iconMediaS3Key
+    : ''
+
   return (
     <>
       {createPortal(panel, document.body)}
       {showResize && (showContainerChrome || showMediaChrome) ?
         <EditorResizeHandle element={element} onSized={onResizeSized} />
+      : null}
+      {libraryPickContext ?
+        createPortal(
+          <div
+            className="r360-cms-media-library-overlay"
+            role="presentation"
+            onClick={() => setLibraryPickContext(null)}
+          >
+            <div
+              className="r360-cms-media-library-modal media-library-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-label="Select media"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h3>Select Media</h3>
+              {mediaLibLoading ? <p>Loading media...</p> : null}
+              {mediaLibError ? <p style={{ color: 'red' }}>Failed to load media</p> : null}
+              {!mediaLibLoading && !mediaLibError && mediaForLibraryPicker.length === 0 ?
+                <p className="r360-cms-media-library-empty">No matching items in this section.</p>
+              : null}
+              <div className="r360-cms-media-library-grid media-grid">
+                {mediaForLibraryPicker.map((item) => {
+                  const raw = String(item.url || '')
+                  const u = fixApiUrl(raw) ?? raw
+                  const previewVideo = item.type === 'video' || item.mediaType === 'video'
+                  const sk = String(item.s3Key || '')
+                  const active = Boolean(activeLibraryS3Key && sk && activeLibraryS3Key === sk)
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={active ? 'media-card active' : 'media-card'}
+                      onClick={() => applyLibrarySelection(item)}
+                    >
+                      {previewVideo ?
+                        <video
+                          src={u}
+                          width={150}
+                          muted
+                          playsInline
+                          preload="metadata"
+                          onError={() => console.error('Preview error:', item.url)}
+                        />
+                      : <img src={u} width={150} alt="" />}
+                    </button>
+                  )
+                })}
+              </div>
+              <button type="button" className="secondary" style={{ marginTop: 12 }} onClick={() => setLibraryPickContext(null)}>
+                Close
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )
       : null}
     </>
   )

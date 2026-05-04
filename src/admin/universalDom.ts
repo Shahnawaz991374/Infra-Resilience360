@@ -157,10 +157,10 @@ function firstButtonIconImg(el: HTMLElement): HTMLImageElement | null {
   return img instanceof HTMLImageElement ? img : null
 }
 
-/** Resolved primary URL from persisted media (Mongo). */
+/** Resolved primary URL from persisted media (Mongo `url` first; legacy `src`). */
 export function cmsMediaPrimaryUrl(m: CmsMediaPayload | null | undefined): string | undefined {
   if (!m) return undefined
-  const u = m.src || m.url
+  const u = m.url ?? m.src
   if (!u || !String(u).trim()) return undefined
   return fixApiUrl(String(u).trim())
 }
@@ -222,22 +222,44 @@ export function extractPayload(el: Element, opts?: ExtractPayloadOptions): Unive
   }
 
   if (cmsType === 'pdf' && el instanceof HTMLEmbedElement) {
-    const src = el.src || el.getAttribute('src') || ''
+    const domSrc = el.src || el.getAttribute('src') || ''
+    const em = existing?.media && typeof existing.media === 'object' ? existing.media : null
+    const fromExisting = cmsMediaPrimaryUrl(em ?? undefined)
+    const primary = (fromExisting || (domSrc ? fixApiUrl(domSrc) ?? domSrc : '')) || ''
+    const urlPersist = em?.url && String(em.url).trim() ? String(em.url).trim() : undefined
     return {
       ...base,
-      media: src ? { src, type: 'pdf' as const } : null,
+      media: primary ?
+          {
+            type: 'pdf' as const,
+            src: primary,
+            ...(urlPersist ? { url: urlPersist } : {}),
+            ...(em?.s3Key ? { s3Key: String(em.s3Key) } : {}),
+          }
+        : null,
       styles: pickAllowedStyles(cs, cmsType),
     }
   }
 
   if (cmsType === 'image' || cmsType === 'video' || cmsType === 'audio') {
     if (el instanceof HTMLImageElement || el instanceof HTMLVideoElement || el instanceof HTMLAudioElement) {
-      const src = el.currentSrc || el.src
+      const domSrc = el.currentSrc || el.src || ''
+      const em = existing?.media && typeof existing.media === 'object' ? existing.media : null
+      const fromExisting = cmsMediaPrimaryUrl(em ?? undefined)
+      const primary = (fromExisting || (domSrc ? fixApiUrl(domSrc) ?? domSrc : '')) || ''
       const t: CmsMediaPayload['type'] =
         cmsType === 'image' ? 'image' : cmsType === 'video' ? 'video' : 'audio'
+      const urlPersist = em?.url && String(em.url).trim() ? String(em.url).trim() : undefined
       return {
         ...base,
-        media: src ? { src, type: t } : null,
+        media: primary ?
+            {
+              type: t,
+              src: primary,
+              ...(urlPersist ? { url: urlPersist } : {}),
+              ...(em?.s3Key ? { s3Key: String(em.s3Key) } : {}),
+            }
+          : null,
         styles: pickAllowedStyles(cs, cmsType),
       }
     }
@@ -429,10 +451,10 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
         if (imgUrl && (m.type === 'image' || !m.type || !m.backgroundVideoSrc)) {
           el.style.backgroundImage = `url("${imgUrl}")`
         }
-        const bvs = m.backgroundVideoSrc
+        const bvs = m.backgroundVideoSrc || m.url
         if (bvs) {
           const fv = firstDirectVideoChild(el)
-          if (fv) fv.src = fixApiUrl(bvs) ?? bvs
+          if (fv) fv.src = fixApiUrl(String(bvs)) ?? String(bvs)
         }
       }
       return
@@ -444,8 +466,9 @@ export function applyPayloadToElement(el: HTMLElement, p: UniversalElementPayloa
       const img = firstButtonIconImg(el)
       if (m === null && img) {
         img.removeAttribute('src')
-      } else if (m && m.iconSrc && img) {
-        img.src = fixApiUrl(m.iconSrc) ?? m.iconSrc
+      } else if (m && img) {
+        const iconSrc = m.iconSrc || m.url
+        if (iconSrc) img.src = fixApiUrl(iconSrc) ?? iconSrc
       }
     }
   } catch {
