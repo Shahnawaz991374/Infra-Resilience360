@@ -334,6 +334,19 @@ export default function DisasterDetail() {
     pageContent && typeof pageContent.guidanceMedia === 'object' && pageContent.guidanceMedia
       ? (pageContent.guidanceMedia as Record<string, string>)
       : null;
+  const cm =
+    pageContent && typeof pageContent.media === 'object' && pageContent.media
+      ? (pageContent.media as Record<string, string>)
+      : null;
+  const pickMedia = (a?: string, b?: string) => {
+    const t = String(a ?? '').trim();
+    return t.length > 0 ? t : String(b ?? '').trim();
+  };
+  const mergedGuidanceMedia = {
+    image: pickMedia(cm?.image, gm?.image),
+    video: pickMedia(cm?.video, gm?.video),
+    audio: pickMedia(cm?.audio, gm?.audio),
+  };
   const styles = cmsPage?.styles && typeof cmsPage.styles === 'object' ? (cmsPage.styles as Record<string, string>) : null;
   const textTone = styles?.textColor ? { color: styles.textColor } : undefined;
 
@@ -441,8 +454,8 @@ export default function DisasterDetail() {
               : undefined
           }
           mediaOverride={
-            gm && (gm.image || gm.video || gm.audio)
-              ? { image: gm.image, video: gm.video, audio: gm.audio }
+            mergedGuidanceMedia.image || mergedGuidanceMedia.video || mergedGuidanceMedia.audio
+              ? mergedGuidanceMedia
               : undefined
           }
           strings={t.guidanceUi}

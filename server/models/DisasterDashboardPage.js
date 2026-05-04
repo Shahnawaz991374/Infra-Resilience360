@@ -8,6 +8,10 @@ const disasterDashboardPageSchema = new mongoose.Schema(
     hazardId: { type: String, required: true, index: true },
     title: { type: String, default: '' },
     order: { type: Number, default: 0 },
+    /**
+     * Mixed CMS payload: `guidance`, `guidanceMedia`, optional `media` ({ video, audio, image }),
+     * backgrounds, timeline, etc. `media` mirrors strip URLs; keep both for backward compatibility.
+     */
     content: {
       type: mongoose.Schema.Types.Mixed,
       default: () => ({}),

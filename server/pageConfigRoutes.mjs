@@ -35,6 +35,13 @@ import {
 import { runMediaAiMapFromS3 } from './mediaAiMapFromS3.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 import { runCmsMediaLibraryAutoSync, fixMissingUrls } from './s3AutoSync.mjs'
+import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
+import { ensureDisasterDashboardPagesSeeded } from './disasterDashboardPageDefaults.mjs'
+import {
+  logDisasterDashboardMediaLoadedOnce,
+  resolveHazardMediaUrls,
+  warnDisasterHazardMediaFallback,
+} from './disasterDashboardHazardMedia.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -93,6 +100,40 @@ function finalizePublicCmsPayload(payload) {
   const base =
     defaults && isElementsMapEmpty(payload.elements) ? { ...payload, ...defaults, page } : payload
   return { ...base, success: true }
+}
+
+async function attachDisasterDashboardHazardsToPayload(payload) {
+  if (!payload || typeof payload !== 'object') return payload
+  const pk = normalizePageKey(payload.page)
+  if (pk !== 'disaster-dashboard') return payload
+  if (!isMongoConnected()) {
+    return { ...payload, hazards: [] }
+  }
+  try {
+    await ensureDisasterDashboardPagesSeeded(DisasterDashboardPage)
+    const docs = await DisasterDashboardPage.find({
+      section: 'disasterdashboard',
+      hazardId: { $ne: 'portal' },
+    })
+      .sort({ order: 1 })
+      .lean()
+      .exec()
+    const hazards = docs.map((p) => {
+      const c = p.content && typeof p.content === 'object' ? p.content : {}
+      const media = resolveHazardMediaUrls(p.hazardId, c)
+      warnDisasterHazardMediaFallback(p.hazardId, c)
+      return {
+        id: p.hazardId,
+        name: p.title,
+        media: { video: media.video, audio: media.audio, image: media.image },
+      }
+    })
+    logDisasterDashboardMediaLoadedOnce({ hazardsFromCms: hazards.length })
+    return { ...payload, hazards }
+  } catch (e) {
+    console.warn('[cms] disaster-dashboard hazards merge failed:', e?.message || e)
+    return { ...payload, hazards: [] }
+  }
 }
 
 function loadKnownIds() {
@@ -361,9 +402,9 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         fallback?.error === 'missing_page' ?
           { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
         : fallback
-      return res.json(finalizePublicCmsPayload(body))
+      return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body)))
     }
-    return res.json(finalizePublicCmsPayload(payload))
+    return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload)))
   })
 
   /**
@@ -386,9 +427,9 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         fallback?.error === 'missing_page' ?
           { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
         : fallback
-      return res.json(finalizePublicCmsPayload(body))
+      return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body)))
     }
-    return res.json(finalizePublicCmsPayload(payload))
+    return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload)))
   })
 
   /** Public: media library only (Mongo truth; same data embedded in page-config too). */

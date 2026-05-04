@@ -8,6 +8,7 @@ import dotenv from 'dotenv'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { ENTRIES, mapGuidance } from '../server/data/disasterDashboardEntries.mjs'
+import { defaultS3MediaForHazardId } from '../server/disasterDashboardHazardMedia.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 dotenv.config({ path: path.join(__dirname, '..', '.env') })
@@ -26,6 +27,7 @@ async function run() {
   for (let i = 0; i < ENTRIES.length; i += 1) {
     const d = ENTRIES[i]
     const pageId = `${d.id}-1`
+    const mediaUrls = defaultS3MediaForHazardId(d.id)
     const doc = {
       section: 'disasterdashboard',
       pageId,
@@ -47,7 +49,8 @@ async function run() {
         seasonalPeriod: d.seasonalPeriod,
         seasonalMonths: d.seasonalMonths,
         guidance: mapGuidance(d.guidance),
-        guidanceMedia: { image: '', video: '', audio: '' },
+        guidanceMedia: { ...mediaUrls },
+        media: { ...mediaUrls },
       },
       styles: {
         primaryColor: '',
@@ -81,6 +84,7 @@ async function run() {
       backgroundVideo: '',
       guidance: { before: [], during: [], after: [] },
       guidanceMedia: { image: '', video: '', audio: '' },
+      media: { image: '', video: '', audio: '' },
     },
     styles: {},
   }

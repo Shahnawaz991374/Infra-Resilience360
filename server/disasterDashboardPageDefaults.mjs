@@ -1,7 +1,9 @@
 import { ENTRIES, mapGuidance } from './data/disasterDashboardEntries.mjs'
+import { defaultS3MediaForHazardId } from './disasterDashboardHazardMedia.mjs'
 
 export function buildMongoDocFromEntry(d, orderIndex) {
   const pageId = `${d.id}-1`
+  const mediaUrls = defaultS3MediaForHazardId(d.id)
   return {
     section: 'disasterdashboard',
     pageId,
@@ -23,7 +25,8 @@ export function buildMongoDocFromEntry(d, orderIndex) {
       seasonalPeriod: d.seasonalPeriod,
       seasonalMonths: d.seasonalMonths,
       guidance: mapGuidance(d.guidance),
-      guidanceMedia: { image: '', video: '', audio: '' },
+      guidanceMedia: { ...mediaUrls },
+      media: { ...mediaUrls },
     },
     styles: {
       primaryColor: '',
@@ -54,6 +57,7 @@ export function getPortalMongoDoc() {
       backgroundVideo: '',
       guidance: { before: [], during: [], after: [] },
       guidanceMedia: { image: '', video: '', audio: '' },
+      media: { image: '', video: '', audio: '' },
     },
     styles: {},
   }

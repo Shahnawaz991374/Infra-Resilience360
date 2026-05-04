@@ -10,6 +10,8 @@ export type DisasterPageSummary = {
   cardColorClass?: string
   description?: string
   backgroundImage?: string
+  /** Resolved S3 (or CMS) URLs for the hazard strip — optional; server fills from CMS + defaults. */
+  media?: { video?: string; audio?: string; image?: string }
 }
 
 export type DisasterDashboardPageDoc = {

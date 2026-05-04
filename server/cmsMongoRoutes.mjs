@@ -25,6 +25,11 @@ import {
   ensureDisasterDashboardPagesSeeded,
   leanDefaultAllPagesForOverlay,
 } from './disasterDashboardPageDefaults.mjs'
+import {
+  logDisasterDashboardMediaLoadedOnce,
+  resolveHazardMediaUrls,
+  warnDisasterHazardMediaFallback,
+} from './disasterDashboardHazardMedia.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CMS_KNOWN_IDS = (() => {
@@ -391,17 +396,26 @@ function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
   const hazardDocs = docs.filter((p) => String(p.hazardId ?? '').trim().toLowerCase() !== 'portal')
 
   merged.pages = hazardDocs
-    .map((p) => ({
-      pageId: p.pageId,
-      hazardId: p.hazardId,
-      title: p.title,
-      order: p.order,
-      updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : new Date().toISOString(),
-      icon: p.content?.icon,
-      cardColorClass: p.content?.cardColorClass,
-      description: typeof p.content?.description === 'string' ? p.content.description : undefined,
-      backgroundImage: typeof p.content?.backgroundImage === 'string' ? p.content.backgroundImage : undefined,
-    }))
+    .map((p) => {
+      const c = p.content && typeof p.content === 'object' ? p.content : {}
+      const media = resolveHazardMediaUrls(p.hazardId, c)
+      return {
+        pageId: p.pageId,
+        hazardId: p.hazardId,
+        title: p.title,
+        order: p.order,
+        updatedAt: p.updatedAt ? new Date(p.updatedAt).toISOString() : new Date().toISOString(),
+        icon: p.content?.icon,
+        cardColorClass: p.content?.cardColorClass,
+        description: typeof p.content?.description === 'string' ? p.content.description : undefined,
+        backgroundImage: typeof p.content?.backgroundImage === 'string' ? p.content.backgroundImage : undefined,
+        media: {
+          video: media.video,
+          audio: media.audio,
+          image: media.image,
+        },
+      }
+    })
     .sort((a, b) => Number(a.order) - Number(b.order))
 
   if (docs.length === 0) return merged
@@ -413,11 +427,12 @@ function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
     const hid = String(p.hazardId ?? '').trim().toLowerCase()
     if (!hid) continue
     const c = p.content && typeof p.content === 'object' ? p.content : {}
+    const media = resolveHazardMediaUrls(hid, c)
+    warnDisasterHazardMediaFallback(hid, c)
     const gm = c.guidanceMedia && typeof c.guidanceMedia === 'object' ? c.guidanceMedia : {}
-    const image = firstNonEmptyMediaUrl(gm.image, c.images, c.backgroundImage)
-    const video = firstNonEmptyMediaUrl(gm.video, c.videos, c.backgroundVideo)
-    const audio = firstNonEmptyMediaUrl(gm.audio, c.audios)
-    if (!image && !video && !audio) continue
+    const image = firstNonEmptyMediaUrl(media.image, gm.image, c.images, c.backgroundImage)
+    const video = firstNonEmptyMediaUrl(media.video, gm.video, c.videos, c.backgroundVideo)
+    const audio = firstNonEmptyMediaUrl(media.audio, gm.audio, c.audios)
     const row = { ...(gf[hid] || {}) }
     if (image) row.image = image
     if (video) row.video = video
@@ -426,6 +441,12 @@ function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
   }
   merged.groupedByFolder = gf
   return merged
+}
+
+function buildDisasterDashboardHttpBody(manifest, pageDocs) {
+  const body = withDisasterDashboardStatus(overlayDisasterPagesOntoManifest(manifest, pageDocs))
+  logDisasterDashboardMediaLoadedOnce({ hazardPages: Array.isArray(body.pages) ? body.pages.length : 0 })
+  return body
 }
 
 /** Portal + admin expect `{ pages, status: 'ok', ...manifest }` for GET /api/disaster-dashboard. */
@@ -482,18 +503,16 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         console.warn('[cms] GET disaster-dashboard: Mongo disconnected — returning default hazard pages + status ok')
         const fallbackDocs = leanDefaultAllPagesForOverlay()
         res.json(
-          withDisasterDashboardStatus(
-            overlayDisasterPagesOntoManifest(
-              mergeDisasterDashboardManifest({
-                section: 'disasterdashboard',
-                updatedAt: new Date().toISOString(),
-                videos: [],
-                images: [],
-                documents: [],
-                groupedByFolder: {},
-              }),
-              fallbackDocs,
-            ),
+          buildDisasterDashboardHttpBody(
+            mergeDisasterDashboardManifest({
+              section: 'disasterdashboard',
+              updatedAt: new Date().toISOString(),
+              videos: [],
+              images: [],
+              documents: [],
+              groupedByFolder: {},
+            }),
+            fallbackDocs,
           ),
         )
       } else {
@@ -518,7 +537,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
           console.info('[cms] GET disaster-dashboard: no Content rows for section — safe manifest with empty groupedByFolder')
         }
         const { pageDocs } = await resolveDisasterDashboardPageDocs()
-        res.json(withDisasterDashboardStatus(overlayDisasterPagesOntoManifest(manifest, pageDocs)))
+        res.json(buildDisasterDashboardHttpBody(manifest, pageDocs))
       } else {
         res.json(manifest)
       }
@@ -530,18 +549,16 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         res.setHeader('Pragma', 'no-cache')
         const fallbackDocs = leanDefaultAllPagesForOverlay()
         res.status(200).json(
-          withDisasterDashboardStatus(
-            overlayDisasterPagesOntoManifest(
-              mergeDisasterDashboardManifest({
-                section: 'disasterdashboard',
-                updatedAt: new Date().toISOString(),
-                videos: [],
-                images: [],
-                documents: [],
-                groupedByFolder: {},
-              }),
-              fallbackDocs,
-            ),
+          buildDisasterDashboardHttpBody(
+            mergeDisasterDashboardManifest({
+              section: 'disasterdashboard',
+              updatedAt: new Date().toISOString(),
+              videos: [],
+              images: [],
+              documents: [],
+              groupedByFolder: {},
+            }),
+            fallbackDocs,
           ),
         )
         return
@@ -572,7 +589,25 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       }
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Pragma', 'no-cache')
-      res.json(doc)
+      const hid = String(doc.hazardId ?? '').trim().toLowerCase()
+      const baseContent = doc.content && typeof doc.content === 'object' ? { ...doc.content } : {}
+      let outDoc = doc
+      if (hid && hid !== 'portal') {
+        const media = resolveHazardMediaUrls(hid, baseContent)
+        warnDisasterHazardMediaFallback(hid, doc.content)
+        outDoc = {
+          ...doc,
+          content: {
+            ...baseContent,
+            media: {
+              video: media.video,
+              audio: media.audio,
+              image: media.image,
+            },
+          },
+        }
+      }
+      res.json(outDoc)
     } catch (err) {
       console.error('[cms] GET disaster-dashboard page failed:', err)
       res.status(500).json({ error: 'Internal server error' })
