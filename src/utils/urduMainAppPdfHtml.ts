@@ -3,7 +3,7 @@
  * Paired with urduHtmlToPdf.downloadUrduHtmlAsPdf — English paths stay on jsPDF vectors.
  */
 import { getNotoNastaliqUrduFontUrl } from "./urduPdfSupport"
-import { URDU_PDF_LAYOUT_WIDTH_PX } from "./urduHtmlToPdf"
+import { URDU_PDF_LAYOUT_WIDTH_PX } from "./urduPdfLayoutConstants"
 
 function escapeHtml(s: string): string {
   return s

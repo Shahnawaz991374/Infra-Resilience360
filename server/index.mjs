@@ -56,6 +56,9 @@ console.log('✅ MAIN BACKEND ENTRY: server/index.mjs LOADED')
 
 const app = express()
 const httpServer = createServer(app)
+/** Align with common reverse-proxy defaults so connections stay warm for repeat navigations. */
+httpServer.keepAliveTimeout = 75_000
+httpServer.headersTimeout = 80_000
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
@@ -370,7 +373,7 @@ app.use(cors())
 
 app.use(
   compression({
-    threshold: 2048,
+    threshold: 512,
     filter: (req, res) => {
       const p = String(req.url || '').split('?')[0]
       if (p.startsWith('/api/media/s3')) return false
@@ -379,10 +382,12 @@ app.use(
   }),
 )
 
-app.use((req, _res, next) => {
-  console.log(`${req.method} ${req.url}`)
-  next()
-})
+if (process.env.R360_VERBOSE_HTTP === '1') {
+  app.use((req, _res, next) => {
+    console.log(`${req.method} ${req.url}`)
+    next()
+  })
+}
 
 /** Disable compression / encoding transforms for S3 proxy streams (HTML5 Range + pipe). */
 app.use('/api/media/s3', (req, res, next) => {

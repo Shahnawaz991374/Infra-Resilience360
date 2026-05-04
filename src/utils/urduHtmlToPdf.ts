@@ -5,9 +5,9 @@
 import { jsPDF } from 'jspdf'
 import html2canvas from "html2canvas"
 import { ensureUrduWebFontLoaded } from "./urduPdfSupport"
+import { URDU_PDF_LAYOUT_WIDTH_PX } from './urduPdfLayoutConstants'
 
-/** ~A4 content width at 96dpi — matches print layout */
-export const URDU_PDF_LAYOUT_WIDTH_PX = 794
+export { URDU_PDF_LAYOUT_WIDTH_PX } from './urduPdfLayoutConstants'
 
 export function createUrduPdfHost(): HTMLDivElement {
   const host = document.createElement("div")

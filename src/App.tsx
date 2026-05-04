@@ -11,26 +11,9 @@ import {
   type CSSProperties,
   type SyntheticEvent,
 } from 'react'
-import { jsPDF } from 'jspdf'
 import { ensureUrduPdfFont, pdfTx, setPdfBodyFont, setPdfBoldFont } from './utils/urduPdfSupport'
-import {
-  appendUrduPdfRoot,
-  createUrduPdfHost,
-  downloadUrduHtmlAsPdf,
-  removeUrduPdfHost,
-} from './utils/urduHtmlToPdf'
 import { buildUrduAdvisoryAnswerElement, buildUrduRetrofitEstimateElement } from './utils/urduMainAppPdfHtml'
-import {
-  AlignmentType,
-  Document,
-  HeadingLevel,
-  ImageRun,
-  Packer,
-  Paragraph,
-  TextRun,
-} from 'docx'
 import ResponsiveQa from './components/ResponsiveQa'
-import UserLocationMiniMap from './components/UserLocationMiniMap'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
 import { buildApiTargets } from './services/apiBase'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
@@ -116,6 +99,7 @@ import { fetchGlobalShellConfig, type GlobalShellConfig } from './services/globa
 import type { CmsMediaLibraryItem } from './types/cmsMedia'
 import type { MediaType } from './types/media'
 
+const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
 
 const RiskMap = lazy(() => import('./components/RiskMap'))
@@ -3004,6 +2988,8 @@ function App({
         img.src = dataUrl
       })
 
+      const { AlignmentType, Document, HeadingLevel, ImageRun, Packer, Paragraph, TextRun } = await import('docx')
+
       const renderedAt = new Date().toLocaleString()
       const reportTitle = isEnglishReport ? t.applyRegion.wordReportTitleEnglish : t.applyRegion.wordReportTitleUrdu
       const areaLabel = isEnglishReport ? 'Area' : 'علاقہ'
@@ -3019,7 +3005,7 @@ function App({
       const reportSummary = isEnglishReport ? constructionGuidance.summary : constructionGuidance.summaryUrdu
       const reportMaterials = isEnglishReport ? constructionGuidance.materials : constructionGuidance.materialsUrdu
       const reportSafety = isEnglishReport ? constructionGuidance.safety : constructionGuidance.safetyUrdu
-      const docChildren: Paragraph[] = [
+      const docChildren = [
       new Paragraph({
         heading: HeadingLevel.TITLE,
         alignment: AlignmentType.CENTER,
@@ -4044,6 +4030,9 @@ function App({
     }
 
     if (isUrdu) {
+      const { createUrduPdfHost, appendUrduPdfRoot, downloadUrduHtmlAsPdf, removeUrduPdfHost } = await import(
+        './utils/urduHtmlToPdf'
+      )
       const provinceProfile = effectiveProvinceRisk[retrofitFinalEstimate.province] ?? effectiveProvinceRisk.Punjab
       const defectCount = retrofitImageSeriesResults.reduce((sum, item) => sum + item.defectCount, 0)
       const summary =
@@ -4097,6 +4086,7 @@ function App({
       return
     }
 
+    const { jsPDF } = await import('jspdf')
     const doc = new jsPDF({ unit: 'mm', format: 'a4' })
     const pw = doc.internal.pageSize.getWidth()
     const margin = 14
@@ -4247,6 +4237,9 @@ function App({
     if (!latestAssistant) return
 
     if (isUrdu) {
+      const { createUrduPdfHost, appendUrduPdfRoot, downloadUrduHtmlAsPdf, removeUrduPdfHost } = await import(
+        './utils/urduHtmlToPdf'
+      )
       const districtLabel = selectedDistrict ?? t.riskMap.advisoryPdfNotSelected
       const provinceLine = t.riskMap.advisoryPdfProvinceLine
         .replace('{province}', selectedProvince)
@@ -4277,6 +4270,7 @@ function App({
       return
     }
 
+    const { jsPDF } = await import('jspdf')
     const doc = new jsPDF({ unit: 'mm', format: 'a4' })
     const pw = doc.internal.pageSize.getWidth()
     const margin = 12
@@ -6287,7 +6281,9 @@ function App({
                       {t.applyRegion.autoFilledFrom} <strong>{applyCity}, {applyProvince}</strong> | {t.applyRegion.hazardFocus}{' '}
                       <strong>{applyHazard}</strong>
                     </p>
-                    <UserLocationMiniMap location={detectedUserLocation} popupTitle={t.riskMap.liveLocationMapPopup} />
+                    <Suspense fallback={null}>
+                      <UserLocationMiniMap location={detectedUserLocation} popupTitle={t.riskMap.liveLocationMapPopup} />
+                    </Suspense>
                   </>
                 )}
                 <p className="apply-region-inspection-note">
