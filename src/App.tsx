@@ -406,8 +406,29 @@ type LearnTrainingVideo = {
   fileName: string
   /** Playback URL from CMS/Mongo mapping (`videos[].url` for this card). */
   url?: string
-  /** Canonical S3 key from Mongo when present (preferred over filename guessing). */
+  /** Canonical S3 key from Mongo when present. */
   s3Key?: string
+}
+
+/** Learn playback: Mongo `url` or `s3Key` only — no filename guessing. */
+function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url' | 's3Key'>): string {
+  const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
+
+  const u = video?.url?.trim()
+  if (u) {
+    if (u.startsWith('http://') || u.startsWith('https://')) {
+      return u
+    }
+    return `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
+  }
+
+  const sk = video?.s3Key?.trim()
+  if (sk) {
+    const key = sk.replace(/^\/+/, '')
+    return `${apiBase}/api/media/s3/${key}`
+  }
+
+  throw new Error(`[VIDEO ERROR] Missing url and s3Key for video: ${video?.id ?? 'unknown'}`)
 }
 
 const learnVideoIconById: Record<string, string> = {
@@ -2006,16 +2027,14 @@ function App({
         return
       }
 
-      if (!selected?.url?.trim() && !selected?.s3Key?.trim() && !selected?.fileName?.trim()) {
-        console.error('Invalid video: no playable source')
-        setLearnVideoError('Video not available')
+      if (!selected?.url?.trim() && !selected?.s3Key?.trim()) {
+        console.error('[BLOCKED VIDEO] Invalid record:', selected)
+        window.alert('Video is missing source. Contact admin.')
+        setLearnVideoError('Video is missing source. Contact admin.')
         return
       }
 
-      console.log(
-        'PLAYING VIDEO:',
-        selected.url?.trim() || selected.s3Key?.trim() || `(filename last resort: ${selected.fileName})`,
-      )
+      console.log('PLAYING VIDEO:', selected.url?.trim() || selected.s3Key?.trim())
       setActiveLearnVideoFile(fileName)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
@@ -2026,34 +2045,19 @@ function App({
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
-  /** Learn playback: Mongo `url` or `s3Key` only; filename path is last resort. */
+  /** Learn playback: Mongo `url` or `s3Key` only (throws → empty src + resolveError). */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
-      return { videoSrc: '' }
+      return { videoSrc: '', resolveError: null as string | null }
     }
-    const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
-    const video = activeLearnVideo
-
-    let finalUrl: string | null = null
-
-    const mongoUrl = video?.url?.trim()
-    if (mongoUrl) {
-      if (/^https?:\/\//i.test(mongoUrl)) {
-        finalUrl = mongoUrl
-      } else {
-        finalUrl = `${apiBase}${mongoUrl.startsWith('/') ? mongoUrl : `/${mongoUrl}`}`
-      }
-    } else if (video?.s3Key?.trim()) {
-      const sk = video.s3Key.trim().replace(/^\/+/, '')
-      finalUrl = `${apiBase}/api/media/s3/${sk}`
-    } else if (video?.fileName?.trim()) {
-      const clean = video.fileName.trim().toLowerCase().replace(/\s+/g, '-')
-      finalUrl = `${apiBase}/api/media/s3/learn-and-train/${clean}`
+    try {
+      const finalUrl = resolveLearnVideoUrl(activeLearnVideo)
+      console.log('FINAL VIDEO URL:', finalUrl)
+      return { videoSrc: finalUrl, resolveError: null }
+    } catch (err) {
+      console.error(err)
+      return { videoSrc: '', resolveError: 'Video is not properly configured.' }
     }
-
-    const videoSrc = finalUrl ?? ''
-    console.log('FINAL VIDEO URL:', videoSrc || '(empty)')
-    return { videoSrc }
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
   const infraLayoutVideoSourceCandidates = useMemo(() => {
@@ -2218,8 +2222,8 @@ function App({
 
   useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return
-    if (activeLearnVideo.url?.trim() || activeLearnVideo.s3Key?.trim() || activeLearnVideo.fileName?.trim()) return
-    console.warn('NO VIDEO URL, S3 KEY, OR FILENAME:', activeLearnVideo)
+    if (activeLearnVideo.url?.trim() || activeLearnVideo.s3Key?.trim()) return
+    console.warn('[learn-video] missing Mongo url and s3Key:', activeLearnVideo.id)
     setLearnVideoError('Video not available')
     setIsLearnVideoLoading(false)
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
@@ -7405,7 +7409,7 @@ function App({
     }
 
     if (activeSection === 'learn') {
-      const { videoSrc } = learnPlayerPlayback
+      const { videoSrc, resolveError } = learnPlayerPlayback
       return (
         <div className="panel section-panel section-learn">
           <div className="learn-title-wrap">
@@ -7443,6 +7447,11 @@ function App({
                 id="block.learnPlayerTitle"
                 fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
               />
+              {resolveError ?
+                <div style={{ color: 'red', padding: '10px' }} role="alert">
+                  {resolveError}
+                </div>
+              : null}
               {videoSrc ?
                 <video
                   key={videoSrc}
@@ -7470,10 +7479,12 @@ function App({
                 >
                   {t.videoUnsupported}
                 </video>
-              : (() => {
-                  console.warn('NO VIDEO URL OR FILENAME FOR PLAYBACK:', activeLearnVideo)
+              : !resolveError ?
+                (() => {
+                  console.warn('[learn-video] no playback URL (Mongo url and s3Key missing):', activeLearnVideo.id)
                   return null
-                })()}
+                })()
+              : null}
               {isLearnVideoLoading && <p>Loading video...</p>}
               {learnVideoError && <p role="alert">{learnVideoError}</p>}
               <div className="learn-video-player-actions">
