@@ -63,7 +63,7 @@ export function HomePageHomeBody({
   return (
     <>
       <section className="home-card-grid">
-        {homeCardRows.map((row) => {
+        {homeCardRows.map((row, cardIndex) => {
           const key = row.key
           const cmsId = cardCmsId(key)
           const cms = getCmsElement(homepageElements, cmsId)
@@ -81,7 +81,7 @@ export function HomePageHomeBody({
           const cmsBgUrl = merged.media?.url || merged.media?.src
           const toneClass =
             row.customColor || row.customBgImage || cmsBgUrl ? '' : homeCardMeta[key].tone
-          const tr = typeof row.transparency === 'number' ? row.transparency : 1
+          const tr = typeof row.transparency === 'number' ? row.transparency : 0.45
           const sizeClass =
             row.cardSize === 'small' ? 'home-card--sm' : row.cardSize === 'large' ? 'home-card--lg' : ''
           let cardStyle: CSSProperties | undefined
@@ -125,8 +125,11 @@ export function HomePageHomeBody({
               ...cardStyle,
               boxShadow:
                 (cardStyle as { boxShadow?: string })?.boxShadow ??
-                '0 12px 36px rgba(2, 10, 35, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.15)',
+                '0 0 0 1px rgba(255, 255, 255, 0.14), 0 14px 40px rgba(2, 10, 35, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18)',
             }
+          }
+          if (!editMode) {
+            cardStyle = { ...cardStyle, animationDelay: `${Math.min(cardIndex, 14) * 52}ms` }
           }
           if (merged.styles && !hasInlineBgOverride) {
             const st = merged.styles
@@ -162,7 +165,7 @@ export function HomePageHomeBody({
             <button
               key={row.cardId || key}
               type="button"
-              className={`home-card ${toneClass} ${sizeClass} ${hasInlineBgOverride ? 'home-card--cms-surface' : ''} ${editMode ? 'hp-edit-target' : ''}`.trim()}
+              className={`home-card ${toneClass} ${sizeClass} ${hasInlineBgOverride ? 'home-card--cms-surface' : ''} ${editMode ? 'hp-edit-target' : 'home-card--enter'}`.trim()}
               style={cardStyle}
               data-hp-card={key}
               data-cms-id={cmsId}

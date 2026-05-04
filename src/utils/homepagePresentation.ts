@@ -181,7 +181,7 @@ export function computeHomePresentation(params: {
         customIcon: c.icon?.trim() || undefined,
         customTextColor: c.textColor?.trim() || undefined,
         customBgImage: c.backgroundImage?.trim() || undefined,
-        transparency: typeof c.transparency === 'number' ? c.transparency : 1,
+        transparency: typeof c.transparency === 'number' ? c.transparency : 0.45,
         cardSize: c.size === 'small' || c.size === 'large' ? c.size : 'medium',
         borderRadius: typeof c.borderRadius === 'number' ? c.borderRadius : undefined,
         shadowEnabled: c.shadow !== false,

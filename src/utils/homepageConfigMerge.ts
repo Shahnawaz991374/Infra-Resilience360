@@ -304,8 +304,18 @@ export function mergeHomepagePublicPayload(
 
   const useCmsCards =
     Boolean(options?.cmsPriority) && validateHomepagePayloadForCmsPriority(o as Record<string, unknown>)
+  /**
+   * Even when the payload is “CMS-complete”, overlay static defaults per tile so empty color /
+   * border / transparency from Mongo never replace the shipped glass baseline (client must match
+   * server GET merge behavior).
+   */
   const cards = useCmsCards ?
-    (buildHomepageCardsCmsPriority(o.cards) ?? mergeHomepageCardsWithDefaults(o.cards))
+    (() => {
+      const cmsOnly = buildHomepageCardsCmsPriority(o.cards)
+      if (!cmsOnly) return mergeHomepageCardsWithDefaults(o.cards)
+      const defaultCards = sanitizeCards((staticDefaults as StaticFile).cards)
+      return defaultCards.map((def, idx) => mergeDefaultCardWithMongo(def, cmsOnly[idx]))
+    })()
   : mergeHomepageCardsWithDefaults(o.cards)
 
   const colors = (o.colors && typeof o.colors === 'object' ? o.colors : {}) as Record<string, unknown>
