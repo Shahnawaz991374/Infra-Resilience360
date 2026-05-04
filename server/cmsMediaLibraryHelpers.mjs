@@ -73,9 +73,15 @@ export function serializeMediaDoc(doc) {
   const id = doc._id?.toString?.() ?? ''
   const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : id || '0'
   const matchedId = safeString(doc.matchedId)
+  const typeLower = String(doc.type || '').toLowerCase()
+  const mediaLower = String(doc.mediaType || '').toLowerCase()
+  const isVideo =
+    typeLower === 'video' || (typeLower === 'background' && mediaLower === 'video')
+  const baseUrl = typeof doc.url === 'string' ? doc.url.split('?')[0] : doc.url
+  const url = isVideo ? baseUrl : withCacheBustUrl(doc.url, vTok)
   return {
     id,
-    url: withCacheBustUrl(doc.url, vTok),
+    url,
     type: doc.type,
     mediaType: doc.mediaType || undefined,
     section: doc.section,
