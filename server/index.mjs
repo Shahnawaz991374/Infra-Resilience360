@@ -84,8 +84,8 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-/** Railway injects `PORT`; default 10000 for local runs without env. */
-const PORT = Number(process.env.PORT) || 10000
+/** Railway injects `PORT`; default 8787 to match Vite `/api` proxy and local tooling. */
+const PORT = Number(process.env.PORT) || 8787
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
 const OPENAI_FALLBACK_TO_HUGGINGFACE = !['false', '0', 'no', 'off'].includes(
