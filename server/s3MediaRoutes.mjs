@@ -13,6 +13,7 @@ import { Readable } from 'node:stream'
 import { getS3Client, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 
 const router = express.Router()
+const CACHE_STREAMING_MEDIA = 'public, max-age=31536000, immutable'
 console.log('✅ S3 media route: Range-capable streaming (explicit 206 + Content-Range)')
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
@@ -251,6 +252,7 @@ async function streamObject(req, res, key) {
         'Content-Length': String(fileSize),
         'Content-Type': contentType,
         'Accept-Ranges': 'bytes',
+        'Cache-Control': head.CacheControl || CACHE_STREAMING_MEDIA,
       }
       if (head.ETag) headers200.ETag = head.ETag
       res.writeHead(200, headers200)
@@ -285,6 +287,7 @@ async function streamObject(req, res, key) {
         'Content-Length': String(chunkSize),
         'Content-Type': contentType,
         'Accept-Ranges': 'bytes',
+        'Cache-Control': head.CacheControl || CACHE_STREAMING_MEDIA,
       }
       if (head.ETag) headers206h.ETag = head.ETag
       res.writeHead(206, headers206h)
@@ -310,6 +313,7 @@ async function streamObject(req, res, key) {
       'Content-Length': String(chunkSize),
       'Content-Type': data.ContentType || contentType,
       'Accept-Ranges': 'bytes',
+      'Cache-Control': head.CacheControl || CACHE_STREAMING_MEDIA,
     }
     if (head.ETag) headers206.ETag = head.ETag
     res.writeHead(206, headers206)
@@ -353,7 +357,9 @@ router.all(/^\/(.+)$/, async (req, res) => {
   }
 
   const rawPath = String(req.params?.[0] ?? '')
-  console.log('[s3-media] requested path param:', rawPath)
+  if (process.env.DEBUG_S3_MEDIA === '1') {
+    console.log('[s3-media] requested path param:', rawPath)
+  }
 
   const cleanPath = rawPath.split('?')[0].split('#')[0]
   if (!cleanPath) {
@@ -371,7 +377,9 @@ router.all(/^\/(.+)$/, async (req, res) => {
 
   key = String(key).replace(/^(learn-and-train\/)+/i, 'learn-and-train/')
 
-  console.log('[s3-media] cleaned S3 key:', key)
+  if (process.env.DEBUG_S3_MEDIA === '1') {
+    console.log('[s3-media] cleaned S3 key:', key)
+  }
 
   if (!isValidS3Key(key)) {
     res.status(400).json({ error: 'Invalid media path' })

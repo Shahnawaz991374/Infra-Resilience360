@@ -33,10 +33,14 @@ async function fetchJsonFirstOk(urls: string[]): Promise<Response | null> {
   return null
 }
 
-/** List pages (excludes portal row used only for global background). */
-export async function fetchDisasterDashboardPages(): Promise<DisasterPageSummary[]> {
+/**
+ * List pages (excludes portal row used only for global background).
+ * Returns `null` when every API candidate failed (network / non-OK) so the UI can fall back to bundled hazards.
+ * Returns `[]` only when the server responded OK with an empty `pages` array.
+ */
+export async function fetchDisasterDashboardPages(): Promise<DisasterPageSummary[] | null> {
   const res = await fetchJsonFirstOk(buildApiTargets('/api/disaster-dashboard'))
-  if (!res) return []
+  if (!res) return null
   const data = (await res.json()) as { pages?: DisasterPageSummary[] }
   const pages = Array.isArray(data.pages) ? data.pages : []
   return pages.filter((p) => String(p.hazardId).toLowerCase() !== 'portal')

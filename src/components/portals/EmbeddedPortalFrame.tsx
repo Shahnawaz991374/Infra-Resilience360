@@ -10,12 +10,15 @@ export function EmbeddedPortalFrame({
   frameKey,
   isUrdu,
   onError,
+  loading = 'eager',
 }: {
   src: string
   title: string
   frameKey: string
   isUrdu: boolean
   onError?: (e: SyntheticEvent<HTMLIFrameElement, Event>) => void
+  /** `eager` avoids deferred iframe loads when a section mounts off-screen (portal sections). */
+  loading?: 'eager' | 'lazy'
 }) {
   const removeIframeStaticBackgroundImages = (iframe: HTMLIFrameElement, key: string) => {
     const targetKeys = new Set(['material-hubs', 'disaster-dashboard', 'pgbc', 'smart-construction'])
@@ -43,7 +46,7 @@ export function EmbeddedPortalFrame({
       className="pgbc-portal-frame r360-embedded-portal-frame"
       data-r360-cms-portal="true"
       src={src}
-      loading="lazy"
+      loading={loading}
       referrerPolicy="no-referrer"
       onLoad={(e) => {
         removeIframeStaticBackgroundImages(e.currentTarget, frameKey)

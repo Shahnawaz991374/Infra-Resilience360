@@ -1,10 +1,19 @@
 /**
- * Valid sources for HTML5 video playback (S3, CloudFront, signed URLs, or relative API media paths).
+ * AWS SigV4 query-style presigned URLs expire — never treat them as stable playback sources.
+ */
+export function isAwsPresignedUrl(url: string): boolean {
+  const u = String(url ?? '')
+  return /[?&]X-Amz-Algorithm=/i.test(u) || /[?&]X-Amz-Signature=/i.test(u) || /[?&]x-amz-signature=/i.test(u)
+}
+
+/**
+ * Preferred playback: same-origin `/api/media/s3/…` proxy (Range streaming), or non-expiring HTTPS URLs.
  */
 export function isValidS3VideoSource(url: string): boolean {
   const u = String(url ?? '').trim()
   if (!u) return false
-  if (u.includes('amazonaws.com') || u.includes('/api/media/s3/') || /x-amz-signature=/i.test(u)) return true
+  if (isAwsPresignedUrl(u)) return false
+  if (u.includes('/api/media/s3/')) return true
   try {
     const pathOnly = u.split(/[?#]/)[0]
     if (/\.(mp4|webm|mov|m4v)$/i.test(pathOnly)) return true
@@ -12,12 +21,14 @@ export function isValidS3VideoSource(url: string): boolean {
     /* ignore */
   }
   if (/^https?:\/\//i.test(u) && (/cloudfront\.net/i.test(u) || /\.s3[.-]/i.test(u))) return true
+  if (u.includes('amazonaws.com')) return true
   return false
 }
 
 export function describeInvalidVideoSource(url: string): string {
   const u = String(url ?? '').trim()
   if (!u) return 'empty URL'
+  if (isAwsPresignedUrl(u)) return 'expiring presigned S3 URL — store stable path /api/media/s3/{key} in Mongo'
   const pathOnly = u.split(/[?#]/)[0]
   if (!/\.(mp4|webm|mov|m4v)$/i.test(pathOnly) && !u.includes('/api/media/s3/') && !/amazonaws\.com/i.test(u)) {
     return 'URL does not look like a video resource (expected .mp4/.webm/.mov, S3, or /api/media/s3/)'

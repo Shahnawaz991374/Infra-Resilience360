@@ -12,6 +12,31 @@ const VIDEO_EXT = /\.(mp4|webm|mov|m4v)$/i
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg)$/i
 const AUDIO_EXT = /\.(mp3|wav|ogg|aac|m4a)$/i
 
+/** Readable title when Mongo `title` is empty (auto-sync only fills if missing). */
+function humanTitleFromLearnSync({ fileName, matchedId, folder }) {
+  const slug = String(matchedId || folder || '')
+    .trim()
+    .replace(/\.(mp4|webm|mov|m4v)$/i, '')
+  if (slug) {
+    return slug
+      .split(/[-_/]+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ')
+  }
+  const stem = String(fileName || '')
+    .replace(/\.(mp4|webm|mov|m4v)$/i, '')
+    .trim()
+  if (stem) {
+    return stem
+      .split(/[-_.]+/)
+      .filter(Boolean)
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+      .join(' ')
+  }
+  return 'Training video'
+}
+
 function inferLearnRowFields(canonKey) {
   const parts = canonKey.split('/').filter(Boolean)
   const fileName = parts.length ? parts[parts.length - 1] : ''
@@ -98,6 +123,9 @@ export async function autoSyncLearnVideos() {
       const url = buildPublicS3MediaUrl(s3Key)
       const { fileName, folder, matchedId } = inferLearnRowFields(s3Key)
       const fn = fileName || s3Key.split('/').pop() || ''
+      const existing = await CmsMediaLibrary.findOne({ s3Key }).select('title').lean().exec()
+      const nextTitle =
+        String(existing?.title || '').trim() || humanTitleFromLearnSync({ fileName: fn, matchedId, folder })
       await CmsMediaLibrary.updateOne(
         { s3Key },
         {
@@ -110,6 +138,7 @@ export async function autoSyncLearnVideos() {
             fileName: fn,
             folder,
             matchedId,
+            title: nextTitle,
             isActive: true,
           },
         },
@@ -235,9 +264,10 @@ export async function fixMissingUrls() {
         const expected = buildPublicS3MediaUrl(k)
         const baseRaw = typeof doc.url === 'string' ? doc.url.trim() : ''
         const base = baseRaw.split('?')[0].trim()
+        const presigned = /[?&]X-Amz-Algorithm=/i.test(baseRaw) || /[?&]X-Amz-Signature=/i.test(baseRaw)
         const keyFromUrl = base ? extractS3KeyFromPublicUrl(base) : null
         const urlKey = keyFromUrl ? normalizeS3ObjectKey(keyFromUrl) : ''
-        const needsFix = !base || base !== expected || urlKey !== k
+        const needsFix = presigned || !base || base !== expected || urlKey !== k
         if (!needsFix) continue
         await CmsMediaLibrary.updateOne({ _id: doc._id }, { $set: { url: expected, updatedAt: new Date() } }).exec()
         fixed += 1

@@ -15,11 +15,18 @@ export function isLearnTrainMediaSection(section) {
   return s === 'learn-and-train' || s === 'learn' || s === 'learnandtrain' || s === 'learntrain'
 }
 
+function isAwsPresignedUrl(url) {
+  const u = String(url ?? '')
+  return /[?&]X-Amz-Algorithm=/i.test(u) || /[?&]X-Amz-Signature=/i.test(u) || /[?&]x-amz-signature=/i.test(u)
+}
+
 /**
  * Valid stored/proxy URL for a Learn video row (relative or absolute).
  * Accepts optional `?v=` etc. on input — callers should strip before compare when needed.
  */
 export function isLearnTrainCmsVideoUrlValid(url) {
+  const raw = safeString(url)
+  if (isAwsPresignedUrl(raw)) return false
   const base = stripMediaUrlQueryAndHash(url)
   if (!base) return false
   if (base.startsWith('/api/media/s3/')) return true

@@ -15,7 +15,8 @@ export default function Dashboard() {
   const t = useDisasterDashboardStrings();
   const lang = usePortalLanguage();
   const staticDisasters = getDisasters(lang);
-  const [apiPages, setApiPages] = useState<DisasterPageSummary[] | undefined>(undefined);
+  /** `undefined` = loading; `null` = API unreachable → use static list; `[]` = server returned no pages. */
+  const [apiPages, setApiPages] = useState<DisasterPageSummary[] | null | undefined>(undefined);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -25,7 +26,7 @@ export default function Dashboard() {
         const list = await fetchDisasterDashboardPages();
         if (!cancelled) setApiPages(list);
       } catch {
-        if (!cancelled) setApiPages(undefined);
+        if (!cancelled) setApiPages(null);
       }
     })();
     return () => {
@@ -44,6 +45,14 @@ export default function Dashboard() {
   }, []);
 
   const displayRows = useMemo(() => {
+    if (apiPages === null) {
+      return staticDisasters.map((d) => ({
+        id: d.id,
+        name: d.name,
+        icon: d.icon,
+        color: d.color,
+      }));
+    }
     if (apiPages !== undefined) {
       if (apiPages.length === 0) return [];
       return apiPages.map((p) => ({

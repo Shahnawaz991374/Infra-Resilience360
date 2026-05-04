@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { fetchPageConfigRecord, invalidatePageConfigFetchCache } from '../services/pageConfig'
-import { fetchCMSPage } from '../services/cmsService'
+import { fetchCMSPageSafe } from '../services/cmsService'
 import type { PageConfigLoadStatus } from '../context/PageConfigElementsContext'
 
 /** Longer interval as backup; primary updates use Socket.IO `cms:update` / `ui_updated` and BroadcastChannel. */
@@ -66,22 +66,19 @@ export function usePageConfigElements(page: string) {
     if (!page.trim()) return
     lastUpdatedRef.current = null
     const checkForUpdates = async () => {
-      try {
-        const data = (await fetchCMSPage(page)) as { updatedAt?: unknown }
-        const updatedAtPoll =
-          data.updatedAt != null ? String(data.updatedAt as string) : null
-        if (!updatedAtPoll) return
-        if (lastUpdatedRef.current !== null && updatedAtPoll !== lastUpdatedRef.current) {
-          if (import.meta.env.DEV) {
-            console.log('[cms] page-config updatedAt changed → reload', updatedAtPoll)
-          }
-          invalidatePageConfigFetchCache(page)
-          void reload()
+      const data = (await fetchCMSPageSafe(page)) as { updatedAt?: unknown } | null
+      if (!data) return
+      const updatedAtPoll =
+        data.updatedAt != null ? String(data.updatedAt as string) : null
+      if (!updatedAtPoll) return
+      if (lastUpdatedRef.current !== null && updatedAtPoll !== lastUpdatedRef.current) {
+        if (import.meta.env.DEV) {
+          console.log('[cms] page-config updatedAt changed → reload', updatedAtPoll)
         }
-        lastUpdatedRef.current = updatedAtPoll
-      } catch (e) {
-        console.error('Polling failed', e)
+        invalidatePageConfigFetchCache(page)
+        void reload()
       }
+      lastUpdatedRef.current = updatedAtPoll
     }
     void checkForUpdates()
     const interval = setInterval(checkForUpdates, CMS_POLL_MS)

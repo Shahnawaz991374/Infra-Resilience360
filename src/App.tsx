@@ -65,6 +65,7 @@ import {
 } from './data/ndmaRiskAtlas'
 import { buildDisasterDashboardPortalCandidates } from './utils/portalNavigation'
 import { appendPortalLangParam } from './utils/appendPortalLangParam'
+import { filterValidPortalSourceList } from './services/cmsSectionSeedAdapter'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem } from './services/sectionContent'
@@ -101,7 +102,7 @@ import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrof
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
 import { learnRowDisplayTitle } from './utils/learnMediaTitle'
 import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
-import { isValidS3VideoSource } from './utils/videoSourceValidation'
+import { isAwsPresignedUrl, isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
 import { subscribeUiUpdated } from './services/uiRealtimeSocket'
@@ -417,7 +418,7 @@ type LearnTrainingVideo = {
   mediaId?: string
 }
 
-/** Learn playback: Mongo `url` only — never build `/api/media/s3/...` from s3Key in the browser. */
+/** Learn playback: Mongo `url` only — reject expiring presigned URLs (use `/api/media/s3/{key}`). */
 function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): string {
   const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
 
@@ -425,12 +426,21 @@ function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): st
   if (!u) {
     throw new Error(`[VIDEO ERROR] Missing url for video: ${video?.id ?? 'unknown'}`)
   }
+  if (isAwsPresignedUrl(u)) {
+    throw new Error(
+      `[VIDEO ERROR] Expiring S3 URL for "${video?.id ?? 'unknown'}" — set Mongo url to /api/media/s3/{key} (see cms_media_library / sync).`,
+    )
+  }
   if (u.startsWith('http://') || u.startsWith('https://')) {
-    console.log('VIDEO SRC:', u)
+    if (import.meta.env.DEV) {
+      console.info('[learn-video] absolute playback url', u.slice(0, 120))
+    }
     return u
   }
   const out = `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
-  console.log('VIDEO SRC:', out)
+  if (import.meta.env.DEV) {
+    console.info('[learn-video] resolved playback url', out.slice(0, 160))
+  }
   return out
 }
 
@@ -2116,9 +2126,12 @@ function App({
     )
   }, [activeInfraMediaItem, infraPlaybackTimestamp, sectionContentBySection.infraModels?.updatedAt])
   const disasterDashboardPortalCandidates = useMemo(() => {
-    const fromCms = cmsPortalOverrides?.disasterDashboardCandidates ?? []
-    if (fromCms.length > 0) return fromCms
-    return buildDisasterDashboardPortalCandidates()
+    const packaged = buildDisasterDashboardPortalCandidates()
+    const raw = cmsPortalOverrides?.disasterDashboardCandidates ?? []
+    const fromCms = filterValidPortalSourceList(raw)
+    // Same-origin bundle first: CMS may list legacy absolute URLs that 404 off the deploy host.
+    const merged = [...new Set([...packaged, ...fromCms])]
+    return merged.length > 0 ? merged : packaged
   }, [cmsPortalOverrides?.disasterDashboardCandidates])
   const activeDisasterDashboardPortalSrc =
     disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
@@ -2316,7 +2329,14 @@ function App({
 
   const navigateToSection = useCallback(
     (nextSection: SectionKey | null, opts?: { bypassEditLock?: boolean }) => {
-      if (isAdminMode && isEditMode && !opts?.bypassEditLock) return
+      if (nextSection === 'disasterDashboard') {
+        console.info('[disaster-dashboard] Dashboard clicked', {
+          nextSection,
+          activeSection,
+          adminNavigationLocked: Boolean(isAdminMode && isEditMode && !opts?.bypassEditLock),
+        })
+      }
+      if (isAdminMode && isEditMode && !opts?.bypassEditLock && nextSection !== 'disasterDashboard') return
       if (nextSection === activeSection) return
       try {
         const nextUrl = buildHrefWithAppSection(window.location.href, nextSection)
@@ -4780,8 +4800,16 @@ function App({
         language,
       )
     }
-    return disasterDashboardIframeSrcBase
+    const base = disasterDashboardIframeSrcBase?.trim()
+    if (base) return base
+    const fallback = buildDisasterDashboardPortalCandidates()[0] ?? ''
+    return appendPortalLangParam(fallback, language)
   }, [pageConfigElements, disasterDashboardIframeSrcBase, normalizedAppBase, language])
+
+  useEffect(() => {
+    if (activeSection !== 'disasterDashboard') return
+    console.info('[disaster-dashboard] active section; iframe src:', disasterDashboardIframeSrc || '(empty)')
+  }, [activeSection, disasterDashboardIframeSrc])
 
   const pageConfigContextValue = useMemo(
     () => ({
@@ -7624,7 +7652,7 @@ function App({
                       controlsList="nodownload noplaybackrate noremoteplayback"
                       disablePictureInPicture
                       onContextMenu={(event) => event.preventDefault()}
-                      preload="auto"
+                      preload="metadata"
                       onLoadStart={() => {
                         setIsLearnVideoLoading(true)
                         setLearnVideoError(null)

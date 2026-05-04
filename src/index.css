@@ -561,6 +561,22 @@ body,
   text-overflow: ellipsis;
 }
 
+/* Urdu / RTL: toolbar labels and Pakistan Home must not clip to invisible */
+[dir='rtl'] .navbar .nav-toolbar-controls .nav-toolbar-label-text {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+[dir='rtl'] .navbar .nav-toolbar-controls button {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  height: auto;
+  min-height: clamp(1.5rem, 4vw, 1.85rem);
+}
+
 /* Labels inside colored sections */
 .section-panel label,
 .section-best-practices label,
@@ -1908,11 +1924,20 @@ h4 {
 
 .learn-video-grid {
   margin-top: 4px;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+
+@media (min-width: 1100px) {
+  .learn-video-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .learn-video-card {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 180px;
   border: 1px solid rgba(158, 130, 214, 0.5);
   border-radius: 12px;
   padding: 12px;
@@ -2229,6 +2254,46 @@ h4 {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
+}
+
+.portal-page-disaster-dashboard--fallback .portal-fallback-card {
+  margin: 0 auto;
+  max-width: 40rem;
+  padding: clamp(1rem, 3vw, 1.75rem);
+  border-radius: 14px;
+  border: 1px solid rgba(186, 210, 255, 0.35);
+  background: rgba(8, 18, 42, 0.72);
+  backdrop-filter: blur(12px);
+  color: #e8f0ff;
+}
+
+.portal-fallback-title {
+  margin: 0 0 0.65rem;
+  font-size: clamp(1.15rem, 1rem + 0.6vw, 1.45rem);
+}
+
+.portal-fallback-lead {
+  margin: 0 0 1rem;
+  line-height: 1.5;
+  opacity: 0.92;
+}
+
+.portal-fallback-actions {
+  margin: 0;
+}
+
+.portal-fallback-open-btn {
+  cursor: pointer;
+  padding: 0.55rem 1.1rem;
+  border-radius: 10px;
+  border: 1px solid rgba(147, 197, 253, 0.45);
+  background: rgba(30, 58, 138, 0.55);
+  color: #f8fafc;
+  font-weight: 600;
+}
+
+.portal-fallback-open-btn:hover {
+  background: rgba(37, 99, 235, 0.65);
 }
 
 /* Embedded portals (PGBC, Disaster Dashboard, etc.): fill viewport below shell chrome; avoid vh-only on mobile */

@@ -38,6 +38,12 @@ export function finalizeRemoteMediaUrl(
 ): string {
   let u = String(url ?? '').trim()
   if (!u) return u
+
+  /** App-owned S3 proxy: keep URL stable so browsers can cache segments and use HTTP Range correctly. */
+  if (u.includes('/api/media/s3/')) {
+    return u.split('?')[0].split('#')[0]
+  }
+
   if (contentUpdatedAt && u.includes('/api/content/media')) {
     const sep = u.includes('?') ? '&' : '?'
     u = `${u}${sep}cv=${encodeURIComponent(contentUpdatedAt)}`

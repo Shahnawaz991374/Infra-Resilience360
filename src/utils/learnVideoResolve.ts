@@ -47,7 +47,6 @@ export function resolveLearnVideoPlayback(
       url: raw.slice(0, 200),
     })
   }
-  console.log('Resolved video URL:', raw)
 
   return {
     urls: [raw],

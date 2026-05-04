@@ -322,7 +322,8 @@ export function getCmsMappingDocuments() {
           sourceRef: 'src/utils/portalNavigation.ts::buildDisasterDashboardPortalCandidates',
           content: {
             titleKey: 'portals.disasterDashboardFrameTitle',
-            sourceTemplate: 'buildDisasterDashboardPortalCandidates()',
+            sourceTemplate: '/disaster-dashboard/index.html',
+            sourceCandidates: ['/disaster-dashboard/index.html'],
           },
           visibility: { visible: true },
         }),

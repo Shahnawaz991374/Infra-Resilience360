@@ -5,7 +5,7 @@ import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
 import { homeCardMeta } from '../../constants/homepageGrid'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
-import { migrateToBilingual } from '../../utils/bilingualText'
+import { migrateToBilingual, resolveBilingual } from '../../utils/bilingualText'
 import { hexToRgba } from '../../utils/colorMix'
 import { mergeCms } from '../../utils/mergeCms'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
@@ -24,12 +24,6 @@ function pickFooterLine(
   const block = lang === 'ur' ? footer?.ur : footer?.en
   const v = block?.[key]?.trim()
   return v || ''
-}
-
-function resolveCardLocaleStrict(raw: unknown, language: Language, fallback: string): string {
-  const bi = migrateToBilingual(raw)
-  const primary = language === 'ur' ? bi.ur.trim() : bi.en.trim()
-  return primary || fallback
 }
 
 export type HomePageHomeBodyProps = {
@@ -75,8 +69,9 @@ export function HomePageHomeBody({
             placeholder: migrateToBilingual(baseSubtitle),
           }
           const merged = mergeCms(defaultData, cms)
-          const title = resolveCardLocaleStrict(merged.text, language, '')
-          const subtitle = resolveCardLocaleStrict(merged.placeholder, language, '')
+          const homeFb = t.homeCards[key]
+          const title = resolveBilingual(merged.text, language, homeFb?.title ?? '')
+          const subtitle = resolveBilingual(merged.placeholder, language, homeFb?.subtitle ?? '')
 
           const cmsBgUrl = merged.media?.url || merged.media?.src
           const toneClass =
@@ -165,6 +160,7 @@ export function HomePageHomeBody({
             <button
               key={row.cardId || key}
               type="button"
+              dir={isUrdu ? 'rtl' : 'ltr'}
               className={`home-card ${toneClass} ${sizeClass} ${hasInlineBgOverride ? 'home-card--cms-surface' : ''} ${editMode ? 'hp-edit-target' : 'home-card--enter'}`.trim()}
               style={cardStyle}
               data-hp-card={key}

@@ -85,6 +85,12 @@ function sanitizePortalSourceList(value: unknown): string[] | undefined {
   return out.length > 0 ? out : undefined
 }
 
+/** Drop empty / placeholder portal URLs from Mongo (e.g. `[""]` would otherwise block built-in fallbacks). */
+export function filterValidPortalSourceList(urls: readonly unknown[] | undefined): string[] {
+  if (!Array.isArray(urls) || urls.length === 0) return []
+  return urls.map((v) => sanitizePortalSource(v)).filter((v): v is string => Boolean(v))
+}
+
 function mergeLearnIconMap(raw: Record<string, unknown>, fallback: Record<string, string>): Record<string, string> {
   const im = raw.iconMap
   if (!im || typeof im !== 'object' || Array.isArray(im)) return fallback
@@ -319,14 +325,15 @@ export async function fetchPortalSeedsStrict(): Promise<NonNullable<CmsSectionSe
   const rc = getElement(doc, 'retrofit-calculator-portal')
   const sc = getElement(doc, 'smart-construction-portal')
   const dd = getElement(doc, 'disaster-dashboard-portal')
+  const ddFromList = sanitizePortalSourceList(dd?.content?.sourceCandidates)
+  const ddFromTemplate = sanitizePortalSource(dd?.content?.sourceTemplate)
+  const disasterDashboardCandidates = ddFromList ?? (ddFromTemplate ? [ddFromTemplate] : [])
   return {
     pgbcSrc: sanitizePortalSource(pgbc?.content?.sourceTemplate) ?? '',
     materialHubsSrc: sanitizePortalSource(mh?.content?.sourceTemplate) ?? '',
     retrofitCalculatorSrc: sanitizePortalSource(rc?.content?.sourceTemplate) ?? '',
     smartConstructionSrc: sanitizePortalSource(sc?.content?.sourceTemplate) ?? '',
-    disasterDashboardCandidates:
-      sanitizePortalSourceList(dd?.content?.sourceCandidates) ??
-      (sanitizePortalSource(dd?.content?.sourceTemplate) ? [String(dd?.content?.sourceTemplate).trim()] : []),
+    disasterDashboardCandidates,
     visibility: {
       pgbc: pgbc?.visibility?.visible !== false,
       materialHubs: mh?.visibility?.visible !== false,
