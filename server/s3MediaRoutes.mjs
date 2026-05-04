@@ -166,31 +166,36 @@ async function streamObject(req, res, key) {
       return
     }
 
-    /** S3 sets 206 for satisfiable Range, 200 for full object (or unsatisfiable small edge cases per S3). */
-    const httpCode = response.$metadata?.httpStatusCode ?? 200
-    res.status(httpCode)
+    const range = rangeHeader
+    if (range) {
+      res.status(206)
+    } else {
+      res.status(200)
+    }
 
     const contentType = response.ContentType || guessContentType(safeKey)
     res.setHeader('Content-Type', contentType)
     res.setHeader('Accept-Ranges', 'bytes')
 
-    if (typeof response.ContentLength === 'number' && Number.isFinite(response.ContentLength)) {
-      res.setHeader('Content-Length', String(response.ContentLength))
-    }
     if (response.ContentRange) {
       res.setHeader('Content-Range', response.ContentRange)
+    }
+    if (typeof response.ContentLength === 'number' && Number.isFinite(response.ContentLength)) {
+      res.setHeader('Content-Length', String(response.ContentLength))
     }
     if (response.ETag) {
       res.setHeader('ETag', response.ETag)
     }
-    res.setHeader('Cache-Control', 'public, max-age=31536000')
-    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin')
+    if (range && !response.ContentRange) {
+      console.warn('[s3-media] Range request but S3 response has no Content-Range header', { key: safeKey })
+    }
 
+    const statusSent = range ? 206 : 200
     console.info('[s3-media] stream start', {
       key: safeKey,
       requestedRange: rangeHeader || '(none — full object)',
       rangeParsed,
-      status: httpCode,
+      status: statusSent,
       chunkBytes: response.ContentLength,
       contentRange: response.ContentRange || null,
     })
@@ -209,7 +214,7 @@ async function streamObject(req, res, key) {
     console.info('[s3-media] stream done', {
       key: safeKey,
       requestedRange: rangeHeader || '(full object)',
-      status: httpCode,
+      status: statusSent,
     })
   } catch (err) {
     console.error('❌ S3 ERROR:', err)
