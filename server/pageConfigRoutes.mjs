@@ -14,6 +14,7 @@ import mongoose from 'mongoose'
 import { PageConfig } from './models/PageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import {
+  buildPublicS3MediaUrl,
   isS3CmsConfigured,
   normalizeS3ObjectKey,
   uploadBufferToS3,
@@ -32,7 +33,6 @@ import {
   serializeMediaDoc,
   syncUniversalCmsPrefixFromS3,
 } from './cmsMediaLibraryHelpers.mjs'
-import { isLearnTrainCmsVideoUrlValid, isLearnTrainMediaSection } from './learnTrainVideoUrl.mjs'
 import { runMediaAiMapFromS3 } from './mediaAiMapFromS3.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 
@@ -130,7 +130,16 @@ const upload = multer({
 async function loadMediaLibraryForPage(page) {
   try {
     const rows = await listMediaBySection(page)
-    return rows.map((r) => serializeMediaDoc(r)).filter(Boolean)
+    return rows
+      .map((r) => {
+        console.log('[API MEDIA URL]', r._id, r.url)
+        const item = serializeMediaDoc(r)
+        if (item && !safeString(item.url)) {
+          console.warn('[API MEDIA missing url]', String(r._id ?? ''), { section: r.section, s3Key: r.s3Key })
+        }
+        return item
+      })
+      .filter(Boolean)
   } catch (e) {
     console.error('[page-config] media library read failed:', e?.message || e)
     return []
@@ -173,6 +182,9 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const key = normalizeS3ObjectKey(
       preferredBackgroundKey || managedKey || `universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`,
     )
+    if (!key) {
+      return res.status(400).json({ error: 's3Key is required after key normalization.' })
+    }
     const ct = req.file.mimetype || 'application/octet-stream'
     const mimeKind = inferMediaTypeFromMime(ct)
     const isBackgroundUpload = explicitType === 'background'
@@ -199,14 +211,15 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
 
     try {
-      const url = await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
+      await uploadBufferToS3({ key, buffer: req.file.buffer, contentType: ct })
+      const libraryUrl = buildPublicS3MediaUrl(key)
       let mediaId = null
       if (isMongoConnected()) {
         const folderHint = safeString(req.body?.folder || req.body?.targetId || '')
         const fileNameHint = safeString(req.body?.fileName || originalName)
         const doc = await registerCmsMediaRecord({
           section: page,
-          url,
+          url: libraryUrl,
           s3Key: key,
           contentType: ct,
           type: isBackgroundUpload ? 'background' : mimeKind,
@@ -219,7 +232,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         })
         mediaId = doc?._id?.toString?.() ?? null
       }
-      return res.json({ url, key, mediaId })
+      return res.json({ url: libraryUrl, key, mediaId })
     } catch (e) {
       console.error('[page-config] upload failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
@@ -266,22 +279,11 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     const toMediaRow = (row) => {
       const item = serializeMediaDoc(row)
       if (!item) return null
-      const mediaType = safeString(item.type || item.mediaType).toLowerCase()
-      const secN = normalizePageKey(item.section)
-      if (isLearnTrainMediaSection(secN) && mediaType === 'video') {
-        if (typeof item.url !== 'string' || !isLearnTrainCmsVideoUrlValid(item.url)) {
-          console.warn('[INVALID VIDEO IN DB]', String(row._id ?? ''), row.fileName || row.matchedId || row.title, item.url)
-          return null
-        }
+      console.log('[API MEDIA URL]', row._id, row.url)
+      if (!safeString(item.url)) {
+        console.warn('[API MEDIA missing url]', String(row._id ?? ''), row.fileName || row.matchedId || '')
       }
-      return {
-        url: safeString(item.url),
-        type: safeString(item.type || item.mediaType),
-        contentType: safeString(item.contentType),
-        section: safeString(item.section),
-        s3Key: safeString(item.s3Key),
-        createdAt: item.createdAt ?? null,
-      }
+      return item
     }
     try {
       if (!isMongoConnected()) {

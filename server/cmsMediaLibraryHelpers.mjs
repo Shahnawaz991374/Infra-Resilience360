@@ -119,8 +119,11 @@ export async function registerCmsMediaRecord({
     String(resolvedType || '').toLowerCase() === 'video' ||
     String(resolvedMediaType || '').toLowerCase() === 'video'
   if (isLearnTrainMediaSection(sec) && isVideo && !isLearnTrainCmsVideoUrlValid(url)) {
-    console.error('[cms] invalid Learn & Train video URL (expected /api/media/s3/...)', { section: sec, url })
-    return null
+    console.warn('[cms] Learn & Train video URL missing /api/media/s3/ proxy path (stored as-is; fix script or re-upload)', {
+      section: sec,
+      url,
+      s3Key: canon,
+    })
   }
 
   const folderTrim = safeString(folder)

@@ -97,9 +97,6 @@ import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofit
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
-import { resolveLearnVideoPlayback } from './utils/learnVideoResolve'
-import { ensureAbsoluteLearnVideoUrl } from './utils/ensureAbsoluteLearnVideoUrl'
-import { isLearnTrainCatalogVideoUrl } from './utils/learnTrainVideoUrl'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
@@ -2001,52 +1998,35 @@ function App({
         return
       }
 
-      if (!selected.url || !isLearnTrainCatalogVideoUrl(selected.url)) {
-        console.error('INVALID VIDEO URL FROM MONGO:', selected)
+      const rawUrl = selected.url?.trim()
+      if (!rawUrl) {
+        console.warn('NO VIDEO URL IN MONGO:', selected)
         setLearnVideoError('Video not available')
         return
       }
 
-      const resolved = resolveLearnVideoPlayback(selected, sectionContentBySection.learn?.videos)
-      const first = resolved.urls[0] ?? ''
-      if (import.meta.env.DEV) {
-        console.info('[learn-video] playback resolve', {
-          catalogFileName: selected.fileName,
-          cardId: selected.id,
-          urls: resolved.urls.slice(0, 3),
-          first: first || '(empty)',
-          failureReason: resolved.failureReason,
-        })
-      }
-      if (!first) {
-        setLearnVideoError(
-          resolved.failureReason ?? 'Video not available: missing playback URL from catalog (Mongo).',
-        )
-        return
-      }
-
-      console.log('PLAYING VIDEO:', selected.url)
+      console.log('PLAYING VIDEO:', rawUrl)
       setActiveLearnVideoFile(fileName)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
     },
-    [effectiveLearnTrainingVideos, sectionContentBySection.learn?.videos],
+    [effectiveLearnTrainingVideos],
   )
 
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
-  /** Raw Mongo `url` + absolute URL for Learn `<video src>` (static hosts need https API URL). */
+  /** Mongo `url` resolved to absolute `<video src>` when needed (API base for relative paths). */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
       return { videoSrc: '' }
     }
-    if (!activeLearnVideo.url || !isLearnTrainCatalogVideoUrl(activeLearnVideo.url)) {
-      console.error('INVALID VIDEO URL FROM MONGO:', activeLearnVideo)
-      return { videoSrc: '' }
-    }
-    const rawSrc = String(activeLearnVideo.url ?? '').trim()
-    const videoSrc = ensureAbsoluteLearnVideoUrl(rawSrc)
+    const rawUrl = activeLearnVideo.url?.trim()
+    const videoSrc = rawUrl
+      ? rawUrl.startsWith('http')
+        ? rawUrl
+        : `${String(import.meta.env.VITE_API_URL || window.location.origin).replace(/\/$/, '')}${rawUrl.startsWith('/') ? rawUrl : `/${rawUrl}`}`
+      : ''
     return { videoSrc }
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
@@ -2211,7 +2191,8 @@ function App({
 
   useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return
-    if (activeLearnVideo.url && isLearnTrainCatalogVideoUrl(activeLearnVideo.url)) return
+    if (activeLearnVideo.url?.trim()) return
+    console.warn('NO VIDEO URL IN MONGO:', activeLearnVideo)
     setLearnVideoError('Video not available')
     setIsLearnVideoLoading(false)
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
@@ -7435,14 +7416,7 @@ function App({
                 id="block.learnPlayerTitle"
                 fallback={`${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title ?? activeLearnVideo.title}`}
               />
-              {!videoSrc.startsWith('http') ?
-                (() => {
-                  if (videoSrc) {
-                    console.warn('Invalid video src blocked:', videoSrc)
-                  }
-                  return null
-                })()
-              : (
+              {videoSrc ?
                 <video
                   key={videoSrc}
                   ref={learnVideoRef}
@@ -7463,13 +7437,16 @@ function App({
                   onLoadedData={() => setIsLearnVideoLoading(false)}
                   style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                   onError={(e) => {
-                    console.error('Video error', e)
+                    console.error('VIDEO ERROR:', videoSrc, e)
                     handleLearnVideoLoadError(e)
                   }}
                 >
                   {t.videoUnsupported}
                 </video>
-              )}
+              : (() => {
+                  console.warn('NO VIDEO URL IN MONGO:', activeLearnVideo)
+                  return null
+                })()}
               {isLearnVideoLoading && <p>Loading video...</p>}
               {learnVideoError && <p role="alert">{learnVideoError}</p>}
               <div className="learn-video-player-actions">
