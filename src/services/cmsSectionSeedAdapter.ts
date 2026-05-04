@@ -160,14 +160,17 @@ async function fetchLearnIconMapFromMapping(): Promise<Record<string, string>> {
 function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWithPriority | null {
   if (!validateLearnPayloadMongoAuthoritative(raw)) return null
   const rows = normalizeLearnVideoCmsRows(raw.videos)
-  const videos: LearnVideoSeed[] = rows.map((row) => ({
-    id: row.matchedId,
-    title: String(row.title),
-    summary: String(row.summary || row.title || ''),
-    fileName: row.fileName?.trim() ? row.fileName : row.matchedId,
-    url: row.url,
-    s3Key: row.s3Key,
-  }))
+  const videos: LearnVideoSeed[] = rows.map((row) => {
+    const title = String(row.title || '').trim() || String(row.matchedId || '').replace(/-/g, ' ')
+    return {
+      id: row.matchedId,
+      title,
+      summary: String(row.summary || '').trim() || title,
+      fileName: row.fileName?.trim() ? row.fileName : row.matchedId,
+      url: row.url,
+      s3Key: row.s3Key,
+    }
+  })
   const iconMap = mergeLearnIconMap(raw, {})
   return { videos, iconMap, cmsPriority: true }
 }
@@ -198,17 +201,24 @@ export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
     }
   } catch (e) {
     console.error('[learn-seeds] CMS mapping API failed', e)
-    throw new CmsBootstrapError('learn', e instanceof Error ? e.message : 'network')
+    const iconMap = await fetchLearnIconMapFromMapping().catch(() => ({}))
+    return { videos: [], iconMap, cmsPriority: true }
   }
 
   const doc = await getCmsMappedSection('learnTrain')
   if (!doc) {
-    throw new CmsBootstrapError('learn', 'Missing learnTrain mapping document')
+    console.warn('[learn-seeds] Missing learnTrain mapping document — empty learn catalog')
+    const iconMap = await fetchLearnIconMapFromMapping().catch(() => ({}))
+    return { videos: [], iconMap, cmsPriority: true }
   }
   const raw = extractLearnSeedPayloadFromSectionDocument(doc)
   const merged = tryLearnMongoAuthoritative(raw)
   if (!merged) {
-    throw new CmsBootstrapError('learn', 'Learn videos failed Mongo validation (url/s3Key required)')
+    console.warn(
+      '[learn-seeds] learnTrain mapping did not yield playable videos (check urls in Mongo or run Sync S3) — continuing with empty catalog',
+    )
+    const iconMap = await fetchLearnIconMapFromMapping().catch(() => ({}))
+    return { videos: [], iconMap, cmsPriority: true }
   }
   return merged
 }
