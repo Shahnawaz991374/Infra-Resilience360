@@ -10,12 +10,14 @@ const configuredBase = process.env.VITE_BASE_PATH ?? '/'
 const base = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base,
   build: {
     outDir: 'dist',
     target: 'es2022',
     cssCodeSplit: true,
+    sourcemap: mode === 'production' ? 'hidden' : true,
+    minify: 'esbuild',
     rollupOptions: {
       input: {
         main: path.resolve(__dirname, 'index.html'),
@@ -35,10 +37,15 @@ export default defineConfig({
           if (norm.includes('docx') || norm.includes('exceljs') || norm.includes('mammoth')) return 'vendor-office'
           if (norm.includes('lucide-react')) return 'vendor-icons'
           if (norm.includes('@turf/')) return 'vendor-turf'
-          return 'vendor'
+          if (norm.includes('socket.io-client')) return 'vendor-realtime'
+          return undefined
         },
       },
     },
+  },
+  esbuild: {
+    legalComments: 'none',
+    drop: mode === 'production' ? ['debugger'] : [],
   },
   resolve: {
     alias: {
@@ -76,7 +83,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,json,woff2}'],
+        globPatterns: ['**/*.{js,css,html,svg,png,webp,json,woff2}'],
         maximumFileSizeToCacheInBytes: 60 * 1024 * 1024,
         navigateFallbackDenylist: [
           // Match with or without Vite base (e.g. /pgbc/ and /Resilience360/pgbc/)
@@ -158,4 +165,4 @@ export default defineConfig({
       },
     },
   },
-})
+}))

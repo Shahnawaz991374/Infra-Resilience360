@@ -5,9 +5,7 @@
   "type": "module",
   "browserslist": [
     "last 2 Chrome versions",
-    "last 2 Firefox versions",
-    "last 2 Edge versions",
-    "Safari >= 16"
+    "last 2 Firefox versions"
   ],
   "scripts": {
     "dev": "vite",
@@ -34,7 +32,8 @@
     "disaster-dashboard:rebuild": "npm run disaster-dashboard:sync",
     "disaster-dashboard:seed": "node scripts/seed-disaster-dashboard-pages.mjs",
     "disaster-subtitles": "node scripts/generate-disaster-subtitles.mjs",
-    "cms:sync-s3": "node scripts/run-sync-s3.mjs"
+    "cms:sync-s3": "node scripts/run-sync-s3.mjs",
+    "optimize:hero-webp": "node scripts/encode-hero-webp.mjs"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1030.0",
@@ -90,6 +89,7 @@
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
     "globals": "^16.5.0",
+    "sharp": "^0.34.5",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
     "vite": "^7.3.1",

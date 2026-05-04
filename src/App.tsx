@@ -101,7 +101,6 @@ import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
 import { isAwsPresignedUrl, isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
-import { subscribeUiUpdated } from './services/uiRealtimeSocket'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
 import { sameOriginApiBase } from './services/cmsApiOrigin'
 import {
@@ -2497,12 +2496,13 @@ function App({
     if (isAdminMode) return
     const homeDebounceRef = { timer: null as number | null }
     const sectionDebounceRef = { timer: null as number | null }
+    let cancelled = false
+    let socketUnsub: (() => void) | undefined
 
     const scheduleHomepageRefetch = () => {
       if (homeDebounceRef.timer !== null) window.clearTimeout(homeDebounceRef.timer)
       homeDebounceRef.timer = window.setTimeout(() => {
         homeDebounceRef.timer = null
-        console.info('[realtime] refetch homepage config')
         void fetchHomepageConfig().then(setHomepageConfig).catch(() => {})
       }, 250)
     }
@@ -2512,7 +2512,6 @@ function App({
       if (sectionDebounceRef.timer !== null) window.clearTimeout(sectionDebounceRef.timer)
       sectionDebounceRef.timer = window.setTimeout(() => {
         sectionDebounceRef.timer = null
-        console.info('[realtime] refetch active section content', activeSection)
         void fetchSectionContent(activeSection)
           .then((data) => {
             setSectionContentBySection((previous) => ({ ...previous, [activeSection]: data }))
@@ -2521,38 +2520,41 @@ function App({
       }, 250)
     }
 
-    const unsubscribe = subscribeUiUpdated((payload) => {
-      const page = String(payload?.page || '').trim().toLowerCase()
-      const section = String(payload?.section || '').trim().toLowerCase()
-      const timestamp = String(payload?.timestamp || '').trim()
-      if (!timestamp || !section) {
-        console.warn('[realtime] ignored ui_updated with incomplete metadata', payload)
-        return
-      }
+    void import('./services/uiRealtimeSocket').then(({ subscribeUiUpdated }) => {
+      if (cancelled) return
+      socketUnsub = subscribeUiUpdated((payload) => {
+        const page = String(payload?.page || '').trim().toLowerCase()
+        const section = String(payload?.section || '').trim().toLowerCase()
+        const timestamp = String(payload?.timestamp || '').trim()
+        if (!timestamp || !section) {
+          return
+        }
 
-      const activePageSlug = String(sectionKeyToPageSlug(activeSection) || '').trim().toLowerCase()
-      const isHomeActive = activeSection === null || isHomeSectionKey(activeSection)
-      const isHomepageEvent = page === 'homepage' || section === 'homepage' || page === 'home' || section === 'home'
-      const isActiveSectionEvent =
-        activePageSlug.length > 0 && (activePageSlug === page || activePageSlug === section)
+        const activePageSlug = String(sectionKeyToPageSlug(activeSection) || '').trim().toLowerCase()
+        const isHomeActive = activeSection === null || isHomeSectionKey(activeSection)
+        const isHomepageEvent = page === 'homepage' || section === 'homepage' || page === 'home' || section === 'home'
+        const isActiveSectionEvent =
+          activePageSlug.length > 0 && (activePageSlug === page || activePageSlug === section)
 
-      console.info('[realtime] ui_updated received', { page, section, timestamp })
-      invalidateCmsMappingCache()
-      window.dispatchEvent(
-        new CustomEvent(CMS_UPDATED_EVENT, {
-          detail: { page: page || section || undefined },
-        }),
-      )
+        invalidateCmsMappingCache()
+        window.dispatchEvent(
+          new CustomEvent(CMS_UPDATED_EVENT, {
+            detail: { page: page || section || undefined },
+          }),
+        )
 
-      if (isHomepageEvent || isHomeActive) {
-        scheduleHomepageRefetch()
-      }
-      if (isActiveSectionEvent) {
-        scheduleActiveSectionRefetch()
-      }
+        if (isHomepageEvent || isHomeActive) {
+          scheduleHomepageRefetch()
+        }
+        if (isActiveSectionEvent) {
+          scheduleActiveSectionRefetch()
+        }
+      })
     })
+
     return () => {
-      unsubscribe()
+      cancelled = true
+      socketUnsub?.()
       if (homeDebounceRef.timer !== null) window.clearTimeout(homeDebounceRef.timer)
       if (sectionDebounceRef.timer !== null) window.clearTimeout(sectionDebounceRef.timer)
     }
@@ -7676,7 +7678,7 @@ function App({
                       controlsList="nodownload noplaybackrate noremoteplayback"
                       disablePictureInPicture
                       onContextMenu={(event) => event.preventDefault()}
-                      preload="metadata"
+                      preload="none"
                       onLoadStart={() => {
                         setIsLearnVideoLoading(true)
                         setLearnVideoError(null)
