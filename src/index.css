@@ -1884,6 +1884,61 @@ h4 {
   gap: 9px;
 }
 
+.learn-video-card--compact {
+  gap: 0;
+  padding: 16px 14px;
+  border-radius: 14px;
+}
+
+.learn-video-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.learn-video-card-head-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.learn-video-card-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.learn-video-card-copy h3 {
+  margin: 0 0 6px;
+  font-size: clamp(1.02rem, 0.96rem + 0.2vw, 1.15rem);
+  color: #f6f2ff;
+  line-height: 1.24;
+  display: block;
+}
+
+.learn-video-card-lead {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.42;
+  color: rgba(229, 240, 255, 0.86);
+}
+
+.learn-video-card--compact .learn-video-icon {
+  width: 42px;
+  height: 42px;
+  font-size: 1.12rem;
+  flex-shrink: 0;
+}
+
+.learn-video-card--compact .learn-watch-btn {
+  width: 100%;
+  align-self: stretch;
+  text-align: center;
+  justify-content: center;
+  min-height: 44px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+
 .learn-video-card-thumb-wrap {
   position: relative;
   border-radius: 10px;
@@ -1958,7 +2013,7 @@ h4 {
   line-height: 1.36;
 }
 
-.learn-video-card button {
+.learn-video-card:not(.learn-video-card--compact) button {
   align-self: flex-start;
 }
 
@@ -4978,6 +5033,14 @@ button.r360-page-bg-edit-fab:hover {
 .content-layer .section-panel.section-design-toolkit.section-infra-models .infra-model-name-btn.is-active {
   background: linear-gradient(180deg, rgba(20, 52, 58, 0.96) 0%, rgba(16, 28, 48, 0.96) 100%) !important;
   border-color: rgba(45, 212, 191, 0.65) !important;
+}
+
+.content-layer .section-panel.section-learn .learn-video-card {
+  background: linear-gradient(180deg, rgba(28, 18, 67, 0.94) 0%, rgba(20, 14, 54, 0.92) 100%) !important;
+  border: 1px solid rgba(158, 130, 214, 0.5) !important;
+  box-shadow:
+    0 10px 24px rgba(8, 5, 30, 0.42),
+    inset 0 0 0 1px rgba(192, 170, 240, 0.12) !important;
 }
 
 /* Infra-only: heading + sync row sit on video unless slabbed */

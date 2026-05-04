@@ -99,7 +99,7 @@ import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofit
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
-import { filenameToDisplayTitle } from './utils/learnMediaTitle'
+import { learnRowDisplayTitle } from './utils/learnMediaTitle'
 import { isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
@@ -410,6 +410,8 @@ type LearnTrainingVideo = {
   fileName: string
   /** Playback URL from CMS/Mongo (`videos[].url` for this card). */
   url?: string
+  /** Optional S3 key for title fallback only (never used for playback URL construction). */
+  s3Key?: string
   /** Mongo `cms_media_library` row id (admin PATCH). */
   mediaId?: string
 }
@@ -7424,7 +7426,13 @@ function App({
       const { videoSrc, resolveError } = learnPlayerPlayback
       const learnNowPlaying =
         activeLearnVideo ?
-          `${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title || activeLearnVideo.title?.trim() || filenameToDisplayTitle(activeLearnVideo.fileName) || t.learn.title}`
+          `${t.learn.nowPlaying} ${t.learnVideos[activeLearnVideo.id as keyof typeof t.learnVideos]?.title || learnRowDisplayTitle({
+            title: activeLearnVideo.title,
+            fileName: activeLearnVideo.fileName,
+            url: activeLearnVideo.url,
+            s3Key: activeLearnVideo.s3Key,
+            id: activeLearnVideo.id,
+          }) || t.learn.title}`
         : ''
       const learnModalTitleFallback = learnNowPlaying.trim() || t.learn.title
       return (
@@ -7447,32 +7455,46 @@ function App({
                   .map((video) => {
                   const copy = t.learnVideos[video.id as keyof typeof t.learnVideos]
                   const videoTitle =
-                    copy?.title || video.title?.trim() || filenameToDisplayTitle(video.fileName)
+                    copy?.title ||
+                    learnRowDisplayTitle({
+                      title: video.title,
+                      fileName: video.fileName,
+                      url: video.url,
+                      s3Key: video.s3Key,
+                      id: video.id,
+                    })
                   const videoSummary = copy?.summary ?? video.summary ?? videoTitle
                   const playLabel = `${t.learn.watchVideo}: ${videoTitle}`
+                  const showSummaryLead = videoSummary.trim() !== videoTitle.trim()
                   return (
-                    <article key={video.id} className="learn-video-card" data-learn-card-id={video.id}>
-                      <button
-                        type="button"
-                        className="learn-video-card-thumb-trigger"
-                        onClick={() => openLearnVideoPlayer(video.id)}
-                        aria-label={playLabel}
-                      >
-                        <div className="learn-video-card-thumb-wrap">
-                          <div className="learn-video-card-thumb-placeholder" aria-hidden />
-                          <span className="learn-video-card-play-badge" aria-hidden>
-                            ▶
+                    <article key={video.id} className="learn-video-card learn-video-card--compact" data-learn-card-id={video.id}>
+                      <div className="learn-video-card-main">
+                        <div className="learn-video-card-head-row">
+                          <span className="learn-video-icon" aria-hidden>
+                            {effectiveLearnVideoIconById[video.id] ?? '🎬'}
                           </span>
+                          <div className="learn-video-card-copy">
+                            <h3>
+                              <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
+                            </h3>
+                            {showSummaryLead ?
+                              <CmsText
+                                id={`learn.card.${video.id}.summary`}
+                                fallback={videoSummary}
+                                className="learn-video-card-lead"
+                              />
+                            : null}
+                          </div>
                         </div>
-                      </button>
-                      <h3>
-                        <span className="learn-video-icon">{effectiveLearnVideoIconById[video.id] ?? ''}</span>
-                        <CmsText as="span" id={`learn.card.${video.id}.title`} fallback={videoTitle} />
-                      </h3>
-                      <CmsText id={`learn.card.${video.id}.summary`} fallback={videoSummary} />
-                      <button type="button" className="learn-watch-btn" onClick={() => openLearnVideoPlayer(video.id)}>
-                        <CmsText as="span" id={`learn.card.${video.id}.watchBtn`} fallback={t.learn.watchVideo} />
-                      </button>
+                        <button
+                          type="button"
+                          className="learn-watch-btn"
+                          onClick={() => openLearnVideoPlayer(video.id)}
+                          aria-label={playLabel}
+                        >
+                          <CmsText as="span" id={`learn.card.${video.id}.watchBtn`} fallback={t.learn.watchVideo} />
+                        </button>
+                      </div>
                     </article>
                   )
                 })}

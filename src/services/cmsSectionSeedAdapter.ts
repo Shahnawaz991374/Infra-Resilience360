@@ -6,7 +6,7 @@ import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 import { normalizeCmsMediaLibraryItem } from '../types/cmsMedia'
 import { isValidS3VideoSource } from '../utils/videoSourceValidation'
 import { resolveSectionMediaUrl } from '../utils/sectionMediaUrl'
-import { filenameToDisplayTitle } from '../utils/learnMediaTitle'
+import { learnRowDisplayTitle } from '../utils/learnMediaTitle'
 import {
   extractLearnSeedPayloadFromSectionDocument,
   normalizeLearnVideoCmsRows,
@@ -125,10 +125,13 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
     const dedupe = String(item.s3Key || '').trim() || url.split('?')[0]
     if (seenKey.has(dedupe)) continue
     seenKey.add(dedupe)
-    const title =
-      String(item.title || '').trim() ||
-      filenameToDisplayTitle(String(item.fileName || '')) ||
-      `Video ${id.slice(0, 8)}`
+    const title = learnRowDisplayTitle({
+      title: item.title,
+      fileName: item.fileName,
+      url: item.url,
+      s3Key: item.s3Key,
+      id,
+    })
     const summary = title
     out.push({
       id,
@@ -161,7 +164,13 @@ function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWit
   if (!validateLearnPayloadMongoAuthoritative(raw)) return null
   const rows = normalizeLearnVideoCmsRows(raw.videos)
   const videos: LearnVideoSeed[] = rows.map((row) => {
-    const title = String(row.title || '').trim() || String(row.matchedId || '').replace(/-/g, ' ')
+    const title = learnRowDisplayTitle({
+      title: row.title,
+      fileName: row.fileName,
+      url: row.url,
+      s3Key: row.s3Key,
+      id: row.matchedId,
+    })
     return {
       id: row.matchedId,
       title,
