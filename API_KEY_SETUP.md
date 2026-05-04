@@ -93,8 +93,8 @@ OPENAI_API_KEY=sk-fallback-key (optional, if OPENAI_API_KEYS not provided)
 
 **Uses**: Main backend (`VITE_PORTAL_API_BASE_URL`)
 
-**Connection**: 
-- Frontend calls: `POST https://resilience360-backend.onrender.com/api/material-hubs/ai-agent`
+**Connection**:
+- Configure `VITE_PORTAL_API_BASE_URL` or rely on same-origin routing; endpoint is `POST /api/material-hubs/ai-agent` on your deployed API host (no baked-in URL).
 - Backend uses: `OPENAI_API_KEYS` from root `.env`
 
 ### 4. PGBC Portal
@@ -103,22 +103,23 @@ OPENAI_API_KEY=sk-fallback-key (optional, if OPENAI_API_KEYS not provided)
 
 **Netlify function**: Uses `OPENAI_API_KEYS` environment variable
 
-## Deployment to Render
+## Backend environment (production)
 
-For production deployment on Render:
+For production deployment of the main Node API (e.g. on AWS):
 
 1. **Set Netlify environment variables** (for GBCP Portal):
    ```
    OPENAI_API_KEYS = sk-key-1,sk-key-2,sk-key-3
    ```
 
-2. **Set Render environment variables** (for main backend):
+2. **Set API host environment variables** (for main backend):
    ```
    OPENAI_API_KEYS=sk-key-1,sk-key-2,sk-key-3
    OPENAI_API_KEY=(leave empty)
    OPENAI_VISION_MODEL=gpt-4o-mini
    AI_PROVIDER=openai
    OPENAI_FALLBACK_TO_HUGGINGFACE=false
+   CORS_ORIGIN=https://resilience360.vercel.app
    ```
 
 ## API Key Quota Management

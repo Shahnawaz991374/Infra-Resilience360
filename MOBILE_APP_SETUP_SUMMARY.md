@@ -453,7 +453,7 @@ The Android APK has:
 - Review API endpoint responses
 
 ### Need to Deploy Backend Changes?
-- Deploy to resilience360-backend.onrender.com
+- Deploy to https://<your-api-host>
 - Users' apps automatically use new API responses
 - No APK reinstall needed! ✅
 

@@ -361,7 +361,7 @@ cd android && ./gradlew clean && ./gradlew assembleDebug
 adb shell ping -c 4 8.8.8.8
 
 # Check API endpoint accessibility
-adb shell curl -v https://resilience360-backend.onrender.com/api/alerts/earthquakes
+adb shell curl -v https://<your-api-host>/api/alerts/earthquakes
 
 # Verify HTTPS certificate validation
 # Check network_security_config.xml in android/app/src/main/res/xml/
@@ -433,7 +433,7 @@ Old Workflow (Without Dynamic Updates):
   3. Only then they get new features ❌
 
 New Workflow (Resilience360):
-  1. Update AI model on resilience360-backend.onrender.com
+  1. Update AI model on https://<your-api-host>
   2. Wait 5 minutes for deployment
   3. Users restart app (no reinstall!)
   4. App calls new API endpoint

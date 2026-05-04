@@ -234,11 +234,8 @@ export const analyzeBuildingWithVision = async (payload: {
             continue
           }
 
-          if (response.status === 429 && isHardQuota) {
-            throw new Error('OpenAI quota exceeded for current key. Please add billing/credits or switch to a funded key.')
-          }
-
-          throw new Error(apiError)
+          lastError = new Error(apiError)
+          break
         }
 
         return body as VisionAnalysisResult
@@ -254,8 +251,8 @@ export const analyzeBuildingWithVision = async (payload: {
     }
   }
 
-  if (lastError && /quota|insufficient_quota|billing|401|403|incorrect api key|invalid api key/i.test(lastError.message)) {
-    throw lastError
+  if (lastError) {
+    console.warn('[vision] using offline fallback after errors:', lastError.message)
   }
 
   console.error('[vision] all targets failed; using offline fallback', lastError)

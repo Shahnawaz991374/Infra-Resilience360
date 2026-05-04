@@ -354,7 +354,7 @@ const huggingFaceRouterClient =
     ? new OpenAI({ apiKey: HUGGINGFACE_API_KEY, baseURL: HUGGINGFACE_BASE_URL })
     : null
 
-// --- Instant probes (before CORS / JSON / admin-key) so Railway & load balancers always get a response ---
+// --- Instant probes (before CORS / JSON / admin-key) so load balancers always get a response ---
 app.get('/health', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.status(200).json({ status: 'ok' })
@@ -370,13 +370,72 @@ app.get('/server-alive', (_req, res) => {
   res.status(200).type('text/plain').send('Server is alive')
 })
 
-app.use(
-  cors({
-    origin: true,
-    methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-Admin-Key', 'Range'],
-  }),
-)
+/** Browser origins allowed when `credentials: true` (plus env `CORS_ORIGINS` comma list). */
+const DEFAULT_CORS_ORIGINS = [
+  'https://resilience360.vercel.app',
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+  'http://localhost:8787',
+  'http://127.0.0.1:8787',
+]
+
+const buildCorsAllowedOriginSet = () => {
+  const set = new Set(DEFAULT_CORS_ORIGINS)
+  const mergeCsv = (value) => {
+    for (const raw of String(value ?? '')
+      .split(',')
+      .map((s) => s.trim().replace(/\/+$/, ''))
+      .filter(Boolean)) {
+      set.add(raw)
+    }
+  }
+  mergeCsv(process.env.CORS_ORIGINS)
+  mergeCsv(process.env.CORS_ORIGIN)
+  return set
+}
+
+const CORS_ALLOWED_ORIGINS = buildCorsAllowedOriginSet()
+
+const corsOriginCallback = (origin, callback) => {
+  if (!origin) {
+    callback(null, true)
+    return
+  }
+  if (CORS_ALLOWED_ORIGINS.has(origin)) {
+    callback(null, origin)
+    return
+  }
+  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) {
+    callback(null, origin)
+    return
+  }
+  if (/^https:\/\/localhost$/i.test(origin)) {
+    callback(null, origin)
+    return
+  }
+  if (/^capacitor:\/\/localhost$/i.test(origin) || /^ionic:\/\/localhost$/i.test(origin)) {
+    callback(null, origin)
+    return
+  }
+  if (['1', 'true', 'yes'].includes(String(process.env.CORS_ALLOW_ALL_ORIGINS ?? '').trim().toLowerCase())) {
+    callback(null, origin)
+    return
+  }
+  console.warn('[cors] Origin not in allowlist (set CORS_ORIGIN, CORS_ORIGINS, or CORS_ALLOW_ALL_ORIGINS=1):', origin)
+  callback(null, false)
+}
+
+const corsMiddleware = cors({
+  origin: corsOriginCallback,
+  credentials: true,
+  methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-Admin-Key', 'Range'],
+})
+
+app.use(corsMiddleware)
+app.options('*', corsMiddleware)
 
 app.use(
   compression({
@@ -783,48 +842,23 @@ const messagesToGeminiParams = (messages) => {
   return { systemInstruction, contents }
 }
 
+let cachedOpenAiServiceModule = null
+
 const callOpenAI = async ({ messages, temperature, openaiModel }) => {
-  if (!openai) {
-    throw new Error('OpenAI API key required. Set OPENAI_API_KEY or OPENAI_API_KEYS in environment variables.')
+  if (!cachedOpenAiServiceModule) {
+    cachedOpenAiServiceModule = await import('./services/aiService.mjs')
   }
-
-  const runWithClient = async (client, modelName, allowJsonResponseFormat) => {
-    const payload = {
-      model: modelName,
-      temperature,
-      messages,
-      ...(allowJsonResponseFormat ? { response_format: { type: 'json_object' } } : {}),
-    }
-
-    return await withPromiseTimeout(
-      client.chat.completions.create(payload),
-      AI_PROVIDER_REQUEST_TIMEOUT_MS,
-      'OpenAI text generation',
-    )
-  }
-
-  try {
-    const completion = await runWithClient(openai, openaiModel, true)
-    const text = completion.choices[0]?.message?.content ?? ''
-    if (!String(text).trim()) {
-      throw new Error('OpenAI returned an empty response')
-    }
-    return text
-  } catch (error) {
-    const status = getErrorStatus(error)
-    if ((status === 429 || isOpenAiAuthError(error)) && OPENAI_API_KEYS.length > 1) {
-      const nextKey = rotateApiKey()
-      console.log('OpenAI key failed, rotating to next API key...')
+  const { openaiChatCompletionText } = cachedOpenAiServiceModule
+  return openaiChatCompletionText({
+    messages,
+    model: openaiModel,
+    temperature,
+    timeoutMs: AI_PROVIDER_REQUEST_TIMEOUT_MS,
+    responseFormatJsonObject: true,
+    onRotatedKey: (nextKey) => {
       openai = new OpenAI({ apiKey: nextKey })
-      const completion = await runWithClient(openai, openaiModel, true)
-      const text = completion.choices[0]?.message?.content ?? ''
-      if (!String(text).trim()) {
-        throw new Error('OpenAI returned an empty response')
-      }
-      return text
-    }
-    throw error
-  }
+    },
+  })
 }
 
 const callHuggingFace = async ({ messages, temperature, huggingFaceModel }) => {
@@ -2806,7 +2840,6 @@ const translateGuidanceToUrdu = async (guidance) => {
     })
 
     const translationText = translationCompletion.choices[0]?.message?.content ?? ''
-    console.log('AI RESPONSE RAW (construction Urdu):', String(translationText).substring(0, 2000))
     const parsedTranslation = tryExtractJson(translationText) ?? {}
 
     return {
@@ -3284,14 +3317,127 @@ app.get('/api/ndma/projections', async (_req, res) => {
   }
 })
 
-app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
-  if (!hasKey) {
-    res.status(503).json({
-      error: getAiMissingConfigMessage('deep vision analysis'),
-    })
-    return
+/** Full vision JSON shape so clients never break on AI/CMS/API failures (HTTP 200). */
+function buildVisionAnalyzeFallbackResponse({
+  requestId,
+  modelName,
+  imageQuality,
+  extractedDefects,
+  extractedFeatures,
+  baseSummary,
+  reason,
+  province,
+}) {
+  const prov = String(province ?? 'Punjab').trim() || 'Punjab'
+  const defects =
+    Array.isArray(extractedDefects) && extractedDefects.length > 0 ?
+      extractedDefects
+    : [
+        {
+          type: 'other',
+          severity: 'medium',
+          confidence: 0.5,
+          location: 'unspecified',
+          evidence: String(reason || 'Vision AI unavailable').slice(0, 400),
+          retrofitAction: 'Engage a structural engineer for inspection before repair.',
+        },
+      ]
+  const features = Array.isArray(extractedFeatures) ? extractedFeatures : []
+  const summary =
+    String(baseSummary || '').trim().slice(0, 900) ||
+    `Structural image analysis is temporarily unavailable (${String(reason || 'error').slice(0, 160)}). Values shown are placeholders — retry when the AI service is healthy.`
+
+  const structuredGuidance = {
+    damageClassification: {
+      primary: 'Unclassified distress',
+      detected: ['surface defects', 'cracking'],
+      featureEvidence: ['Fallback mode — confirm distress in the field'],
+    },
+    severity: {
+      level: 'Moderate',
+      rationale: String(reason || 'Automated assessment unavailable').slice(0, 280),
+    },
+    probableCauses: ['Environmental exposure', 'Thermal movement', 'Material aging'],
+    risk: {
+      lifeSafety: 'Not fully evaluated — treat as potentially significant until inspected.',
+      serviceability: 'May worsen without remedial action',
+      progressionRisk: 'Unknown pending site investigation',
+    },
+    retrofitMethods: [
+      {
+        step: 1,
+        technique: 'Epoxy injection',
+        targetCondition: 'Stabilized crack network',
+        procedure:
+          'Rout and clean cracks, install injection ports, inject low-viscosity epoxy per manufacturer under pressure monitoring.',
+        materials: [
+          { name: 'Structural epoxy resin', spec: 'Low-viscosity injection grade', unit: 'kg', estimatedQty: 6 },
+          { name: 'Injection ports + sealant', spec: 'Standard kit', unit: 'set', estimatedQty: 1 },
+        ],
+        tools: ['Injection pump', 'Crack scope', 'PPE kit'],
+        qaChecks: ['Visual leak check', 'Re-measure crack widths after cure window'],
+      },
+      {
+        step: 2,
+        technique: 'Steel jacket / confinement strengthening',
+        targetCondition: 'Improved shear/confinement capacity',
+        procedure: 'Fabricate thin steel jacket, anchor with dowels, grout annulus per approved drawings.',
+        materials: [
+          { name: 'Mild steel plates', spec: '3–5 mm', unit: 'kg', estimatedQty: 55 },
+          { name: 'Non-shrink grout', spec: 'High strength', unit: 'bag', estimatedQty: 12 },
+        ],
+        tools: ['Torque wrench', 'Welding set'],
+        qaChecks: ['Weld inspection', 'Grout cube tests where specified'],
+      },
+    ],
+    safetyPrecautions: [
+      'Isolate unsafe areas until a licensed engineer signs off.',
+      'Use certified personnel for overhead work and fall protection.',
+      'Verify live services before cutting or drilling.',
+    ],
+    localizedCostEstimation: {
+      province: prov,
+      currency: 'PKR',
+      lineItems: [
+        { item: 'Desk review + site visit (allowance)', quantity: '1 visit', unitRatePkr: 25000, costPkr: 25000 },
+        { item: 'Tentative crack repair allowance', quantity: '1 LS', unitRatePkr: 95000, costPkr: 95000 },
+      ],
+      totalEstimatedCostPkr: 120000,
+      assumptions: ['Indicative only — obtain firm BOQ after inspection', String(reason || '').slice(0, 200)],
+    },
   }
 
+  return {
+    model: modelName || 'fallback',
+    requestId,
+    analyzedAt: new Date().toISOString(),
+    imageQuality,
+    defectFeatures: features,
+    summary,
+    defects,
+    costSignals: {
+      assessedDamageLevel: 'medium',
+      recommendedScope: 'standard',
+      estimatedAffectedAreaPercent: 32,
+      severityScore: 56,
+      urgencyLevel: 'priority',
+    },
+    priorityActions: [
+      'Confirm the backend has OPENAI_API_KEY (or OPENAI_API_KEYS) set and restart the server.',
+      'Retry Start AI Analysis when `/api/vision/analyze` returns full AI output.',
+    ],
+    retrofitPlan: {
+      immediate: ['Restrict unsafe loads; post warnings where relevant.'],
+      shortTerm: ['Engage a structural engineer for inspection and crack mapping.'],
+      longTerm: ['Implement retrofit aligned to hazard and code once full AI analysis succeeds.'],
+    },
+    safetyNote:
+      'This response is a server-generated fallback and is not a substitute for site-specific engineering.',
+    structuredGuidance,
+  }
+}
+
+app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
   if (!req.file) {
     res.status(400).json({ error: 'Image file is required.' })
     return
@@ -3299,8 +3445,35 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
 
   console.info('[vision/analyze] received file:', req.file.originalname, req.file.mimetype, req.file.size, 'bytes')
 
+  const requestId = randomBytes(8).toString('hex')
+  const provinceEarly = String(req.body.province ?? 'Punjab')
+
+  if (!hasKey) {
+    res.setHeader('Cache-Control', 'no-store, max-age=0')
+    res.status(200).json(
+      buildVisionAnalyzeFallbackResponse({
+        requestId,
+        modelName: 'fallback-no-api-key',
+        imageQuality: {
+          visibility: 'fair',
+          notes: 'Vision models skipped — configure OPENAI_API_KEY (or OPENAI_API_KEYS) on the backend.',
+        },
+        extractedDefects: [],
+        extractedFeatures: [],
+        baseSummary: '',
+        reason: 'missing_openai_key',
+        province: provinceEarly,
+      }),
+    )
+    return
+  }
+
+  let extractedDefects = []
+  let extractedFeatures = []
+  let imageQuality = { visibility: 'good', notes: 'Image quality assessment pending.' }
+  let baseSummary = ''
+
   try {
-    const requestId = randomBytes(8).toString('hex')
     const analysisNonce = randomBytes(10).toString('hex')
     const structureType = String(req.body.structureType ?? 'Unknown')
     const province = String(req.body.province ?? 'Unknown')
@@ -3321,7 +3494,7 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
         {
           role: 'system',
           content:
-            'You are a forensic structural engineer. Extract only image-observable defect features as strict JSON.',
+            'You are a forensic structural engineer. Extract only image-observable defect features. Return ONLY valid JSON. No markdown, no text outside the JSON object.',
         },
         {
           role: 'user',
@@ -3343,9 +3516,9 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
     })
 
     const extractionText = extractionCompletion.choices[0]?.message?.content ?? ''
-    const extractionParsed = extractJson(extractionText)
+    const extractionParsed = tryExtractJson(extractionText) ?? {}
 
-    const extractedDefects = asArray(extractionParsed?.defects)
+    extractedDefects = asArray(extractionParsed?.defects)
       .map((defect) => ({
         type: ['crack', 'spalling', 'corrosion', 'moisture', 'deformation', 'other'].includes(String(defect?.type))
           ? String(defect.type)
@@ -3358,7 +3531,7 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
       }))
       .slice(0, 10)
 
-    const extractedFeatures = asArray(extractionParsed?.defectFeatures)
+    extractedFeatures = asArray(extractionParsed?.defectFeatures)
       .map((feature) => ({
         damageType: String(feature?.damageType ?? 'other'),
         component: String(feature?.component ?? 'structural component'),
@@ -3371,9 +3544,12 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
       }))
       .slice(0, 16)
 
-    const baseSummary = String(extractionParsed?.summary ?? '').trim().slice(0, 600) || 'Visible structural distress detected from uploaded image.'
-    const imageQuality = extractionParsed?.imageQuality && typeof extractionParsed.imageQuality === 'object'
-      ? {
+    baseSummary =
+      String(extractionParsed?.summary ?? '').trim().slice(0, 600) ||
+      'Visible structural distress detected from uploaded image.'
+    imageQuality =
+      extractionParsed?.imageQuality && typeof extractionParsed.imageQuality === 'object' ?
+        {
           visibility: ['excellent', 'good', 'fair', 'poor'].includes(String(extractionParsed.imageQuality.visibility))
             ? String(extractionParsed.imageQuality.visibility)
             : 'good',
@@ -3477,7 +3653,7 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
           {
             role: 'system',
             content:
-              'You are a senior civil/structural retrofit engineer for Pakistan. Generate strict JSON only. Never output generic recommendations.',
+              'You are a senior civil/structural retrofit engineer for Pakistan. Return ONLY valid JSON. No markdown, no text outside the JSON object. Never output generic recommendations.',
           },
           {
             role: 'user',
@@ -3488,7 +3664,7 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
       })
 
       const guidanceText = guidanceCompletion.choices[0]?.message?.content ?? ''
-      const guidanceParsed = extractJson(guidanceText)
+      const guidanceParsed = tryExtractJson(guidanceText) ?? {}
 
       const normalized = {
         summary: String(guidanceParsed?.summary ?? baseSummary).trim().slice(0, 900),
@@ -3526,7 +3702,20 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
     }
 
     if (!finalGuidance) {
-      throw new Error(`Vision guidance validation failed after retries: ${lastValidationReasons.join(', ')}`)
+      res.setHeader('Cache-Control', 'no-store, max-age=0')
+      res.status(200).json(
+        buildVisionAnalyzeFallbackResponse({
+          requestId,
+          modelName: 'fallback-validation',
+          imageQuality,
+          extractedDefects,
+          extractedFeatures,
+          baseSummary,
+          reason: lastValidationReasons.join('; '),
+          province,
+        }),
+      )
+      return
     }
 
     res.setHeader('Cache-Control', 'no-store, max-age=0')
@@ -3539,9 +3728,20 @@ app.post('/api/vision/analyze', upload.single('image'), async (req, res) => {
       ...finalGuidance,
     })
   } catch (error) {
-    const message = normalizeAiErrorMessage(error, 'Vision analysis failed.')
-    const status = getAiErrorHttpStatus(error)
-    res.status(status).json({ error: message })
+    console.error('[vision/analyze]', error)
+    res.setHeader('Cache-Control', 'no-store, max-age=0')
+    res.status(200).json(
+      buildVisionAnalyzeFallbackResponse({
+        requestId,
+        modelName: 'fallback-error',
+        imageQuality,
+        extractedDefects,
+        extractedFeatures,
+        baseSummary,
+        reason: normalizeAiErrorMessage(error, 'Vision analysis failed.'),
+        province: String(req.body.province ?? 'Punjab'),
+      }),
+    )
   }
 })
 
@@ -4172,7 +4372,6 @@ app.post('/api/guidance/construction', async (req, res) => {
     })
 
     const text = completion.choices[0]?.message?.content ?? ''
-    console.log('AI RESPONSE RAW (construction EN):', String(text).substring(0, 2000))
     const parsed = tryExtractJson(text)
     const baseline = buildFallbackEnglishConstructionGuidance({
       province,
@@ -5482,6 +5681,14 @@ app.use((req, res) => {
 })
 
 async function startServer() {
+  if (
+    selectedAiProvider === 'openai' &&
+    !['1', 'true', 'yes'].includes(String(process.env.ALLOW_MISSING_OPENAI_KEY ?? '').trim().toLowerCase())
+  ) {
+    const { assertOpenAiKeyConfigured } = await import('./services/aiService.mjs')
+    assertOpenAiKeyConfigured()
+  }
+
   initMongoConnection(mongoUri)
   const mongoReady = await waitForMongoReady()
   if (mongoReady && isS3CmsConfigured()) {
@@ -5505,7 +5712,10 @@ async function startServer() {
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log('🚀 Backend running on correct entry file')
     console.log('🚀 Backend ready')
-    console.log('🌐 API:', 'https://api.sustainablesolution360.com')
+    console.log(
+      '🌐 API base:',
+      process.env.PUBLIC_API_BASE_URL || '(co-host /api on same origin as the web app, or set PUBLIC_API_BASE_URL)',
+    )
     console.log(`🚀 Server running on port ${PORT}`)
     if (EARTHQUAKE_ALERT_NOTIFIER_ENABLED) {
       startEarthquakeAlertNotifier()

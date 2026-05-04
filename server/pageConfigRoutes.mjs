@@ -9,7 +9,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-console.log('pageConfigRoutes loaded')
 import mongoose from 'mongoose'
 import { PageConfig } from './models/PageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
@@ -40,10 +39,36 @@ import { runCmsMediaLibraryAutoSync, fixMissingUrls } from './s3AutoSync.mjs'
 const safeString = (v) => String(v ?? '').trim()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
-/** When `page_config` has no document yet, public GET still returns a usable envelope (never 404). */
-const DEFAULT_APPLY_REGION_CMS_META = {
-  title: 'Construct in My Region',
-  sections: [{ type: 'guidance', title: 'Regional Construction Guidance' }],
+/** When `page_config` has no rows or empty `elements`, public GET still returns a stable envelope (never 404). */
+const PUBLIC_CMS_PAGE_DEFAULTS = {
+  homepage: {
+    title: 'Resilience360',
+    sections: [{ type: 'content', title: 'Home' }],
+  },
+  'disaster-dashboard': {
+    title: 'Disaster Dashboard',
+    sections: [{ type: 'dashboard', title: 'Live disaster intelligence' }],
+  },
+  'apply-region': {
+    title: 'Construct in My Region',
+    sections: [{ type: 'guidance', title: 'Regional Construction Guidance' }],
+  },
+  learn: {
+    title: 'Learn & Train',
+    sections: [{ type: 'content', title: 'Learning content' }],
+  },
+  retrofit: {
+    title: 'Retrofit',
+    sections: [{ type: 'content', title: 'Retrofit tools' }],
+  },
+  'smart-construction': {
+    title: 'Smart Construction',
+    sections: [{ type: 'content', title: 'Construction guidance' }],
+  },
+  'retrofit-calculator': {
+    title: 'Retrofit Calculator',
+    sections: [{ type: 'calculator', title: 'Structural retrofit assessment' }],
+  },
 }
 
 function isElementsMapEmpty(elements) {
@@ -51,16 +76,22 @@ function isElementsMapEmpty(elements) {
   return Object.keys(elements).length === 0
 }
 
-/** Adds `success` and apply-region defaults so clients always get JSON 200 + stable shape. */
+/** Adds `success` and per-page defaults when `elements` is empty so clients always get JSON 200 + stable shape. */
 function finalizePublicCmsPayload(payload) {
   if (!payload || typeof payload !== 'object') {
-    return { success: true, page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
+    return {
+      success: true,
+      page: 'homepage',
+      elements: {},
+      mediaLibrary: [],
+      updatedAt: null,
+      ...PUBLIC_CMS_PAGE_DEFAULTS.homepage,
+    }
   }
   const page = typeof payload.page === 'string' ? payload.page : ''
+  const defaults = page && PUBLIC_CMS_PAGE_DEFAULTS[page] ? PUBLIC_CMS_PAGE_DEFAULTS[page] : null
   const base =
-    page === 'apply-region' && isElementsMapEmpty(payload.elements) ?
-      { ...payload, ...DEFAULT_APPLY_REGION_CMS_META, page: 'apply-region' }
-    : payload
+    defaults && isElementsMapEmpty(payload.elements) ? { ...payload, ...defaults, page } : payload
   return { ...base, success: true }
 }
 

@@ -1,6 +1,6 @@
 /**
  * Static-only dev helper (`npm run start:admin`). Production must use `npm start`
- * so Express serves `/api/*` + `dist/` together — see `railway.toml` and `server/index.mjs`.
+ * so Express serves `/api/*` + `dist/` together — see `server/index.mjs`.
  */
 import express from 'express'
 import path from 'node:path'

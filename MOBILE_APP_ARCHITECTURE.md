@@ -63,7 +63,7 @@ Mobile App (Capacitor)
     ↓ (Detects native platform)
     ├→ isNativePlatform() = true
     ├→ Uses absolute URLs only
-    ├→ Targets: resilience360-backend.onrender.com
+    ├→ Targets: https://<your-api-host>
     └→ Fallback chains configured in buildApiTargets()
 
 Web Browser
@@ -144,7 +144,7 @@ Web Browser
 ```
 User Makes Change
     ↓
-App Calls API (resilience360-backend.onrender.com)
+App Calls API (https://<your-api-host>)
     ↓
 Backend Processes (AI, Database, Calculations)
     ↓
@@ -163,7 +163,7 @@ Examples:
 ### network_security_config.xml
 ```xml
 <!-- Production domains: HTTPS only, no cleartext -->
-- resilience360-backend.onrender.com
+- https://<your-api-host>
 - shanu222.github.io (CDN static content)
 - tile.openstreetmap.org (maps)
 - earthquake.usgs.gov (earthquake data)
@@ -231,7 +231,7 @@ app-release.apk (25-30 MB, signed)
 ```
 Backend Change (e.g., new AI model):
     ↓
-Deploy to resilience360-backend.onrender.com
+Deploy to https://<your-api-host>
     ↓
 APK is UNCHANGED ✅
     ↓
@@ -403,9 +403,9 @@ cd android
 3. Rebuild: `./gradlew clean assembleDebug`
 
 ### API Calls Failing
-1. Verify backend running: `curl https://resilience360-backend.onrender.com/health`
+1. Verify backend running: `curl https://<your-api-host>/health`
 2. Check network config: Review `network_security_config.xml`
-3. Test with curl: `curl -v https://resilience360-backend.onrender.com/api/alerts/earthquakes`
+3. Test with curl: `curl -v https://<your-api-host>/api/alerts/earthquakes`
 
 ### Permission Issues
 1. Grant in device settings manually

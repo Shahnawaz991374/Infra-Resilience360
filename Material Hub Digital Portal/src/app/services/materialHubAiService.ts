@@ -73,8 +73,6 @@ const buildAiApiTargets = (path: string) => {
 
     if (isLocalhost) {
       targets.add(`http://localhost:8787${path}`);
-    } else if (!configuredBase) {
-      targets.add(`https://resilience360-backend.onrender.com${path}`);
     }
   }
 

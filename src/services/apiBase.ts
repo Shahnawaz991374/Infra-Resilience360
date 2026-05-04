@@ -1,13 +1,22 @@
-import API_BASE from '../config/api'
+import apiBaseFromEnv from '../config/api'
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
 const LOCAL_DIRECT = 'http://localhost:8787'
-/** Used when the app is on a public static host with no same-origin API and no env base (matches Retrofit Calculator portal). */
-const PUBLIC_BACKEND_FALLBACK = 'https://resilience360-backend.onrender.com'
+
+const envApiBase = stripTrailingSlash(String(apiBaseFromEnv ?? '').trim())
 
 /**
- * Build API URL for a path. Empty `VITE_API_URL` / `VITE_API_BASE_URL` → same-origin relative path only.
+ * API origin: `VITE_API_URL` / `VITE_API_BASE_URL` when set, otherwise the current page origin in the
+ * browser (same-origin `/api/...`). No hardcoded third-party hosts. Outside a browser, env only.
+ */
+export const API_BASE =
+  typeof window !== 'undefined'
+    ? envApiBase || stripTrailingSlash(String(window.location?.origin ?? '').trim())
+    : envApiBase
+
+/**
+ * Build API URL for a path. Empty resolved base → same-origin relative path only.
  */
 export const buildApiUrl = (path: string): string => {
   if (!path.startsWith('/')) {
@@ -20,13 +29,12 @@ export const buildApiUrl = (path: string): string => {
 
 /**
  * Ordered URL candidates: same-origin relative path first (avoids bad VITE_API_* blocking reachability),
- * then configured base URL, direct local Node (dev), then public fallback when no env base on public hosts.
+ * then configured base URL, direct local Node (dev).
  */
 export const buildApiTargets = (path: string): string[] => {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
-  const base = stripTrailingSlash(String(API_BASE ?? '').trim())
   const preferred = buildApiUrl(path)
   const targets: string[] = []
 
@@ -40,12 +48,6 @@ export const buildApiTargets = (path: string): string[] => {
     const directLocal = `${LOCAL_DIRECT}${path}`
     if (isLocal && !targets.includes(directLocal)) {
       targets.push(directLocal)
-    }
-    if (!base && !isLocal) {
-      const remote = `${PUBLIC_BACKEND_FALLBACK}${path}`
-      if (!targets.includes(remote)) {
-        targets.push(remote)
-      }
     }
   } else {
     targets.push(preferred)

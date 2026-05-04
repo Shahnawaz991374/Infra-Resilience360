@@ -37,7 +37,7 @@ In GitHub repository settings, add:
 
 - Settings -> Secrets and variables -> Actions -> Variables -> New repository variable
 - Name: VITE_API_BASE_URL
-- Value: https://YOUR-RENDER-SERVICE.onrender.com
+- Value: `https://<your-aws-api-host>` (no trailing slash)
 
 ## Mobile (PWA + Capacitor)
 

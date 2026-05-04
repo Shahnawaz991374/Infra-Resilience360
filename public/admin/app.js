@@ -157,14 +157,19 @@ const ADMIN_API_KEY =
     ? String(window.__R360_ADMIN_API_KEY__)
     : 'secure-key'
 
-const API_BASE_URL =
-  typeof window !== 'undefined' && window.__R360_API_URL__ != null
-    ? String(window.__R360_API_URL__).trim().replace(/\/+$/, '')
-    : 'https://api.sustainablesolution360.com'
-
-if (!(typeof window !== 'undefined' && window.__R360_API_URL__ != null)) {
-  console.error('❌ __R360_API_URL__ is not defined; using default backend URL')
+function resolveApiBaseUrl() {
+  if (typeof window === 'undefined') return ''
+  if (window.__R360_API_URL__ != null && String(window.__R360_API_URL__).trim()) {
+    return String(window.__R360_API_URL__).trim().replace(/\/+$/, '')
+  }
+  const o = window.location && window.location.origin
+  if (o && !/^file:/i.test(o) && o !== 'null') {
+    return o.replace(/\/+$/, '')
+  }
+  return ''
 }
+
+const API_BASE_URL = resolveApiBaseUrl()
 
 const toApiUrl = (url) => {
   const u = String(url || '')

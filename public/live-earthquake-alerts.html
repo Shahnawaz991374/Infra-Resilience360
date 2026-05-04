@@ -1509,10 +1509,18 @@
       const TRACKED_COUNTRIES = COUNTRY_BOUNDS.map((item) => item.name);
       const USGS_QUERY_BASE = 'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson';
       const ALL_ORIGINS = 'https://api.allorigins.win/raw?url=';
-      const API_BASE_URL =
-        typeof window !== 'undefined' && window.__R360_API_URL__ != null
-          ? String(window.__R360_API_URL__).trim().replace(/\/+$/, '')
-          : 'https://api.sustainablesolution360.com';
+      function resolveApiBaseUrl() {
+        if (typeof window === 'undefined') return '';
+        if (window.__R360_API_URL__ != null && String(window.__R360_API_URL__).trim()) {
+          return String(window.__R360_API_URL__).trim().replace(/\/+$/, '');
+        }
+        const o = window.location && window.location.origin;
+        if (o && !/^file:/i.test(o) && o !== 'null') {
+          return o.replace(/\/+$/, '');
+        }
+        return '';
+      }
+      const API_BASE_URL = resolveApiBaseUrl();
       const EARTHQUAKE_ALERT_PATH = `${API_BASE_URL}/api/earthquake-alerts`;
       const GLOBE_TEXTURES = {
         default: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',

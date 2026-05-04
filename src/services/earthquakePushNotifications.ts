@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import API_BASE_URL from '../config/api'
+import { API_BASE } from './apiBase'
 
 export type EarthquakeNotificationPayload = {
   magnitude: number
@@ -31,7 +31,7 @@ class EarthquakePushNotificationService {
   private toApiUrl(path: string): string {
     const p = String(path || '')
     if (!p.startsWith('/')) throw new Error(`API path must start with '/': ${p}`)
-    return `${API_BASE_URL}${p}`
+    return `${API_BASE}${p}`
   }
 
   private deviceToken: string | null = null

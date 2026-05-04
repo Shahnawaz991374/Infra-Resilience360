@@ -38,7 +38,6 @@ export type MlRetrofitEstimate = {
 }
 
 const localBackendFallback = 'http://localhost:8787'
-const productionBackendFallback = 'https://resilience360-backend.onrender.com'
 
 const configuredApiBase = String(import.meta.env.VITE_API_URL ?? import.meta.env.VITE_API_BASE_URL ?? '')
   .trim()
@@ -71,10 +70,6 @@ const buildApiTargets = (path: string): string[] => {
   if (isLocalhost) {
     const direct = `${localBackendFallback}${path}`
     if (!targets.includes(direct)) targets.push(direct)
-  }
-  if (!configuredApiBase && !isLocalhost) {
-    const remote = `${productionBackendFallback}${path}`
-    if (!targets.includes(remote)) targets.push(remote)
   }
 
   return [...new Set(targets)]

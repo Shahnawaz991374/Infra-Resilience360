@@ -2,9 +2,9 @@ interface ImportMetaEnv {
   readonly BASE_URL: string
   /** When "true", client treats builds as admin service (with /admin.html route). */
   readonly VITE_ADMIN_SERVICE_MODE?: string
-  /** Deployed API origin (no trailing slash), e.g. https://your-app.up.railway.app */
+  /** Deployed API origin (no trailing slash), e.g. https://api.example.execute-api.region.amazonaws.com */
   readonly VITE_API_BASE_URL?: string
-  /** Alias for `VITE_API_BASE_URL` (either may be set in CI/Railway). */
+  /** Alias for `VITE_API_BASE_URL` (either may be set in CI). */
   readonly VITE_API_URL?: string
   /** Must match server `ADMIN_API_KEY` for `/api/admin/*` requests. */
   readonly VITE_ADMIN_API_KEY?: string

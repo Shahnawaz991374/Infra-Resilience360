@@ -63,6 +63,13 @@ const parseJsonResponse = async <T>(response: Response, fallback: string): Promi
   return body as T
 }
 
+const fallbackAdvisoryAnswer = (language: 'English' | 'Urdu'): { answer: string } => ({
+  answer:
+    language === 'Urdu' ?
+      'مشورے کی سروس عارضی طور پر دستیاب نہیں۔ براہ کرم بعد میں دوبارہ کوشش کریں یا آف لائن رہنمائی استعمال کریں۔'
+    : 'The advisory service is temporarily unavailable. Please try again later or use offline guidance.',
+})
+
 export const askLocalAdvisory = async (payload: {
   question: string
   province: string
@@ -79,6 +86,13 @@ export const askLocalAdvisory = async (payload: {
     resilienceActions: string[]
   } | null
 }): Promise<{ answer: string }> => {
-  const response = await postJsonWithFallback('/api/advisory/ask', payload)
-  return parseJsonResponse<{ answer: string }>(response, 'Advisory answer generation failed')
+  try {
+    const response = await postJsonWithFallback('/api/advisory/ask', payload)
+    return await parseJsonResponse<{ answer: string }>(response, 'Advisory answer generation failed')
+  } catch {
+    if (import.meta.env.DEV) {
+      console.warn('[advisory] request failed, using offline fallback')
+    }
+    return fallbackAdvisoryAnswer(payload.language)
+  }
 }

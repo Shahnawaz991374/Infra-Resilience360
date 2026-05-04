@@ -10,15 +10,49 @@ const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
 export type CmsPageJson = Record<string, unknown>
 
-/** Matches server defaults for `GET /api/cms?page=apply-region` when no Mongo row exists yet. */
-export const DEFAULT_APPLY_REGION_CMS_PAGE: CmsPageJson = {
-  page: 'apply-region',
-  elements: {},
-  mediaLibrary: [],
-  updatedAt: null,
-  success: true,
-  title: 'Construct in My Region',
-  sections: [{ type: 'guidance', title: 'Regional Construction Guidance' }],
+/** Client fallbacks when CMS HTTP fails — mirror server `PUBLIC_CMS_PAGE_DEFAULTS` (no 404 UX). */
+const PUBLIC_CMS_PAGE_FALLBACKS: Record<string, Pick<CmsPageJson, 'title' | 'sections' | 'success'>> = {
+  homepage: {
+    success: true,
+    title: 'Resilience360',
+    sections: [{ type: 'content', title: 'Home' }],
+  },
+  'disaster-dashboard': {
+    success: true,
+    title: 'Disaster Dashboard',
+    sections: [{ type: 'dashboard', title: 'Live disaster intelligence' }],
+  },
+  'apply-region': {
+    success: true,
+    title: 'Construct in My Region',
+    sections: [{ type: 'guidance', title: 'Regional Construction Guidance' }],
+  },
+  learn: {
+    success: true,
+    title: 'Learn & Train',
+    sections: [{ type: 'content', title: 'Learning content' }],
+  },
+  retrofit: {
+    success: true,
+    title: 'Retrofit',
+    sections: [{ type: 'content', title: 'Retrofit tools' }],
+  },
+  'smart-construction': {
+    success: true,
+    title: 'Smart Construction',
+    sections: [{ type: 'content', title: 'Construction guidance' }],
+  },
+  'retrofit-calculator': {
+    success: true,
+    title: 'Retrofit Calculator',
+    sections: [{ type: 'calculator', title: 'Structural retrofit assessment' }],
+  },
+}
+
+function cmsPageNetworkFallback(slug: string): CmsPageJson {
+  const base = emptyCmsPageJson(slug)
+  const extra = PUBLIC_CMS_PAGE_FALLBACKS[slug]
+  return extra ? { ...base, ...extra, page: slug } : base
 }
 
 function cmsFetchBases(): string[] {
@@ -58,7 +92,7 @@ async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
     try {
       const res = await fetch(url, { cache: 'no-store' })
       if (res.ok) return res
-      console.warn('CMS failed, using fallback', res.status, url)
+      warnThrottled(`cms:http:${pathAndQuery}:${res.status}`, '[CMS] request not OK, trying next base', res.status)
     } catch {
       /* try next base */
     }
@@ -89,19 +123,16 @@ export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
   const path = `/api/cms?page=${encodeURIComponent(slug)}`
   const res = await fetchCmsFirstOk(path)
   if (!res) {
-    warnThrottled(`cms:page:${slug}`, '[CMS] fetchCMSPage: all bases failed, using empty fallback', slug)
-    const fb = slug === 'apply-region' ? DEFAULT_APPLY_REGION_CMS_PAGE : emptyCmsPageJson(slug)
-    if (slug === 'apply-region') console.log('CMS APPLY REGION (fallback):', fb)
-    return fb
+    warnThrottled(`cms:page:${slug}`, '[CMS] fetchCMSPage: all bases failed, using fallback', slug)
+    return cmsPageNetworkFallback(slug)
   }
   try {
     const json = (await res.json()) as CmsPageJson
     const out = json && typeof json === 'object' ? json : emptyCmsPageJson(slug)
-    if (slug === 'apply-region') console.log('CMS APPLY REGION:', out)
     return out
   } catch {
     warnThrottled(`cms:page-json:${slug}`, '[CMS] fetchCMSPage: invalid JSON, using empty fallback', slug)
-    return slug === 'apply-region' ? DEFAULT_APPLY_REGION_CMS_PAGE : emptyCmsPageJson(slug)
+    return cmsPageNetworkFallback(slug)
   }
 }
 

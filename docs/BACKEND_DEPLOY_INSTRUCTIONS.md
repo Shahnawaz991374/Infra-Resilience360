@@ -77,10 +77,10 @@ Notes:
 - Add OpenAI env vars, plus optional Hugging Face fallback vars from .env.example
 
 ### 4) Auto-deploy
-- Railway redeploys automatically on main branch pushes
+- Your CI/CD redeploys automatically on main branch pushes
 
 ### 5) Verify
-- Test https://<your-railway-domain>/health
+- Test `https://<your-api-host>/health`
 
 ## Frontend integration after backend deploy
 

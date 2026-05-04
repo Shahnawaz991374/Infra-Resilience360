@@ -218,21 +218,29 @@ export const generateConstructionGuidance = async (payload: {
     try {
       parsed = JSON.parse(raw)
     } catch {
-      console.warn('Construction guidance: JSON.parse failed, using fallback')
+      if (import.meta.env.DEV) {
+        console.warn('Construction guidance: JSON.parse failed, using fallback')
+      }
       return fallback()
     }
     if (!response.ok) {
-      console.warn('Construction guidance: response not OK, using fallback', response.status)
+      if (import.meta.env.DEV) {
+        console.warn('Construction guidance: response not OK, using fallback', response.status)
+      }
       return fallback()
     }
     const coerced = coerceConstructionGuidanceResult(parsed)
     if (!coerced) {
-      console.warn('Construction guidance: unexpected payload shape, using fallback')
+      if (import.meta.env.DEV) {
+        console.warn('Construction guidance: unexpected payload shape, using fallback')
+      }
       return fallback()
     }
     return coerced
   } catch (e) {
-    console.warn('Construction guidance: request error, using fallback', e)
+    if (import.meta.env.DEV) {
+      console.warn('Construction guidance: request error, using fallback', e)
+    }
     return fallback()
   }
 }
