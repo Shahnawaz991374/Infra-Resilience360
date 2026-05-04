@@ -48,6 +48,7 @@ import {
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
 import { syncS3ToMongo } from './s3MongoSync.mjs'
+import { syncDisasterDashboardGuidanceMediaFromS3 } from './disasterDashboardMediaSync.mjs'
 import { runCmsMediaLibraryAutoSync } from './s3AutoSync.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
@@ -5280,6 +5281,12 @@ async function startServer() {
       await runCmsMediaLibraryAutoSync()
     } catch (err) {
       console.error('[s3-auto-sync] startup sync failed:', err?.message || err)
+    }
+    try {
+      const dm = await syncDisasterDashboardGuidanceMediaFromS3()
+      console.info('[disaster-media-sync] startup:', dm)
+    } catch (err) {
+      console.error('[disaster-media-sync] startup failed:', err?.message || err)
     }
   } else if (!mongoReady && mongoUri) {
     console.warn('[s3-auto-sync] Mongo not ready at startup — learn auto-sync skipped (will retry on next deploy or when DB is up)')

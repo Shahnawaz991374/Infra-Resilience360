@@ -15,6 +15,7 @@ import { isMongoConnected } from './mongoConnection.mjs'
 import { deleteS3ObjectByPublicUrl, extractS3KeyFromPublicUrl, isS3CmsConfigured, uploadBufferToS3 } from './s3CmsHelpers.mjs'
 import { buildHybridSectionPayload, syncS3ToMongo, upsertS3MediaFromKey } from './s3MongoSync.mjs'
 import { runCmsMediaLibraryAutoSync } from './s3AutoSync.mjs'
+import { syncDisasterDashboardGuidanceMediaFromS3 } from './disasterDashboardMediaSync.mjs'
 import { buildManagedS3Key, inferMediaKind } from './mediaKeyRouting.mjs'
 
 const sanitizeSection = (raw) => {
@@ -480,7 +481,8 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
       const cmsLibrary = await runCmsMediaLibraryAutoSync()
       const result = await syncS3BucketToContent()
       const structured = await syncS3ToMongo()
-      res.json({ ...result, structured, cmsLibrary })
+      const disasterMedia = await syncDisasterDashboardGuidanceMediaFromS3()
+      res.json({ ...result, structured, cmsLibrary, disasterMedia })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Sync failed.'
       res.status(500).json({ error: message })

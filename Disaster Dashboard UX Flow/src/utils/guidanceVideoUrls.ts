@@ -148,6 +148,16 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
         console.info('[disaster-dashboard] manifest contained no folder media rows (empty or missing groupedByFolder)')
       }
 
+      const aliasMap: Record<string, string> = {
+        loadshedding: 'load-shedding',
+      }
+      for (const [from, to] of Object.entries(aliasMap)) {
+        const row = next[from]
+        if (row && !next[to]) {
+          next[to] = { ...row }
+        }
+      }
+
       disasterFolderCache = next
     } catch (err) {
       console.error('[disaster-dashboard] loadDisasterDashboardMediaFromApi failed:', err)

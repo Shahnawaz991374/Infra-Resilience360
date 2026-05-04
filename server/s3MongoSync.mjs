@@ -1,6 +1,6 @@
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { S3MediaSync } from './models/S3MediaSync.js'
-import { buildPublicS3HttpUrl, getS3Client, getS3CmsConfig, isS3CmsConfigured, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
+import { buildPublicS3HttpUrl, buildPublicS3MediaUrl, getS3Client, getS3CmsConfig, isS3CmsConfigured, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 
 const DEFAULT_BUCKET = 'pak-population-data'
 
@@ -40,9 +40,10 @@ function classifyS3Key(rawKey) {
   if ((root === 'disaster-dashboard' || root === 'for-disaster-dashboard') && parts.length >= 3) {
     const disasterType = parts[1]
     const row = { name: disasterType, type: 'disaster' }
-    if (ext === 'mp4' || ext === 'webm' || ext === 'mov') row.video = url
-    if (ext === 'm4a' || ext === 'mp3' || ext === 'aac' || ext === 'wav' || ext === 'ogg') row.audio = url
-    if (['jpeg', 'jpg', 'png', 'webp', 'gif'].includes(ext)) row.image = url
+    const proxyUrl = buildPublicS3MediaUrl(key)
+    if (ext === 'mp4' || ext === 'webm' || ext === 'mov') row.video = proxyUrl
+    if (ext === 'm4a' || ext === 'mp3' || ext === 'aac' || ext === 'wav' || ext === 'ogg') row.audio = proxyUrl
+    if (['jpeg', 'jpg', 'png', 'webp', 'gif'].includes(ext)) row.image = proxyUrl
     return Object.keys(row).length > 2 ? row : null
   }
 

@@ -495,12 +495,12 @@ export function DisasterGuidance({
               </div>
             )}
 
-            {(!currentVideo || videoLoadFailed) && (
+            {(media.videoCandidates.filter(Boolean).length === 0 || videoLoadFailed) && (
               <p className="dg-media-note">{ui.videoUnavailable}</p>
             )}
 
             {audioSrc ? (
-              <audio controls preload="none" className="w-full max-w-3xl">
+              <audio controls preload="metadata" className="w-full max-w-3xl">
                 <source src={audioSrc} />
               </audio>
             ) : (
