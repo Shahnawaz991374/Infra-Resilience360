@@ -1578,9 +1578,14 @@ function App({
   )
   const effectiveLearnTrainingVideos = cmsLearnOverrides?.videos ?? []
   const effectiveLearnVideoIconById = cmsLearnOverrides?.iconMap ?? {}
-  const effectiveModelPDFMap = { ...(cmsInfraOverrides?.pdfMap ?? {}) }
-  const effectiveProvinceRisk = { ...(cmsRiskOverrides?.provinceRisk ?? {}) }
-  const effectiveDistrictCenters = { ...(cmsRiskOverrides?.districtCenters ?? {}) }
+  /** Baseline PDFs + Mongo overrides so infra PDF links never read undefined before or after CMS load. */
+  const effectiveModelPDFMap = { ...modelPDFMap, ...(cmsInfraOverrides?.pdfMap ?? {}) }
+  /**
+   * Baseline province/district geometry + Mongo overrides. Risk UI must never receive `{}` on first paint
+   * (cmsRiskOverrides is null until the mapping fetch completes).
+   */
+  const effectiveProvinceRisk = { ...provinceRisk, ...(cmsRiskOverrides?.provinceRisk ?? {}) }
+  const effectiveDistrictCenters = { ...districtCenters, ...(cmsRiskOverrides?.districtCenters ?? {}) }
 
   useEffect(() => {
     const sync = () => {
@@ -2540,7 +2545,10 @@ function App({
     () => findDistrictRiskProfile(selectedProvince, selectedDistrict),
     [selectedDistrict, selectedProvince],
   )
-  const riskValue = selectedDistrictProfile?.[mapLayer] ?? effectiveProvinceRisk[selectedProvince][mapLayer]
+  const riskValue =
+    selectedDistrictProfile?.[mapLayer] ??
+    effectiveProvinceRisk[selectedProvince]?.[mapLayer] ??
+    'Low'
   const hazardAlertOverlay = useMemo<HazardAlertOverlay[]>(() => {
     const basePoint = selectedDistrict ? effectiveDistrictCenters[selectedDistrict] : provinceCenters[selectedProvince]
     const fallbackLat = basePoint?.lat ?? 30.2
@@ -4370,7 +4378,7 @@ function App({
     try {
       const profileText = selectedDistrictProfile
         ? `earthquake=${selectedDistrictProfile.earthquake}, flood=${selectedDistrictProfile.flood}, infra=${selectedDistrictProfile.infraRisk}`
-        : `earthquake=${effectiveProvinceRisk[selectedProvince].earthquake}, flood=${effectiveProvinceRisk[selectedProvince].flood}, infra=${effectiveProvinceRisk[selectedProvince].infraRisk}`
+        : `earthquake=${effectiveProvinceRisk[selectedProvince]?.earthquake ?? '—'}, flood=${effectiveProvinceRisk[selectedProvince]?.flood ?? '—'}, infra=${effectiveProvinceRisk[selectedProvince]?.infraRisk ?? '—'}`
 
       const result = await analyzeBuildingWithVision({
         image: structureReviewFile,
