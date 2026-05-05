@@ -1,5 +1,6 @@
 /**
- * CMS business logic (Mongo reads/writes, payload assembly). HTTP boundary: `cms.controller.mjs`.
+ * CMS business logic: public reads, payload assembly, disaster key resolution.
+ * Page_config **writes** live in `admin.service.mjs`. HTTP: `cms.controller.mjs`.
  */
 import fs from 'node:fs'
 import path from 'node:path'
