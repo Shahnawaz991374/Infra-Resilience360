@@ -62,7 +62,10 @@ function resolveApiOrigin(): string {
 /**
  * When the SPA runs on HTTPS, never keep an `http://` API origin (mixed content + blocked `ws://`).
  * Localhost API origins are left unchanged for dev.
+ * Raw IPv4 API hosts upgraded to `https://` require TLS on that host (see one-time console warning).
  */
+const warnedInsecureApiUpgrade = new Set<string>()
+
 function enforceHttpsApiOrigin(origin: string): string {
   const o = String(origin ?? '').trim().replace(/\/+$/, '')
   if (!o.startsWith('http://')) return o
@@ -72,7 +75,17 @@ function enforceHttpsApiOrigin(origin: string): string {
     const rest = o.slice('http://'.length)
     const host = rest.split('/')[0].split(':')[0].toLowerCase()
     if (host === 'localhost' || host === '127.0.0.1') return o
-    return `https://${rest}`
+    const upgraded = `https://${rest}`
+    // Raw IPv4 + HTTPS page: browser uses TLS to this host; plain Node HTTP ⇒ ERR_SSL_PROTOCOL_ERROR.
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) && typeof console !== 'undefined' && !warnedInsecureApiUpgrade.has(upgraded)) {
+      warnedInsecureApiUpgrade.add(upgraded)
+      console.warn(
+        '[API] Upgraded API origin to HTTPS because the app is on HTTPS:',
+        upgraded,
+        '— the API host must terminate TLS (e.g. nginx/Caddy/ALB in front of Node). If the server is HTTP-only, use a proper HTTPS URL or a domain with a certificate; raw IP + Node http.createServer will fail with ERR_SSL_PROTOCOL_ERROR.',
+      )
+    }
+    return upgraded
   } catch {
     return o
   }

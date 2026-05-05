@@ -496,15 +496,15 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 
 app.use(express.json({ limit: '2mb' }))
 
-/**
- * Public read APIs first — before portal static mounts — so `/api/cms` and `/api/media/*` never fall through to SPA/static.
- */
+// ✅ FIX: Map /api/cms → existing CMS handler
 app.get('/api/cms', respondPublicCmsRead)
 app.get('/api/cms/', respondPublicCmsRead)
+
+console.log('✅ /api/cms route mapped to respondPublicCmsRead')
+
 app.get('/api/page-config', respondPublicCmsRead)
 app.get('/api/page-config/', respondPublicCmsRead)
 app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
-console.log('✅ Public read routes registered: GET /api/cms, /api/page-config, /api/media/:disaster')
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
