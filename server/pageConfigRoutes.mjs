@@ -329,28 +329,48 @@ async function readPageConfigJsonPayload(pageKey) {
 
 export async function respondPublicCmsRead(req, res) {
   res.setHeader('Cache-Control', 'no-store')
-  let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
-  const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
-  if (!page && sectionRaw) {
-    page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
-  }
-  if (!page) {
-    page = 'homepage'
-  }
-  const payload = await readPageConfigJsonPayload(page)
-  if (payload?.error === 'missing_page') {
-    const fallback = await readPageConfigJsonPayload('homepage')
-    const body =
-      fallback?.error === 'missing_page' ?
-        { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
-      : fallback
+  try {
+    let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
+    const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
+    if (!page && sectionRaw) {
+      page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
+    }
+    if (!page) {
+      page = 'homepage'
+    }
+    const payload = await readPageConfigJsonPayload(page)
+    if (payload?.error === 'missing_page') {
+      const fallback = await readPageConfigJsonPayload('homepage')
+      const body =
+        fallback?.error === 'missing_page' ?
+          { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
+        : fallback
+      return res.json(
+        rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body))),
+      )
+    }
     return res.json(
-      rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body))),
+      rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload))),
     )
+  } catch (e) {
+    console.error('[cms] GET /api/cms fatal error — returning safe homepage envelope:', e?.message || e)
+    try {
+      const emergency = await readPageConfigJsonPayload('homepage')
+      const body =
+        emergency?.error === 'missing_page' ?
+          { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
+        : emergency
+      return res.status(200).json(
+        rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body))),
+      )
+    } catch (e2) {
+      return res.status(200).json(
+        rewriteCmsOutboundMediaUrls(
+          finalizePublicCmsPayload({ page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }),
+        ),
+      )
+    }
   }
-  return res.json(
-    rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload))),
-  )
 }
 
 /**
@@ -361,6 +381,7 @@ export async function respondPublicDisasterMediaPresign(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   const raw = safeString(req.params.disaster)
   const disaster = raw.toLowerCase()
+  console.log('🎬 Media route hit:', disaster)
   if (!disaster || disaster === 's3') {
     return res.status(400).json({ error: 'Invalid disaster id.', videoUrl: '', title: '', description: '' })
   }

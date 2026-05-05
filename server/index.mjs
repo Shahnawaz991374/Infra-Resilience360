@@ -85,8 +85,18 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-/** Cloud hosts inject `PORT`; default 8787 to match Vite `/api` proxy and local tooling. */
-const PORT = Number(process.env.PORT) || 8787
+/**
+ * Cloud hosts inject `PORT`.
+ * Default **10000** when `NODE_ENV=production` (typical EC2/docker).
+ * Default **8787** in development / unset `NODE_ENV` so `vite.config` `/api` proxy stays aligned without extra `.env`.
+ */
+const parsedPort = Number(process.env.PORT)
+const isDevLike =
+  !process.env.NODE_ENV ||
+  ['development', 'dev', 'test'].includes(String(process.env.NODE_ENV).toLowerCase())
+const defaultListenPort = isDevLike ? 8787 : 10_000
+const PORT = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : defaultListenPort
+console.log('[API] configured listen PORT:', PORT, '(set PORT to override; defaults: dev 8787, production 10000)')
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
 const OPENAI_FALLBACK_TO_HUGGINGFACE = !['false', '0', 'no', 'off'].includes(
@@ -362,7 +372,8 @@ app.get('/health', (_req, res) => {
 })
 
 app.get('/api/health', (_req, res) => {
-  res.json({ status: 'ok', uptime: process.uptime() })
+  res.setHeader('Cache-Control', 'no-store')
+  res.status(200).json({ status: 'ok', uptime: process.uptime() })
 })
 
 /** Plain-text liveness (does not replace `/`, which remains the SPA via static + fallback). */
@@ -396,6 +407,8 @@ const buildCorsAllowedOriginSet = () => {
     'http://127.0.0.1:4173',
     'http://localhost:8787',
     'http://127.0.0.1:8787',
+    'http://localhost:10000',
+    'http://127.0.0.1:10000',
     'http://localhost',
     'http://127.0.0.1',
   ]) {
@@ -459,6 +472,14 @@ const corsMiddleware = cors(corsOptions)
 app.use(corsMiddleware)
 app.options('*', cors(corsOptions))
 
+/** One-line request log for ops (`R360_REQUEST_LOG=1`). Does not replace `R360_VERBOSE_HTTP`. */
+if (truthyEnv(process.env.R360_REQUEST_LOG)) {
+  app.use((req, _res, next) => {
+    console.log('➡️', req.method, req.url)
+    next()
+  })
+}
+
 app.use(
   compression({
     threshold: 512,
@@ -483,6 +504,7 @@ app.get('/api/cms/', respondPublicCmsRead)
 app.get('/api/page-config', respondPublicCmsRead)
 app.get('/api/page-config/', respondPublicCmsRead)
 app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
+console.log('✅ Public read routes registered: GET /api/cms, /api/page-config, /api/media/:disaster')
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
@@ -573,21 +595,6 @@ const publicPortalStaticHeaders = (res, filePath) => {
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
   }
 }
-
-app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
-app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc'), { setHeaders: publicPortalStaticHeaders }))
-app.use(
-  '/material-hubs',
-  express.static(path.join(repoRootDir, 'public', 'material-hubs'), { setHeaders: publicPortalStaticHeaders }),
-)
-/** Standalone portal (synced from `Disaster Dashboard UX Flow`); must not fall through to SPA index.html */
-app.use(
-  '/disaster-dashboard',
-  express.static(path.join(repoRootDir, 'public', 'disaster-dashboard'), {
-    index: 'index.html',
-    setHeaders: publicPortalStaticHeaders,
-  }),
-)
 
 /** Set in process environment (.env or host config). Connection happens after HTTP bind so healthchecks can reach the process. */
 const mongoUri = normalizeEnvValue(process.env.MONGODB_URI ?? '')
@@ -1608,16 +1615,46 @@ const requireAdminSession = (_req, _res) => ({
 })
 
 registerCmsMongoRoutes(app, { requireAdminSession })
+console.log('✅ CMS Mongo routes registered')
 registerHomepageConfigRoutes(app, { requireAdminSession })
+console.log('✅ Homepage config routes registered')
 registerPageConfigRoutes(app, { requireAdminSession })
+console.log('✅ Page config / media library routes registered')
 registerRetrofitCmsRoutes(app, { requireAdminSession })
+console.log('✅ Retrofit CMS routes registered')
 registerSectionContentRoutes(app, {
   repoRootDir,
   requireAdminSession,
   skipManifestGet: true,
   skipLegacyContentAdmin: true,
 })
+console.log('✅ Section content routes registered')
 registerCmsMappingRoutes(app, { requireAdminSession })
+console.log('✅ CMS mapping routes registered')
+
+if (truthyEnv(process.env.R360_DEBUG_ROUTES)) {
+  app.get('/api/debug/routes', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store')
+    res.status(200).json({ ok: true, message: 'Routes loaded', ts: new Date().toISOString() })
+  })
+  console.log('✅ Debug route enabled: GET /api/debug/routes (R360_DEBUG_ROUTES=1)')
+}
+
+/** Portal & uploads static — after all `/api` route registration so nothing shadows API paths. */
+app.use('/uploads/community-issues', express.static(communityIssueImagesDir))
+app.use('/pgbc', express.static(path.join(repoRootDir, 'public', 'pgbc'), { setHeaders: publicPortalStaticHeaders }))
+app.use(
+  '/material-hubs',
+  express.static(path.join(repoRootDir, 'public', 'material-hubs'), { setHeaders: publicPortalStaticHeaders }),
+)
+app.use(
+  '/disaster-dashboard',
+  express.static(path.join(repoRootDir, 'public', 'disaster-dashboard'), {
+    index: 'index.html',
+    setHeaders: publicPortalStaticHeaders,
+  }),
+)
+console.log('✅ Portal & public static mounts registered (uploads, pgbc, material-hubs, disaster-dashboard)')
 
 const parseJsonBodyField = (value, fallback = null) => {
   if (typeof value !== 'string' || !value.trim()) {
@@ -5711,7 +5748,11 @@ async function startServer() {
   }
 
   initMongoConnection(mongoUri)
-  const mongoReady = await waitForMongoReady()
+  const mongoStartupWaitMs = Math.min(
+    60_000,
+    Math.max(0, Number.parseInt(String(process.env.MONGO_STARTUP_WAIT_MS ?? '2500').trim(), 10) || 2500),
+  )
+  const mongoReady = await waitForMongoReady(mongoStartupWaitMs)
   if (mongoReady && isS3CmsConfigured()) {
     try {
       await runCmsMediaLibraryAutoSync()
@@ -5725,7 +5766,9 @@ async function startServer() {
       console.error('[disaster-media-sync] startup failed:', err?.message || err)
     }
   } else if (!mongoReady && mongoUri) {
-    console.warn('[s3-auto-sync] Mongo not ready at startup — learn auto-sync skipped (will retry on next deploy or when DB is up)')
+    console.warn(
+      `[mongo] not connected within ${mongoStartupWaitMs}ms — HTTP server still starting (API uses isMongoConnected()); s3-auto-sync skipped until DB is up`,
+    )
   }
 
   const CMS_MEDIA_LIBRARY_SYNC_MS = 5 * 60 * 1000
@@ -5739,6 +5782,7 @@ async function startServer() {
   initRealtimeHub(httpServer)
 
   httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log('🚀 Server running on port:', PORT)
     console.log('🚀 Backend running on correct entry file')
     console.log('🚀 Backend ready')
     console.log(
