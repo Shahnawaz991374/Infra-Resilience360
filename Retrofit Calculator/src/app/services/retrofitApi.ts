@@ -37,42 +37,74 @@ export type MlRetrofitEstimate = {
   guidance: string[]
 }
 
-const localBackendFallback = 'http://localhost:8787'
+import { buildApiTargets } from '@resilience/api-base'
 
-const configuredApiBase = String(import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? '')
-  .trim()
-  .replace(/\/+$/, '')
+const R360_API_SEARCH_KEYS = ['r360_api_base', 'apiBase'] as const
 
-const buildApiUrl = (path: string): string => {
-  if (!path.startsWith('/')) {
-    throw new Error(`API path must start with '/': ${path}`)
+function readApiBaseFromLocationSearch(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const q = new URLSearchParams(window.location.search)
+    for (const k of R360_API_SEARCH_KEYS) {
+      const v = q.get(k)?.trim()
+      if (!v) continue
+      return decodeURIComponent(v).trim().replace(/\/+$/, '')
+    }
+  } catch {
+    /* ignore */
   }
-
-  if (!configuredApiBase) return path
-  return `${configuredApiBase}${path}`
+  return ''
 }
 
-/** Same-origin `/api/...` first in browser (matches main app `apiBase.ts`). */
-const buildApiTargets = (path: string): string[] => {
+function readApiBaseFromParentWindow(): string {
+  if (typeof window === 'undefined') return ''
+  try {
+    const selfWin = window as Window & { __R360_API_URL__?: string; __R360_API_BASE_URL__?: string }
+    const local = String(selfWin.__R360_API_BASE_URL__ ?? selfWin.__R360_API_URL__ ?? '').trim()
+    if (local) return local.replace(/\/+$/, '')
+    if (window.parent && window.parent !== window) {
+      const p = window.parent as Window & { __R360_API_URL__?: string; __R360_API_BASE_URL__?: string }
+      const fromParent = String(p.__R360_API_BASE_URL__ ?? p.__R360_API_URL__ ?? '').trim()
+      if (fromParent) return fromParent.replace(/\/+$/, '')
+    }
+  } catch {
+    /* cross-origin parent */
+  }
+  return ''
+}
+
+function isDeprecatedApiHost(base: string): boolean {
+  const lower = base.toLowerCase()
+  return lower.includes('onrender.com') || lower.includes('railway.app')
+}
+
+function scrubApiBase(base: string): string {
+  const s = base.trim().replace(/\/+$/, '')
+  if (!s) return ''
+  if (isDeprecatedApiHost(s)) {
+    console.warn('[retrofit-api] Ignoring deprecated Render/Railway API host:', s)
+    return ''
+  }
+  return s
+}
+
+function effectiveIframeApiBaseHint(): string {
+  return scrubApiBase(readApiBaseFromLocationSearch() || readApiBaseFromParentWindow())
+}
+
+/**
+ * Same strategy as main `buildApiTargets`: when the shell passes `r360_api_base` (Vercel + static portal),
+ * try that first, then env / same-origin / localhost from `@resilience/api-base`.
+ */
+function buildRetrofitApiTargets(path: string): string[] {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
-  const preferred = buildApiUrl(path)
-  const targets: string[] = []
-
-  targets.push(path)
-  if (preferred !== path && !targets.includes(preferred)) {
-    targets.push(preferred)
-  }
-
-  const hostname = window.location.hostname
-  const isLocalhost = hostname === 'localhost' || hostname === '127.0.0.1'
-  if (isLocalhost) {
-    const direct = `${localBackendFallback}${path}`
-    if (!targets.includes(direct)) targets.push(direct)
-  }
-
-  return [...new Set(targets)]
+  const hint = effectiveIframeApiBaseHint()
+  const core = buildApiTargets(path)
+  if (!hint) return core
+  const primary = `${hint}${path}`
+  return [...new Set([primary, ...core])]
 }
 
 const buildVisionFormData = (payload: {
@@ -134,7 +166,7 @@ export const analyzeBuildingWithVision = async (payload: {
 }): Promise<VisionAnalysisResult> => {
   console.info('[retrofit vision] sending image:', payload.image?.name, payload.image?.size, 'bytes')
 
-  const targets = buildApiTargets('/api/vision/analyze')
+  const targets = buildRetrofitApiTargets('/api/vision/analyze')
   let lastError: Error | null = null
 
   for (const target of targets) {
@@ -189,7 +221,7 @@ export const getMlRetrofitEstimate = async (payload: {
   equipmentIndex?: number
   logisticsIndex?: number
 }): Promise<MlRetrofitEstimate> => {
-  const targets = buildApiTargets('/api/ml/retrofit-estimate')
+  const targets = buildRetrofitApiTargets('/api/ml/retrofit-estimate')
   let lastError: Error | null = null
 
   for (const target of targets) {

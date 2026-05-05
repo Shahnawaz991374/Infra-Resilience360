@@ -19,6 +19,7 @@ export default defineConfig({
       '@resilience/retrofit-portal-locale': path.resolve(__dirname, '../src/i18n/retrofitPortalLocale.ts'),
       '@resilience/urdu-pdf-support': path.resolve(__dirname, '../src/utils/urduPdfSupport.ts'),
       '@resilience/urdu-html-to-pdf': path.resolve(__dirname, '../src/utils/urduHtmlToPdf.ts'),
+      '@resilience/api-base': path.resolve(__dirname, '../src/services/apiBase.ts'),
     },
   },
 

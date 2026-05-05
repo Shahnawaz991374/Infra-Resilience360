@@ -47,7 +47,8 @@ import {
 } from './data/ndmaRiskAtlas'
 import { COASTAL_CITY_NAMES, pakistanCitiesByProvince } from './data/pakistanCitiesByProvince'
 import { buildDisasterDashboardPortalCandidates } from './utils/portalNavigation'
-import { appendPortalLangParam } from './utils/appendPortalLangParam'
+import apiBaseFromEnv from './config/api'
+import { appendPortalLangAndApiHint } from './utils/appendPortalLangParam'
 import { filterValidPortalSourceList } from './services/cmsSectionSeedAdapter'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
@@ -2142,47 +2143,54 @@ function App({
     return base.endsWith('/') ? base : `${base}/`
   }, [])
 
+  /** Passed into embedded portal iframes so static bundles can reach the AWS API from Vercel. */
+  const portalIframeApiHint = String(apiBaseFromEnv ?? '').trim().replace(/\/+$/, '')
+
   const pgbcPortalSrcBase = useMemo(
     () =>
-      appendPortalLangParam(
+      appendPortalLangAndApiHint(
         cmsPortalOverrides?.pgbcSrc ? `${normalizedAppBase}${cmsPortalOverrides.pgbcSrc.replace(/^\//, '')}` : `${normalizedAppBase}pgbc/index.html`,
         language,
+        portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.pgbcSrc],
+    [normalizedAppBase, language, cmsPortalOverrides?.pgbcSrc, portalIframeApiHint],
   )
   const materialHubsPortalSrcBase = useMemo(
     () =>
-      appendPortalLangParam(
+      appendPortalLangAndApiHint(
         cmsPortalOverrides?.materialHubsSrc ?
           `${normalizedAppBase}${cmsPortalOverrides.materialHubsSrc.replace(/^\//, '')}`
         : `${normalizedAppBase}material-hubs/index.html`,
         language,
+        portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.materialHubsSrc],
+    [normalizedAppBase, language, cmsPortalOverrides?.materialHubsSrc, portalIframeApiHint],
   )
   const retrofitCalculatorPortalSrcBase = useMemo(
     () =>
-      appendPortalLangParam(
+      appendPortalLangAndApiHint(
         cmsPortalOverrides?.retrofitCalculatorSrc ?
           `${normalizedAppBase}${cmsPortalOverrides.retrofitCalculatorSrc.replace(/^\//, '')}`
         : `${normalizedAppBase}retrofit-calculator/index.html`,
         language,
+        portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.retrofitCalculatorSrc],
+    [normalizedAppBase, language, cmsPortalOverrides?.retrofitCalculatorSrc, portalIframeApiHint],
   )
   const smartConstructionPortalSrcBase = useMemo(
     () =>
-      appendPortalLangParam(
+      appendPortalLangAndApiHint(
         cmsPortalOverrides?.smartConstructionSrc ?
           `${normalizedAppBase}${cmsPortalOverrides.smartConstructionSrc.replace(/^\//, '')}`
         : `${normalizedAppBase}smart-construction/index.html`,
         language,
+        portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.smartConstructionSrc],
+    [normalizedAppBase, language, cmsPortalOverrides?.smartConstructionSrc, portalIframeApiHint],
   )
   const disasterDashboardIframeSrcBase = useMemo(
-    () => appendPortalLangParam(activeDisasterDashboardPortalSrc, language),
-    [activeDisasterDashboardPortalSrc, language],
+    () => appendPortalLangAndApiHint(activeDisasterDashboardPortalSrc, language, portalIframeApiHint),
+    [activeDisasterDashboardPortalSrc, language, portalIframeApiHint],
   )
   useEffect(() => {
     const iframes = document.querySelectorAll<HTMLIFrameElement>('iframe.pgbc-portal-frame')
@@ -4763,60 +4771,65 @@ function App({
   const pgbcPortalSrc = useMemo(() => {
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.pgbc)
     if (fromMongo) {
-      return appendPortalLangParam(
+      return appendPortalLangAndApiHint(
         /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
         language,
+        portalIframeApiHint,
       )
     }
     return pgbcPortalSrcBase
-  }, [pageConfigElements, pgbcPortalSrcBase, normalizedAppBase, language])
+  }, [pageConfigElements, pgbcPortalSrcBase, normalizedAppBase, language, portalIframeApiHint])
 
   const materialHubsPortalSrc = useMemo(() => {
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.materialHubs)
     if (fromMongo) {
-      return appendPortalLangParam(
+      return appendPortalLangAndApiHint(
         /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
         language,
+        portalIframeApiHint,
       )
     }
     return materialHubsPortalSrcBase
-  }, [pageConfigElements, materialHubsPortalSrcBase, normalizedAppBase, language])
+  }, [pageConfigElements, materialHubsPortalSrcBase, normalizedAppBase, language, portalIframeApiHint])
 
   const retrofitCalculatorPortalSrc = useMemo(() => {
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.retrofitCalculator)
     if (fromMongo) {
-      return appendPortalLangParam(
+      return appendPortalLangAndApiHint(
         /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
         language,
+        portalIframeApiHint,
       )
     }
     return retrofitCalculatorPortalSrcBase
-  }, [pageConfigElements, retrofitCalculatorPortalSrcBase, normalizedAppBase, language])
+  }, [pageConfigElements, retrofitCalculatorPortalSrcBase, normalizedAppBase, language, portalIframeApiHint])
 
   const smartConstructionPortalSrc = useMemo(() => {
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.smartConstruction)
     if (fromMongo) {
-      return appendPortalLangParam(
+      return appendPortalLangAndApiHint(
         /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
         language,
+        portalIframeApiHint,
       )
     }
     return smartConstructionPortalSrcBase
-  }, [pageConfigElements, smartConstructionPortalSrcBase, normalizedAppBase, language])
+  }, [pageConfigElements, smartConstructionPortalSrcBase, normalizedAppBase, language, portalIframeApiHint])
 
   const disasterDashboardIframeSrc = useMemo(() => {
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.disasterDashboard)
     if (fromMongo) {
-      return appendPortalLangParam(
+      return appendPortalLangAndApiHint(
         /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
         language,
+        portalIframeApiHint,
       )
     }
     const base = String(disasterDashboardIframeSrcBase ?? '').trim()
     if (base) return base
     const fallback = buildDisasterDashboardPortalCandidates()[0] ?? ''
-    return appendPortalLangParam(fallback, language)
-  }, [pageConfigElements, disasterDashboardIframeSrcBase, normalizedAppBase, language])
+    return appendPortalLangAndApiHint(fallback, language, portalIframeApiHint)
+  }, [pageConfigElements, disasterDashboardIframeSrcBase, normalizedAppBase, language, portalIframeApiHint])
 
   useEffect(() => {
     if (activeSection !== 'disasterDashboard') return
