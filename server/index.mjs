@@ -40,8 +40,9 @@ import {
   respondPublicDisasterMediaPresign,
 } from './pageConfigRoutes.mjs'
 
-import { registerCmsRoutes } from './routes/cms.routes.mjs'
+import { registerCmsRoutes, registerEarlyPublicCmsRoutes } from './routes/cms.routes.mjs'
 import { registerAdminRoutes } from './routes/admin.routes.mjs'
+import { registerMediaRoutes } from './routes/media.routes.mjs'
 import { registerInstantProbeRoutes } from './routes/probes.routes.mjs'
 import {
   runCmsMediaLibraryAutoSync,
@@ -495,12 +496,9 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 
 app.use(express.json({ limit: '2mb' }))
 
-/** Public CMS reads + disaster presign — before `/api` router + 404 handler so Nginx always hits a live handler. */
-app.get('/api/cms', respondPublicCmsRead)
-app.get('/api/cms/', respondPublicCmsRead)
-app.get('/api/page-config', respondPublicCmsRead)
-app.get('/api/page-config/', respondPublicCmsRead)
-app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
+/** Public CMS/media routes must be registered before `/api` fallback handlers. */
+registerMediaRoutes(app)
+registerEarlyPublicCmsRoutes(app)
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {

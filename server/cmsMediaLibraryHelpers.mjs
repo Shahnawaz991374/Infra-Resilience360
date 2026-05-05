@@ -12,6 +12,8 @@ import { isLearnTrainCmsVideoUrlValid, isLearnTrainMediaSection } from './learnT
 import { filenameToDisplayTitle } from './learnMediaTitle.mjs'
 import { isAllowedCmsS3Key } from './cmsS3KeyPolicy.mjs'
 
+export { filenameToDisplayTitle }
+
 const safeString = (v) => String(v ?? '').trim()
 
 export function normalizePageKey(raw) {
