@@ -345,9 +345,7 @@ export function HomepageWysiwygApp() {
                 roleOptions={roleOptions}
                 isUrdu={language === 'ur'}
                 t={t}
-                homeShellMediaStyle={presentation.homeShellMediaStyle}
                 homeShellThemeVars={presentation.homeShellThemeVars}
-                homeVideoSrc={presentation.homeVideoSrc}
                 homeHeroTitleDisplay={presentation.homeHeroTitleDisplay}
                 homeHeroSubtitleDisplay={presentation.homeHeroSubtitleDisplay}
                 homeHeroColorStyle={presentation.homeHeroColorStyle}

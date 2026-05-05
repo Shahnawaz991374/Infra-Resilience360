@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type CSSProperties, type MouseEvent } from 'react'
+import { type CSSProperties, type MouseEvent } from 'react'
 import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
@@ -7,9 +7,7 @@ import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
 import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
-import { fixApiUrl } from '../../utils/fixApiUrl'
-import { resolveShellVideoPoster } from '../../utils/shellHeroPoster'
-import { ShellBackgroundVideo } from './ShellBackgroundVideo'
+import { BackgroundMedia } from '../BackgroundMedia'
 
 export type HomePageViewProps = {
   language: Language
@@ -19,9 +17,7 @@ export type HomePageViewProps = {
   roleOptions: readonly RoleOption[]
   isUrdu: boolean
   t: AppLocaleStrings
-  homeShellMediaStyle: CSSProperties | undefined
   homeShellThemeVars: CSSProperties | undefined
-  homeVideoSrc: string
   homeHeroTitleDisplay: string
   homeHeroSubtitleDisplay: string
   homeHeroColorStyle: CSSProperties | undefined
@@ -51,9 +47,7 @@ export function HomePageView({
   roleOptions,
   isUrdu,
   t,
-  homeShellMediaStyle,
   homeShellThemeVars,
-  homeVideoSrc,
   homeHeroTitleDisplay,
   homeHeroSubtitleDisplay,
   homeHeroColorStyle,
@@ -75,68 +69,15 @@ export function HomePageView({
         if (e.target === e.currentTarget) onAdminBackgroundClick()
       }
     : undefined
-  const shellBackgroundImage = useMemo(() => {
-    const bg = homeShellMediaStyle?.backgroundImage
-    if (typeof bg !== 'string') return ''
-    const match = bg.match(/url\((['"]?)(.*?)\1\)/i)
-    const extracted = match?.[2]?.trim() || ''
-    return fixApiUrl(extracted) ?? extracted
-  }, [homeShellMediaStyle])
-  const shellHeroVideoPoster = useMemo(
-    () => resolveShellVideoPoster(shellBackgroundImage),
-    [shellBackgroundImage],
-  )
-  const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
-    if (!homeShellMediaStyle) return {}
-    const next: CSSProperties = { ...homeShellMediaStyle }
-    delete next.backgroundImage
-    delete next.backgroundSize
-    delete next.backgroundPosition
-    delete next.backgroundAttachment
-    delete next.backgroundRepeat
-    delete next.backdropFilter
-    delete (next as { WebkitBackdropFilter?: string }).WebkitBackdropFilter
-    delete next.filter
-    return next
-  }, [homeShellMediaStyle])
-  const [shellBackgroundReady, setShellBackgroundReady] = useState(false)
-
-  useEffect(() => {
-    setShellBackgroundReady(false)
-  }, [homeVideoSrc, shellBackgroundImage])
-
   return (
+    <>
+      <BackgroundMedia pageSlug="homepage" />
+      <div className="r360-app-stack">
     <div
       dir={isUrdu ? 'rtl' : 'ltr'}
-      className={`page-wrapper page-home ${homeVideoSrc || shellBackgroundImage ? 'has-dynamic-background' : 'no-dynamic-background'}`}
+      className="page-wrapper page-home"
       onClick={shellOnClick}
     >
-      <div className="background-layer" aria-hidden>
-        {homeVideoSrc ?
-          <ShellBackgroundVideo
-            src={homeVideoSrc}
-            poster={shellHeroVideoPoster}
-            onReady={() => setShellBackgroundReady(true)}
-            onError={() => setShellBackgroundReady(true)}
-            unsupportedLabel={t.videoUnsupported}
-          />
-        : null}
-        {!homeVideoSrc && shellBackgroundImage ?
-          <img
-            className="background-media background-image"
-            src={shellBackgroundImage}
-            alt=""
-            loading="eager"
-            decoding="async"
-            fetchPriority="high"
-            width={1920}
-            height={1080}
-            onLoad={() => setShellBackgroundReady(true)}
-            onError={() => setShellBackgroundReady(true)}
-          />
-        : null}
-        <div className={`background-overlay ${shellBackgroundReady ? 'is-ready' : ''}`} style={shellBackgroundOverlayStyle} />
-      </div>
       <div className="content-layer">
       <div
         className={`app-shell resilience-bg-shell home-shell ${isLightweight ? 'lightweight' : ''}`}
@@ -243,6 +184,8 @@ export function HomePageView({
       </div>
       </div>
     </div>
+    </div>
+    </>
   )
 }
 

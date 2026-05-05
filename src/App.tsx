@@ -54,15 +54,12 @@ import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
-import { fetchCmsMappingStatus, fetchMediaBySection } from './services/cmsMediaApi'
+import { fetchCmsMappingStatus } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
-import { resolveShellVideoPoster } from './utils/shellHeroPoster'
 import {
   computeHomePresentation,
-  homepageConfigBackgroundMedia,
-  resolveSectionShellBackdrop,
 } from './utils/homepagePresentation'
-import { ShellBackgroundVideo } from './components/home/ShellBackgroundVideo'
+import { BackgroundMedia } from './components/BackgroundMedia'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
 import { NdmaAuthorityBadge } from './components/home/NdmaAuthorityBadge'
 import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
@@ -98,8 +95,6 @@ import {
 } from './services/cmsSectionSeedAdapter'
 import { CmsBootstrapError } from './services/cmsBootstrapError'
 import { fetchGlobalShellConfig, type GlobalShellConfig } from './services/globalShellConfig'
-import type { CmsMediaLibraryItem } from './types/cmsMedia'
-import type { MediaType } from './types/media'
 
 const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
@@ -245,30 +240,6 @@ type GlobalEarthquake = {
   lat: number
   lng: number
   url: string
-}
-
-function normalizeMediaSection(raw: string): string {
-  return String(raw || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-]/g, '')
-}
-
-function toMediaTimestamp(item: Pick<CmsMediaLibraryItem, 'updatedAt' | 'createdAt'>): number {
-  const updated = Date.parse(String(item.updatedAt || ''))
-  if (Number.isFinite(updated)) return updated
-  const created = Date.parse(String(item.createdAt || ''))
-  if (Number.isFinite(created)) return created
-  return 0
-}
-
-function inferMediaType(item: CmsMediaLibraryItem): Extract<MediaType, 'image' | 'video'> | 'other' {
-  const mediaType = String(item.mediaType || '').toLowerCase()
-  if (mediaType === 'image' || mediaType === 'video') return mediaType
-  const u = String(item.url || '').toLowerCase().split('?')[0]
-  if (/\.(mp4|webm|mov|m4v)$/i.test(u)) return 'video'
-  if (/\.(png|jpg|jpeg|gif|webp|svg)$/i.test(u)) return 'image'
-  return 'other'
 }
 
 type HistoricalDisasterEvent = {
@@ -1462,7 +1433,6 @@ function App({
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() =>
     mergeHomepagePublicPayload(null),
   )
-  const [homepageConfigReady, setHomepageConfigReady] = useState(false)
   const [selectedProvince, setSelectedProvince] = useState('Punjab')
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null)
   const [mapLayer, setMapLayer] = useState<'earthquake' | 'flood' | 'infraRisk'>('earthquake')
@@ -1885,8 +1855,6 @@ function App({
   )
   const {
     homeCardRows,
-    homeShellMediaStyle: presentationShellStyle,
-    homeVideoSrc: presentationVideoSrc,
     homeHeroColorStyle,
     homeHeroTitleDisplay,
     homeHeroSubtitleDisplay,
@@ -2426,12 +2394,10 @@ function App({
         const cfg = await fetchHomepageConfig()
         if (!cancelled) {
           setHomepageConfig(cfg)
-          setHomepageConfigReady(true)
         }
       } catch {
         if (!cancelled) {
           setHomepageConfig(mergeHomepagePublicPayload(null))
-          setHomepageConfigReady(true)
         }
       }
     })()
@@ -4760,11 +4726,9 @@ function App({
   }, [])
 
   const pageSlugForCms = sectionKeyToPageSlug(activeSection)
-  const [backgroundLibraryRows, setBackgroundLibraryRows] = useState<CmsMediaLibraryItem[]>([])
   const {
     elements: pageConfigElements,
     reload: reloadPageConfigElements,
-    updatedAt: pageConfigUpdatedAt,
     loadStatus: pageConfigLoadStatus,
     loadError: pageConfigLoadError,
   } = usePageConfigElements(pageSlugForCms)
@@ -4848,205 +4812,6 @@ function App({
     }),
     [pageSlugForCms, pageConfigElements, reloadPageConfigElements, language, pageConfigLoadStatus, pageConfigLoadError],
   )
-
-  useEffect(() => {
-    let cancelled = false
-    const syncBackgroundLibrary = () => {
-      void fetchMediaBySection(pageSlugForCms)
-        .then((rows) => {
-          if (cancelled) return
-          setBackgroundLibraryRows(Array.isArray(rows) ? rows : [])
-        })
-        .catch(() => {
-          if (cancelled) return
-          setBackgroundLibraryRows([])
-        })
-    }
-    syncBackgroundLibrary()
-    const onCms = () => syncBackgroundLibrary()
-    window.addEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
-    const poll = window.setInterval(() => {
-      if (document.visibilityState !== 'visible') return
-      syncBackgroundLibrary()
-    }, 5_000)
-    return () => {
-      cancelled = true
-      window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
-      window.clearInterval(poll)
-    }
-  }, [pageSlugForCms])
-
-  const activeBackgroundLibraryMedia = useMemo(() => {
-    const pageAliases = new Set<string>([
-      normalizeMediaSection(pageSlugForCms),
-      normalizeMediaSection(pageSlugForCms.replace(/-/g, '')),
-    ])
-    const scoped = backgroundLibraryRows
-      .filter((row) => {
-        const rowType = String(row.type || '').toLowerCase()
-        if (rowType !== 'background') return false
-        return pageAliases.has(normalizeMediaSection(row.section))
-      })
-      .sort((a, b) => toMediaTimestamp(b) - toMediaTimestamp(a))
-    if (scoped.length === 0) return null
-    return scoped.find((item) => item.isActive) || scoped[0]
-  }, [backgroundLibraryRows, pageSlugForCms])
-
-  /**
-   * Section backdrop base layer: page_config shell first; then optional homepage global only when
-   * this page has no `cms_media_library` background (so per-section Mongo rows always win).
-   */
-  const sectionShellOverride = useMemo(() => {
-    if (isHomeView) return null
-    const fromElements = resolveSectionShellBackdrop(
-      homepageConfig,
-      pageConfigElements[SHELL_PAGE_BACKGROUND_ID],
-      pageConfigUpdatedAt,
-    )
-    if (fromElements) return fromElements
-    if (activeBackgroundLibraryMedia) return null
-    if (homepageConfig.backgroundScope === 'global') {
-      return homepageConfigBackgroundMedia(homepageConfig)
-    }
-    return null
-  }, [
-    isHomeView,
-    homepageConfig,
-    pageConfigElements,
-    pageConfigUpdatedAt,
-    activeBackgroundLibraryMedia,
-  ])
-
-  const baseHomeShellMediaStyle =
-    !homepageConfigReady ? undefined
-    : !isHomeView && sectionShellOverride ? sectionShellOverride.mediaStyle
-    : presentationShellStyle
-  const baseHomeVideoSrc =
-    !homepageConfigReady ? ''
-    : !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc
-    : presentationVideoSrc
-  const activeBackgroundType = activeBackgroundLibraryMedia ? inferMediaType(activeBackgroundLibraryMedia) : 'other'
-  const resolvedLibraryBackgroundVideoUrl = useMemo(() => {
-    if (activeBackgroundType !== 'video' || !activeBackgroundLibraryMedia?.url) return ''
-    const row = activeBackgroundLibraryMedia
-    const ts = Date.parse(String(row.updatedAt || row.createdAt || '')) || Date.now()
-    return finalizeRemoteMediaUrl(
-      resolveSectionMediaUrl(row.url),
-      ts,
-      row.updatedAt ?? row.createdAt ?? undefined,
-    )
-  }, [activeBackgroundType, activeBackgroundLibraryMedia])
-  const fallbackBackgroundImageMedia = useMemo(() => {
-    const pageAliases = new Set<string>([
-      normalizeMediaSection(pageSlugForCms),
-      normalizeMediaSection(pageSlugForCms.replace(/-/g, '')),
-    ])
-    return backgroundLibraryRows
-      .filter((row) => {
-        const rowType = String(row.type || '').toLowerCase()
-        if (rowType !== 'background') return false
-        if (!pageAliases.has(normalizeMediaSection(row.section))) return false
-        return inferMediaType(row) === 'image' && Boolean(row.url)
-      })
-      .sort((a, b) => toMediaTimestamp(b) - toMediaTimestamp(a))[0] || null
-  }, [backgroundLibraryRows, pageSlugForCms])
-  const [backgroundVideoFailed, setBackgroundVideoFailed] = useState(false)
-  useEffect(() => {
-    setBackgroundVideoFailed(false)
-  }, [activeBackgroundLibraryMedia?.url, resolvedLibraryBackgroundVideoUrl, pageSlugForCms])
-  const homeShellMediaStyle = useMemo(() => {
-    if (activeBackgroundType !== 'image' || !activeBackgroundLibraryMedia?.url) {
-      if (backgroundVideoFailed && fallbackBackgroundImageMedia?.url) {
-        return {
-          ...(baseHomeShellMediaStyle ?? {}),
-          backgroundImage: `url("${fallbackBackgroundImageMedia.url}")`,
-          backgroundSize: 'cover',
-          backgroundPosition: 'center center',
-          backgroundRepeat: 'no-repeat',
-        } satisfies CSSProperties
-      }
-      return baseHomeShellMediaStyle
-    }
-    return {
-      ...(baseHomeShellMediaStyle ?? {}),
-      backgroundImage: `url("${activeBackgroundLibraryMedia.url}")`,
-      backgroundSize: 'cover',
-      backgroundPosition: 'center center',
-      backgroundRepeat: 'no-repeat',
-    } satisfies CSSProperties
-  }, [activeBackgroundType, activeBackgroundLibraryMedia, backgroundVideoFailed, fallbackBackgroundImageMedia, baseHomeShellMediaStyle])
-  const homeVideoSrc =
-    !backgroundVideoFailed && activeBackgroundType === 'video' && resolvedLibraryBackgroundVideoUrl ?
-      resolvedLibraryBackgroundVideoUrl
-    : baseHomeVideoSrc
-  const shellBackgroundImage = useMemo(() => {
-    if (isEmbeddedPortalSection) return ''
-    const raw = homeShellMediaStyle?.backgroundImage
-    if (typeof raw !== 'string') return ''
-    const match = raw.match(/url\((['"]?)(.*?)\1\)/i)
-    return match?.[2]?.trim() || ''
-  }, [homeShellMediaStyle, isEmbeddedPortalSection])
-  const shellHeroVideoPoster = useMemo(
-    () => resolveShellVideoPoster(shellBackgroundImage),
-    [shellBackgroundImage],
-  )
-  const shellBackgroundOverlayStyle = useMemo((): CSSProperties => {
-    if (!homeShellMediaStyle) return {}
-    const next: CSSProperties = { ...homeShellMediaStyle }
-    delete next.backgroundImage
-    delete next.backgroundSize
-    delete next.backgroundPosition
-    delete next.backgroundAttachment
-    delete next.backgroundRepeat
-    /** Keep full-bleed video sharp: Mongo may store backdrop/blur on shell styles — never apply to overlay. */
-    delete next.backdropFilter
-    delete (next as { WebkitBackdropFilter?: string }).WebkitBackdropFilter
-    delete next.filter
-    return next
-  }, [homeShellMediaStyle])
-  const [shellBackgroundReady, setShellBackgroundReady] = useState(false)
-
-  useEffect(() => {
-    setShellBackgroundReady(false)
-  }, [homeVideoSrc, shellBackgroundImage])
-
-  useEffect(() => {
-    if (!shellBackgroundImage) return
-    const path = shellBackgroundImage.split(/[?#]/)[0].toLowerCase()
-    if (/\.(mp4|webm|mov|m4v)(\?|$)/.test(path)) return
-    if (!/\.(png|jpe?g|webp|gif|svg|avif|bmp)(\?|$)/.test(path)) return
-    const head = document.head
-    const preload = document.createElement('link')
-    preload.rel = 'preload'
-    preload.as = 'image'
-    preload.href = shellBackgroundImage
-    head.appendChild(preload)
-    return () => {
-      try {
-        head.removeChild(preload)
-      } catch {
-        /* already removed */
-      }
-    }
-  }, [shellBackgroundImage])
-
-  useEffect(() => {
-    if (!homeVideoSrc) return
-    const head = document.head
-    const preload = document.createElement('link')
-    preload.rel = 'preload'
-    preload.as = 'image'
-    preload.href = shellHeroVideoPoster
-    preload.setAttribute('fetchpriority', 'high')
-    head.appendChild(preload)
-    return () => {
-      try {
-        head.removeChild(preload)
-      } catch {
-        /* already removed */
-      }
-    }
-  }, [homeVideoSrc, shellHeroVideoPoster])
 
   if (isQaRoute) {
     return (
@@ -7892,25 +7657,35 @@ function App({
 
   if (cmsSeedStatus === 'loading') {
     return (
-      <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
-        <div className="content-layer" style={{ padding: 24, maxWidth: 560, margin: '10vh auto' }}>
-          <p style={{ opacity: 0.85 }}>Loading configuration from server…</p>
+      <>
+        <BackgroundMedia pageSlug={pageSlugForCms} disabled={isEmbeddedPortalSection} />
+        <div className="r360-app-stack">
+          <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
+            <div className="content-layer" style={{ padding: 24, maxWidth: 560, margin: '10vh auto' }}>
+              <p style={{ opacity: 0.85 }}>Loading configuration from server…</p>
+            </div>
+          </div>
         </div>
-      </div>
+      </>
     )
   }
   if (cmsSeedStatus === 'error') {
     return (
-      <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
-        <div className="content-layer" style={{ padding: 24, maxWidth: 640, margin: '8vh auto' }}>
-          <h2 style={{ marginTop: 0 }}>Configuration unavailable</h2>
-          <p style={{ opacity: 0.9 }}>{cmsSeedErrorMessage ?? 'Mongo CMS mapping could not be loaded.'}</p>
-          <p style={{ opacity: 0.75, fontSize: '0.92rem' }}>
-            Ensure MongoDB is connected and CMS mapping documents exist (learnTrain, infraModels, riskMapsReadiness,
-            portals).
-          </p>
+      <>
+        <BackgroundMedia pageSlug={pageSlugForCms} disabled={isEmbeddedPortalSection} />
+        <div className="r360-app-stack">
+          <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
+            <div className="content-layer" style={{ padding: 24, maxWidth: 640, margin: '8vh auto' }}>
+              <h2 style={{ marginTop: 0 }}>Configuration unavailable</h2>
+              <p style={{ opacity: 0.9 }}>{cmsSeedErrorMessage ?? 'Mongo CMS mapping could not be loaded.'}</p>
+              <p style={{ opacity: 0.75, fontSize: '0.92rem' }}>
+                Ensure MongoDB is connected and CMS mapping documents exist (learnTrain, infraModels, riskMapsReadiness,
+                portals).
+              </p>
+            </div>
+          </div>
         </div>
-      </div>
+      </>
     )
   }
 
@@ -7920,8 +7695,10 @@ function App({
     {!isAdminMode ?
       <PublicPageConfigHydration activeSection={activeSection} uiLanguage={language === 'ur' ? 'ur' : 'en'} />
     : null}
+    <BackgroundMedia pageSlug={pageSlugForCms} disabled={isEmbeddedPortalSection} />
+    <div className="r360-app-stack">
     <div
-      className={`page-wrapper ${isHomeView ? 'page-home' : 'page-section'} ${homeVideoSrc || shellBackgroundImage ? 'has-dynamic-background' : 'no-dynamic-background'}`}
+      className={`page-wrapper ${isHomeView ? 'page-home' : 'page-section'}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
       onClick={
         isAdminMode && isEditMode && isHomeView ?
@@ -7935,35 +7712,6 @@ function App({
         : undefined
       }
     >
-      <div className="background-layer" aria-hidden>
-        {homeVideoSrc ?
-          <ShellBackgroundVideo
-            src={homeVideoSrc}
-            poster={shellHeroVideoPoster}
-            onReady={() => setShellBackgroundReady(true)}
-            onError={() => {
-              setBackgroundVideoFailed(true)
-              setShellBackgroundReady(true)
-            }}
-            unsupportedLabel={t.videoUnsupported}
-          />
-        : null}
-        {!homeVideoSrc && shellBackgroundImage ?
-          <img
-            className="background-media background-image"
-            src={shellBackgroundImage}
-            alt=""
-            decoding="async"
-            fetchPriority="high"
-            loading="eager"
-            width={1920}
-            height={1080}
-            onLoad={() => setShellBackgroundReady(true)}
-            onError={() => setShellBackgroundReady(true)}
-          />
-        : null}
-        <div className={`background-overlay ${shellBackgroundReady ? 'is-ready' : ''}`} style={shellBackgroundOverlayStyle} />
-      </div>
       <div className="content-layer">
       <div
         className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
@@ -8105,6 +7853,7 @@ function App({
         )}
         {renderSection()}
       </main>
+    </div>
     </div>
     </div>
     </div>

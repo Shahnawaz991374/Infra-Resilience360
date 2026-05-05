@@ -42,6 +42,7 @@ import {
   resolveHazardMediaUrls,
   warnDisasterHazardMediaFallback,
 } from './disasterDashboardHazardMedia.mjs'
+import { resolveCmsBackgroundMedia } from './resolveCmsBackgroundMedia.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -83,23 +84,40 @@ function isElementsMapEmpty(elements) {
   return Object.keys(elements).length === 0
 }
 
+function attachBackgroundMediaEnvelope(payload) {
+  if (!payload || typeof payload !== 'object') {
+    return { backgroundMedia: { video: '', image: '' } }
+  }
+  const bm = payload.backgroundMedia
+  if (!bm || typeof bm !== 'object' || Array.isArray(bm)) {
+    return { ...payload, backgroundMedia: { video: '', image: '' } }
+  }
+  return {
+    ...payload,
+    backgroundMedia: {
+      video: typeof bm.video === 'string' ? bm.video : '',
+      image: typeof bm.image === 'string' ? bm.image : '',
+    },
+  }
+}
+
 /** Adds `success` and per-page defaults when `elements` is empty so clients always get JSON 200 + stable shape. */
 function finalizePublicCmsPayload(payload) {
   if (!payload || typeof payload !== 'object') {
-    return {
+    return attachBackgroundMediaEnvelope({
       success: true,
       page: 'homepage',
       elements: {},
       mediaLibrary: [],
       updatedAt: null,
       ...PUBLIC_CMS_PAGE_DEFAULTS.homepage,
-    }
+    })
   }
   const page = typeof payload.page === 'string' ? payload.page : ''
   const defaults = page && PUBLIC_CMS_PAGE_DEFAULTS[page] ? PUBLIC_CMS_PAGE_DEFAULTS[page] : null
   const base =
     defaults && isElementsMapEmpty(payload.elements) ? { ...payload, ...defaults, page } : payload
-  return { ...base, success: true }
+  return attachBackgroundMediaEnvelope({ ...base, success: true })
 }
 
 async function attachDisasterDashboardHazardsToPayload(payload) {
@@ -360,12 +378,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     if (!page) return { error: 'missing_page' }
     try {
       if (!isMongoConnected()) {
-        return { page, elements: {}, mediaLibrary: [], updatedAt: null }
+        const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, [])
+        return { page, elements: {}, mediaLibrary: [], updatedAt: null, backgroundMedia }
       }
       const mediaLibrary = await loadMediaLibraryForPage(page)
       const doc = await PageConfig.findOne({ page }).lean().exec()
       if (!doc) {
-        return { page, elements: {}, mediaLibrary, updatedAt: null }
+        const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, mediaLibrary)
+        return { page, elements: {}, mediaLibrary, updatedAt: null, backgroundMedia }
       }
       const elementsRaw =
         doc.elements && typeof doc.elements === 'object' && !Array.isArray(doc.elements) ?
@@ -373,15 +393,18 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         : normalizeElementsPayload(doc.elements)
       const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
       const elements = bustS3UrlsInJson(elementsRaw, vTok)
+      const backgroundMedia = await resolveCmsBackgroundMedia(page, doc, mediaLibrary)
       return {
         page: doc.page,
         elements,
         mediaLibrary,
         updatedAt: doc.updatedAt ?? null,
+        backgroundMedia,
       }
     } catch (e) {
       console.error('[page-config] GET failed:', e)
-      return { page, elements: {}, mediaLibrary: [], updatedAt: null }
+      const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, [])
+      return { page, elements: {}, mediaLibrary: [], updatedAt: null, backgroundMedia }
     }
   }
 
@@ -543,12 +566,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       : {}
 
     const mediaLibrary = await loadMediaLibraryForPage(page)
+    const backgroundMedia = await resolveCmsBackgroundMedia(page, saved, mediaLibrary)
 
     return {
       page: saved.page,
       elements,
       mediaLibrary,
       updatedAt: saved.updatedAt ?? null,
+      backgroundMedia,
     }
   }
 

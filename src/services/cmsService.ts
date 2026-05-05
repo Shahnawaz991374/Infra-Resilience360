@@ -84,6 +84,7 @@ function emptyCmsPageJson(page: string): Record<string, unknown> {
     elements: {},
     mediaLibrary: [],
     updatedAt: null,
+    backgroundMedia: { video: '', image: '' },
   }
 }
 
