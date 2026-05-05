@@ -1,5 +1,6 @@
 import { mergeHomepagePublicPayload, validateHomepagePayloadForCmsPriority } from '../utils/homepageConfigMerge'
-import { fetchApi, buildApiUrl } from './apiBase'
+import { fetchApi } from './apiBase'
+import { BASE } from './cmsService'
 import { getCmsMappedSection } from './cmsReadAdapter'
 import type { HomepageConfigPayload } from '../types/homepageConfig'
 
@@ -8,7 +9,7 @@ export type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepag
 const LS_KEY = 'r360-homepage-config'
 
 export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
-  const url = buildApiUrl('/api/homepage-config')
+  const url = `${BASE}/api/homepage-config`
   try {
     const res = await fetchApi(url, { cache: 'no-store' })
     if (res.ok) {

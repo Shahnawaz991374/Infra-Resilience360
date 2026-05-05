@@ -26,10 +26,16 @@ export function BackgroundMedia({ pageSlug, disabled }: BackgroundMediaProps) {
       const slug = String(pageSlug || 'homepage').trim() || 'homepage'
       const data = (await fetchCMSPageSafe(slug)) as {
         backgroundMedia?: { video?: unknown; image?: unknown }
+        backgroundVideo?: unknown
+        backgroundImage?: unknown
       }
       if (!alive) return
-      const rawV = String(data?.backgroundMedia?.video ?? '').trim()
-      const rawI = String(data?.backgroundMedia?.image ?? '').trim()
+      const rawV = String(
+        data?.backgroundMedia?.video ?? data?.backgroundVideo ?? '',
+      ).trim()
+      const rawI = String(
+        data?.backgroundMedia?.image ?? data?.backgroundImage ?? '',
+      ).trim()
       const v = rawV ? resolveSectionMediaUrl(rawV) : ''
       const i = rawI ? resolveSectionMediaUrl(rawI) : ''
       setVideoResolved(v)
@@ -94,7 +100,6 @@ export function BackgroundMedia({ pageSlug, disabled }: BackgroundMediaProps) {
         ref={videoRef}
         key={videoResolved || 'no-video'}
         className="global-bg-video"
-        src={videoResolved || undefined}
         autoPlay
         muted
         loop
@@ -102,7 +107,9 @@ export function BackgroundMedia({ pageSlug, disabled }: BackgroundMediaProps) {
         preload="auto"
         {...webkitPlaysInline}
         onError={() => setVideoFailed(true)}
-      />
+      >
+        {videoResolved ? <source src={videoResolved} type="video/mp4" /> : null}
+      </video>
       {showImage ?
         <img className="global-bg-image" src={imageResolved} alt="" decoding="async" fetchPriority="low" />
       : null}

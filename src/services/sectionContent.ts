@@ -111,8 +111,8 @@ function basenameDecoded(pathStr: string): string {
 }
 
 const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
-  const explicit = String(item.folder ?? '').trim()
-  if (explicit) return folderSlugFromSegment(explicit)
+  const explicitFolder = String(item.folder ?? '').trim()
+  if (explicitFolder) return folderSlugFromSegment(explicitFolder)
   if (item.page && item.section) return folderSlugFromSegment(item.section)
 
   const section = normalizeSectionKey(String(item.page || item.section || ''))
