@@ -64,7 +64,7 @@ export function invalidateCmsMappingCache() {
   /* Mapping is not retained between calls; do not clear inflight (avoids racing an in-flight fetch). */
 }
 
-/** Always hits the network (inflight dedupe only) — Mongo mapping is source of truth. */
+/** Always hits the network (inflight dedupe only). With Mongo + API, mapping sections are read from `cms_phase2_mappings` (see server `cmsPhase2MappingStore.mjs`). */
 export async function fetchCmsMappingDefaults(): Promise<CmsMappingDefaultsResponse | null> {
   if (inflight) return inflight
   inflight = (async () => {

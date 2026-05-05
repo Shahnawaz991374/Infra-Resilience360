@@ -9,6 +9,7 @@ import { HomePageHomeBody } from './HomePageHomeBody'
 import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
 import { fixApiUrl } from '../../utils/fixApiUrl'
 import { resolveShellVideoPoster } from '../../utils/shellHeroPoster'
+import { ShellBackgroundVideo } from './ShellBackgroundVideo'
 
 export type HomePageViewProps = {
   language: Language
@@ -112,19 +113,13 @@ export function HomePageView({
     >
       <div className="background-layer" aria-hidden>
         {homeVideoSrc ?
-          <video
-            className="background-media background-video"
+          <ShellBackgroundVideo
+            src={homeVideoSrc}
             poster={shellHeroVideoPoster}
-            preload="metadata"
-            muted
-            playsInline
-            loop
-            autoPlay
-            onCanPlay={() => setShellBackgroundReady(true)}
-          >
-            <source src={homeVideoSrc} />
-            {t.videoUnsupported}
-          </video>
+            onReady={() => setShellBackgroundReady(true)}
+            onError={() => setShellBackgroundReady(true)}
+            unsupportedLabel={t.videoUnsupported}
+          />
         : null}
         {!homeVideoSrc && shellBackgroundImage ?
           <img

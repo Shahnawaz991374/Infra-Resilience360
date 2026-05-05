@@ -62,6 +62,7 @@ import {
   homepageConfigBackgroundMedia,
   resolveSectionShellBackdrop,
 } from './utils/homepagePresentation'
+import { ShellBackgroundVideo } from './components/home/ShellBackgroundVideo'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
 import { NdmaAuthorityBadge } from './components/home/NdmaAuthorityBadge'
 import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
@@ -7936,23 +7937,16 @@ function App({
     >
       <div className="background-layer" aria-hidden>
         {homeVideoSrc ?
-          <video
-            className="background-media background-video"
+          <ShellBackgroundVideo
+            src={homeVideoSrc}
             poster={shellHeroVideoPoster}
-            preload="metadata"
-            muted
-            playsInline
-            loop
-            autoPlay
-            onCanPlay={() => setShellBackgroundReady(true)}
+            onReady={() => setShellBackgroundReady(true)}
             onError={() => {
               setBackgroundVideoFailed(true)
               setShellBackgroundReady(true)
             }}
-          >
-            <source src={homeVideoSrc} />
-            {t.videoUnsupported}
-          </video>
+            unsupportedLabel={t.videoUnsupported}
+          />
         : null}
         {!homeVideoSrc && shellBackgroundImage ?
           <img

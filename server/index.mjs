@@ -1611,7 +1611,7 @@ registerSectionContentRoutes(app, {
   skipManifestGet: true,
   skipLegacyContentAdmin: true,
 })
-registerCmsMappingRoutes(app)
+registerCmsMappingRoutes(app, { requireAdminSession })
 
 const parseJsonBodyField = (value, fallback = null) => {
   if (typeof value !== 'string' || !value.trim()) {
