@@ -12,7 +12,8 @@ import {
   normalizeS3ObjectKey,
   uploadBufferToS3,
   buildPublicS3HttpUrl,
-  extractS3KeyFromPublicUrl,
+  buildS3Url,
+  rewriteCmsOutboundMediaUrls,
 } from './s3CmsHelpers.mjs'
 import {
   bustS3UrlsInJson,
@@ -371,14 +372,11 @@ async function ensureHomepageSingletonSeeded() {
 }
 
 function toDirectCmsMediaUrl(row) {
-  let u = safeString(row?.url).split('?')[0]
+  const u0 = safeString(row?.url).split('?')[0]
   const sk = normalizeS3ObjectKey(String(row?.s3Key || ''))
-  if (u.startsWith('/api/media/s3/')) {
-    const k = extractS3KeyFromPublicUrl(u) || normalizeS3ObjectKey(u.replace(/^\/api\/media\/s3\//, ''))
-    u = k ? buildPublicS3HttpUrl(k) : ''
-  }
-  if (!u && sk) u = buildPublicS3HttpUrl(sk)
-  return u
+  const candidate = u0 || sk
+  if (!candidate) return ''
+  return safeString(buildS3Url(candidate) || buildS3Url(u0) || buildS3Url(sk) || '')
 }
 
 /**
@@ -467,7 +465,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
         mediaLibrary,
       }
       const vTok = doc?.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
-      return res.json(bustS3UrlsInJson(merged, vTok))
+      return res.json(bustS3UrlsInJson(rewriteCmsOutboundMediaUrls(merged), vTok))
     } catch (e) {
       console.error('[homepage-config] GET failed:', e)
       const payload = {

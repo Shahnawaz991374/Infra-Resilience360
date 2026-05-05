@@ -8,7 +8,7 @@ export type CmsPageJson = Record<string, unknown>
 
 /** Public API origin for CMS reads (Vercel → EC2 when env unset). Also used by `homepageConfig`. */
 export const BASE = String(
-  import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? 'http://54.198.211.113:10000',
+  import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://54.198.211.113:10000',
 )
   .trim()
   .replace(/\/+$/, '')

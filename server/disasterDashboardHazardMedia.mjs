@@ -1,34 +1,38 @@
-import { extractS3KeyFromPublicUrl } from './s3CmsHelpers.mjs'
+import { extractS3KeyFromPublicUrl, buildS3Url } from './s3CmsHelpers.mjs'
 import { buildPublicS3Url } from './utils/buildPublicS3Url.mjs'
 
 /**
  * Canonical S3 key prefix for disaster-dashboard hazard media (per hazard folder).
  * Objects are expected at: `resilience360/disaster-dashboard/{hazardId}/video.mp4|audio.m4a|image.png`
- * Public URLs should use the app proxy (`/api/media/s3/...`) so private buckets and Range streaming work.
+ * Public URLs are direct HTTPS object URLs (same bucket as CMS media).
  */
 export const DISASTER_DASHBOARD_S3_MEDIA_BASE =
   'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/disaster-dashboard'
 
 const safeString = (v) => String(v ?? '').trim()
 
-/** @param {string} url */
+/** Normalize stored URL to a direct S3 HTTPS URL (never `/api/media/s3/...`). */
 function preferDisasterDashboardProxyUrl(url) {
   const s = safeString(url)
   if (!s) return ''
+  if (s.includes('/api/media/s3/')) {
+    const key = extractS3KeyFromPublicUrl(s)
+    if (key) return buildS3Url(key) || buildPublicS3Url(key) || s
+  }
   const key = extractS3KeyFromPublicUrl(s)
-  if (!key) return s
+  if (!key) return buildS3Url(s) || s
   const k = key.toLowerCase()
   if (
     k.startsWith('resilience360/disaster-dashboard/') ||
     k.startsWith('disaster-dashboard/') ||
     k.startsWith('for-disaster-dashboard/')
   ) {
-    return buildPublicS3Url(key)
+    return buildS3Url(key) || buildPublicS3Url(key) || s
   }
-  return s
+  return buildS3Url(s) || s
 }
 
-/** Template media URLs for a hazard (proxy paths when no absolute app base is configured). */
+/** Template media URLs for a hazard (direct S3 HTTPS). */
 export function defaultS3MediaForHazardId(hazardId) {
   const id = safeString(hazardId).toLowerCase()
   if (!id || id === 'portal') {

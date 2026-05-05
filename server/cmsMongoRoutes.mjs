@@ -7,8 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   buildPublicS3HttpUrl,
-  buildPublicS3MediaUrl,
-  deleteS3ObjectByKey,
+  buildS3Url,
   extractS3KeyFromPublicUrl,
   normalizeS3ObjectKey,
 } from './s3CmsHelpers.mjs'
@@ -139,12 +138,13 @@ const mapDocToItem = (doc) => {
   else if (doc.type === 'pdf') kind = 'document'
   else if (doc.type === 'audio') kind = 'audio'
   else if (doc.type === 'video') kind = 'video'
-  const resolvedUrl =
+  const resolvedRaw =
     (doc.s3Key ? buildPublicS3Url(doc.s3Key) : '') ||
     (typeof doc.url === 'string' && doc.url.trim()) ||
     (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3Url(extractS3KeyFromPublicUrl(doc.url)) : '') ||
     (doc.s3Key ? buildPublicS3HttpUrl(doc.s3Key) : '') ||
     (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3HttpUrl(extractS3KeyFromPublicUrl(doc.url)) : '')
+  const resolvedUrl = String(buildS3Url(resolvedRaw) || buildS3Url(doc.s3Key) || resolvedRaw || '').trim()
   const displayFile =
     String(doc.fileName || '').trim() || String(doc.title || '').trim() || safeFileName(doc.s3Key.split('/').pop())
   return {
@@ -161,12 +161,13 @@ const mapDocToItem = (doc) => {
 /** Rich item for nested disaster buckets (Mongo Content = source of truth). */
 function mapDisasterMediaItem(doc) {
   const id = String(doc._id)
-  const resolvedUrl =
+  const resolvedRaw =
     (doc.s3Key ? buildPublicS3Url(doc.s3Key) : '') ||
     (typeof doc.url === 'string' && doc.url.trim()) ||
     (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3Url(extractS3KeyFromPublicUrl(doc.url)) : '') ||
     (doc.s3Key ? buildPublicS3HttpUrl(doc.s3Key) : '') ||
     (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3HttpUrl(extractS3KeyFromPublicUrl(doc.url)) : '')
+  const resolvedUrl = String(buildS3Url(resolvedRaw) || buildS3Url(doc.s3Key) || resolvedRaw || '').trim()
   return {
     id,
     assetId: id,

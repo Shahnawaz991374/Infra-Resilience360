@@ -92,6 +92,84 @@ export function buildPublicS3MediaUrl(key) {
   return buildPublicS3HttpUrl(key)
 }
 
+/**
+ * Mongo may store a bare key, a path, or a legacy `/api/media/s3/...` value — APIs return full HTTPS S3 URLs only.
+ * @param {unknown} keyOrUrl
+ * @returns {string | null}
+ */
+export function buildS3Url(keyOrUrl) {
+  const raw = String(keyOrUrl ?? '').trim()
+  if (!raw) return null
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const p = new URL(raw)
+      const combined = `${p.pathname}${p.search || ''}`
+      if (combined.includes('/api/media/s3/')) {
+        const extracted = extractS3KeyFromPublicUrl(combined) || extractS3KeyFromPublicUrl(raw)
+        return extracted ? buildS3Url(extracted) : raw
+      }
+    } catch {
+      /* ignore */
+    }
+    return raw
+  }
+  if (raw.startsWith('/api/media/s3/')) {
+    const extracted =
+      extractS3KeyFromPublicUrl(raw) ||
+      normalizeS3ObjectKey(raw.replace(/^\/api\/media\/s3\//i, '').split('?')[0])
+    return extracted ? buildS3Url(extracted) : null
+  }
+  const bucket = normalize(process.env.S3_MEDIA_BUCKET)
+  const region = normalize(process.env.AWS_REGION)
+  const canonical = normalizeS3ObjectKey(raw)
+  if (!canonical) return null
+  if (bucket && region) {
+    const encodedKey = canonical
+      .split('/')
+      .filter(Boolean)
+      .map((s) => encodeURIComponent(s))
+      .join('/')
+    return `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`
+  }
+  return buildPublicS3HttpUrl(canonical)
+}
+
+const CMS_OUTBOUND_MEDIA_KEYS = new Set([
+  'url',
+  'video',
+  'image',
+  'audio',
+  'src',
+  'href',
+  'backgroundVideo',
+  'backgroundImage',
+  'pdf',
+  'document',
+  'thumbnail',
+  'poster',
+])
+
+/** Deep-clone-ish rewrite: known media string fields and any string containing `/api/media/s3/`. */
+export function rewriteCmsOutboundMediaUrls(input) {
+  if (input === null || input === undefined) return input
+  if (Array.isArray(input)) return input.map((entry) => rewriteCmsOutboundMediaUrls(entry))
+  if (typeof input !== 'object') return input
+  const out = {}
+  for (const [k, v] of Object.entries(input)) {
+    if (typeof v === 'string') {
+      const t = v.trim()
+      if (t && (CMS_OUTBOUND_MEDIA_KEYS.has(k) || t.includes('/api/media/s3/'))) {
+        const base = t.split('?')[0]
+        const rewritten = buildS3Url(base) || buildS3Url(t)
+        out[k] = rewritten || v
+        continue
+      }
+    }
+    out[k] = rewriteCmsOutboundMediaUrls(v)
+  }
+  return out
+}
+
 /** @deprecated Prefer {@link buildPublicS3MediaUrl}; kept for callers that still ask for “API” URL. */
 export function buildApiMediaProxyUrl(key) {
   return buildPublicS3HttpUrl(key)

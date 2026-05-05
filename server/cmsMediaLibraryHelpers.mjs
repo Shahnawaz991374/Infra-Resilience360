@@ -2,6 +2,7 @@ import mongoose from 'mongoose'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import {
   buildPublicS3MediaUrl,
+  buildS3Url,
   deleteS3ObjectByKey,
   extractS3KeyFromPublicUrl,
   listAllObjectKeysUnderPrefix,
@@ -88,6 +89,13 @@ export function serializeMediaDoc(doc) {
     typeLower === 'video' || (typeLower === 'background' && mediaLower === 'video')
   /** Public URLs must come from Mongo `url` (run admin repair-urls if empty). */
   let baseUrl = typeof doc.url === 'string' ? doc.url.split('?')[0] : doc.url
+  if (typeof baseUrl === 'string' && baseUrl.trim()) {
+    const fromUrl = buildS3Url(baseUrl) || ''
+    const fromKey = doc.s3Key ? buildS3Url(String(doc.s3Key)) || '' : ''
+    baseUrl = fromUrl || fromKey || baseUrl
+  } else if (doc.s3Key) {
+    baseUrl = buildS3Url(String(doc.s3Key)) || baseUrl
+  }
   const url = isVideo ? baseUrl : withCacheBustUrl(baseUrl || doc.url, vTok)
   const urlOut = url == null ? '' : String(url)
   const hasPageField = Boolean(safeString(doc.page))

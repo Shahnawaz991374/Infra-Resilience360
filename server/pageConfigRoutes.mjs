@@ -18,6 +18,7 @@ import {
   normalizeS3ObjectKey,
   uploadBufferToS3,
   extractS3KeyFromPublicUrl,
+  rewriteCmsOutboundMediaUrls,
 } from './s3CmsHelpers.mjs'
 import {
   bustS3UrlsInJson,
@@ -119,20 +120,22 @@ function mergeBackgroundMediaForUpsert(previous, incoming) {
 /** Adds `success` and per-page defaults when `elements` is empty so clients always get JSON 200 + stable shape. */
 function finalizePublicCmsPayload(payload) {
   if (!payload || typeof payload !== 'object') {
-    return attachBackgroundMediaEnvelope({
-      success: true,
-      page: 'homepage',
-      elements: {},
-      mediaLibrary: [],
-      updatedAt: null,
-      ...PUBLIC_CMS_PAGE_DEFAULTS.homepage,
-    })
+    return rewriteCmsOutboundMediaUrls(
+      attachBackgroundMediaEnvelope({
+        success: true,
+        page: 'homepage',
+        elements: {},
+        mediaLibrary: [],
+        updatedAt: null,
+        ...PUBLIC_CMS_PAGE_DEFAULTS.homepage,
+      }),
+    )
   }
   const page = typeof payload.page === 'string' ? payload.page : ''
   const defaults = page && PUBLIC_CMS_PAGE_DEFAULTS[page] ? PUBLIC_CMS_PAGE_DEFAULTS[page] : null
   const base =
     defaults && isElementsMapEmpty(payload.elements) ? { ...payload, ...defaults, page } : payload
-  return attachBackgroundMediaEnvelope({ ...base, success: true })
+  return rewriteCmsOutboundMediaUrls(attachBackgroundMediaEnvelope({ ...base, success: true }))
 }
 
 async function attachDisasterDashboardHazardsToPayload(payload) {
@@ -446,9 +449,13 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         fallback?.error === 'missing_page' ?
           { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
         : fallback
-      return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body)))
+      return res.json(
+        rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body))),
+      )
     }
-    return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload)))
+    return res.json(
+      rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload))),
+    )
   }
 
   router.get('/page-config', respondPublicCmsRead)

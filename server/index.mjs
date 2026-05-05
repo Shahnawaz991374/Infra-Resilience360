@@ -367,22 +367,15 @@ app.get('/server-alive', (_req, res) => {
   res.status(200).type('text/plain').send('Server is alive')
 })
 
-/** Browser origins allowed when `credentials: true` (plus env `CORS_ORIGINS` / `CORS_ORIGIN`). */
-const DEFAULT_CORS_ORIGINS = [
+/** Browser CORS: production Vercel + local dev; extend with `CORS_ORIGINS` / `CORS_ORIGIN` or `CORS_ALLOW_ALL_ORIGINS=1`. */
+const CORS_PRIMARY_ORIGINS = [
   'https://resilience360.vercel.app',
   'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:4173',
-  'http://127.0.0.1:4173',
-  'http://localhost:8787',
-  'http://127.0.0.1:8787',
-  /** Capacitor / WebView often reports bare `http://localhost` (no port) as the page origin. */
-  'http://localhost',
-  'http://127.0.0.1',
+  'http://localhost:3000',
 ]
 
 const buildCorsAllowedOriginSet = () => {
-  const set = new Set(DEFAULT_CORS_ORIGINS)
+  const set = new Set(CORS_PRIMARY_ORIGINS)
   const mergeCsv = (value) => {
     for (const raw of String(value ?? '')
       .split(',')
@@ -393,14 +386,25 @@ const buildCorsAllowedOriginSet = () => {
   }
   mergeCsv(process.env.CORS_ORIGINS)
   mergeCsv(process.env.CORS_ORIGIN)
+  for (const o of [
+    'http://127.0.0.1:5173',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173',
+    'http://localhost:8787',
+    'http://127.0.0.1:8787',
+    'http://localhost',
+    'http://127.0.0.1',
+  ]) {
+    set.add(o)
+  }
   return set
 }
 
-const CORS_ALLOWED_ORIGINS = buildCorsAllowedOriginSet()
+const CORS_ALLOWED_ORIGIN_SET = buildCorsAllowedOriginSet()
+
+const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase())
 
 const corsOriginCallback = (origin, callback) => {
-  const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase())
-  /** Reflect any Origin (incl. Capacitor `https://localhost`) when debugging mobile against a remote API. */
   if (truthyEnv(process.env.CORS_OPEN_MOBILE)) {
     callback(null, origin || true)
     return
@@ -409,7 +413,7 @@ const corsOriginCallback = (origin, callback) => {
     callback(null, true)
     return
   }
-  if (CORS_ALLOWED_ORIGINS.has(origin)) {
+  if (CORS_ALLOWED_ORIGIN_SET.has(origin)) {
     callback(null, origin)
     return
   }
@@ -425,7 +429,6 @@ const corsOriginCallback = (origin, callback) => {
     callback(null, origin)
     return
   }
-  /** Some Android WebViews use https://localhost with Capacitor `androidScheme: 'https'`. */
   if (/^https:\/\/127\.0\.0\.1$/i.test(origin)) {
     callback(null, origin)
     return
@@ -438,15 +441,17 @@ const corsOriginCallback = (origin, callback) => {
   callback(null, false)
 }
 
-const corsMiddleware = cors({
+const corsOptions = {
   origin: corsOriginCallback,
   credentials: true,
-  methods: ['GET', 'HEAD', 'PUT', 'PATCH', 'POST', 'DELETE', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-Admin-Key', 'Range'],
-})
+}
+
+const corsMiddleware = cors(corsOptions)
 
 app.use(corsMiddleware)
-app.options('*', corsMiddleware)
+app.options('*', cors(corsOptions))
 
 app.use(
   compression({
