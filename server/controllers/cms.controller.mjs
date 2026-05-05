@@ -41,7 +41,9 @@ import {
   resolveDisasterVideoS3KeyAndMeta,
   sanitizeFilename,
 } from '../services/cms.service.mjs'
-import { mergeAndUpsertPageConfig, resolvePageKeyForCmsWrite } from '../services/admin.service.mjs'
+import { resolvePageKeyForCmsWrite, upsertPageConfig } from '../services/admin.service.mjs'
+import { logger } from '../services/logger.service.mjs'
+import { validateCmsQuery } from '../services/validation.service.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -52,11 +54,13 @@ const upload = multer({
 
 export async function respondPublicCmsRead(req, res) {
   res.setHeader('Cache-Control', 'no-store')
+  logger.info({ requestId: req.requestId, route: req.url, method: req.method }, 'Incoming request')
   try {
-    const json = await computePublicCmsReadBody(req.query ?? {})
+    const validatedQuery = validateCmsQuery(req.query ?? {})
+    const json = await computePublicCmsReadBody(validatedQuery)
     return res.json(json)
   } catch (e) {
-    console.error('[cms] GET /api/cms fatal error — returning safe homepage envelope:', e?.message || e)
+    logger.error({ err: e, requestId: req.requestId }, 'CMS error')
     try {
       const json = await computePublicCmsReadBodyEmergency()
       return res.status(200).json(json)
@@ -70,7 +74,7 @@ export async function respondPublicDisasterMediaPresign(req, res) {
   res.setHeader('Cache-Control', 'no-store')
   const raw = safeString(req.params.disaster)
   const disaster = raw.toLowerCase()
-  console.log('🎬 Media route hit:', disaster)
+  logger.info({ requestId: req.requestId, disaster }, 'Media presign route')
   if (!disaster || disaster === 's3') {
     return res.status(400).json({ error: 'Invalid disaster id.', videoUrl: '', title: '', description: '' })
   }
@@ -95,7 +99,7 @@ export async function respondPublicDisasterMediaPresign(req, res) {
     const videoUrl = await getPresignedUrl(s3Key, ttl)
     return res.json({ videoUrl, title, description })
   } catch (e) {
-    console.error('[media/:disaster] presign or lookup failed:', disaster, e?.message || e)
+    logger.error({ err: e, requestId: req.requestId, disaster }, 'Media presign failed')
     return res.status(500).json({
       error: 'Signed URL failed',
       videoUrl: '',
@@ -305,7 +309,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     if (!session) return
 
     if (!isMongoConnected()) {
-      console.error('[page-config] POST: Mongo unavailable', getMongoConnectionState())
+      logger.error({ state: getMongoConnectionState() }, '[page-config] POST: Mongo unavailable')
       return res.status(503).json({ error: 'MongoDB is not connected.' })
     }
 
@@ -321,7 +325,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Expected JSON object body.' })
     }
 
-    console.log('📥 RECEIVED SAVE:', body)
+    logger.info({ page: body.page }, 'page-config save received')
 
     const page = normalizePageKey(body.page)
     if (!page) {
@@ -329,10 +333,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
 
     try {
-      const out = await mergeAndUpsertPageConfig(page, body.elements, body.backgroundMedia)
+      const out = await upsertPageConfig({
+        page,
+        elements: body.elements,
+        backgroundMedia: body.backgroundMedia,
+      })
       return res.json(out)
     } catch (e) {
-      console.error('[page-config] POST failed:', e)
+      logger.error({ err: e }, '[page-config] POST failed')
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save page config.' })
     }
   })
@@ -360,10 +368,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Field "page" (or valid _id) is required.' })
     }
     try {
-      const out = await mergeAndUpsertPageConfig(page, body.elements, body.backgroundMedia)
+      const out = await upsertPageConfig({
+        page,
+        elements: body.elements,
+        backgroundMedia: body.backgroundMedia,
+      })
       return res.json(out)
     } catch (e) {
-      console.error('[cms] POST failed:', e)
+      logger.error({ err: e }, '[cms] POST failed')
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save.' })
     }
   })
@@ -390,10 +402,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Unknown page id or missing page field.' })
     }
     try {
-      const out = await mergeAndUpsertPageConfig(page, body.elements, body.backgroundMedia)
+      const out = await upsertPageConfig({
+        page,
+        elements: body.elements,
+        backgroundMedia: body.backgroundMedia,
+      })
       return res.json(out)
     } catch (e) {
-      console.error('[cms] PUT failed:', e)
+      logger.error({ err: e }, '[cms] PUT failed')
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Failed to save.' })
     }
   })

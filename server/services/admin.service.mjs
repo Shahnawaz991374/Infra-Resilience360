@@ -12,6 +12,8 @@ import {
 } from './cms.service.mjs'
 import { normalizePageKey } from '../cmsMediaLibraryHelpers.mjs'
 import { resolveCmsBackgroundMedia } from '../resolveCmsBackgroundMedia.mjs'
+import { bustCmsReadCache } from './cache.service.mjs'
+import { logger } from './logger.service.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -19,7 +21,7 @@ const safeString = (v) => String(v ?? '').trim()
 export async function upsertPageConfig({ page, elements, backgroundMedia }) {
   const incoming = normalizeElementsPayload(elements)
   if (process.env.NODE_ENV !== 'production') {
-    console.info('[page-config] incoming elements keys:', Object.keys(incoming))
+    logger.debug({ keys: Object.keys(incoming) }, '[page-config] incoming elements keys')
   }
   const existing = await PageConfig.findOne({ page }).lean().exec()
   const prev =
@@ -39,7 +41,8 @@ export async function upsertPageConfig({ page, elements, backgroundMedia }) {
     .lean()
     .exec()
 
-  console.log('✅ SAVED TO MONGO:', saved)
+  logger.info({ page: saved.page, updatedAt: saved.updatedAt }, 'page_config saved')
+  bustCmsReadCache()
 
   const outElements =
     saved.elements && typeof saved.elements === 'object' && !Array.isArray(saved.elements) ?

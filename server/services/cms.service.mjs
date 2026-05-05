@@ -29,6 +29,8 @@ import {
   warnDisasterHazardMediaFallback,
 } from '../disasterDashboardHazardMedia.mjs'
 import { resolveCmsBackgroundMedia } from '../resolveCmsBackgroundMedia.mjs'
+import { getCache, isCmsReadCacheEnabled, setCache } from './cache.service.mjs'
+import { validateCmsQuery } from './validation.service.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -307,24 +309,41 @@ export async function readPageConfigJsonPayload(pageKey) {
 
 /** Main public CMS JSON body (same pipeline as legacy `respondPublicCmsRead` try branch). */
 export async function computePublicCmsReadBody(query) {
-  let page = normalizePageKey(query?.page ?? query?.slug ?? '')
-  const sectionRaw = String(query?.section ?? '').trim().toLowerCase()
+  const q = validateCmsQuery(query ?? {})
+  let page = normalizePageKey(q?.page ?? q?.slug ?? '')
+  const sectionRaw = String(q?.section ?? '').trim().toLowerCase()
   if (!page && sectionRaw) {
     page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
   }
   if (!page) {
     page = 'homepage'
   }
+
+  const cacheKey = `cms:read:v1:${page}`
+  if (isCmsReadCacheEnabled()) {
+    const cached = getCache(cacheKey)
+    if (cached !== undefined) {
+      return structuredClone(cached)
+    }
+  }
+
   const payload = await readPageConfigJsonPayload(page)
+  let result
   if (payload?.error === 'missing_page') {
     const fallback = await readPageConfigJsonPayload('homepage')
     const body =
       fallback?.error === 'missing_page' ?
         { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
       : fallback
-    return rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body)))
+    result = rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body)))
+  } else {
+    result = rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload)))
   }
-  return rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload)))
+
+  if (isCmsReadCacheEnabled()) {
+    setCache(cacheKey, structuredClone(result))
+  }
+  return result
 }
 
 /** First-level catch recovery (legacy `respondPublicCmsRead` inner try). */

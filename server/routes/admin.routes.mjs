@@ -4,7 +4,7 @@ import { registerSectionContentRoutes } from '../sectionContentRoutes.mjs'
 import { registerCmsMappingRoutes } from '../cmsMappingRoutes.mjs'
 
 /**
- * Page-config Mongo writes (`mergeAndUpsertPageConfig`, `resolvePageKeyForCmsWrite`) live in
+ * Page-config Mongo writes (`upsertPageConfig`, legacy `mergeAndUpsertPageConfig`, `resolvePageKeyForCmsWrite`) live in
  * `admin.service.mjs` and are invoked from `registerPageConfigRoutes` in `cms.controller.mjs`
  * (same `/api/...` paths as before).
  */

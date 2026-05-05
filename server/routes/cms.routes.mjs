@@ -1,14 +1,11 @@
 import { registerHomepageConfigRoutes } from '../homepageConfigRoutes.mjs'
-import { registerPageConfigRoutes, respondPublicCmsRead } from '../controllers/cms.controller.mjs'
+import { registerPageConfigRoutes } from '../controllers/cms.controller.mjs'
 
-/** Same early `app.get` bindings as legacy `index.mjs` (must run before `app.use('/api', router)`). */
-export function registerEarlyPublicCmsRoutes(app) {
-  app.get('/api/cms', respondPublicCmsRead)
-  app.get('/api/cms/', respondPublicCmsRead)
-  app.get('/api/page-config', respondPublicCmsRead)
-  app.get('/api/page-config/', respondPublicCmsRead)
-  console.log('✅ /api/cms route mapped to respondPublicCmsRead')
-}
+/**
+ * Legacy hook: public GET `/api/cms`, `/api/page-config`, `/api/media/:disaster` are bound on `app`
+ * in `server/index.mjs` immediately after `express.json()` (before `/api` router).
+ */
+export function registerEarlyPublicCmsRoutes(_app) {}
 
 /** Homepage + `/api` router (after admin surface routes are registered). */
 export function registerCmsRoutes(app, deps) {

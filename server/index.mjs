@@ -4,7 +4,7 @@ import cors from 'cors'
 import express from 'express'
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
 import multer from 'multer'
@@ -39,8 +39,8 @@ import {
   respondPublicCmsRead,
   respondPublicDisasterMediaPresign,
 } from './controllers/cms.controller.mjs'
-import { registerCmsRoutes, registerEarlyPublicCmsRoutes } from './routes/cms.routes.mjs'
-import { registerMediaRoutes } from './routes/media.routes.mjs'
+
+import { registerCmsRoutes } from './routes/cms.routes.mjs'
 import { registerAdminRoutes } from './routes/admin.routes.mjs'
 import { registerInstantProbeRoutes } from './routes/probes.routes.mjs'
 import {
@@ -58,6 +58,10 @@ import {
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
+if (typeof respondPublicCmsRead !== 'function') {
+  throw new Error('❌ respondPublicCmsRead not imported correctly')
+}
+
 assertCriticalCmsHandlers({
   registerPageConfigRoutes,
   respondPublicCmsRead,
@@ -68,6 +72,10 @@ logBootEnvironmentSummary()
 console.log('✅ MAIN BACKEND ENTRY: server/index.mjs LOADED')
 
 const app = express()
+app.use((req, _res, next) => {
+  req.requestId = randomUUID()
+  next()
+})
 const httpServer = createServer(app)
 /** Align with common reverse-proxy defaults so connections stay warm for repeat navigations. */
 httpServer.keepAliveTimeout = 75_000
@@ -95,17 +103,10 @@ const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
 /**
- * Cloud hosts inject `PORT`.
- * PM2 / production often omit `NODE_ENV` — default **10000** unless `NODE_ENV` is development|dev|test (then **8787** for Vite).
+ * Cloud hosts inject `PORT`. Production / PM2 + Nginx expect **10000** unless `PORT` is set explicitly.
+ * Local dev: set `PORT=8787` (or any free port) in `.env` when needed.
  */
-const parsedPort = Number(process.env.PORT)
-const nodeEnvLower = String(process.env.NODE_ENV ?? '').trim().toLowerCase()
-
-const isExplicitDevEnv = ['development', 'dev', 'test'].includes(nodeEnvLower)
-const defaultListenPort = isExplicitDevEnv ? 8787 : 10000
-
-const PORT =
-  Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : defaultListenPort
+const PORT = Number(process.env.PORT) || 10000
 
 console.log('[API] configured listen PORT:', PORT)
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
@@ -381,8 +382,8 @@ registerInstantProbeRoutes(app)
 /** Browser CORS: production Vercel + local dev; extend with `CORS_ORIGINS` / `CORS_ORIGIN` or `CORS_ALLOW_ALL_ORIGINS=1`. */
 const CORS_PRIMARY_ORIGINS = [
   'https://resilience360.vercel.app',
-  'https://api.sustainablesolution360.com',
   'http://localhost:5173',
+  'https://api.sustainablesolution360.com',
   'http://localhost:3000',
 ]
 
@@ -427,6 +428,11 @@ const corsOriginCallback = (origin, callback) => {
     callback(null, true)
     return
   }
+  /** Explicit production + dev entry points (also present in `CORS_ALLOWED_ORIGIN_SET`). */
+  if (origin === 'https://resilience360.vercel.app' || origin === 'http://localhost:5173') {
+    callback(null, origin)
+    return
+  }
   if (CORS_ALLOWED_ORIGIN_SET.has(origin)) {
     callback(null, origin)
     return
@@ -467,7 +473,7 @@ const corsOptions = {
 const corsMiddleware = cors(corsOptions)
 
 app.use(corsMiddleware)
-app.options('*', cors(corsOptions))
+app.options('*', cors())
 
 /** One-line request log for ops (`R360_REQUEST_LOG=1`). Does not replace `R360_VERBOSE_HTTP`. */
 if (truthyEnv(process.env.R360_REQUEST_LOG)) {
@@ -493,8 +499,12 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 
 app.use(express.json({ limit: '2mb' }))
 
-registerMediaRoutes(app)
-registerEarlyPublicCmsRoutes(app)
+/** Public CMS reads + disaster presign — before `/api` router + 404 handler so Nginx always hits a live handler. */
+app.get('/api/cms', respondPublicCmsRead)
+app.get('/api/cms/', respondPublicCmsRead)
+app.get('/api/page-config', respondPublicCmsRead)
+app.get('/api/page-config/', respondPublicCmsRead)
+app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
@@ -5764,7 +5774,8 @@ async function startServer() {
   initRealtimeHub(httpServer)
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`🚀 Server running on port ${PORT}`)
+    console.log('🔥 BACKEND BOOTED SUCCESSFULLY')
+    console.log('🚀 Server running on port:', PORT)
     console.log('🚀 Backend running on correct entry file')
     console.log('🚀 Backend ready')
     console.log(
