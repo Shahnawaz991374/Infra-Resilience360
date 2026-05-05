@@ -1,6 +1,6 @@
 /**
- * @deprecated Import from `./controllers/cms.controller.mjs` or `./routes/cms.routes.mjs`.
- * Re-export preserved for backward compatibility.
+ * Canonical CMS public handlers for `server/index.mjs`.
+ * Single re-export surface — implementation lives in `./controllers/cms.controller.mjs` (no duplicate logic).
  */
 export {
   registerPageConfigRoutes,
