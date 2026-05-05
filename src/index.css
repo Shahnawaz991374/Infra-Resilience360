@@ -72,12 +72,13 @@ html {
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
-  background-color: #050a14;
+  /* Shorthand first — a lone `background: none` after `background-color` clears the color in cascade. */
   background: none;
   background-image: none;
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
+  background-color: #050a14;
   overflow-x: hidden;
   overflow-y: auto;
 }
@@ -235,6 +236,20 @@ body {
 /* ~30% transparency over hero media (70% tint) so background video shows through all pages */
 .page-wrapper .content-layer {
   background-color: rgba(5, 10, 22, 0.7);
+}
+
+/* When shell video is active, remove stacked chrome that muddies or hides it (single tint on content-layer). */
+.page-wrapper.has-dynamic-background:has(video.background-video) .background-layer {
+  background: transparent;
+}
+
+.page-wrapper.has-dynamic-background:has(video.background-video) .content-layer {
+  background-color: rgba(5, 10, 22, 0.52);
+}
+
+.page-wrapper.has-dynamic-background:has(video.background-video) .app-shell.resilience-bg-shell.home-shell {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html,
@@ -5728,6 +5743,15 @@ img,
 video {
   max-width: 100%;
   height: auto;
+  object-fit: cover;
+}
+
+/* Full-bleed shell video must win over the generic `video` rule above (height/max-width). */
+.background-layer > video.background-video {
+  max-width: none !important;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 100% !important;
   object-fit: cover;
 }
 
