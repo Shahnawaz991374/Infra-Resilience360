@@ -353,6 +353,90 @@ export async function respondPublicCmsRead(req, res) {
   )
 }
 
+/**
+ * Public: Mongo metadata (optional) + CMS hazard page → time-limited S3 GET URL.
+ * Falls back to `resilience360/disaster-dashboard/{slug}/video.mp4` when Mongo has no key (S3 remains source of truth).
+ */
+export async function respondPublicDisasterMediaPresign(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  const raw = safeString(req.params.disaster)
+  const disaster = raw.toLowerCase()
+  if (!disaster || disaster === 's3') {
+    return res.status(400).json({ error: 'Invalid disaster id.', videoUrl: '', title: '', description: '' })
+  }
+  if (disaster === 'portal') {
+    return res.status(404).json({ error: 'video not available', videoUrl: '', title: '', description: '' })
+  }
+
+  let title = ''
+  let description = ''
+  let s3Key = ''
+
+  try {
+    if (isMongoConnected()) {
+      const meta = await DisasterVideoMetadata.findOne({ disaster }).lean().exec()
+      if (meta && safeString(meta.s3Key)) {
+        s3Key = normalizeS3ObjectKey(meta.s3Key)
+        title = safeString(meta.title)
+        description = safeString(meta.description)
+      }
+    }
+
+    if (!s3Key && isMongoConnected()) {
+      const escaped = disaster.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const page = await DisasterDashboardPage.findOne({
+        section: 'disasterdashboard',
+        hazardId: new RegExp(`^${escaped}$`, 'i'),
+      })
+        .lean()
+        .exec()
+      if (page) {
+        title = title || safeString(page.title)
+        const content = page.content && typeof page.content === 'object' ? page.content : {}
+        const media = resolveHazardMediaUrls(page.hazardId, content)
+        const videoUrl = safeString(media.video)
+        if (videoUrl) {
+          s3Key =
+            extractS3KeyFromPublicUrl(videoUrl) ||
+            (!/^https?:\/\//i.test(videoUrl) ? normalizeS3ObjectKey(videoUrl) : '') ||
+            s3Key
+        }
+        if (!s3Key) {
+          const hid = safeString(page.hazardId).toLowerCase()
+          if (hid && hid !== 'portal') {
+            s3Key = normalizeS3ObjectKey(`resilience360/disaster-dashboard/${hid}/video.mp4`)
+          }
+        }
+      }
+    }
+
+    if (!s3Key) {
+      s3Key = normalizeS3ObjectKey(`resilience360/disaster-dashboard/${disaster}/video.mp4`)
+    }
+
+    if (!s3Key) {
+      return res.status(404).json({ error: 'video not available', videoUrl: '', title: '', description: '' })
+    }
+
+    if (!isS3CmsConfigured()) {
+      return res.status(503).json({ error: 'S3 is not configured.', videoUrl: '', title: '', description: '' })
+    }
+
+    const ttlRaw = Number(process.env.S3_DISASTER_MEDIA_PRESIGN_SECONDS ?? 900)
+    const ttl = Math.min(900, Math.max(300, Number.isFinite(ttlRaw) ? ttlRaw : 900))
+    const videoUrl = await presignGetObjectUrl(s3Key, ttl)
+    return res.json({ videoUrl, title, description })
+  } catch (e) {
+    console.error('[media/:disaster] presign or lookup failed:', disaster, e?.message || e)
+    return res.status(500).json({
+      error: 'Signed URL failed',
+      videoUrl: '',
+      title,
+      description,
+    })
+  }
+}
+
 export function registerPageConfigRoutes(app, { requireAdminSession }) {
   const router = express.Router()
 
@@ -465,85 +549,8 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   router.get('/cms', respondPublicCmsRead)
   router.get('/cms/', respondPublicCmsRead)
 
-  /**
-   * Public: Mongo metadata (and/or disaster-dashboard page CMS) → time-limited S3 GET URL.
-   * Browser plays video directly from S3; no byte streaming through this API.
-   */
-  router.get('/media/:disaster', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store')
-    const raw = safeString(req.params.disaster)
-    const disaster = raw.toLowerCase()
-    if (!disaster || disaster === 's3') {
-      return res.status(400).json({ error: 'Invalid disaster id.', videoUrl: '', title: '', description: '' })
-    }
-    if (disaster === 'portal') {
-      return res.status(404).json({ error: 'video not available', videoUrl: '', title: '', description: '' })
-    }
-
-    let title = ''
-    let description = ''
-    let s3Key = ''
-
-    try {
-      if (isMongoConnected()) {
-        const meta = await DisasterVideoMetadata.findOne({ disaster }).lean().exec()
-        if (meta && safeString(meta.s3Key)) {
-          s3Key = normalizeS3ObjectKey(meta.s3Key)
-          title = safeString(meta.title)
-          description = safeString(meta.description)
-        }
-      }
-
-      if (!s3Key && isMongoConnected()) {
-        const escaped = disaster.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-        const page = await DisasterDashboardPage.findOne({
-          section: 'disasterdashboard',
-          hazardId: new RegExp(`^${escaped}$`, 'i'),
-        })
-          .lean()
-          .exec()
-        if (page) {
-          title = title || safeString(page.title)
-          const content = page.content && typeof page.content === 'object' ? page.content : {}
-          const media = resolveHazardMediaUrls(page.hazardId, content)
-          const videoUrl = safeString(media.video)
-          if (videoUrl) {
-            s3Key =
-              extractS3KeyFromPublicUrl(videoUrl) ||
-              (!/^https?:\/\//i.test(videoUrl) ? normalizeS3ObjectKey(videoUrl) : '') ||
-              s3Key
-          }
-          if (!s3Key) {
-            const hid = safeString(page.hazardId).toLowerCase()
-            if (hid && hid !== 'portal') {
-              s3Key = normalizeS3ObjectKey(`resilience360/disaster-dashboard/${hid}/video.mp4`)
-            }
-          }
-        }
-      }
-
-      if (!s3Key) {
-        return res.status(404).json({ error: 'video not available', videoUrl: '', title: '', description: '' })
-      }
-
-      if (!isS3CmsConfigured()) {
-        return res.status(503).json({ error: 'S3 is not configured.', videoUrl: '', title: '', description: '' })
-      }
-
-      const ttlRaw = Number(process.env.S3_DISASTER_MEDIA_PRESIGN_SECONDS ?? 900)
-      const ttl = Math.min(900, Math.max(300, Number.isFinite(ttlRaw) ? ttlRaw : 900))
-      const videoUrl = await presignGetObjectUrl(s3Key, ttl)
-      return res.json({ videoUrl, title, description })
-    } catch (e) {
-      console.error('[media/:disaster] presign or lookup failed:', disaster, e?.message || e)
-      return res.status(500).json({
-        error: 'Signed URL failed',
-        videoUrl: '',
-        title,
-        description,
-      })
-    }
-  })
+  /** Same handler as root `app.get('/api/media/:disaster')` — kept for backward compatibility. */
+  router.get('/media/:disaster', respondPublicDisasterMediaPresign)
 
   /** Public: media library only (Mongo truth; same data embedded in page-config too). */
   router.get('/media', async (req, res) => {

@@ -35,7 +35,11 @@ import {
 } from './materialHubsMongo.mjs'
 import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
 import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
-import { registerPageConfigRoutes, respondPublicCmsRead } from './pageConfigRoutes.mjs'
+import {
+  registerPageConfigRoutes,
+  respondPublicCmsRead,
+  respondPublicDisasterMediaPresign,
+} from './pageConfigRoutes.mjs'
 import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import { registerCmsMappingRoutes } from './cmsMappingRoutes.mjs'
@@ -446,6 +450,8 @@ const corsOptions = {
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-Admin-Key', 'Range'],
+  /** Lets browser JS read length/range on cross-origin media responses where applicable (S3 CORS must also allow). */
+  exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges'],
 }
 
 const corsMiddleware = cors(corsOptions)
@@ -468,6 +474,15 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 }
 
 app.use(express.json({ limit: '2mb' }))
+
+/**
+ * Public read APIs first — before portal static mounts — so `/api/cms` and `/api/media/*` never fall through to SPA/static.
+ */
+app.get('/api/cms', respondPublicCmsRead)
+app.get('/api/cms/', respondPublicCmsRead)
+app.get('/api/page-config', respondPublicCmsRead)
+app.get('/api/page-config/', respondPublicCmsRead)
+app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
@@ -1594,11 +1609,6 @@ const requireAdminSession = (_req, _res) => ({
 
 registerCmsMongoRoutes(app, { requireAdminSession })
 registerHomepageConfigRoutes(app, { requireAdminSession })
-/** Public page_config JSON — root-level routes so GET /api/cms?page=… always resolves (some stacks miss nested /api mounts). */
-app.get('/api/cms', respondPublicCmsRead)
-app.get('/api/cms/', respondPublicCmsRead)
-app.get('/api/page-config', respondPublicCmsRead)
-app.get('/api/page-config/', respondPublicCmsRead)
 registerPageConfigRoutes(app, { requireAdminSession })
 registerRetrofitCmsRoutes(app, { requireAdminSession })
 registerSectionContentRoutes(app, {
