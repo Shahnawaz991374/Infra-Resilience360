@@ -4,6 +4,21 @@ let rasterSource = 'Failed';
 
 const S3_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/pak_cog.tif';
 const LOCAL_URL = '/data/pak_cog.tif';
+const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'https://api.sustainablesolution360.com';
+
+function getPakCogRasterUrls() {
+  const urls = [];
+  if (typeof window !== 'undefined') {
+    const fromWin = String(window.__R360_API_URL__ ?? '').trim().replace(/\/+$/, '');
+    if (fromWin) urls.push(`${fromWin}/api/geo/pak-cog.tif`);
+    const host = String(window.location?.hostname || '');
+    if (/\.vercel\.app$/i.test(host)) {
+      urls.push(`${DEFAULT_PRODUCTION_WEB_API_ORIGIN}/api/geo/pak-cog.tif`);
+    }
+  }
+  urls.push(S3_URL, LOCAL_URL);
+  return [...new Set(urls)];
+}
 
 const rasterCache = new Map();
 const MAX_RASTER_CACHE_ENTRIES = 400;
@@ -147,26 +162,25 @@ export function getDensityPopulation(area, location) {
 export async function loadPopulationData() {
   if (image) return true;
 
-  try {
-    image = await openGeoTiffWithFallback(S3_URL);
-    rasterSource = 'S3';
-    console.log('Loaded raster from S3');
-    return true;
-  } catch (err) {
-    console.warn('S3 failed, using local:', err);
-
+  const candidates = getPakCogRasterUrls();
+  let lastErr = null;
+  for (const url of candidates) {
     try {
-      image = await openGeoTiffWithFallback(LOCAL_URL);
-      rasterSource = 'Local';
-      console.log('Loaded raster locally');
+      image = await openGeoTiffWithFallback(url);
+      if (url.includes('/api/geo/pak-cog.tif')) rasterSource = 'API';
+      else if (url === S3_URL || url.includes('amazonaws.com')) rasterSource = 'S3';
+      else rasterSource = 'Local';
+      console.log('Loaded raster from', rasterSource, url);
       return true;
-    } catch (e) {
-      console.error('Raster load failed:', e);
-      image = null;
-      rasterSource = 'Failed';
-      return false;
+    } catch (err) {
+      lastErr = err;
+      console.warn('Raster candidate failed:', url, err?.message || err);
     }
   }
+  console.error('Raster load failed:', lastErr);
+  image = null;
+  rasterSource = 'Failed';
+  return false;
 }
 
 export function getRasterSourceStatus() {

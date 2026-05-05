@@ -1,4 +1,4 @@
-import { DeleteObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com'
@@ -213,6 +213,48 @@ export function extractS3KeyFromPublicUrl(url) {
     /* ignore non-URL */
   }
   return null
+}
+
+/**
+ * Stream one S3 object to an Express response (same-origin / CORS when direct bucket GET is blocked).
+ * @param {import('express').Response} res
+ * @param {string} key
+ * @param {{ cacheControl?: string }} [opts]
+ * @returns {Promise<{ ok: true } | { ok: false, status: number, code?: string }>}
+ */
+export async function streamS3ObjectToResponse(res, key, opts = {}) {
+  const cacheControl = opts.cacheControl ?? 'public, max-age=86400'
+  if (!isS3CmsConfigured()) {
+    return { ok: false, status: 503, code: 's3_unconfigured' }
+  }
+  const cfg = getS3CmsConfig()
+  const canonical = normalizeS3ObjectKey(key)
+  const client = getS3Client()
+  try {
+    const out = await client.send(
+      new GetObjectCommand({
+        Bucket: cfg.bucket,
+        Key: canonical,
+      }),
+    )
+    res.setHeader('Content-Type', String(out.ContentType || 'image/tiff'))
+    if (out.ContentLength != null) res.setHeader('Content-Length', String(out.ContentLength))
+    res.setHeader('Accept-Ranges', 'bytes')
+    res.setHeader('Cache-Control', cacheControl)
+    const body = out.Body
+    if (body && typeof body.pipe === 'function') {
+      body.pipe(res)
+      return { ok: true }
+    }
+    return { ok: false, status: 500, code: 'empty_body' }
+  } catch (e) {
+    const status = e?.$metadata?.httpStatusCode
+    if (status === 404 || e?.name === 'NoSuchKey') {
+      return { ok: false, status: 404, code: 'not_found' }
+    }
+    console.error('[s3] streamS3ObjectToResponse failed:', e?.message || e)
+    return { ok: false, status: 500, code: 's3_error' }
+  }
 }
 
 export async function uploadBufferToS3({ key, buffer, contentType }) {

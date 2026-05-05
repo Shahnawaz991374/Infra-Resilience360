@@ -1509,10 +1509,24 @@
       const TRACKED_COUNTRIES = COUNTRY_BOUNDS.map((item) => item.name);
       const USGS_QUERY_BASE = 'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson';
       const ALL_ORIGINS = 'https://api.allorigins.win/raw?url=';
+      /** Match `src/config/api.ts` DEFAULT_PRODUCTION_WEB_API_ORIGIN when the page is static HTML (no Vite env). */
+      const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'https://api.sustainablesolution360.com';
+
       function resolveApiBaseUrl() {
         if (typeof window === 'undefined') return '';
         if (window.__R360_API_URL__ != null && String(window.__R360_API_URL__).trim()) {
           return String(window.__R360_API_URL__).trim().replace(/\/+$/, '');
+        }
+        try {
+          const meta = document.querySelector('meta[name="r360-api-base"]');
+          const fromMeta = meta && String(meta.getAttribute('content') || '').trim();
+          if (fromMeta) return fromMeta.replace(/\/+$/, '');
+        } catch {
+          /* ignore */
+        }
+        const host = String(window.location?.hostname || '');
+        if (/\.vercel\.app$/i.test(host)) {
+          return DEFAULT_PRODUCTION_WEB_API_ORIGIN;
         }
         const o = window.location && window.location.origin;
         if (o && !/^file:/i.test(o) && o !== 'null') {
@@ -1521,6 +1535,9 @@
         return '';
       }
       const API_BASE_URL = resolveApiBaseUrl();
+      if (typeof window !== 'undefined' && API_BASE_URL) {
+        window.__R360_API_URL__ = API_BASE_URL;
+      }
       const EARTHQUAKE_ALERT_PATH = `${API_BASE_URL}/api/earthquake-alerts`;
       const GLOBE_TEXTURES = {
         default: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',

@@ -43,6 +43,7 @@ import {
   deleteS3ObjectByPublicUrl,
   isS3CmsConfigured,
   logAwsStartupConfig,
+  streamS3ObjectToResponse,
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
 import { syncS3ToMongo } from './s3MongoSync.mjs'
@@ -389,6 +390,20 @@ app.get('/health', (_req, res) => {
 app.get('/api/health', (_req, res) => {
   res.setHeader('Cache-Control', 'no-store')
   res.status(200).json({ status: 'ok', uptime: process.uptime() })
+})
+
+/** GeoTIFF used by live-earthquake / population raster when public S3 GET returns 403. */
+app.get('/api/geo/pak-cog.tif', async (_req, res) => {
+  const keys = ['pak_cog.tif', 'pak-cog.tif']
+  for (const k of keys) {
+    const r = await streamS3ObjectToResponse(res, k)
+    if (r.ok) return
+    if (r.status !== 404) {
+      if (!res.headersSent) res.status(r.status).json({ ok: false, error: 'Geo raster unavailable.' })
+      return
+    }
+  }
+  if (!res.headersSent) res.status(404).json({ ok: false, error: 'Geo raster not found in bucket.' })
 })
 
 /** Plain-text liveness (does not replace `/`, which remains the SPA via static + fallback). */
