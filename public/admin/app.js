@@ -162,6 +162,17 @@ function resolveApiBaseUrl() {
   if (window.__R360_API_URL__ != null && String(window.__R360_API_URL__).trim()) {
     return String(window.__R360_API_URL__).trim().replace(/\/+$/, '')
   }
+  try {
+    const meta = document.querySelector('meta[name="r360-api-base"]')
+    const fromMeta = meta && String(meta.getAttribute('content') || '').trim()
+    if (fromMeta) return fromMeta.replace(/\/+$/, '')
+  } catch {
+    /* ignore */
+  }
+  const host = String(window.location?.hostname || '')
+  if (/\.vercel\.app$/i.test(host)) {
+    return 'https://api.sustainablesolution360.com'
+  }
   const o = window.location && window.location.origin
   if (o && !/^file:/i.test(o) && o !== 'null') {
     return o.replace(/\/+$/, '')
