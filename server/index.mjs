@@ -35,11 +35,6 @@ import {
 } from './materialHubsMongo.mjs'
 import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
 import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
-import {
-  registerPageConfigRoutes,
-  respondPublicCmsRead,
-  respondPublicDisasterMediaPresign,
-} from './pageConfigRoutes.mjs'
 import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import { registerCmsMappingRoutes } from './cmsMappingRoutes.mjs'
@@ -55,6 +50,22 @@ import { syncDisasterDashboardGuidanceMediaFromS3 } from './disasterDashboardMed
 import { runCmsMediaLibraryAutoSync } from './s3AutoSync.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
+
+import {
+  registerPageConfigRoutes,
+  respondPublicCmsRead,
+  respondPublicDisasterMediaPresign,
+} from './pageConfigRoutes.mjs'
+
+if (typeof registerPageConfigRoutes !== 'function') {
+  throw new Error('[boot] registerPageConfigRoutes missing — check server/pageConfigRoutes.mjs')
+}
+if (typeof respondPublicCmsRead !== 'function') {
+  throw new Error('[boot] respondPublicCmsRead missing — check export in server/pageConfigRoutes.mjs')
+}
+if (typeof respondPublicDisasterMediaPresign !== 'function') {
+  throw new Error('[boot] respondPublicDisasterMediaPresign missing — check export in server/pageConfigRoutes.mjs')
+}
 
 console.log('✅ MAIN BACKEND ENTRY: server/index.mjs LOADED')
 
@@ -87,16 +98,14 @@ const envFlag = (rawValue, fallback = 'false') =>
 
 /**
  * Cloud hosts inject `PORT`.
- * Default **10000** when `NODE_ENV=production` (typical EC2/docker).
- * Default **8787** in development / unset `NODE_ENV` so `vite.config` `/api` proxy stays aligned without extra `.env`.
+ * PM2 / production often omit `NODE_ENV` — default listen **10000** unless explicitly in a dev env (then **8787** for Vite proxy).
  */
 const parsedPort = Number(process.env.PORT)
-const isDevLike =
-  !process.env.NODE_ENV ||
-  ['development', 'dev', 'test'].includes(String(process.env.NODE_ENV).toLowerCase())
-const defaultListenPort = isDevLike ? 8787 : 10_000
+const nodeEnvLower = String(process.env.NODE_ENV ?? '').trim().toLowerCase()
+const isExplicitDevEnv = ['development', 'dev', 'test'].includes(nodeEnvLower)
+const defaultListenPort = isExplicitDevEnv ? 8787 : 10_000
 const PORT = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : defaultListenPort
-console.log('[API] configured listen PORT:', PORT, '(set PORT to override; defaults: dev 8787, production 10000)')
+console.log('[API] configured listen PORT:', PORT, '(set PORT=… to override; default 10000 except NODE_ENV=development|dev|test → 8787)')
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
 const OPENAI_FALLBACK_TO_HUGGINGFACE = !['false', '0', 'no', 'off'].includes(
