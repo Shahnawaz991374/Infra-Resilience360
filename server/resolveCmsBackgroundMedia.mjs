@@ -6,10 +6,17 @@ const safeString = (v) => String(v ?? '').trim()
 function pickActiveBackgroundVideoFromLibrary(mediaLibrary) {
   const rows = Array.isArray(mediaLibrary) ? mediaLibrary : []
   const bg = rows.filter(
-    (r) => String(r.type || '').toLowerCase() === 'background' && r.isActive !== false,
+    (r) => {
+      const type = String(r.type || '').toLowerCase()
+      const section = String(r.section || '').toLowerCase()
+      const folder = String(r.folder || '').toLowerCase()
+      const isBackgroundBucket = type === 'background' || section === 'background' || folder === 'background'
+      return isBackgroundBucket && r.isActive !== false
+    },
   )
   const v = bg.find(
     (r) =>
+      String(r.type || '').toLowerCase() === 'video' ||
       String(r.mediaType || '').toLowerCase() === 'video' ||
       /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(r.url || '').split('?')[0]),
   )
@@ -19,10 +26,17 @@ function pickActiveBackgroundVideoFromLibrary(mediaLibrary) {
 function pickActiveBackgroundImageFromLibrary(mediaLibrary) {
   const rows = Array.isArray(mediaLibrary) ? mediaLibrary : []
   const bg = rows.filter(
-    (r) => String(r.type || '').toLowerCase() === 'background' && r.isActive !== false,
+    (r) => {
+      const type = String(r.type || '').toLowerCase()
+      const section = String(r.section || '').toLowerCase()
+      const folder = String(r.folder || '').toLowerCase()
+      const isBackgroundBucket = type === 'background' || section === 'background' || folder === 'background'
+      return isBackgroundBucket && r.isActive !== false
+    },
   )
   const img = bg.find(
     (r) =>
+      String(r.type || '').toLowerCase() === 'image' ||
       String(r.mediaType || '').toLowerCase() === 'image' ||
       /\.(png|jpe?g|webp|gif|svg|avif)(\?|$)/i.test(String(r.url || '').split('?')[0]),
   )
