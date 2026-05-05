@@ -22,20 +22,24 @@ function optionalStr(v: unknown): string | undefined {
   return s || undefined
 }
 
-/** Homepage-only background from `HomepageConfig` (hero shell on the grid view). */
+/** Homepage-only background from `HomepageConfig` / `backgroundMedia` (Mongo + direct media URLs). */
 export function homepageConfigBackgroundMedia(
   homepageConfig: HomepageConfigPayload,
 ): { mediaStyle?: CSSProperties; videoSrc: string } {
-  const { backgroundImage, isVideoEnabled, backgroundVideo } = homepageConfig
-  if (isVideoEnabled && String(backgroundVideo || '').trim()) {
-    const v = String(backgroundVideo || '').trim()
+  const bm = homepageConfig.backgroundMedia
+  const videoRaw =
+    (bm && typeof bm === 'object' && typeof bm.video === 'string' && strTrim(bm.video)) ||
+    strTrim(homepageConfig.backgroundVideo)
+  if (videoRaw) {
     const ts = Date.parse(homepageConfig.updatedAt || '') || Date.now()
-    const videoSrc = finalizeRemoteMediaUrl(resolveSectionMediaUrl(v), ts, homepageConfig.updatedAt)
+    const videoSrc = finalizeRemoteMediaUrl(resolveSectionMediaUrl(videoRaw), ts, homepageConfig.updatedAt)
     return { mediaStyle: { backgroundImage: 'none' }, videoSrc }
   }
-  const img = String(backgroundImage || '').trim()
-  if (!img) return { videoSrc: '' }
-  const url = resolveSectionMediaUrl(img)
+  const imageRaw =
+    (bm && typeof bm === 'object' && typeof bm.image === 'string' && strTrim(bm.image)) ||
+    strTrim(homepageConfig.backgroundImage)
+  if (!imageRaw) return { videoSrc: '' }
+  const url = resolveSectionMediaUrl(imageRaw)
   const sep = url.includes('?') ? '&' : '?'
   const cv = homepageConfig.updatedAt ? `${sep}cv=${encodeURIComponent(homepageConfig.updatedAt)}` : ''
   const full = `${url}${cv}`

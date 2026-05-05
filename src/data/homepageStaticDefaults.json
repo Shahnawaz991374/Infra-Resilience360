@@ -1,6 +1,6 @@
 {
   "type": "homepage_config",
-  "backgroundImage": "/app-background.webp",
+  "backgroundImage": "",
   "backgroundVideo": "",
   "isVideoEnabled": false,
   "backgroundScope": "home",

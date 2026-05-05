@@ -76,6 +76,8 @@ export type HomepageConfigPayload = {
   backgroundImage: string
   backgroundVideo: string
   isVideoEnabled: boolean
+  /** Hero shell from Mongo (`cms_media_library`); direct HTTPS URLs (not `/api/media/s3/`). */
+  backgroundMedia?: { video: string | null; image: string | null }
   /** When `global`, homepage background image/video applies on all sections (unless overridden per page). */
   backgroundScope: HomepageBackgroundScope
   colors: { primary: string; secondary: string; text: string }

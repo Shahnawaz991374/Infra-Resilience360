@@ -344,11 +344,26 @@ export function mergeHomepagePublicPayload(
   const backgroundScope: HomepageBackgroundScope =
     o.backgroundScope === 'global' ? 'global' : 'home'
 
+  const bmRaw = o.backgroundMedia
+  const hasBm = bmRaw && typeof bmRaw === 'object' && !Array.isArray(bmRaw)
+  const b = hasBm ? (bmRaw as Record<string, unknown>) : null
+  const backgroundMedia = hasBm
+    ? {
+        video: typeof b!.video === 'string' && safeString(b!.video) ? safeString(b!.video) : null,
+        image: typeof b!.image === 'string' && safeString(b!.image) ? safeString(b!.image) : null,
+      }
+    : undefined
+
+  const videoEffective =
+    (backgroundMedia?.video && safeString(backgroundMedia.video)) || safeString(o.backgroundVideo)
+  const imageEffective =
+    (backgroundMedia?.image && safeString(backgroundMedia.image)) || safeString(o.backgroundImage)
+
   return {
     type: 'homepage_config',
-    backgroundImage: safeString(o.backgroundImage) || base.backgroundImage,
-    backgroundVideo: safeString(o.backgroundVideo),
-    isVideoEnabled: Boolean(o.isVideoEnabled),
+    backgroundImage: imageEffective || base.backgroundImage,
+    backgroundVideo: videoEffective,
+    isVideoEnabled: Boolean(videoEffective),
     backgroundScope,
     footer: mergeFooterFromApi(o, base),
     colors: {
@@ -368,5 +383,6 @@ export function mergeHomepagePublicPayload(
         : new Date().toISOString(),
     staticSnapshot: base.staticSnapshot,
     ...(mediaLibrary ? { mediaLibrary } : {}),
+    ...(backgroundMedia ? { backgroundMedia } : {}),
   }
 }

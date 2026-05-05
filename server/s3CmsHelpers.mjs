@@ -74,21 +74,6 @@ export function getS3Client() {
   return s3Client
 }
 
-export function buildPublicS3MediaUrl(key) {
-  const canonical = normalizeS3ObjectKey(key)
-  const segments = canonical
-    .split('/')
-    .filter(Boolean)
-    .map((s) => encodeURIComponent(s))
-  return `/api/media/s3/${segments.join('/')}`
-}
-
-export function buildApiMediaProxyUrl(key) {
-  const rel = buildPublicS3MediaUrl(key)
-  const base = normalize(process.env.BASE_URL).replace(/\/+$/, '')
-  return base ? `${base}${rel}` : rel
-}
-
 /** Canonical direct/public S3 URL for a key (used as Mongo source-of-truth URL). */
 export function buildPublicS3HttpUrl(key) {
   const canonical = normalizeS3ObjectKey(key)
@@ -100,6 +85,16 @@ export function buildPublicS3HttpUrl(key) {
     .map((s) => encodeURIComponent(s))
     .join('/')
   return `${trimmed}/${encodedKey}`
+}
+
+/** Public URL stored in Mongo and returned by APIs — direct bucket HTTPS (not `/api/media/s3/`). */
+export function buildPublicS3MediaUrl(key) {
+  return buildPublicS3HttpUrl(key)
+}
+
+/** @deprecated Prefer {@link buildPublicS3MediaUrl}; kept for callers that still ask for “API” URL. */
+export function buildApiMediaProxyUrl(key) {
+  return buildPublicS3HttpUrl(key)
 }
 
 export function extractS3KeyFromPublicUrl(url) {

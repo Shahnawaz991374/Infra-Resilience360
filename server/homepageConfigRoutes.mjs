@@ -4,12 +4,15 @@
  */
 import multer from 'multer'
 import { HomepageConfig } from './models/HomepageConfig.js'
+import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import { getMongoConnectionState, isMongoConnected } from './mongoConnection.mjs'
 import {
   deleteS3ObjectByPublicUrl,
   isS3CmsConfigured,
   normalizeS3ObjectKey,
   uploadBufferToS3,
+  buildPublicS3HttpUrl,
+  extractS3KeyFromPublicUrl,
 } from './s3CmsHelpers.mjs'
 import {
   bustS3UrlsInJson,
@@ -292,9 +295,9 @@ function mergePublicPayload(raw) {
 
   return {
     type: 'homepage_config',
-    backgroundImage: safeString(o.backgroundImage) || d.backgroundImage,
+    backgroundImage: safeString(o.backgroundImage),
     backgroundVideo: safeString(o.backgroundVideo),
-    isVideoEnabled: Boolean(o.isVideoEnabled),
+    isVideoEnabled: Boolean(safeString(o.backgroundVideo) || o.isVideoEnabled),
     backgroundScope,
     footer: mergeFooterPublic(o, d),
     colors: {
@@ -367,6 +370,69 @@ async function ensureHomepageSingletonSeeded() {
   return HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
 }
 
+function toDirectCmsMediaUrl(row) {
+  let u = safeString(row?.url).split('?')[0]
+  const sk = normalizeS3ObjectKey(String(row?.s3Key || ''))
+  if (u.startsWith('/api/media/s3/')) {
+    const k = extractS3KeyFromPublicUrl(u) || normalizeS3ObjectKey(u.replace(/^\/api\/media\/s3\//, ''))
+    u = k ? buildPublicS3HttpUrl(k) : ''
+  }
+  if (!u && sk) u = buildPublicS3HttpUrl(sk)
+  return u
+}
+
+function isHomepageShellBackgroundRow(r) {
+  const sec = safeString(r?.section).toLowerCase()
+  const sk = normalizeS3ObjectKey(String(r?.s3Key || ''))
+  return sec === 'background' || sk.includes('/homepage/background/')
+}
+
+/**
+ * Hero shell video/image from `cms_media_library` only (direct S3 HTTPS URLs).
+ */
+async function loadHomepageShellBackgroundFromMongo() {
+  const rows = await CmsMediaLibrary.find({
+    page: 'homepage',
+    $or: [{ type: { $in: ['video', 'image'] } }, { type: 'background' }],
+  })
+    .sort({ updatedAt: -1 })
+    .lean()
+    .exec()
+
+  const shell = rows.filter(isHomepageShellBackgroundRow)
+
+  const isVideoish = (r) => {
+    const t = String(r.type || '').toLowerCase()
+    const mt = String(r.mediaType || '').toLowerCase()
+    const u = String(r.url || '')
+    return (
+      t === 'video' ||
+      (t === 'background' && mt === 'video') ||
+      /\.(mp4|webm|mov)(\?|$)/i.test(u)
+    )
+  }
+  const isImageish = (r) => {
+    const t = String(r.type || '').toLowerCase()
+    const mt = String(r.mediaType || '').toLowerCase()
+    const u = String(r.url || '')
+    return (
+      t === 'image' ||
+      (t === 'background' && mt === 'image') ||
+      /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(u)
+    )
+  }
+
+  let videoRow = shell.find(isVideoish)
+  if (!videoRow) videoRow = rows.find(isVideoish)
+  const vidId = videoRow?._id ? String(videoRow._id) : ''
+  let imageRow = shell.find((r) => String(r._id) !== vidId && isImageish(r))
+  if (!imageRow) imageRow = rows.find((r) => String(r._id) !== vidId && isImageish(r))
+
+  const video = videoRow ? toDirectCmsMediaUrl(videoRow) : ''
+  const image = imageRow ? toDirectCmsMediaUrl(imageRow) : ''
+  return { video, image }
+}
+
 export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
   const maybeMultipart = (req, res, next) => {
     const ct = String(req.headers['content-type'] || '')
@@ -381,7 +447,12 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
     try {
       if (!isMongoConnected()) {
         console.info('[homepage-config] GET: Mongo unavailable — merged static defaults')
-        const payload = { ...mergePublicPayload(null), mediaLibrary: [] }
+        const payload = {
+          ...mergePublicPayload(null),
+          mediaLibrary: [],
+          backgroundMedia: { video: null, image: null },
+          isVideoEnabled: false,
+        }
         return res.json(payload)
       }
       await ensureHomepageSingletonSeeded()
@@ -394,12 +465,39 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
       } catch (libErr) {
         console.error('[homepage-config] mediaLibrary load failed:', libErr)
       }
+
+      let shellVideo = ''
+      let shellImage = ''
+      try {
+        const sh = await loadHomepageShellBackgroundFromMongo()
+        shellVideo = sh.video
+        shellImage = sh.image
+      } catch (bgErr) {
+        console.error('[homepage-config] shell background from cms_media_library failed:', bgErr)
+      }
+
+      const backgroundMedia = {
+        video: shellVideo || null,
+        image: shellImage || null,
+      }
+      const merged = {
+        ...base,
+        backgroundVideo: shellVideo,
+        backgroundImage: shellImage,
+        isVideoEnabled: Boolean(shellVideo),
+        backgroundMedia,
+        mediaLibrary,
+      }
       const vTok = doc?.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
-      const merged = { ...base, mediaLibrary }
       return res.json(bustS3UrlsInJson(merged, vTok))
     } catch (e) {
       console.error('[homepage-config] GET failed:', e)
-      const payload = { ...mergePublicPayload(null), mediaLibrary: [] }
+      const payload = {
+        ...mergePublicPayload(null),
+        mediaLibrary: [],
+        backgroundMedia: { video: null, image: null },
+        isVideoEnabled: false,
+      }
       return res.json(payload)
     }
   })
