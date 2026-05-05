@@ -8,8 +8,17 @@ const clampExpiry = (sec) => {
   return Math.min(Math.max(Math.floor(n), 300), 900)
 }
 
+/** Override response Content-Type so browsers pick the right decoder (object metadata may be wrong). */
+function inferResponseContentTypeForKey(key) {
+  const k = String(key ?? '').toLowerCase()
+  if (k.endsWith('.mp4') || k.endsWith('.m4v')) return 'video/mp4'
+  if (k.endsWith('.webm')) return 'video/webm'
+  if (k.endsWith('.mov')) return 'video/quicktime'
+  return undefined
+}
+
 /**
- * Presigned GET for a private object (browser loads S3 directly).
+ * Presigned GET for a private object (browser loads S3 directly; Range requests still work).
  * @param {string} rawKey
  * @param {number} [expiresInSec] default 900 (15m), min 300 (5m)
  */
@@ -22,7 +31,12 @@ export async function presignGetObjectUrl(rawKey, expiresInSec = 900) {
   if (!key) {
     throw new Error('Missing S3 object key')
   }
+  const responseContentType = inferResponseContentTypeForKey(key)
   const client = getS3Client()
-  const cmd = new GetObjectCommand({ Bucket: bucket, Key: key })
+  const cmd = new GetObjectCommand({
+    Bucket: bucket,
+    Key: key,
+    ...(responseContentType ? { ResponseContentType: responseContentType } : {}),
+  })
   return getSignedUrl(client, cmd, { expiresIn: clampExpiry(expiresInSec) })
 }

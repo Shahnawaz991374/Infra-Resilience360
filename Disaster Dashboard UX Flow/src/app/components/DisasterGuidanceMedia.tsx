@@ -5,11 +5,46 @@ import {
   getGuidanceAudioCandidates,
   getGuidanceVideoCandidates,
   invalidateDisasterSignedVideoCache,
+  isAwsSigV4PresignedGetUrl,
   loadDisasterDashboardMediaFromApi,
   loadDisasterSignedVideoPlayback,
   resolveGuidanceImagePath,
   toWebSafeUrl,
 } from '../../utils/guidanceVideoUrls'
+
+function disasterVideoDebugEnabled(): boolean {
+  try {
+    return (
+      Boolean(import.meta.env?.DEV) ||
+      (typeof window !== 'undefined' && window.localStorage?.getItem('r360DisasterVideoDebug') === '1')
+    )
+  } catch {
+    return Boolean(import.meta.env?.DEV)
+  }
+}
+
+function logDisasterVideoPlayback(label: string, detail?: Record<string, unknown>): void {
+  if (!disasterVideoDebugEnabled()) return
+  if (detail) console.info('[disaster-dashboard][video]', label, detail)
+  else console.info('[disaster-dashboard][video]', label)
+}
+
+function mediaErrorName(code: number | undefined): string {
+  if (code === 1) return 'MEDIA_ERR_ABORTED'
+  if (code === 2) return 'MEDIA_ERR_NETWORK'
+  if (code === 3) return 'MEDIA_ERR_DECODE'
+  if (code === 4) return 'MEDIA_ERR_SRC_NOT_SUPPORTED'
+  return 'MEDIA_ERR_UNKNOWN'
+}
+
+function shortUrlFingerprint(url: string): string {
+  let h = 2166136261
+  for (let i = 0; i < url.length; i++) {
+    h ^= url.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return (h >>> 0).toString(36)
+}
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -77,13 +112,40 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
     })
   }, [videoCandidates, audioCandidates])
 
-  const handleGuidanceVideoError = () => {
-    const el = videoRef.current;
-    const cur = el?.currentSrc || videoSrc;
-    const mediaErr = el?.error ?? undefined;
-    console.error('Video failed:', cur, mediaErr);
+  useEffect(() => {
+    if (!videoSrc) return
+    const presigned = isAwsSigV4PresignedGetUrl(videoSrc)
+    const hasExtraQuery =
+      presigned && (/[?&]t=\d+/.test(videoSrc) || /[?&]cv=/.test(videoSrc) || /[?&]r360cb=/.test(videoSrc))
+    if (disasterVideoDebugEnabled()) {
+      console.info('[disaster-dashboard][video] src before render', {
+        disasterId: videoPathKey,
+        length: videoSrc.length,
+        presigned,
+        hasDisallowedExtraQuery: hasExtraQuery,
+        head: videoSrc.slice(0, 120),
+      })
+    }
+    if (hasExtraQuery) {
+      console.warn(
+        '[disaster-dashboard][video] presigned URL has unexpected extra query params — playback may fail',
+      )
+    }
+  }, [videoSrc, videoPathKey])
 
-    const nextIndex = videoCandidateIndex + 1;
+  const handleGuidanceVideoError = () => {
+    const el = videoRef.current
+    const cur = el?.currentSrc || videoSrc
+    const mediaErr = el?.error ?? undefined
+    const code = mediaErr?.code
+    console.error('[disaster-dashboard][video] error', {
+      currentSrc: cur,
+      mediaErrorCode: code,
+      mediaErrorName: mediaErrorName(code),
+      message: mediaErr?.message,
+    })
+
+    const nextIndex = videoCandidateIndex + 1
     if (nextIndex < videoCandidates.length) {
       const nextSrc = videoCandidates[nextIndex];
       setVideoCandidateIndex(nextIndex);
@@ -127,7 +189,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
       {currentVideo && !videoLoadFailed && (
         <div className="relative mb-4 overflow-hidden rounded-xl border border-slate-200 bg-slate-950/90 h-52 sm:h-64 md:h-72">
           <video
-            key={`${videoSrc}-${videoCandidateIndex}-${guidanceVideoBust}`}
+            key={`dd-video-${videoPathKey}-${videoCandidateIndex}-${shortUrlFingerprint(videoSrc || '')}`}
             ref={videoRef}
             className={
               showVideoPlayer
@@ -139,6 +201,20 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
             playsInline
             preload="metadata"
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            onLoadedMetadata={() => {
+              const el = videoRef.current
+              logDisasterVideoPlayback('loadedmetadata', {
+                duration: el?.duration,
+                videoWidth: el?.videoWidth,
+                videoHeight: el?.videoHeight,
+              })
+            }}
+            onStalled={() => {
+              console.warn('[disaster-dashboard][video] stalled', { src: videoRef.current?.currentSrc })
+            }}
+            onAbort={() => {
+              console.warn('[disaster-dashboard][video] abort', { src: videoRef.current?.currentSrc })
+            }}
             onError={handleGuidanceVideoError}
           />
           {!showVideoPlayer && (
@@ -152,9 +228,9 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
                   return;
                 }
                 void el.play().catch((err) => {
-                  console.error('Video failed:', err);
-                  setVideoError(ui.tapToPlay);
-                });
+                  console.error('[disaster-dashboard][video] play() rejected', err)
+                  setVideoError(ui.tapToPlay)
+                })
               }}
               className="absolute inset-0 z-20 w-full"
               aria-label={`Play ${disasterName} guidance video`}

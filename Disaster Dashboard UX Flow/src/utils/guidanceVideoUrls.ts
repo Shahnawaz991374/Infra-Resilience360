@@ -374,17 +374,32 @@ function activeSignedVideoUrlForKey(disasterKey: string): string | undefined {
   for (const slug of [key, ...folderSlugCandidates(key)]) {
     const row = signedDisasterPlaybackByKey[slug]
     if (row?.videoUrl && now - row.fetchedAt < SIGNED_PLAYBACK_TTL_MS) {
-      return row.videoUrl
+      return String(row.videoUrl).trim()
     }
   }
   return undefined
 }
 
+/** True when the URL is (or contains) an AWS SigV4 presigned GET — must not be altered (no extra query params). */
+export function isAwsSigV4PresignedGetUrl(url: string): boolean {
+  return /[?&]x-amz-[a-z0-9-]*=/i.test(String(url ?? ''))
+}
+
+/** CloudFront canned/custom policy URLs: extra query params break the signature. */
+function isCloudFrontSignedUrl(url: string): boolean {
+  const u = String(url ?? '')
+  return (
+    (/[?&]signature=/i.test(u) && /[?&]key-pair-id=/i.test(u)) ||
+    (/[?&]policy=/i.test(u) && /[?&]signature=/i.test(u))
+  )
+}
+
+function shouldSkipVideoCacheBust(url: string): boolean {
+  return isAwsSigV4PresignedGetUrl(url) || isCloudFrontSignedUrl(url)
+}
+
 const appendCacheBust = (url: string, t: number): string => {
-  const lower = url.toLowerCase()
-  if (lower.includes('x-amz-signature=') || lower.includes('x-amz-algorithm=')) {
-    return url
-  }
+  if (shouldSkipVideoCacheBust(url)) return url
   const sep = url.includes('?') ? '&' : '?'
   return `${url}${sep}t=${t}`
 }
@@ -517,7 +532,7 @@ function toGuidanceManifestVideoUrl(raw: string): string | undefined {
 
 export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
   const signed = activeSignedVideoUrlForKey(disasterKey)
-  if (signed) return [signed]
+  if (signed) return [String(signed).trim()]
 
   const key = normalizeDisasterVideoKey(disasterKey)
   const seen = new Set<string>()
@@ -531,7 +546,7 @@ export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: num
     const dedupeKey = safe.split('?')[0]
     if (seen.has(dedupeKey)) continue
     seen.add(dedupeKey)
-    out.push(appendCacheBust(safe, cacheBustMs))
+    out.push(shouldSkipVideoCacheBust(safe) ? safe.trim() : appendCacheBust(safe, cacheBustMs))
   }
   return out
 }
