@@ -4925,6 +4925,16 @@ function App({
     : !isHomeView && sectionShellOverride ? sectionShellOverride.videoSrc
     : presentationVideoSrc
   const activeBackgroundType = activeBackgroundLibraryMedia ? inferMediaType(activeBackgroundLibraryMedia) : 'other'
+  const resolvedLibraryBackgroundVideoUrl = useMemo(() => {
+    if (activeBackgroundType !== 'video' || !activeBackgroundLibraryMedia?.url) return ''
+    const row = activeBackgroundLibraryMedia
+    const ts = Date.parse(String(row.updatedAt || row.createdAt || '')) || Date.now()
+    return finalizeRemoteMediaUrl(
+      resolveSectionMediaUrl(row.url),
+      ts,
+      row.updatedAt ?? row.createdAt ?? undefined,
+    )
+  }, [activeBackgroundType, activeBackgroundLibraryMedia])
   const fallbackBackgroundImageMedia = useMemo(() => {
     const pageAliases = new Set<string>([
       normalizeMediaSection(pageSlugForCms),
@@ -4942,7 +4952,7 @@ function App({
   const [backgroundVideoFailed, setBackgroundVideoFailed] = useState(false)
   useEffect(() => {
     setBackgroundVideoFailed(false)
-  }, [activeBackgroundLibraryMedia?.url, pageSlugForCms])
+  }, [activeBackgroundLibraryMedia?.url, resolvedLibraryBackgroundVideoUrl, pageSlugForCms])
   const homeShellMediaStyle = useMemo(() => {
     if (activeBackgroundType !== 'image' || !activeBackgroundLibraryMedia?.url) {
       if (backgroundVideoFailed && fallbackBackgroundImageMedia?.url) {
@@ -4965,8 +4975,8 @@ function App({
     } satisfies CSSProperties
   }, [activeBackgroundType, activeBackgroundLibraryMedia, backgroundVideoFailed, fallbackBackgroundImageMedia, baseHomeShellMediaStyle])
   const homeVideoSrc =
-    !backgroundVideoFailed && activeBackgroundType === 'video' && activeBackgroundLibraryMedia?.url ?
-      activeBackgroundLibraryMedia.url
+    !backgroundVideoFailed && activeBackgroundType === 'video' && resolvedLibraryBackgroundVideoUrl ?
+      resolvedLibraryBackgroundVideoUrl
     : baseHomeVideoSrc
   const shellBackgroundImage = useMemo(() => {
     if (isEmbeddedPortalSection) return ''

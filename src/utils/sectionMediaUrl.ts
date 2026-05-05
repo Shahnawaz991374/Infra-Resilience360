@@ -31,6 +31,21 @@ export function stablePlaybackToken(id: string, updatedAt?: string): number {
   return (h >>> 0) || 1
 }
 
+/** Presigned / authenticated URLs must not get extra query params (breaks Sig V4 / CloudFront). */
+function isLikelySignedOrAuthenticatedMediaUrl(u: string): boolean {
+  const lower = u.toLowerCase()
+  if (lower.includes('x-amz-signature') || lower.includes('x-amz-credential') || lower.includes('x-amz-security-token')) {
+    return true
+  }
+  if (lower.includes('x-goog-signature') || lower.includes('goog-signature')) return true
+  // CloudFront canned / custom policy URLs
+  if (/[?&]signature=[^&]+/i.test(u) && /[?&]key-pair-id=[^&]+/i.test(u)) return true
+  if (/[?&]policy=[^&]+/i.test(u) && /[?&]signature=[^&]+/i.test(u)) return true
+  // Azure Blob SAS
+  if (/[?&]sig=[^&]+/i.test(u) && /[?&]sv=\d{4}/i.test(u)) return true
+  return false
+}
+
 export function finalizeRemoteMediaUrl(
   url: string,
   playbackTimestamp: number,
@@ -42,6 +57,10 @@ export function finalizeRemoteMediaUrl(
   /** App-owned S3 proxy: keep URL stable so browsers can cache segments and use HTTP Range correctly. */
   if (u.includes('/api/media/s3/')) {
     return u.split('?')[0].split('#')[0]
+  }
+
+  if (isLikelySignedOrAuthenticatedMediaUrl(u)) {
+    return u
   }
 
   if (contentUpdatedAt && u.includes('/api/content/media')) {
