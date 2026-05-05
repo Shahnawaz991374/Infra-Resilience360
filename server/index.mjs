@@ -57,6 +57,10 @@ import {
   respondPublicDisasterMediaPresign,
 } from './pageConfigRoutes.mjs'
 
+if (typeof registerPageConfigRoutes !== 'function') {
+  throw new Error('[boot] registerPageConfigRoutes missing')
+}
+
 if (typeof respondPublicCmsRead !== 'function') {
   throw new Error('[boot] respondPublicCmsRead missing')
 }
@@ -5755,8 +5759,15 @@ async function startServer() {
     selectedAiProvider === 'openai' &&
     !['1', 'true', 'yes'].includes(String(process.env.ALLOW_MISSING_OPENAI_KEY ?? '').trim().toLowerCase())
   ) {
-    const { assertOpenAiKeyConfigured } = await import('./services/aiService.mjs')
-    assertOpenAiKeyConfigured()
+    try {
+      const { assertOpenAiKeyConfigured } = await import('./services/aiService.mjs')
+      assertOpenAiKeyConfigured()
+    } catch (e) {
+      console.error(
+        '[boot] OpenAI key check failed — continuing so public API (CMS, homepage-config, etc.) can start. AI routes need OPENAI_API_KEY (or set ALLOW_MISSING_OPENAI_KEY=1 to skip this check).',
+        e instanceof Error ? e.message : e,
+      )
+    }
   }
 
   initMongoConnection(mongoUri)
