@@ -283,11 +283,29 @@ export async function fetchInfraSeedsStrict(): Promise<NonNullable<CmsSectionSee
   return { models: m, pdfMap }
 }
 
-/** @deprecated Use {@link fetchInfraSeedsStrict}. */
+/**
+ * Infra models: prefers Mongo mapping; when `/api/cms-mapping/defaults` is missing or the
+ * section doc is absent (static deploy, API down), uses bundled `App.tsx` defaults.
+ */
 export async function fetchInfraSeedsWithFallback(
-  _fallback: NonNullable<CmsSectionSeeds['infraModels']>,
+  fallback: NonNullable<CmsSectionSeeds['infraModels']>,
 ): Promise<NonNullable<CmsSectionSeeds['infraModels']>> {
-  return fetchInfraSeedsStrict()
+  const doc = await getCmsMappedSection('infraModels')
+  if (!doc) {
+    console.warn('[infra-seeds] Missing infraModels mapping — using bundled defaults')
+    return {
+      models: Array.isArray(fallback.models) ? fallback.models : [],
+      pdfMap: { ...(fallback.pdfMap ?? {}) },
+    }
+  }
+  const models = getElement(doc, 'infra-model-dataset')
+  const pdf = getElement(doc, 'infra-model-pdf-map')
+  const m = (models?.content?.models as InfraModelSeed[] | undefined) ?? []
+  const pdfMap = (pdf?.media?.pdfMap as Record<string, string> | undefined) ?? {}
+  return {
+    models: m.length > 0 ? m : Array.isArray(fallback.models) ? fallback.models : [],
+    pdfMap: { ...(fallback.pdfMap ?? {}), ...pdfMap },
+  }
 }
 
 /** Risk maps — Mongo mapping only. */
@@ -308,11 +326,31 @@ export async function fetchRiskSeedsStrict(): Promise<NonNullable<CmsSectionSeed
   return { provinceRisk, districtCenters }
 }
 
-/** @deprecated Use {@link fetchRiskSeedsStrict}. */
+/** Risk maps: prefers Mongo mapping; falls back to bundled `App.tsx` data when mapping is unavailable. */
 export async function fetchRiskSeedsWithFallback(
-  _fallback: NonNullable<CmsSectionSeeds['riskMaps']>,
+  fallback: NonNullable<CmsSectionSeeds['riskMaps']>,
 ): Promise<NonNullable<CmsSectionSeeds['riskMaps']>> {
-  return fetchRiskSeedsStrict()
+  const doc = await getCmsMappedSection('riskMapsReadiness')
+  if (!doc) {
+    console.warn('[risk-seeds] Missing riskMapsReadiness mapping — using bundled defaults')
+    return {
+      provinceRisk: { ...(fallback.provinceRisk ?? {}) },
+      districtCenters: { ...(fallback.districtCenters ?? {}) },
+    }
+  }
+  const province = getElement(doc, 'province-risk-table')
+  const district = getElement(doc, 'district-centers')
+  const provinceRisk =
+    (province?.content?.provinceRisk as Record<
+      string,
+      { earthquake: string; flood: string; infraRisk: string; landslide: string }
+    > | undefined) ?? {}
+  const districtCenters =
+    (district?.content?.districtCenters as Record<string, { lat: number; lng: number }> | undefined) ?? {}
+  return {
+    provinceRisk: { ...(fallback.provinceRisk ?? {}), ...provinceRisk },
+    districtCenters: { ...(fallback.districtCenters ?? {}), ...districtCenters },
+  }
 }
 
 /** Portals — Mongo mapping only. */
@@ -345,10 +383,55 @@ export async function fetchPortalSeedsStrict(): Promise<NonNullable<CmsSectionSe
   }
 }
 
-/** @deprecated Use {@link fetchPortalSeedsStrict}. */
+/** Portals: prefers Mongo mapping; falls back to bundled defaults when mapping is unavailable. */
 export async function fetchPortalSeedsWithFallback(
-  _fallback: NonNullable<CmsSectionSeeds['portals']>,
+  fallback: NonNullable<CmsSectionSeeds['portals']>,
 ): Promise<NonNullable<CmsSectionSeeds['portals']>> {
-  return fetchPortalSeedsStrict()
+  const doc = await getCmsMappedSection('portals')
+  if (!doc) {
+    console.warn('[portal-seeds] Missing portals mapping — using bundled defaults')
+    return {
+      pgbcSrc: fallback.pgbcSrc ?? '',
+      materialHubsSrc: fallback.materialHubsSrc ?? '',
+      retrofitCalculatorSrc: fallback.retrofitCalculatorSrc ?? '',
+      smartConstructionSrc: fallback.smartConstructionSrc ?? '',
+      disasterDashboardCandidates: Array.isArray(fallback.disasterDashboardCandidates) ?
+          fallback.disasterDashboardCandidates
+        : [],
+      visibility: {
+        pgbc: fallback.visibility?.pgbc !== false,
+        materialHubs: fallback.visibility?.materialHubs !== false,
+        retrofitCalculator: fallback.visibility?.retrofitCalculator !== false,
+        smartConstruction: fallback.visibility?.smartConstruction !== false,
+        disasterDashboard: fallback.visibility?.disasterDashboard !== false,
+      },
+    }
+  }
+  const pgbc = getElement(doc, 'pgbc-portal')
+  const mh = getElement(doc, 'material-hubs-portal')
+  const rc = getElement(doc, 'retrofit-calculator-portal')
+  const sc = getElement(doc, 'smart-construction-portal')
+  const dd = getElement(doc, 'disaster-dashboard-portal')
+  const ddFromList = sanitizePortalSourceList(dd?.content?.sourceCandidates)
+  const ddFromTemplate = sanitizePortalSource(dd?.content?.sourceTemplate)
+  const disasterDashboardCandidates =
+    ddFromList && ddFromList.length > 0 ? ddFromList
+    : ddFromTemplate ? [ddFromTemplate]
+    : Array.isArray(fallback.disasterDashboardCandidates) ? fallback.disasterDashboardCandidates
+    : []
+  return {
+    pgbcSrc: sanitizePortalSource(pgbc?.content?.sourceTemplate) ?? fallback.pgbcSrc ?? '',
+    materialHubsSrc: sanitizePortalSource(mh?.content?.sourceTemplate) ?? fallback.materialHubsSrc ?? '',
+    retrofitCalculatorSrc: sanitizePortalSource(rc?.content?.sourceTemplate) ?? fallback.retrofitCalculatorSrc ?? '',
+    smartConstructionSrc: sanitizePortalSource(sc?.content?.sourceTemplate) ?? fallback.smartConstructionSrc ?? '',
+    disasterDashboardCandidates,
+    visibility: {
+      pgbc: pgbc?.visibility?.visible !== false,
+      materialHubs: mh?.visibility?.visible !== false,
+      retrofitCalculator: rc?.visibility?.visible !== false,
+      smartConstruction: sc?.visibility?.visible !== false,
+      disasterDashboard: dd?.visibility?.visible !== false,
+    },
+  }
 }
 
