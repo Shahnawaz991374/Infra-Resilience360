@@ -158,6 +158,6 @@ Use this for both stores:
 ## 10) Notes specific to this app
 
 This app uses server-backed AI and guidance routes. For mobile production:
-- Do not rely on localhost:8787
+- Do not rely on localhost:10000
 - Ensure production API endpoints are reachable over HTTPS
 - Validate CORS and upload size limits in your production server

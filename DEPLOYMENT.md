@@ -29,7 +29,7 @@ VITE_API_BASE_URL=https://your-api-host.example.com
 - `OPENAI_API_KEY` or `OPENAI_API_KEYS` — **server only** (vision and other AI routes).
 - `CORS_ORIGIN` / `CORS_ORIGINS` — production and preview UI origins (comma-separated).
 - `S3_MEDIA_BUCKET`, `AWS_REGION`, credentials — media and CMS uploads as documented in `.env.example`.
-- `PORT` — listening port (default `8787` for local dev).
+- `PORT` — listening port (default `10000` for local dev).
 
 ### Health check
 
@@ -51,8 +51,8 @@ Field: `image` (file). Additional fields match existing API contracts.
 
 ```bash
 npm install
-npm run server    # API on http://localhost:8787
-npm run dev       # Vite (proxies /api to 8787 when using same-origin)
+npm run server    # API on http://localhost:10000
+npm run dev       # Vite (proxies /api to 10000 when using same-origin)
 ```
 
 ## Workflow

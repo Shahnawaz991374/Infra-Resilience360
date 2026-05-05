@@ -50,7 +50,7 @@ const getPortalApiBaseUrl = () => {
   if (typeof window !== 'undefined') {
     const host = window.location.hostname;
     if (host === 'localhost' || host === '127.0.0.1') {
-      return 'http://localhost:8787';
+      return 'http://localhost:10000';
     }
   }
 
@@ -72,7 +72,7 @@ const buildAiApiTargets = (path: string) => {
     const isLocalhost = host === 'localhost' || host === '127.0.0.1';
 
     if (isLocalhost) {
-      targets.add(`http://localhost:8787${path}`);
+      targets.add(`http://localhost:10000${path}`);
     }
   }
 

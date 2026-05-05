@@ -155,12 +155,12 @@ export default defineConfig(({ mode }) => ({
         rewrite: () => '/pk-pmd-en/rss.xml',
       },
       '/content': {
-        target: 'http://localhost:8787',
+        target: 'http://localhost:10000',
         changeOrigin: true,
         secure: false,
       },
       '/api': {
-        target: 'http://localhost:8787',
+        target: 'http://localhost:10000',
         changeOrigin: true,
         secure: false,
       },

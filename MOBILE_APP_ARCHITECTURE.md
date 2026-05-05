@@ -72,7 +72,7 @@ Web Browser
     ├→ Can use relative paths
     ├→ Primary: env var VITE_API_BASE_URL
     ├→ Secondary: relative /api/
-    ├→ Fallback: localhost:8787
+    ├→ Fallback: localhost:10000
     └→ Last resort: render.com production
 ```
 
@@ -170,8 +170,8 @@ Examples:
 - seismicportal.eu (EMSC earthquakes)
 
 <!-- Debug domains: Allow cleartext for localhost -->
-- localhost:8787
-- 127.0.0.1:8787
+- localhost:10000
+- 127.0.0.1:10000
 ```
 
 ## 📊 Data Management

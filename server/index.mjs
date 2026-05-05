@@ -102,13 +102,9 @@ const normalizeEnvValue = (rawValue, fallback = '') =>
 const envFlag = (rawValue, fallback = 'false') =>
   normalizeEnvValue(rawValue, fallback).toLowerCase() === 'true'
 
-/**
- * Cloud hosts inject `PORT`. Production / PM2 + Nginx expect **10000** unless `PORT` is set explicitly.
- * Local dev: set `PORT=8787` (or any free port) in `.env` when needed.
- */
-const PORT = Number(process.env.PORT) || 10000
-
-console.log('[API] configured listen PORT:', PORT)
+const parsedPort = Number(process.env.PORT)
+const PORT = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 10000
+console.log('[API] running on PORT:', PORT)
 const AI_PROVIDER = normalizeEnvValue(process.env.AI_PROVIDER, 'openai').toLowerCase()
 const selectedAiProvider = AI_PROVIDER === 'huggingface' ? 'huggingface' : 'openai'
 const OPENAI_FALLBACK_TO_HUGGINGFACE = !['false', '0', 'no', 'off'].includes(

@@ -3,7 +3,7 @@ import { RESOLVED_API_ORIGIN } from '../config/api'
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
-const LOCAL_DIRECT = 'http://localhost:8787'
+const LOCAL_DIRECT = 'http://localhost:10000'
 
 const envApiBase = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
 

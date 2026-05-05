@@ -271,7 +271,7 @@ for (const device of devices) {
 ### Test Device Registration
 
 ```bash
-curl -X POST http://localhost:8787/api/notifications/register-device \
+curl -X POST http://localhost:10000/api/notifications/register-device \
   -H "Content-Type: application/json" \
   -d '{"deviceToken":"test-token-123","platform":"android"}'
 ```
@@ -279,13 +279,13 @@ curl -X POST http://localhost:8787/api/notifications/register-device \
 ### View Registered Devices
 
 ```bash
-curl http://localhost:8787/api/notifications/registered-devices
+curl http://localhost:10000/api/notifications/registered-devices
 ```
 
 ### Simulate Earthquake Alert Broadcast
 
 ```bash
-curl -X POST http://localhost:8787/api/earthquake-alerts/dispatch
+curl -X POST http://localhost:10000/api/earthquake-alerts/dispatch
 ```
 
 ### Local Notification Testing (No Firebase)
@@ -322,7 +322,7 @@ The app falls back to local notifications on development builds, allowing full t
 
 **Issue**: App receives permission but no alerts
 - **Cause**: Devices not registered (check stored file)
-  - Verify: `curl http://localhost:8787/api/notifications/registered-devices`
+  - Verify: `curl http://localhost:10000/api/notifications/registered-devices`
 - **Cause**: No earthquakes detected
   - Verify backend earthquake polling: Check server logs
 - **Cause**: Magnitude < threshold

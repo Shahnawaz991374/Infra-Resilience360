@@ -53,7 +53,7 @@ OPENAI_FALLBACK_TO_HUGGINGFACE=false
 
 ### 1. Main Backend Endpoints
 
-**File**: `server/index.mjs` (port 8787)
+**File**: `server/index.mjs` (port 10000)
 
 **Features that use API keys**:
 - ✅ `/api/guidance/construction` - Construction guidance generation
@@ -144,7 +144,7 @@ Image generation quota limit hit, rotating to next API key...
 
 ### Test Main Backend
 ```bash
-curl -X POST http://localhost:8787/api/guidance/construction \
+curl -X POST http://localhost:10000/api/guidance/construction \
   -H "Content-Type: application/json" \
   -d '{"context":"foundation design"}'
 ```
@@ -158,7 +158,7 @@ curl -X POST https://your-netlify-site.netlify.app/.netlify/functions/ai-summary
 
 ### Check Backend Health
 ```bash
-curl http://localhost:8787/health
+curl http://localhost:10000/health
 ```
 
 Expected response:
