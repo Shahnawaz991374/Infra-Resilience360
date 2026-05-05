@@ -34,11 +34,7 @@ import {
   deleteMaterialEntry,
 } from './materialHubsMongo.mjs'
 import { assertCriticalCmsHandlers, logBootEnvironmentSummary } from './startupValidate.mjs'
-import {
-  registerPageConfigRoutes,
-  respondPublicCmsRead,
-  respondPublicDisasterMediaPresign,
-} from './controllers/cms.controller.mjs'
+import * as cmsPublic from './controllers/cms.controller.mjs'
 
 import { registerCmsRoutes } from './routes/cms.routes.mjs'
 import { registerAdminRoutes } from './routes/admin.routes.mjs'
@@ -58,14 +54,14 @@ import {
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
-if (typeof respondPublicCmsRead !== 'function') {
-  throw new Error('❌ respondPublicCmsRead not imported correctly')
+if (typeof cmsPublic.respondPublicCmsRead !== 'function') {
+  throw new Error('❌ respondPublicCmsRead import failed')
 }
 
 assertCriticalCmsHandlers({
-  registerPageConfigRoutes,
-  respondPublicCmsRead,
-  respondPublicDisasterMediaPresign,
+  registerPageConfigRoutes: cmsPublic.registerPageConfigRoutes,
+  respondPublicCmsRead: cmsPublic.respondPublicCmsRead,
+  respondPublicDisasterMediaPresign: cmsPublic.respondPublicDisasterMediaPresign,
 })
 logBootEnvironmentSummary()
 
@@ -500,11 +496,11 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 app.use(express.json({ limit: '2mb' }))
 
 /** Public CMS reads + disaster presign — before `/api` router + 404 handler so Nginx always hits a live handler. */
-app.get('/api/cms', respondPublicCmsRead)
-app.get('/api/cms/', respondPublicCmsRead)
-app.get('/api/page-config', respondPublicCmsRead)
-app.get('/api/page-config/', respondPublicCmsRead)
-app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
+app.get('/api/cms', cmsPublic.respondPublicCmsRead)
+app.get('/api/cms/', cmsPublic.respondPublicCmsRead)
+app.get('/api/page-config', cmsPublic.respondPublicCmsRead)
+app.get('/api/page-config/', cmsPublic.respondPublicCmsRead)
+app.get('/api/media/:disaster', cmsPublic.respondPublicDisasterMediaPresign)
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
