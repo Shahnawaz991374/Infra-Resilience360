@@ -54,14 +54,19 @@ const upload = multer({
 
 export async function respondPublicCmsRead(req, res) {
   res.setHeader('Cache-Control', 'no-store')
+  logger.info({ requestId: req.requestId, route: req.url, method: req.method }, 'Incoming request')
   try {
-    return res.status(200).json({
-      ok: true,
-      message: 'CMS working',
-      page: req.query?.page || 'homepage'
-    })
+    const validatedQuery = validateCmsQuery(req.query ?? {})
+    const json = await computePublicCmsReadBody(validatedQuery)
+    return res.json(json)
   } catch (e) {
-    return res.status(200).json({ ok: false })
+    logger.error({ err: e, requestId: req.requestId }, 'CMS error')
+    try {
+      const json = await computePublicCmsReadBodyEmergency()
+      return res.status(200).json(json)
+    } catch (e2) {
+      return res.status(200).json(computePublicCmsReadBodyMinimal())
+    }
   }
 }
 
