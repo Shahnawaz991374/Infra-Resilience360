@@ -5,7 +5,6 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import mongoose from 'mongoose'
 import { PageConfig } from '../models/PageConfig.js'
 import { getMongoConnectionState, isMongoConnected } from '../mongoConnection.mjs'
 import {
@@ -394,61 +393,6 @@ export async function resolveDisasterVideoS3KeyAndMeta(disaster) {
   }
 
   return { s3Key, title, description }
-}
-
-/** Merge element maps and upsert Mongo `page_config` (authoritative CMS write). */
-export async function mergeAndUpsertPageConfig(page, incomingElements, incomingBackgroundMedia) {
-  const incoming = normalizeElementsPayload(incomingElements)
-  if (process.env.NODE_ENV !== 'production') {
-    console.info('[page-config] incoming elements keys:', Object.keys(incoming))
-  }
-  const existing = await PageConfig.findOne({ page }).lean().exec()
-  const prev =
-    existing?.elements && typeof existing.elements === 'object' && !Array.isArray(existing.elements) ?
-      existing.elements
-    : normalizeElementsPayload(existing?.elements)
-
-  const merged = mergePageElementMaps(prev, incoming)
-  const now = new Date()
-  const nextBackgroundMedia = mergeBackgroundMediaForUpsert(existing?.backgroundMedia, incomingBackgroundMedia)
-
-  const saved = await PageConfig.findOneAndUpdate(
-    { page },
-    { $set: { page, elements: merged, backgroundMedia: nextBackgroundMedia, updatedAt: now } },
-    { upsert: true, new: true, runValidators: true },
-  )
-    .lean()
-    .exec()
-
-  console.log('✅ SAVED TO MONGO:', saved)
-
-  const elements =
-    saved.elements && typeof saved.elements === 'object' && !Array.isArray(saved.elements) ?
-      saved.elements
-    : {}
-
-  const mediaLibrary = await loadMediaLibraryForPage(page)
-  const backgroundMedia = await resolveCmsBackgroundMedia(page, saved, mediaLibrary)
-
-  return {
-    page: saved.page,
-    elements,
-    mediaLibrary,
-    updatedAt: saved.updatedAt ?? null,
-    backgroundMedia,
-  }
-}
-
-export async function resolvePageKeyForCmsWrite(body, idParam) {
-  let page = normalizePageKey(body?.page ?? '')
-  if (page) return page
-  const raw = safeString(idParam) || safeString(body?._id)
-  if (!raw) return ''
-  if (mongoose.Types.ObjectId.isValid(raw)) {
-    const d = await PageConfig.findById(raw).select('page').lean().exec()
-    return normalizePageKey(d?.page)
-  }
-  return normalizePageKey(raw)
 }
 
 export { normalizePageKey }

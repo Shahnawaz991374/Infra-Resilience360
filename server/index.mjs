@@ -42,6 +42,7 @@ import {
 import { registerCmsRoutes, registerEarlyPublicCmsRoutes } from './routes/cms.routes.mjs'
 import { registerMediaRoutes } from './routes/media.routes.mjs'
 import { registerAdminRoutes } from './routes/admin.routes.mjs'
+import { registerInstantProbeRoutes } from './routes/probes.routes.mjs'
 import {
   runCmsMediaLibraryAutoSync,
   syncDisasterDashboardGuidanceMediaFromS3,
@@ -52,7 +53,6 @@ import {
   deleteS3ObjectByPublicUrl,
   isS3CmsConfigured,
   logAwsStartupConfig,
-  streamS3ObjectToResponse,
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
@@ -376,36 +376,7 @@ const huggingFaceRouterClient =
     ? new OpenAI({ apiKey: HUGGINGFACE_API_KEY, baseURL: HUGGINGFACE_BASE_URL })
     : null
 
-// --- Instant probes (before CORS / JSON / admin-key) so load balancers always get a response ---
-app.get('/health', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store')
-  res.status(200).json({ status: 'ok' })
-})
-
-app.get('/api/health', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store')
-  res.status(200).json({ status: 'ok', uptime: process.uptime() })
-})
-
-/** GeoTIFF used by live-earthquake / population raster when public S3 GET returns 403. */
-app.get('/api/geo/pak-cog.tif', async (_req, res) => {
-  const keys = ['pak_cog.tif', 'pak-cog.tif']
-  for (const k of keys) {
-    const r = await streamS3ObjectToResponse(res, k)
-    if (r.ok) return
-    if (r.status !== 404) {
-      if (!res.headersSent) res.status(r.status).json({ ok: false, error: 'Geo raster unavailable.' })
-      return
-    }
-  }
-  if (!res.headersSent) res.status(404).json({ ok: false, error: 'Geo raster not found in bucket.' })
-})
-
-/** Plain-text liveness (does not replace `/`, which remains the SPA via static + fallback). */
-app.get('/server-alive', (_req, res) => {
-  res.setHeader('Cache-Control', 'no-store')
-  res.status(200).type('text/plain').send('Server is alive')
-})
+registerInstantProbeRoutes(app)
 
 /** Browser CORS: production Vercel + local dev; extend with `CORS_ORIGINS` / `CORS_ORIGIN` or `CORS_ALLOW_ALL_ORIGINS=1`. */
 const CORS_PRIMARY_ORIGINS = [
