@@ -74,6 +74,19 @@ const DISASTER_TO_FOLDER: Record<string, string> = {
   smog: 'smog',
 }
 
+/** Alternate Content/S3 folder keys for the same hazard (see server `s3FolderToHazardId`). */
+function folderSlugCandidates(normalizedKey: string): string[] {
+  const k = normalizedKey.toLowerCase()
+  const folder = (DISASTER_TO_FOLDER[k] ?? 'earthquake').toLowerCase()
+  if (k === 'storm-cyclone' || folder === 'storm-cyclone') {
+    return ['storm-cyclone', 'cyclone']
+  }
+  if (k === 'load-shedding' || folder === 'load-shedding') {
+    return ['load-shedding', 'loadshedding', 'loadscheduling']
+  }
+  return [folder]
+}
+
 /** Manifest rows may contain non-strings from legacy or bad CMS data; never propagate those to `.trim()` / URL code. */
 function coerceFolderMediaUrl(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined
@@ -223,15 +236,19 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
         console.info('[disaster-dashboard] manifest contained no folder media rows (empty or missing groupedByFolder)')
       }
 
-      const aliasMap: Record<string, string> = {
-        loadshedding: 'load-shedding',
-      }
-      for (const [from, to] of Object.entries(aliasMap)) {
-        const row = next[from]
-        if (row && !next[to]) {
-          next[to] = { ...row }
+      const mergeFolderRow = (toKey: string, fromKey: string) => {
+        const from = next[fromKey]
+        if (!from) return
+        const to = next[toKey] || {}
+        next[toKey] = {
+          video: coerceFolderMediaUrl(to.video) ?? coerceFolderMediaUrl(from.video),
+          audio: coerceFolderMediaUrl(to.audio) ?? coerceFolderMediaUrl(from.audio),
+          image: coerceFolderMediaUrl(to.image) ?? coerceFolderMediaUrl(from.image),
         }
       }
+      mergeFolderRow('load-shedding', 'loadshedding')
+      mergeFolderRow('load-shedding', 'loadscheduling')
+      mergeFolderRow('storm-cyclone', 'cyclone')
 
       disasterFolderCache = next
     } catch (err) {
@@ -284,30 +301,48 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
 
 export const resolveGuidanceVideoPath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
-  const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
-  const slug = folder.toLowerCase()
-  const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
-  const tmpl = templateUrlsForFolderSlug(slug)
-  return row?.video ?? tmpl.video ?? ''
+  const slugs = folderSlugCandidates(key)
+  for (const slug of slugs) {
+    const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+    const v = row?.video
+    if (v) return v
+  }
+  for (const slug of slugs) {
+    const tmpl = templateUrlsForFolderSlug(slug)
+    if (tmpl.video) return tmpl.video
+  }
+  return ''
 }
 
 export const resolveGuidanceAudioPath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
-  const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
-  const slug = folder.toLowerCase()
-  const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
-  const tmpl = templateUrlsForFolderSlug(slug)
-  return row?.audio ?? tmpl.audio ?? ''
+  const slugs = folderSlugCandidates(key)
+  for (const slug of slugs) {
+    const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+    const a = row?.audio
+    if (a) return a
+  }
+  for (const slug of slugs) {
+    const tmpl = templateUrlsForFolderSlug(slug)
+    if (tmpl.audio) return tmpl.audio
+  }
+  return ''
 }
 
 /** First guidance image URL for disaster (MongoDB / S3 via manifest). */
 export const resolveGuidanceImagePath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
-  const folder = DISASTER_TO_FOLDER[key] ?? 'earthquake'
-  const slug = folder.toLowerCase()
-  const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
-  const tmpl = templateUrlsForFolderSlug(slug)
-  return row?.image ?? tmpl.image ?? ''
+  const slugs = folderSlugCandidates(key)
+  for (const slug of slugs) {
+    const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+    const img = row?.image
+    if (img) return img
+  }
+  for (const slug of slugs) {
+    const tmpl = templateUrlsForFolderSlug(slug)
+    if (tmpl.image) return tmpl.image
+  }
+  return ''
 }
 
 export const toWebSafeUrl = (value?: string | null): string | undefined => {
@@ -358,25 +393,39 @@ export const getResolvedGuidanceVideoSrc = (disasterKey: string): { primary: str
 }
 
 export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
-  const { primary, fallback } = getResolvedGuidanceVideoSrc(disasterKey)
-  const paths = primary === fallback ? [fallback] : [primary, fallback].filter(Boolean)
-
+  const key = normalizeDisasterVideoKey(disasterKey)
   const seen = new Set<string>()
   const out: string[] = []
-  for (const raw of paths) {
+  for (const slug of folderSlugCandidates(key)) {
+    const row = disasterFolderCache?.[slug]
+    const tmpl = templateUrlsForFolderSlug(slug)
+    const raw = row?.video ?? tmpl.video ?? ''
     const safe = toWebSafeUrl(raw)
-    if (!safe || seen.has(safe)) continue
-    seen.add(safe)
+    if (!safe) continue
+    const dedupeKey = safe.split('?')[0]
+    if (seen.has(dedupeKey)) continue
+    seen.add(dedupeKey)
     out.push(appendCacheBust(safe, cacheBustMs))
   }
   return out
 }
 
 export const getGuidanceAudioCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
-  const raw = resolveGuidanceAudioPath(disasterKey)
-  const safe = toWebSafeUrl(raw)
-  if (!safe) return []
-  return [appendCacheBust(safe, cacheBustMs)]
+  const key = normalizeDisasterVideoKey(disasterKey)
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const slug of folderSlugCandidates(key)) {
+    const row = disasterFolderCache?.[slug]
+    const tmpl = templateUrlsForFolderSlug(slug)
+    const raw = row?.audio ?? tmpl.audio ?? ''
+    const safe = toWebSafeUrl(raw)
+    if (!safe) continue
+    const dedupeKey = safe.split('?')[0]
+    if (seen.has(dedupeKey)) continue
+    seen.add(dedupeKey)
+    out.push(appendCacheBust(safe, cacheBustMs))
+  }
+  return out
 }
 
 export type GuidanceVideoErrorUi = {

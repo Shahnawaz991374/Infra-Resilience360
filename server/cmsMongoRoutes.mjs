@@ -440,6 +440,22 @@ function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
     if (audio) row.audio = audio
     gf[hid] = row
   }
+
+  const mergeGroupedFolderRow = (toKey, fromKey) => {
+    const fr = gf[fromKey]
+    if (!fr || typeof fr !== 'object') return
+    const toExisting = gf[toKey] && typeof gf[toKey] === 'object' ? gf[toKey] : {}
+    gf[toKey] = {
+      ...toExisting,
+      image: firstNonEmptyMediaUrl(toExisting.image, fr.image),
+      video: firstNonEmptyMediaUrl(toExisting.video, fr.video),
+      audio: firstNonEmptyMediaUrl(toExisting.audio, fr.audio),
+    }
+  }
+  mergeGroupedFolderRow('storm-cyclone', 'cyclone')
+  mergeGroupedFolderRow('load-shedding', 'loadshedding')
+  mergeGroupedFolderRow('load-shedding', 'loadscheduling')
+
   merged.groupedByFolder = gf
   return merged
 }

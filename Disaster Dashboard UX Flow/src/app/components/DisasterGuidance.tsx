@@ -59,6 +59,20 @@ type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const MAX_S3_RELOAD_ATTEMPTS = 2;
 
+/** Dedupe by URL path (ignore cache-bust query) while preserving order. */
+function dedupeMediaCandidates(urls: string[]): string[] {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const u of urls) {
+    if (!u) continue
+    const base = u.split('?')[0]
+    if (seen.has(base)) continue
+    seen.add(base)
+    out.push(u)
+  }
+  return out
+}
+
 function toStructuredFromStrings(g: GuidanceContent): DisasterGuidanceStructured {
   const mapPhase = (arr: string[]) =>
     arr.map((text) => ({ text, image: '', video: '', audio: '' }));
@@ -125,8 +139,14 @@ export function DisasterGuidance({
       const cmsAud = o.audio ? toWebSafeUrl(String(o.audio)) : undefined;
       return {
         image: cmsImg || imageFromManifest,
-        videoCandidates: cmsVid ? [bust(cmsVid)] : videoCandidatesFromManifest,
-        audioCandidates: cmsAud ? [bust(cmsAud)] : audioCandidatesFromManifest,
+        videoCandidates: dedupeMediaCandidates([
+          ...(cmsVid ? [bust(cmsVid)] : []),
+          ...videoCandidatesFromManifest,
+        ]),
+        audioCandidates: dedupeMediaCandidates([
+          ...(cmsAud ? [bust(cmsAud)] : []),
+          ...audioCandidatesFromManifest,
+        ]),
         subtitleEn: undefined,
         subtitleUr: undefined,
       };
