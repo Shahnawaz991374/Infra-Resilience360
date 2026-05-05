@@ -396,6 +396,7 @@ app.get('/server-alive', (_req, res) => {
 /** Browser CORS: production Vercel + local dev; extend with `CORS_ORIGINS` / `CORS_ORIGIN` or `CORS_ALLOW_ALL_ORIGINS=1`. */
 const CORS_PRIMARY_ORIGINS = [
   'https://resilience360.vercel.app',
+  'https://api.sustainablesolution360.com',
   'http://localhost:5173',
   'http://localhost:3000',
 ]
