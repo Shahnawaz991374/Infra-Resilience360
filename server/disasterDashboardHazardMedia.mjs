@@ -1,23 +1,44 @@
+import { extractS3KeyFromPublicUrl } from './s3CmsHelpers.mjs'
+import { buildPublicS3Url } from './utils/buildPublicS3Url.mjs'
+
 /**
- * Canonical public S3 base for disaster-dashboard hazard media (per hazard folder).
- * Objects are expected at: `{base}/{hazardId}/video.mp4|audio.m4a|image.png`
+ * Canonical S3 key prefix for disaster-dashboard hazard media (per hazard folder).
+ * Objects are expected at: `resilience360/disaster-dashboard/{hazardId}/video.mp4|audio.m4a|image.png`
+ * Public URLs should use the app proxy (`/api/media/s3/...`) so private buckets and Range streaming work.
  */
 export const DISASTER_DASHBOARD_S3_MEDIA_BASE =
   'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/disaster-dashboard'
 
 const safeString = (v) => String(v ?? '').trim()
 
-/** Public template URLs for a hazard folder (used when CMS fields are empty). */
+/** @param {string} url */
+function preferDisasterDashboardProxyUrl(url) {
+  const s = safeString(url)
+  if (!s) return ''
+  const key = extractS3KeyFromPublicUrl(s)
+  if (!key) return s
+  const k = key.toLowerCase()
+  if (
+    k.startsWith('resilience360/disaster-dashboard/') ||
+    k.startsWith('disaster-dashboard/') ||
+    k.startsWith('for-disaster-dashboard/')
+  ) {
+    return buildPublicS3Url(key)
+  }
+  return s
+}
+
+/** Template media URLs for a hazard (proxy paths when no absolute app base is configured). */
 export function defaultS3MediaForHazardId(hazardId) {
   const id = safeString(hazardId).toLowerCase()
   if (!id || id === 'portal') {
     return { video: '', audio: '', image: '' }
   }
-  const basePath = `${DISASTER_DASHBOARD_S3_MEDIA_BASE}/${id}`
+  const baseKey = `resilience360/disaster-dashboard/${id}`
   return {
-    video: `${basePath}/video.mp4`,
-    audio: `${basePath}/audio.m4a`,
-    image: `${basePath}/image.png`,
+    video: buildPublicS3Url(`${baseKey}/video.mp4`),
+    audio: buildPublicS3Url(`${baseKey}/audio.m4a`),
+    image: buildPublicS3Url(`${baseKey}/image.png`),
   }
 }
 
@@ -56,9 +77,9 @@ export function resolveHazardMediaUrls(hazardId, content) {
   const image = firstUrl(explicit.image, gm.image, c.images, c.backgroundImage, defs.image)
 
   return {
-    video: video || defs.video,
-    audio: audio || defs.audio,
-    image: image || defs.image,
+    video: preferDisasterDashboardProxyUrl(video || defs.video),
+    audio: preferDisasterDashboardProxyUrl(audio || defs.audio),
+    image: preferDisasterDashboardProxyUrl(image || defs.image),
   }
 }
 
@@ -85,6 +106,6 @@ export function warnDisasterHazardMediaFallback(hazardId, content) {
   if (!hazardId || String(hazardId).toLowerCase() === 'portal') return
   if (hadCmsHazardMediaFields(content)) return
   console.warn(
-    `[CMS] disaster-dashboard hazard "${hazardId}" has no CMS media fields; using S3 template URLs under ${DISASTER_DASHBOARD_S3_MEDIA_BASE}/`,
+    `[CMS] disaster-dashboard hazard "${hazardId}" has no CMS media fields; using /api/media/s3 proxy for keys under resilience360/disaster-dashboard/`,
   )
 }

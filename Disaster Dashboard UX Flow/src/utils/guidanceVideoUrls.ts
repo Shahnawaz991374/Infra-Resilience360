@@ -1,22 +1,61 @@
 /// <reference path="../../../src/vite-env.d.ts" />
 
-import { buildApiTargets } from '../../../src/services/apiBase'
+import { buildApiTargets, buildApiUrl } from '../../../src/services/apiBase'
 
 type FolderRow = { video?: string; audio?: string; image?: string }
 
-/** Same bucket path as `server/disasterDashboardHazardMedia.mjs` (client-side fallback when manifest rows are empty). */
-const PUBLIC_DISASTER_DASHBOARD_MEDIA_BASE =
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/disaster-dashboard'
+/** Matches server `s3CmsHelpers` default for rewriting direct object URLs to the app proxy. */
+const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com'
 
+function absoluteProxyUrlForS3Key(canonicalKey: string): string {
+  const segments = canonicalKey
+    .split('/')
+    .filter(Boolean)
+    .map((s) => encodeURIComponent(s))
+  const rel = `/api/media/s3/${segments.join('/')}`
+  if (typeof window === 'undefined') return rel
+  try {
+    return buildApiUrl(rel)
+  } catch {
+    return rel
+  }
+}
+
+/** Client template when manifest has no row: same keys as server `defaultS3MediaForHazardId`, via `/api/media/s3/`. */
 function templateUrlsForFolderSlug(folderSlug: string): FolderRow {
   const id = folderSlug.trim().toLowerCase()
   if (!id) return {}
-  const base = `${PUBLIC_DISASTER_DASHBOARD_MEDIA_BASE}/${id}`
+  const baseKey = `resilience360/disaster-dashboard/${id}`
   return {
-    video: `${base}/video.mp4`,
-    audio: `${base}/audio.m4a`,
-    image: `${base}/image.png`,
+    video: absoluteProxyUrlForS3Key(`${baseKey}/video.mp4`),
+    audio: absoluteProxyUrlForS3Key(`${baseKey}/audio.m4a`),
+    image: absoluteProxyUrlForS3Key(`${baseKey}/image.png`),
   }
+}
+
+/** Rewrite legacy direct HTTPS disaster-dashboard objects to the API proxy (private bucket / CORS safe). */
+function rewriteDirectHttpsDisasterDashboard(trimmed: string): string | null {
+  const base = DEFAULT_S3_PUBLIC_BASE.replace(/\/+$/, '')
+  const lower = trimmed.toLowerCase()
+  if (!lower.startsWith(`${base.toLowerCase()}/`)) return null
+  const pathPart = trimmed.slice(base.length + 1).split('?')[0]
+  let key: string
+  try {
+    key = decodeURIComponent(pathPart)
+      .toLowerCase()
+      .replace(/\s+/g, '-')
+      .replace(/-+/g, '-')
+  } catch {
+    return null
+  }
+  if (
+    !key.startsWith('resilience360/disaster-dashboard/') &&
+    !key.startsWith('disaster-dashboard/') &&
+    !key.startsWith('for-disaster-dashboard/')
+  ) {
+    return null
+  }
+  return absoluteProxyUrlForS3Key(key)
 }
 
 /** Maps normalized UI disaster keys → folder slugs (must match GET /api/content/disasterdashboard keys). */
@@ -285,7 +324,21 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
     return undefined
   }
 
-  if (/^https?:\/\//i.test(trimmed) || trimmed.startsWith('/')) {
+  if (trimmed.startsWith('/api/media/s3/') && typeof window !== 'undefined') {
+    try {
+      return buildApiUrl(trimmed)
+    } catch {
+      return trimmed
+    }
+  }
+
+  if (/^https?:\/\//i.test(trimmed)) {
+    const proxied = rewriteDirectHttpsDisasterDashboard(trimmed)
+    if (proxied) return proxied
+    return trimmed
+  }
+
+  if (trimmed.startsWith('/')) {
     return trimmed
   }
 
