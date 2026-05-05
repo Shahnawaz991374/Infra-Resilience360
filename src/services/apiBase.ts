@@ -50,6 +50,24 @@ export const buildApiUrl = (path: string): string => {
  * Logs transport failures (TLS, DNS, offline) then rethrows so callers keep their control flow.
  */
 export async function fetchApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const method = String(init?.method ?? 'GET').toUpperCase()
+  const hasBody = init?.body !== undefined && init?.body !== null
+  const shouldTimeoutReadOnly = !init?.signal && !hasBody && (method === 'GET' || method === 'HEAD')
+
+  if (shouldTimeoutReadOnly) {
+    const controller = new AbortController()
+    const timeoutMs = 12_000
+    const timer = setTimeout(() => controller.abort(), timeoutMs)
+    try {
+      return await fetch(input, { ...init, signal: controller.signal })
+    } catch (err) {
+      console.error('[API] Network error:', String(input), err)
+      throw err
+    } finally {
+      clearTimeout(timer)
+    }
+  }
+
   try {
     return await fetch(input, init)
   } catch (err) {
