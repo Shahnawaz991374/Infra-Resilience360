@@ -4,10 +4,12 @@ import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings
 import {
   getGuidanceAudioCandidates,
   getGuidanceVideoCandidates,
+  invalidateDisasterSignedVideoCache,
   loadDisasterDashboardMediaFromApi,
+  loadDisasterSignedVideoPlayback,
   resolveGuidanceImagePath,
-  toWebSafeUrl
-} from '../../utils/guidanceVideoUrls';
+  toWebSafeUrl,
+} from '../../utils/guidanceVideoUrls'
 
 type DisasterGuidanceMediaProps = {
   disasterId: string;
@@ -29,38 +31,51 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
 
   const videoPathKey = String(disasterId ?? '').trim().toLowerCase();
 
-  const videoCandidates = useMemo(
-    () => getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust),
-    [videoPathKey, guidanceVideoBust, apiMediaGen]
-  );
+  const videoCandidates = useMemo(() => {
+    void apiMediaGen
+    return getGuidanceVideoCandidates(videoPathKey, guidanceVideoBust)
+  }, [videoPathKey, guidanceVideoBust, apiMediaGen])
 
-  const audioCandidates = useMemo(
-    () => getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust),
-    [videoPathKey, guidanceVideoBust, apiMediaGen]
-  );
+  const audioCandidates = useMemo(() => {
+    void apiMediaGen
+    return getGuidanceAudioCandidates(videoPathKey, guidanceVideoBust)
+  }, [videoPathKey, guidanceVideoBust, apiMediaGen])
 
   const image = useMemo(() => {
-    return toWebSafeUrl(resolveGuidanceImagePath(videoPathKey));
-  }, [videoPathKey, apiMediaGen]);
+    void apiMediaGen
+    return toWebSafeUrl(resolveGuidanceImagePath(videoPathKey))
+  }, [videoPathKey, apiMediaGen])
 
   const currentVideo = videoCandidates[0];
   const [videoSrc, setVideoSrc] = useState('');
   const [audioSrc, setAudioSrc] = useState('');
 
   useEffect(() => {
-    void loadDisasterDashboardMediaFromApi().then(() => setApiMediaGen((n) => n + 1))
-    setVideoLoadFailed(false)
-    setVideoError(null)
-    setShowVideoPlayer(false)
-    setVideoCandidateIndex(0)
-    s3ReloadAttemptsRef.current = 0
-    setGuidanceVideoBust(Date.now())
-  }, [disasterId])
+    let alive = true
+    void (async () => {
+      await loadDisasterDashboardMediaFromApi()
+      if (!alive) return
+      await loadDisasterSignedVideoPlayback(videoPathKey)
+      if (!alive) return
+      setVideoLoadFailed(false)
+      setVideoError(null)
+      setShowVideoPlayer(false)
+      setVideoCandidateIndex(0)
+      s3ReloadAttemptsRef.current = 0
+      setGuidanceVideoBust(Date.now())
+      setApiMediaGen((n) => n + 1)
+    })()
+    return () => {
+      alive = false
+    }
+  }, [disasterId, videoPathKey])
 
   useEffect(() => {
-    setVideoSrc(videoCandidates[0] ?? '');
-    setAudioSrc(audioCandidates[0] ?? '');
-  }, [videoCandidates, audioCandidates]);
+    queueMicrotask(() => {
+      setVideoSrc(videoCandidates[0] ?? '')
+      setAudioSrc(audioCandidates[0] ?? '')
+    })
+  }, [videoCandidates, audioCandidates])
 
   const handleGuidanceVideoError = () => {
     const el = videoRef.current;
@@ -84,6 +99,8 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
     }
 
     s3ReloadAttemptsRef.current += 1;
+    invalidateDisasterSignedVideoCache(videoPathKey);
+    void loadDisasterSignedVideoPlayback(videoPathKey).then(() => setApiMediaGen((n) => n + 1));
     setVideoCandidateIndex(0);
     setGuidanceVideoBust(Date.now());
   };

@@ -21,13 +21,14 @@ function absoluteProxyUrlForS3Key(canonicalKey: string): string {
   }
 }
 
-/** Client template when manifest has no row: same keys as server `defaultS3MediaForHazardId`, via `/api/media/s3/`. */
+/** Client template when manifest has no row: audio/image still use `/api/media/s3/`; video uses signed S3 via API. */
 function templateUrlsForFolderSlug(folderSlug: string): FolderRow {
   const id = folderSlug.trim().toLowerCase()
   if (!id) return {}
   const baseKey = `resilience360/disaster-dashboard/${id}`
   return {
-    video: absoluteProxyUrlForS3Key(`${baseKey}/video.mp4`),
+    /** Video: loaded via GET /api/media/:disaster → presigned S3 URL (no /api/media/s3 proxy). */
+    video: '',
     audio: absoluteProxyUrlForS3Key(`${baseKey}/audio.m4a`),
     image: absoluteProxyUrlForS3Key(`${baseKey}/image.png`),
   }
@@ -75,7 +76,7 @@ const DISASTER_TO_FOLDER: Record<string, string> = {
 }
 
 /** Alternate Content/S3 folder keys for the same hazard (see server `s3FolderToHazardId`). */
-function folderSlugCandidates(normalizedKey: string): string[] {
+export function folderSlugCandidates(normalizedKey: string): string[] {
   const k = normalizedKey.toLowerCase()
   const folder = (DISASTER_TO_FOLDER[k] ?? 'earthquake').toLowerCase()
   if (k === 'storm-cyclone' || folder === 'storm-cyclone') {
@@ -112,9 +113,105 @@ function firstMediaUrl(
 let disasterFolderCache: Record<string, FolderRow> | null = null
 let disasterLoadPromise: Promise<void> | null = null
 
+type SignedDisasterPlayback = {
+  videoUrl: string
+  title: string
+  description: string
+  fetchedAt: number
+}
+
+const signedDisasterPlaybackByKey: Record<string, SignedDisasterPlayback> = {}
+const signedPlaybackNegativeAt: Record<string, number> = {}
+const SIGNED_PLAYBACK_TTL_MS = 8 * 60 * 1000
+const SIGNED_PLAYBACK_NEGATIVE_MS = 45 * 1000
+
+function clearSignedDisasterPlaybackCaches(): void {
+  for (const k of Object.keys(signedDisasterPlaybackByKey)) delete signedDisasterPlaybackByKey[k]
+  for (const k of Object.keys(signedPlaybackNegativeAt)) delete signedPlaybackNegativeAt[k]
+}
+
+/** Drop cached signed URL so the next load hits GET /api/media/:disaster again (e.g. after expiry or error). */
+export function invalidateDisasterSignedVideoCache(disasterRawKey: string): void {
+  const key = normalizeDisasterVideoKey(disasterRawKey)
+  const slugs = folderSlugCandidates(key)
+  const keys = new Set([key, ...slugs])
+  for (const k of keys) {
+    delete signedDisasterPlaybackByKey[k]
+    delete signedPlaybackNegativeAt[k]
+  }
+}
+
 export function resetDisasterDashboardMediaCache(): void {
   disasterFolderCache = null
   disasterLoadPromise = null
+  clearSignedDisasterPlaybackCaches()
+}
+
+/**
+ * Fetches presigned S3 video URL from GET /api/media/:disaster (Mongo + auth gate on server).
+ * Populates an in-memory cache; refresh before URL expiry (~8 min client-side).
+ */
+export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): Promise<void> {
+  const key = normalizeDisasterVideoKey(disasterRawKey)
+  const now = Date.now()
+  const slugs = folderSlugCandidates(key)
+  const cacheKeys = [key, ...slugs]
+  for (const k of cacheKeys) {
+    const row = signedDisasterPlaybackByKey[k]
+    if (row?.videoUrl && now - row.fetchedAt < SIGNED_PLAYBACK_TTL_MS) {
+      signedDisasterPlaybackByKey[key] = row
+      return
+    }
+  }
+
+  for (const slug of slugs) {
+    const negAt = signedPlaybackNegativeAt[slug]
+    if (negAt && now - negAt < SIGNED_PLAYBACK_NEGATIVE_MS) continue
+
+    const enc = encodeURIComponent(slug)
+    const targets = [...new Set(buildApiTargets(`/api/media/${enc}`))]
+    let res: Response | null = null
+    for (const url of targets) {
+      try {
+        const attempt = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
+        if (attempt.ok) {
+          res = attempt
+          break
+        }
+      } catch {
+        /* try next */
+      }
+    }
+
+    if (!res?.ok) {
+      signedPlaybackNegativeAt[slug] = Date.now()
+      continue
+    }
+
+    let data: { videoUrl?: string; title?: string; description?: string }
+    try {
+      data = (await res.json()) as { videoUrl?: string; title?: string; description?: string }
+    } catch {
+      signedPlaybackNegativeAt[slug] = Date.now()
+      continue
+    }
+
+    const videoUrl = typeof data.videoUrl === 'string' ? data.videoUrl.trim() : ''
+    if (!videoUrl) {
+      signedPlaybackNegativeAt[slug] = Date.now()
+      continue
+    }
+
+    const row: SignedDisasterPlayback = {
+      videoUrl,
+      title: typeof data.title === 'string' ? data.title : '',
+      description: typeof data.description === 'string' ? data.description : '',
+      fetchedAt: now,
+    }
+    signedDisasterPlaybackByKey[slug] = row
+    signedDisasterPlaybackByKey[key] = row
+    return
+  }
 }
 
 /**
@@ -271,7 +368,23 @@ export const normalizeDisasterVideoKey = (raw: string): string =>
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
 
+function activeSignedVideoUrlForKey(disasterKey: string): string | undefined {
+  const key = normalizeDisasterVideoKey(disasterKey)
+  const now = Date.now()
+  for (const slug of [key, ...folderSlugCandidates(key)]) {
+    const row = signedDisasterPlaybackByKey[slug]
+    if (row?.videoUrl && now - row.fetchedAt < SIGNED_PLAYBACK_TTL_MS) {
+      return row.videoUrl
+    }
+  }
+  return undefined
+}
+
 const appendCacheBust = (url: string, t: number): string => {
+  const lower = url.toLowerCase()
+  if (lower.includes('x-amz-signature=') || lower.includes('x-amz-algorithm=')) {
+    return url
+  }
   const sep = url.includes('?') ? '&' : '?'
   return `${url}${sep}t=${t}`
 }
@@ -300,6 +413,8 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
 }
 
 export const resolveGuidanceVideoPath = (disasterKey: string): string => {
+  const signed = activeSignedVideoUrlForKey(disasterKey)
+  if (signed) return signed
   const key = normalizeDisasterVideoKey(disasterKey)
   const slugs = folderSlugCandidates(key)
   for (const slug of slugs) {
@@ -392,7 +507,18 @@ export const getResolvedGuidanceVideoSrc = (disasterKey: string): { primary: str
   }
 }
 
+/** Manifest video URLs: keep direct HTTPS (no proxy rewrite); relative paths still resolve via `toWebSafeUrl`. */
+function toGuidanceManifestVideoUrl(raw: string): string | undefined {
+  const trimmed = raw.trim()
+  if (!trimmed) return undefined
+  if (/^https?:\/\//i.test(trimmed)) return trimmed
+  return toWebSafeUrl(trimmed)
+}
+
 export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
+  const signed = activeSignedVideoUrlForKey(disasterKey)
+  if (signed) return [signed]
+
   const key = normalizeDisasterVideoKey(disasterKey)
   const seen = new Set<string>()
   const out: string[] = []
@@ -400,7 +526,7 @@ export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: num
     const row = disasterFolderCache?.[slug]
     const tmpl = templateUrlsForFolderSlug(slug)
     const raw = row?.video ?? tmpl.video ?? ''
-    const safe = toWebSafeUrl(raw)
+    const safe = toGuidanceManifestVideoUrl(raw)
     if (!safe) continue
     const dedupeKey = safe.split('?')[0]
     if (seen.has(dedupeKey)) continue
