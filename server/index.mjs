@@ -35,7 +35,7 @@ import {
 } from './materialHubsMongo.mjs'
 import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
 import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
-import { registerPageConfigRoutes } from './pageConfigRoutes.mjs'
+import { registerPageConfigRoutes, respondPublicCmsRead } from './pageConfigRoutes.mjs'
 import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import { registerCmsMappingRoutes } from './cmsMappingRoutes.mjs'
@@ -1594,6 +1594,11 @@ const requireAdminSession = (_req, _res) => ({
 
 registerCmsMongoRoutes(app, { requireAdminSession })
 registerHomepageConfigRoutes(app, { requireAdminSession })
+/** Public page_config JSON — root-level routes so GET /api/cms?page=… always resolves (some stacks miss nested /api mounts). */
+app.get('/api/cms', respondPublicCmsRead)
+app.get('/api/cms/', respondPublicCmsRead)
+app.get('/api/page-config', respondPublicCmsRead)
+app.get('/api/page-config/', respondPublicCmsRead)
 registerPageConfigRoutes(app, { requireAdminSession })
 registerRetrofitCmsRoutes(app, { requireAdminSession })
 registerSectionContentRoutes(app, {
@@ -5663,7 +5668,7 @@ app.use((error, req, res, next) => {
 
 app.use('/api', (req, res) => {
   console.error(`[api] no route matched: ${req.method} ${req.originalUrl ?? req.url}`)
-  res.status(404).json({ error: 'Route not found' })
+  res.status(404).json({ error: 'API route not found' })
 })
 
 // Never serve SPA HTML for direct PDF requests.

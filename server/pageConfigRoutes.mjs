@@ -291,6 +291,68 @@ async function loadMediaLibraryForPage(page) {
   }
 }
 
+/** Shared Mongo read for public GET /api/page-config and GET /api/cms (single source of truth). */
+async function readPageConfigJsonPayload(pageKey) {
+  const page = normalizePageKey(pageKey)
+  if (!page) return { error: 'missing_page' }
+  try {
+    if (!isMongoConnected()) {
+      const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, [])
+      return { page, elements: {}, mediaLibrary: [], updatedAt: null, backgroundMedia }
+    }
+    const mediaLibrary = await loadMediaLibraryForPage(page)
+    const doc = await PageConfig.findOne({ page }).lean().exec()
+    if (!doc) {
+      const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, mediaLibrary)
+      return { page, elements: {}, mediaLibrary, updatedAt: null, backgroundMedia }
+    }
+    const elementsRaw =
+      doc.elements && typeof doc.elements === 'object' && !Array.isArray(doc.elements) ?
+        doc.elements
+      : normalizeElementsPayload(doc.elements)
+    const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
+    const elements = bustS3UrlsInJson(elementsRaw, vTok)
+    const backgroundMedia = await resolveCmsBackgroundMedia(page, doc, mediaLibrary)
+    return {
+      page: doc.page,
+      elements,
+      mediaLibrary,
+      updatedAt: doc.updatedAt ?? null,
+      backgroundMedia,
+    }
+  } catch (e) {
+    console.error('[page-config] GET failed:', e)
+    const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, [])
+    return { page, elements: {}, mediaLibrary: [], updatedAt: null, backgroundMedia }
+  }
+}
+
+export async function respondPublicCmsRead(req, res) {
+  res.setHeader('Cache-Control', 'no-store')
+  let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
+  const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
+  if (!page && sectionRaw) {
+    page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
+  }
+  if (!page) {
+    page = 'homepage'
+  }
+  const payload = await readPageConfigJsonPayload(page)
+  if (payload?.error === 'missing_page') {
+    const fallback = await readPageConfigJsonPayload('homepage')
+    const body =
+      fallback?.error === 'missing_page' ?
+        { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
+      : fallback
+    return res.json(
+      rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body))),
+    )
+  }
+  return res.json(
+    rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload))),
+  )
+}
+
 export function registerPageConfigRoutes(app, { requireAdminSession }) {
   const router = express.Router()
 
@@ -396,68 +458,6 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       console.error('[page-config] upload failed:', e)
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
     }
-  }
-
-  /** Shared Mongo read for public GET /api/page-config and GET /api/cms (single source of truth). */
-  async function readPageConfigJsonPayload(pageKey) {
-    const page = normalizePageKey(pageKey)
-    if (!page) return { error: 'missing_page' }
-    try {
-      if (!isMongoConnected()) {
-        const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, [])
-        return { page, elements: {}, mediaLibrary: [], updatedAt: null, backgroundMedia }
-      }
-      const mediaLibrary = await loadMediaLibraryForPage(page)
-      const doc = await PageConfig.findOne({ page }).lean().exec()
-      if (!doc) {
-        const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, mediaLibrary)
-        return { page, elements: {}, mediaLibrary, updatedAt: null, backgroundMedia }
-      }
-      const elementsRaw =
-        doc.elements && typeof doc.elements === 'object' && !Array.isArray(doc.elements) ?
-          doc.elements
-        : normalizeElementsPayload(doc.elements)
-      const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
-      const elements = bustS3UrlsInJson(elementsRaw, vTok)
-      const backgroundMedia = await resolveCmsBackgroundMedia(page, doc, mediaLibrary)
-      return {
-        page: doc.page,
-        elements,
-        mediaLibrary,
-        updatedAt: doc.updatedAt ?? null,
-        backgroundMedia,
-      }
-    } catch (e) {
-      console.error('[page-config] GET failed:', e)
-      const backgroundMedia = await resolveCmsBackgroundMedia(page, {}, [])
-      return { page, elements: {}, mediaLibrary: [], updatedAt: null, backgroundMedia }
-    }
-  }
-
-  async function respondPublicCmsRead(req, res) {
-    res.setHeader('Cache-Control', 'no-store')
-    let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
-    const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
-    if (!page && sectionRaw) {
-      page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
-    }
-    if (!page) {
-      page = 'homepage'
-    }
-    const payload = await readPageConfigJsonPayload(page)
-    if (payload?.error === 'missing_page') {
-      const fallback = await readPageConfigJsonPayload('homepage')
-      const body =
-        fallback?.error === 'missing_page' ?
-          { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
-        : fallback
-      return res.json(
-        rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body))),
-      )
-    }
-    return res.json(
-      rewriteCmsOutboundMediaUrls(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload))),
-    )
   }
 
   router.get('/page-config', respondPublicCmsRead)
