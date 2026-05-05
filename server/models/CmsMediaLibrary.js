@@ -6,6 +6,9 @@ import mongoose from 'mongoose'
  */
 const cmsMediaLibrarySchema = new mongoose.Schema(
   {
+    /** Logical CMS page (e.g. learn, homepage) — matches first folder under `universal-cms/`. */
+    page: { type: String, required: true, index: true, trim: true },
+    /** Sub-area under the page (e.g. card id, `general`) — matches path after `universal-cms/{page}/`. */
     section: { type: String, required: true, index: true, trim: true },
     url: { type: String, required: true },
     s3Key: { type: String, required: true, unique: true, trim: true },

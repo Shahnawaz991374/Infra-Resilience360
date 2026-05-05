@@ -11,20 +11,8 @@ const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
 export type CmsPageJson = Record<string, unknown>
 
-/** Last-resort public URLs when API/Mongo return empty (APK + offline-safe). */
-const FALLBACK_BG_VIDEO =
-  (typeof import.meta !== 'undefined' &&
-    import.meta.env &&
-    String(import.meta.env.VITE_PUBLIC_FALLBACK_BG_VIDEO || '').trim()) ||
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.mp4'
-
-const FALLBACK_BG_IMAGE =
-  (typeof import.meta !== 'undefined' &&
-    import.meta.env &&
-    String(import.meta.env.VITE_PUBLIC_FALLBACK_BG_IMAGE || '').trim()) ||
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.jpg'
-
-function ensureBackgroundMediaFallback(payload: CmsPageJson): CmsPageJson {
+/** Ensure `backgroundMedia` exists; URLs come only from the API (Mongo), never hardcoded S3. */
+function normalizeBackgroundMedia(payload: CmsPageJson): CmsPageJson {
   const p: CmsPageJson =
     payload && typeof payload === 'object' ? ({ ...payload } as CmsPageJson) : ({ page: 'homepage' } as CmsPageJson)
   const raw = p.backgroundMedia as unknown
@@ -38,13 +26,13 @@ function ensureBackgroundMediaFallback(payload: CmsPageJson): CmsPageJson {
   return {
     ...p,
     backgroundMedia: {
-      video: bm.video || FALLBACK_BG_VIDEO,
-      image: bm.image || FALLBACK_BG_IMAGE,
+      video: bm.video,
+      image: bm.image,
     },
   }
 }
 
-/** Client fallbacks when CMS HTTP fails — mirror server `PUBLIC_CMS_PAGE_DEFAULTS` (no 404 UX). */
+/** Minimal structure when CMS HTTP fails (no media URLs — those must come from Mongo via API). */
 const PUBLIC_CMS_PAGE_FALLBACKS: Record<string, Pick<CmsPageJson, 'title' | 'sections' | 'success'>> = {
   homepage: {
     success: true,
@@ -86,7 +74,7 @@ const PUBLIC_CMS_PAGE_FALLBACKS: Record<string, Pick<CmsPageJson, 'title' | 'sec
 function cmsPageNetworkFallback(slug: string): CmsPageJson {
   const base = emptyCmsPageJson(slug) as CmsPageJson
   const extra = PUBLIC_CMS_PAGE_FALLBACKS[slug]
-  return ensureBackgroundMediaFallback(extra ? { ...base, ...extra, page: slug } : base)
+  return normalizeBackgroundMedia(extra ? { ...base, ...extra, page: slug } : base)
 }
 
 function cmsFetchBases(): string[] {
@@ -112,13 +100,13 @@ function warnThrottled(key: string, message: string, detail?: unknown) {
 
 function emptyCmsPageJson(page: string): Record<string, unknown> {
   const slug = String(page || 'homepage').trim() || 'homepage'
-  return ensureBackgroundMediaFallback({
+  return {
     page: slug,
     elements: {},
     mediaLibrary: [],
     updatedAt: null,
     backgroundMedia: { video: '', image: '' },
-  })
+  }
 }
 
 async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
@@ -137,12 +125,12 @@ async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
 
 export async function fetchCMS(section: string): Promise<CmsPageJson> {
   const sec = String(section ?? '').trim()
-  if (!sec) return ensureBackgroundMediaFallback(emptyCmsPageJson('homepage') as CmsPageJson)
+  if (!sec) return normalizeBackgroundMedia(emptyCmsPageJson('homepage') as CmsPageJson)
   const path = `/api/cms?section=${encodeURIComponent(sec)}`
   const res = await fetchCmsFirstOk(path)
   if (!res) {
     warnThrottled(`cms:section:${sec}`, '[CMS] fetchCMS: all bases failed, using empty fallback', sec)
-    return ensureBackgroundMediaFallback(emptyCmsPageJson(sec || 'global') as CmsPageJson)
+    return normalizeBackgroundMedia(emptyCmsPageJson(sec || 'global') as CmsPageJson)
   }
   try {
     const json = (await res.json()) as CmsPageJson
@@ -150,10 +138,10 @@ export async function fetchCMS(section: string): Promise<CmsPageJson> {
       cmsLoadedOkLogged = true
       console.info('[CMS] Loaded successfully', { section: sec })
     }
-    return ensureBackgroundMediaFallback(json && typeof json === 'object' ? json : (emptyCmsPageJson(sec) as CmsPageJson))
+    return normalizeBackgroundMedia(json && typeof json === 'object' ? json : (emptyCmsPageJson(sec) as CmsPageJson))
   } catch {
     warnThrottled(`cms:section-json:${sec}`, '[CMS] fetchCMS: invalid JSON, using empty fallback', sec)
-    return ensureBackgroundMediaFallback(emptyCmsPageJson(sec) as CmsPageJson)
+    return normalizeBackgroundMedia(emptyCmsPageJson(sec) as CmsPageJson)
   }
 }
 
@@ -172,7 +160,7 @@ export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
       cmsLoadedOkLogged = true
       console.info('[CMS] Loaded successfully', { page: slug })
     }
-    return ensureBackgroundMediaFallback(out)
+    return normalizeBackgroundMedia(out)
   } catch {
     warnThrottled(`cms:page-json:${slug}`, '[CMS] fetchCMSPage: invalid JSON, using empty fallback', slug)
     return cmsPageNetworkFallback(slug)
@@ -185,7 +173,7 @@ export async function fetchCMSPageSafe(page: string): Promise<CmsPageJson> {
     return await fetchCMSPage(page)
   } catch (e) {
     warnThrottled(`cms:safe:${page}`, '[CMS] fetchCMSPageSafe unexpected error', e)
-    return emptyCmsPageJson(page)
+    return emptyCmsPageJson(page) as CmsPageJson
   }
 }
 
@@ -195,6 +183,6 @@ export async function fetchCMSSectionSafe(section: string): Promise<CmsPageJson>
     return await fetchCMS(section)
   } catch (e) {
     warnThrottled(`cms:safe-section:${section}`, '[CMS] fetchCMSSectionSafe unexpected error', e)
-    return emptyCmsPageJson(section)
+    return emptyCmsPageJson(section) as CmsPageJson
   }
 }

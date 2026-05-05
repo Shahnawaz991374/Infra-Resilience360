@@ -315,12 +315,18 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       fallbackSection: page,
       fallbackId: req.body?.targetId || req.body?.name || '',
     })
+    const subsection = normalizePageKey(
+      safeString(req.body?.folder || req.body?.targetId || req.body?.matchedId || 'general'),
+    )
     const preferredBackgroundKey =
       explicitType === 'background' ?
         `resilience360/${page}/background/${Date.now()}_${sanitizeFilename(originalName)}`
       : ''
+    const managedOk = managedKey && String(managedKey).startsWith('universal-cms/')
     const key = normalizeS3ObjectKey(
-      preferredBackgroundKey || managedKey || `universal-cms/${page}/${Date.now()}-${Math.random().toString(16).slice(2)}.${ext}`,
+      preferredBackgroundKey ||
+        (managedOk ? managedKey : '') ||
+        `universal-cms/${page}/${subsection}/${Date.now()}-${sanitizeFilename(originalName)}`,
     )
     if (!key) {
       return res.status(400).json({ error: 's3Key is required after key normalization.' })

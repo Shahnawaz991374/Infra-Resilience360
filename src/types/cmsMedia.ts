@@ -19,6 +19,9 @@ export type CmsMediaLibraryItem = {
   url: string
   type: CmsMediaLibraryRowType
   mediaType?: MediaType
+  /** Logical CMS page (e.g. learn, homepage). */
+  page?: string
+  /** Sub-area under the page (path segment under `universal-cms/{page}/`). */
   section: string
   s3Key: string
   contentType?: string

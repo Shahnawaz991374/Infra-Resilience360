@@ -1,12 +1,14 @@
 /**
  * S3 → `cms_media_library` (Mongo) — single index of CMS-visible objects.
- * Scans learn-and-train, learn/, universal-cms/, homepage/; upserts rows; repairs URLs from `s3Key`.
+ * Primary sync: only `resilience360/` + `universal-cms/` (see `s3MongoAutoSync.mjs`).
  */
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import { isMongoConnected } from './mongoConnection.mjs'
 import { getS3Client, getS3CmsConfig, isS3CmsConfigured, normalizeS3ObjectKey, buildPublicS3MediaUrl, extractS3KeyFromPublicUrl } from './s3CmsHelpers.mjs'
 import { inferMediaTypeFromFilename, syncUniversalCmsPrefixFromS3 } from './cmsMediaLibraryHelpers.mjs'
+import { runStrictS3MongoAutoSync } from './s3MongoAutoSync.mjs'
+import { isAllowedCmsS3Key } from './cmsS3KeyPolicy.mjs'
 
 const VIDEO_EXT = /\.(mp4|webm|mov|m4v)$/i
 const IMAGE_EXT = /\.(png|jpe?g|webp|gif|svg)$/i
@@ -220,21 +222,15 @@ export async function autoSyncHomepageMedia() {
 }
 
 /**
- * Full pipeline: learn videos, universal-cms/*, homepage/*, then canonicalize every stored `url` from `s3Key`.
+ * Full pipeline: strict prefix sync (`resilience360/`, `universal-cms/`), then canonicalize `url` from `s3Key`.
  */
 export async function runCmsMediaLibraryAutoSync() {
   console.log('[s3-auto-sync] runCmsMediaLibraryAutoSync starting')
-  const learn = await autoSyncLearnVideos()
-  const universal = await syncUniversalCmsPrefixFromS3()
-  const homepage = await autoSyncHomepageMedia()
+  const strict = await runStrictS3MongoAutoSync()
   const repaired = await fixMissingUrls()
-  const added =
-    Number(learn.upserted ?? learn.inserted ?? 0) +
-    Number(universal.upserted ?? universal.added ?? 0) +
-    Number(homepage.upserted ?? homepage.inserted ?? 0)
-  const scanned =
-    Number(learn.scanned ?? 0) + Number(universal.scanned ?? 0) + Number(homepage.scanned ?? 0)
-  const out = { learn, universal, homepage, repaired, added, scanned }
+  const added = Number(strict?.resilience360?.upserted ?? 0) + Number(strict?.universal?.upserted ?? 0)
+  const scanned = Number(strict?.resilience360?.scanned ?? 0) + Number(strict?.universal?.scanned ?? 0)
+  const out = { strict, repaired, added, scanned }
   console.log('[s3-auto-sync] runCmsMediaLibraryAutoSync complete', out)
   return out
 }
@@ -260,7 +256,7 @@ export async function fixMissingUrls() {
     for (const doc of rows) {
       try {
         const k = normalizeS3ObjectKey(doc.s3Key || '')
-        if (!k) continue
+        if (!k || !isAllowedCmsS3Key(k)) continue
         const expected = buildPublicS3MediaUrl(k)
         const baseRaw = typeof doc.url === 'string' ? doc.url.trim() : ''
         const base = baseRaw.split('?')[0].trim()

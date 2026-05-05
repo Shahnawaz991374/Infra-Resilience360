@@ -776,6 +776,10 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       return
     }
 
+    let mediaSection = section
+    if (section === 'inframodels') mediaSection = 'infra-models'
+    else if (section === 'disasterdashboard') mediaSection = 'disaster-dashboard'
+
     const safeOriginal = safeFileName(req.file.originalname)
     const contextType = inferUploadContextType(section)
     const managedKey = buildManagedS3Key({
@@ -786,7 +790,17 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       fallbackSection: section,
       fallbackId: folder,
     })
-    const rawKey = managedKey || `${section}/${folder}/${Date.now()}-${safeOriginal}`
+    const pageKey =
+      normalizePageKey(mediaSection) === 'learn-and-train' ||
+      normalizePageKey(mediaSection) === 'learnandtrain' ||
+      normalizePageKey(mediaSection) === 'learntrain' ?
+        'learn'
+      : normalizePageKey(mediaSection)
+    const subsection = normalizePageKey(externalKey || folder || 'general')
+    const rawKey =
+      managedKey && String(managedKey).startsWith('universal-cms/') ?
+        managedKey
+      : `universal-cms/${pageKey}/${subsection}/${Date.now()}-${safeOriginal}`
     const s3Key = normalizeS3ObjectKey(rawKey)
     if (!s3Key) {
       res.status(400).json({ error: 's3Key is required for upload.' })
@@ -827,9 +841,6 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         externalKey,
       })
       await upsertS3MediaFromKey(s3Key)
-      let mediaSection = section
-      if (section === 'inframodels') mediaSection = 'infra-models'
-      else if (section === 'disasterdashboard') mediaSection = 'disaster-dashboard'
       let mediaLibResult = null
       try {
         mediaLibResult = await registerCmsMediaRecord({
@@ -848,15 +859,15 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         console.error('[cms] registerCmsMediaRecord failed:', mirrorErr?.message || mirrorErr)
       }
       if (!mediaLibResult && isMongoConnected()) {
-        const sectionNorm = normalizePageKey(mediaSection)
         const resolvedType = type === 'pdf' ? 'pdf' : type === 'image' ? 'image' : type === 'audio' ? 'audio' : 'video'
         try {
           await CmsMediaLibrary.findOneAndUpdate(
             { s3Key },
             {
               $set: {
+                page: pageKey,
+                section: subsection,
                 url,
-                section: sectionNorm,
                 contentType: req.file.mimetype || 'application/octet-stream',
                 type: resolvedType,
                 isActive: true,

@@ -62,7 +62,7 @@ function firstUrl(...candidates) {
  * Resolve `{ video, audio, image }` for a hazard: `content.media` → `content.guidanceMedia` →
  * first URL in legacy arrays → S3 template URLs (never renames fields on stored docs).
  */
-export function resolveHazardMediaUrls(hazardId, content) {
+export function resolveHazardMediaUrls(_hazardId, content) {
   const c = content && typeof content === 'object' ? content : {}
   const explicit =
     c.media && typeof c.media === 'object' && !Array.isArray(c.media) ? c.media : {}
@@ -70,16 +70,15 @@ export function resolveHazardMediaUrls(hazardId, content) {
     c.guidanceMedia && typeof c.guidanceMedia === 'object' && !Array.isArray(c.guidanceMedia)
       ? c.guidanceMedia
       : {}
-  const defs = defaultS3MediaForHazardId(hazardId)
 
-  const video = firstUrl(explicit.video, gm.video, c.videos, c.backgroundVideo, defs.video)
-  const audio = firstUrl(explicit.audio, gm.audio, c.audios, defs.audio)
-  const image = firstUrl(explicit.image, gm.image, c.images, c.backgroundImage, defs.image)
+  const video = firstUrl(explicit.video, gm.video, c.videos, c.backgroundVideo)
+  const audio = firstUrl(explicit.audio, gm.audio, c.audios)
+  const image = firstUrl(explicit.image, gm.image, c.images, c.backgroundImage)
 
   return {
-    video: preferDisasterDashboardProxyUrl(video || defs.video),
-    audio: preferDisasterDashboardProxyUrl(audio || defs.audio),
-    image: preferDisasterDashboardProxyUrl(image || defs.image),
+    video: preferDisasterDashboardProxyUrl(video),
+    audio: preferDisasterDashboardProxyUrl(audio),
+    image: preferDisasterDashboardProxyUrl(image),
   }
 }
 
@@ -106,6 +105,6 @@ export function warnDisasterHazardMediaFallback(hazardId, content) {
   if (!hazardId || String(hazardId).toLowerCase() === 'portal') return
   if (hadCmsHazardMediaFields(content)) return
   console.warn(
-    `[CMS] disaster-dashboard hazard "${hazardId}" has no CMS media fields; using /api/media/s3 proxy for keys under resilience360/disaster-dashboard/`,
+    `[CMS] disaster-dashboard hazard "${hazardId}" has no CMS media fields in stored content; returning empty until Mongo is populated.`,
   )
 }

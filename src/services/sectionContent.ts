@@ -111,7 +111,11 @@ function basenameDecoded(pathStr: string): string {
 }
 
 const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
-  const section = normalizeSectionKey(String(item.section || ''))
+  const explicit = String(item.folder ?? '').trim()
+  if (explicit) return folderSlugFromSegment(explicit)
+  if (item.page && item.section) return folderSlugFromSegment(item.section)
+
+  const section = normalizeSectionKey(String(item.page || item.section || ''))
   const explicit = String(item.folder ?? '').trim()
   if (explicit) return folderSlugFromSegment(explicit)
 
@@ -187,7 +191,7 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
     url: rawUrl,
     kind: type === 'pdf' ? 'document' : type === 'audio' ? 'audio' : type === 'image' ? 'image' : 'video',
     type,
-    section: String(item.section || ''),
+    section: String(item.page || item.section || ''),
     folder,
     s3Key: s3Key || undefined,
     updatedAt: String(item.updatedAt || item.createdAt || '') || undefined,
@@ -204,9 +208,10 @@ const toSectionMediaItem = (item: CmsMediaLibraryItem): SectionMediaItem => {
  */
 function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem[]): SectionContentPayload {
   const aliases = sectionAliases(section)
-  const filtered = rows.filter(
-    (item) => aliases.has(normalizeSectionKey(item.section)) && isLikelyMediaUrl(String(item.url || '')),
-  )
+  const filtered = rows.filter((item) => {
+    const pageKey = normalizeSectionKey(String(item.page || item.section || ''))
+    return aliases.has(pageKey) && isLikelyMediaUrl(String(item.url || ''))
+  })
   const sorted = [...filtered].sort((a, b) => {
     const aOn = a.isActive !== false ? 1 : 0
     const bOn = b.isActive !== false ? 1 : 0

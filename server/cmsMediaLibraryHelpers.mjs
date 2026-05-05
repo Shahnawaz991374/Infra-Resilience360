@@ -9,6 +9,7 @@ import {
 } from './s3CmsHelpers.mjs'
 import { isLearnTrainCmsVideoUrlValid, isLearnTrainMediaSection } from './learnTrainVideoUrl.mjs'
 import { filenameToDisplayTitle } from './learnMediaTitle.mjs'
+import { isAllowedCmsS3Key } from './cmsS3KeyPolicy.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -37,7 +38,7 @@ export function inferMediaTypeFromFilename(name) {
 }
 
 /**
- * `universal-cms/{section}/...` → Mongo `section` slug.
+ * `universal-cms/{page}/...` → logical CMS page slug (Mongo `page`).
  * Maps universal-cms/learn and learn-and-train folder names → `learn`; homepage stays homepage.
  */
 export function inferSectionFromUniversalKey(key) {
@@ -85,17 +86,20 @@ export function serializeMediaDoc(doc) {
   const mediaLower = String(doc.mediaType || '').toLowerCase()
   const isVideo =
     typeLower === 'video' || (typeLower === 'background' && mediaLower === 'video')
-  const canonKey = normalizeS3ObjectKey(String(doc.s3Key || ''))
   /** Public URLs must come from Mongo `url` (run admin repair-urls if empty). */
   let baseUrl = typeof doc.url === 'string' ? doc.url.split('?')[0] : doc.url
   const url = isVideo ? baseUrl : withCacheBustUrl(baseUrl || doc.url, vTok)
   const urlOut = url == null ? '' : String(url)
+  const hasPageField = Boolean(safeString(doc.page))
+  const pageOut = hasPageField ? safeString(doc.page) : safeString(doc.section)
+  const sectionOut = hasPageField ? safeString(doc.section || 'general') : safeString(doc.folder || 'general')
   return {
     id,
     url: urlOut,
     type: doc.type,
     mediaType: doc.mediaType || undefined,
-    section: doc.section,
+    page: pageOut,
+    section: sectionOut,
     s3Key: doc.s3Key,
     contentType: doc.contentType ? String(doc.contentType) : undefined,
     folder: doc.folder ? String(doc.folder) : undefined,
@@ -126,12 +130,28 @@ export async function registerCmsMediaRecord({
   matchedId = '',
   title = '',
 }) {
-  const sec = normalizePageKey(section)
+  const pageSlug = normalizePageKey(section)
   const canon = normalizeS3ObjectKey(s3Key)
+  if (!isAllowedCmsS3Key(canon)) {
+    console.error('[cms_media_library] registerCmsMediaRecord rejected s3Key (must start with resilience360/ or universal-cms/)', {
+      s3Key: canon,
+    })
+    return null
+  }
   const effectiveUrl = safeString(url) || (canon ? buildPublicS3MediaUrl(canon) : '')
-  if (!sec || !canon || !effectiveUrl) {
+  const folderTrim = safeString(folder)
+  const parts = canon.split('/').filter(Boolean)
+  let subsection = ''
+  if (parts[0] === 'universal-cms' && parts.length >= 3) {
+    subsection = parts.length > 3 ? parts.slice(2, -1).join('/') : 'general'
+  } else if (parts[0] === 'resilience360' && parts.length >= 3) {
+    subsection = parts.length > 3 ? parts.slice(2, -1).join('/') : 'general'
+  }
+  if (!subsection) subsection = folderTrim || 'general'
+
+  if (!pageSlug || !canon || !effectiveUrl) {
     console.error('[cms_media_library] registerCmsMediaRecord missing section, s3Key, or resolvable url', {
-      section: sec,
+      section: pageSlug,
       s3Key: canon,
       urlIn: url,
     })
@@ -145,17 +165,16 @@ export async function registerCmsMediaRecord({
   const isVideo =
     String(resolvedType || '').toLowerCase() === 'video' ||
     String(resolvedMediaType || '').toLowerCase() === 'video'
-  if (isLearnTrainMediaSection(sec) && isVideo && !isLearnTrainCmsVideoUrlValid(effectiveUrl)) {
+  if (isLearnTrainMediaSection(pageSlug) && isVideo && !isLearnTrainCmsVideoUrlValid(effectiveUrl)) {
     console.warn('[cms] Learn & Train video URL should be a stable app or public media URL (check buildPublicS3MediaUrl)', {
-      section: sec,
+      section: pageSlug,
       url: effectiveUrl,
       s3Key: canon,
     })
   }
 
-  const folderTrim = safeString(folder)
   const matchedIdTrim = safeString(matchedId)
-  const mid = matchedIdTrim || (sec === 'learn' && resolvedType === 'video' ? folderTrim : '')
+  const mid = matchedIdTrim || (pageSlug === 'learn' && resolvedType === 'video' ? folderTrim : '')
 
   /** Default new uploads to active; backgrounds respect explicit flag; learn video still forces active when keyed. */
   let nextIsActive = true
@@ -163,13 +182,13 @@ export async function registerCmsMediaRecord({
     nextIsActive = Boolean(isActive)
   } else if (typeof isActive === 'boolean') {
     nextIsActive = isActive
-  } else if (sec === 'learn' && resolvedType === 'video' && mid) {
+  } else if (pageSlug === 'learn' && resolvedType === 'video' && mid) {
     nextIsActive = true
   }
 
   if (resolvedType === 'background' && nextIsActive) {
     await CmsMediaLibrary.updateMany(
-      { section: sec, type: 'background', s3Key: { $ne: canon } },
+      { page: pageSlug, type: 'background', s3Key: { $ne: canon } },
       { $set: { isActive: false } },
     )
   }
@@ -177,22 +196,27 @@ export async function registerCmsMediaRecord({
   const titleTrim = safeString(title)
   const displayTitle =
     titleTrim ||
-    (fileNameTrim ? filenameToDisplayTitle(fileNameTrim) : sec === 'learn' && resolvedType === 'video' && mid ? filenameToDisplayTitle(mid) : '')
+    (fileNameTrim ?
+      filenameToDisplayTitle(fileNameTrim)
+    : pageSlug === 'learn' && resolvedType === 'video' && mid ?
+      filenameToDisplayTitle(mid)
+    : '')
 
   const doc = await CmsMediaLibrary.findOneAndUpdate(
     { s3Key: canon },
     {
       $set: {
-        section: sec,
+        page: pageSlug,
+        section: subsection,
         url: effectiveUrl,
         contentType: safeString(contentType),
         type: resolvedType,
         mediaType: resolvedMediaType,
         isActive: nextIsActive,
         source,
-        folder: sec === 'learn' && resolvedType === 'video' && mid ? mid : folderTrim,
+        folder: pageSlug === 'learn' && resolvedType === 'video' && mid ? mid : folderTrim,
         matchedId:
-          sec === 'learn' && resolvedType === 'video' && mid ? mid
+          pageSlug === 'learn' && resolvedType === 'video' && mid ? mid
           : matchedIdTrim ?
             matchedIdTrim
           : '',
@@ -211,9 +235,24 @@ export async function registerCmsMediaRecord({
 export async function listMediaBySection(section) {
   const sec = normalizePageKey(section)
   if (!sec) return []
-  const sectionQuery =
-    sec === 'learn' ? { $in: ['learn', 'learn-and-train', 'learnandtrain', 'learntrain'] } : sec
-  return CmsMediaLibrary.find({ section: sectionQuery }).sort({ updatedAt: -1, createdAt: -1 }).lean().exec()
+  const learnPages = ['learn', 'learn-and-train', 'learnandtrain', 'learntrain']
+  if (sec === 'learn') {
+    return CmsMediaLibrary.find({
+      $or: [
+        { page: { $in: learnPages } },
+        { page: { $exists: false }, section: { $in: learnPages } },
+      ],
+    })
+      .sort({ updatedAt: -1, createdAt: -1 })
+      .lean()
+      .exec()
+  }
+  return CmsMediaLibrary.find({
+    $or: [{ page: sec }, { page: { $exists: false }, section: sec }],
+  })
+    .sort({ updatedAt: -1, createdAt: -1 })
+    .lean()
+    .exec()
 }
 
 export async function listAllMedia() {
@@ -232,7 +271,13 @@ export async function deactivateCmsMediaRecord({
   const resolvedMediaType = safeString(mediaType).toLowerCase()
   const canonUrl = safeString(url)
 
-  const query = { section: sec, type: resolvedType }
+  const learnPages = ['learn', 'learn-and-train', 'learnandtrain', 'learntrain']
+  const pageClause =
+    sec === 'learn' ?
+      { $or: [{ page: { $in: learnPages } }, { page: { $exists: false }, section: { $in: learnPages } }] }
+    : { $or: [{ page: sec }, { page: { $exists: false }, section: sec }] }
+
+  const query = { ...pageClause, type: resolvedType }
   if (resolvedMediaType) query.mediaType = resolvedMediaType
   if (canonUrl) query.url = canonUrl
 
@@ -271,25 +316,27 @@ export async function syncUniversalCmsPrefixFromS3() {
   const keys = await listAllObjectKeysUnderPrefix('universal-cms')
   let upserted = 0
   for (const key of keys) {
-    const section = inferSectionFromUniversalKey(key)
-    if (!section) continue
+    const page = inferSectionFromUniversalKey(key)
+    if (!page) continue
     const canon = normalizeS3ObjectKey(key)
     const url = buildPublicS3MediaUrl(canon)
     const type = inferMediaTypeFromFilename(canon)
     const pathParts = canon.split('/').filter(Boolean)
     const fileName = pathParts.length ? pathParts[pathParts.length - 1] : ''
-    const folder = pathParts.length > 2 ? pathParts.slice(2, -1).join('/') : ''
+    const folder = pathParts.length > 3 ? pathParts.slice(2, -1).join('/') : pathParts.length === 3 ? '' : ''
+    const subsection = folder || 'general'
     const setPayload = {
       url,
-      section,
+      page,
+      section: subsection,
       type,
       source: 'auto-sync',
       isActive: true,
       fileName,
-      folder,
+      folder: subsection,
     }
-    if (section === 'learn' && type === 'video') {
-      const folderSlug = folder.split('/').filter(Boolean).pop() || folder
+    if (page === 'learn' && type === 'video') {
+      const folderSlug = subsection.split('/').filter(Boolean).pop() || subsection
       if (folderSlug) setPayload.matchedId = folderSlug
       try {
         const existing = await CmsMediaLibrary.findOne({ s3Key: canon }).select('title').lean().exec()

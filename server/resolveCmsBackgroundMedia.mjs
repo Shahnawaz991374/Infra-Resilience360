@@ -1,6 +1,5 @@
 import { HomepageConfig } from './models/HomepageConfig.js'
 import { isMongoConnected } from './mongoConnection.mjs'
-import { defaultBackgroundMediaFromEnv } from './publicBackgroundDefaults.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -72,10 +71,6 @@ export async function resolveCmsBackgroundMedia(page, doc, mediaLibrary) {
       console.warn('[cms-background] homepage_config read failed:', e?.message || e)
     }
   }
-
-  const envDefaults = defaultBackgroundMediaFromEnv()
-  if (!video && envDefaults.video) video = envDefaults.video
-  if (!image && envDefaults.image) image = envDefaults.image
 
   return { video, image }
 }

@@ -19,8 +19,6 @@ import {
   serializeMediaDoc,
 } from './cmsMediaLibraryHelpers.mjs'
 import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './homepageStaticDefaults.mjs'
-import { buildHybridSectionPayload } from './s3MongoSync.mjs'
-import { applyEnvBackgroundToHomepageFields } from './publicBackgroundDefaults.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const isRecord = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
@@ -383,19 +381,12 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
     try {
       if (!isMongoConnected()) {
         console.info('[homepage-config] GET: Mongo unavailable — merged static defaults')
-        const payload = applyEnvBackgroundToHomepageFields({ ...mergePublicPayload(null), mediaLibrary: [] })
+        const payload = { ...mergePublicPayload(null), mediaLibrary: [] }
         return res.json(payload)
       }
       await ensureHomepageSingletonSeeded()
       const doc = await HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
       const base = mergePublicPayload(doc)
-      if (!safeString(base.backgroundImage) || !safeString(base.backgroundVideo)) {
-        const hybrid = await buildHybridSectionPayload('homepage')
-        if (hybrid && typeof hybrid === 'object') {
-          if (!safeString(base.backgroundImage) && safeString(hybrid.image)) base.backgroundImage = safeString(hybrid.image)
-          if (!safeString(base.backgroundVideo) && safeString(hybrid.video)) base.backgroundVideo = safeString(hybrid.video)
-        }
-      }
       let mediaLibrary = []
       try {
         const rows = await listMediaBySection('homepage')
@@ -404,11 +395,11 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
         console.error('[homepage-config] mediaLibrary load failed:', libErr)
       }
       const vTok = doc?.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
-      const merged = applyEnvBackgroundToHomepageFields({ ...base, mediaLibrary })
+      const merged = { ...base, mediaLibrary }
       return res.json(bustS3UrlsInJson(merged, vTok))
     } catch (e) {
       console.error('[homepage-config] GET failed:', e)
-      const payload = applyEnvBackgroundToHomepageFields({ ...mergePublicPayload(null), mediaLibrary: [] })
+      const payload = { ...mergePublicPayload(null), mediaLibrary: [] }
       return res.json(payload)
     }
   })
@@ -458,7 +449,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           }
           const previousBackgroundImage = safeString(base.backgroundImage)
           const ext = guessExt(imgFile.originalname, imgFile.mimetype, 'png')
-          const key = normalizeS3ObjectKey(`homepage/background-image.${ext}`)
+          const key = normalizeS3ObjectKey(`universal-cms/homepage/background/background-image.${ext}`)
           backgroundImage = await uploadBufferToS3({
             key,
             buffer: imgFile.buffer,
@@ -478,7 +469,9 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
                 url: backgroundImage,
                 s3Key: key,
                 contentType: imgFile.mimetype || 'image/png',
-                type: inferMediaTypeFromMime(imgFile.mimetype || 'image/png'),
+                type: 'background',
+                mediaType: inferMediaTypeFromMime(imgFile.mimetype || 'image/png'),
+                isActive: true,
                 source: 'upload',
               })
             } catch (regErr) {
@@ -492,7 +485,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             return res.status(503).json({ error: 'S3 is not configured; cannot upload background video.' })
           }
           const ext = guessExt(vidFile.originalname, vidFile.mimetype, 'mp4')
-          const key = normalizeS3ObjectKey(`homepage/background-video.${ext}`)
+          const key = normalizeS3ObjectKey(`universal-cms/homepage/background/background-video.${ext}`)
           backgroundVideo = await uploadBufferToS3({
             key,
             buffer: vidFile.buffer,
@@ -505,7 +498,9 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
                 url: backgroundVideo,
                 s3Key: key,
                 contentType: vidFile.mimetype || 'video/mp4',
-                type: 'video',
+                type: 'background',
+                mediaType: 'video',
+                isActive: true,
                 source: 'upload',
               })
             } catch (regErr) {
@@ -527,7 +522,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
               return res.status(503).json({ error: 'S3 is not configured; cannot upload card icon.' })
             }
             const ext = guessExt(f.originalname, f.mimetype, 'png')
-            const key = normalizeS3ObjectKey(`homepage/card-icon-${i}-${Date.now()}.${ext}`)
+            const key = normalizeS3ObjectKey(`universal-cms/homepage/icons/card-icon-${i}-${Date.now()}.${ext}`)
             const iconUrl = await uploadBufferToS3({
               key,
               buffer: f.buffer,
@@ -558,7 +553,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
               return res.status(503).json({ error: 'S3 is not configured; cannot upload card background image.' })
             }
             const ext = guessExt(bgf.originalname, bgf.mimetype, 'jpg')
-            const key = normalizeS3ObjectKey(`homepage/card-bg-${i}-${Date.now()}.${ext}`)
+            const key = normalizeS3ObjectKey(`universal-cms/homepage/card-bg/card-bg-${i}-${Date.now()}.${ext}`)
             const bgUrl = await uploadBufferToS3({
               key,
               buffer: bgf.buffer,

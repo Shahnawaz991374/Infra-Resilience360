@@ -5720,6 +5720,14 @@ async function startServer() {
     console.warn('[s3-auto-sync] Mongo not ready at startup — learn auto-sync skipped (will retry on next deploy or when DB is up)')
   }
 
+  const CMS_MEDIA_LIBRARY_SYNC_MS = 5 * 60 * 1000
+  setInterval(() => {
+    if (!isMongoConnected() || !isS3CmsConfigured()) return
+    void runCmsMediaLibraryAutoSync().catch((err) => {
+      console.error('[s3-auto-sync] periodic sync failed:', err?.message || err)
+    })
+  }, CMS_MEDIA_LIBRARY_SYNC_MS)
+
   initRealtimeHub(httpServer)
 
   httpServer.listen(PORT, '0.0.0.0', () => {
