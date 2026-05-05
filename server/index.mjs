@@ -33,11 +33,20 @@ import {
   updateMaterialEntry,
   deleteMaterialEntry,
 } from './materialHubsMongo.mjs'
-import { registerCmsMongoRoutes } from './cmsMongoRoutes.mjs'
-import { registerHomepageConfigRoutes } from './homepageConfigRoutes.mjs'
-import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
-import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
-import { registerCmsMappingRoutes } from './cmsMappingRoutes.mjs'
+import { assertCriticalCmsHandlers, logBootEnvironmentSummary } from './startupValidate.mjs'
+import {
+  registerPageConfigRoutes,
+  respondPublicCmsRead,
+  respondPublicDisasterMediaPresign,
+} from './controllers/cms.controller.mjs'
+import { registerCmsRoutes, registerEarlyPublicCmsRoutes } from './routes/cms.routes.mjs'
+import { registerMediaRoutes } from './routes/media.routes.mjs'
+import { registerAdminRoutes } from './routes/admin.routes.mjs'
+import {
+  runCmsMediaLibraryAutoSync,
+  syncDisasterDashboardGuidanceMediaFromS3,
+  syncS3ToMongo,
+} from './services/sync.service.mjs'
 import { assertAdminApiKey } from './adminApiKey.mjs'
 import {
   deleteS3ObjectByPublicUrl,
@@ -46,29 +55,15 @@ import {
   streamS3ObjectToResponse,
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
-import { syncS3ToMongo } from './s3MongoSync.mjs'
-import { syncDisasterDashboardGuidanceMediaFromS3 } from './disasterDashboardMediaSync.mjs'
-import { runCmsMediaLibraryAutoSync } from './s3AutoSync.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
-import {
+assertCriticalCmsHandlers({
   registerPageConfigRoutes,
   respondPublicCmsRead,
   respondPublicDisasterMediaPresign,
-} from './pageConfigRoutes.mjs'
-
-if (typeof registerPageConfigRoutes !== 'function') {
-  throw new Error('[boot] registerPageConfigRoutes missing')
-}
-
-if (typeof respondPublicCmsRead !== 'function') {
-  throw new Error('[boot] respondPublicCmsRead missing')
-}
-
-if (typeof respondPublicDisasterMediaPresign !== 'function') {
-  throw new Error('[boot] respondPublicDisasterMediaPresign missing')
-}
+})
+logBootEnvironmentSummary()
 
 console.log('✅ MAIN BACKEND ENTRY: server/index.mjs LOADED')
 
@@ -527,15 +522,8 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 
 app.use(express.json({ limit: '2mb' }))
 
-// ✅ FIX: Map /api/cms → existing CMS handler
-app.get('/api/cms', respondPublicCmsRead)
-app.get('/api/cms/', respondPublicCmsRead)
-
-console.log('✅ /api/cms route mapped to respondPublicCmsRead')
-
-app.get('/api/page-config', respondPublicCmsRead)
-app.get('/api/page-config/', respondPublicCmsRead)
-app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
+registerMediaRoutes(app)
+registerEarlyPublicCmsRoutes(app)
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
@@ -1645,23 +1633,8 @@ const requireAdminSession = (_req, _res) => ({
   expiresAt: Date.now() + 86400000 * 365,
 })
 
-registerCmsMongoRoutes(app, { requireAdminSession })
-console.log('✅ CMS Mongo routes registered')
-registerHomepageConfigRoutes(app, { requireAdminSession })
-console.log('✅ Homepage config routes registered')
-registerPageConfigRoutes(app, { requireAdminSession })
-console.log('✅ Page config / media library routes registered')
-registerRetrofitCmsRoutes(app, { requireAdminSession })
-console.log('✅ Retrofit CMS routes registered')
-registerSectionContentRoutes(app, {
-  repoRootDir,
-  requireAdminSession,
-  skipManifestGet: true,
-  skipLegacyContentAdmin: true,
-})
-console.log('✅ Section content routes registered')
-registerCmsMappingRoutes(app, { requireAdminSession })
-console.log('✅ CMS mapping routes registered')
+registerAdminRoutes(app, { requireAdminSession, repoRootDir })
+registerCmsRoutes(app, { requireAdminSession })
 
 if (truthyEnv(process.env.R360_DEBUG_ROUTES)) {
   app.get('/api/debug/routes', (_req, res) => {
