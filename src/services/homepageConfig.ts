@@ -1,6 +1,5 @@
 import { mergeHomepagePublicPayload, validateHomepagePayloadForCmsPriority } from '../utils/homepageConfigMerge'
-import { fetchApi } from './apiBase'
-import { BASE } from './cmsService'
+import { buildApiTargets, fetchApi } from './apiBase'
 import { getCmsMappedSection } from './cmsReadAdapter'
 import type { HomepageConfigPayload } from '../types/homepageConfig'
 
@@ -9,25 +8,26 @@ export type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepag
 const LS_KEY = 'r360-homepage-config'
 
 export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
-  const url = `${BASE}/api/homepage-config`
-  try {
-    const res = await fetchApi(url, { cache: 'no-store' })
-    if (res.ok) {
-      const data = (await res.json()) as Record<string, unknown>
-      if (data && typeof data === 'object') {
-        const merged = mergeHomepagePublicPayload(data, {
-          cmsPriority: validateHomepagePayloadForCmsPriority(data),
-        })
-        try {
-          localStorage.setItem(LS_KEY, JSON.stringify(merged))
-        } catch {
-          /* ignore quota / private mode */
+  for (const url of buildApiTargets('/api/homepage-config')) {
+    try {
+      const res = await fetchApi(url, { cache: 'no-store' })
+      if (res.ok) {
+        const data = (await res.json()) as Record<string, unknown>
+        if (data && typeof data === 'object') {
+          const merged = mergeHomepagePublicPayload(data, {
+            cmsPriority: validateHomepagePayloadForCmsPriority(data),
+          })
+          try {
+            localStorage.setItem(LS_KEY, JSON.stringify(merged))
+          } catch {
+            /* ignore quota / private mode */
+          }
+          return merged
         }
-        return merged
       }
+    } catch {
+      /* offline / API error */
     }
-  } catch {
-    /* offline / API error */
   }
   try {
     const cached = localStorage.getItem(LS_KEY)

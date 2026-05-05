@@ -202,6 +202,21 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
       continue
     }
 
+    try {
+      const dbg =
+        import.meta.env.DEV ||
+        (typeof localStorage !== 'undefined' && localStorage.getItem('r360ApiDebug') === '1')
+      if (dbg) {
+        console.info('[API][disaster-media] /api/media response', {
+          slug,
+          videoUrlLength: videoUrl.length,
+          videoUrlHead: videoUrl.slice(0, 96),
+        })
+      }
+    } catch {
+      /* ignore */
+    }
+
     const row: SignedDisasterPlayback = {
       videoUrl,
       title: typeof data.title === 'string' ? data.title : '',

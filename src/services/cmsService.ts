@@ -1,17 +1,22 @@
 /**
  * Global CMS reads for Mongo-backed `page_config` (GET /api/cms).
- * Always uses absolute `BASE` (Vercel → EC2). Never throws on HTTP/JSON errors.
+ * Uses the same API origin and URL candidates as `apiBase` (HTTPS, Vite proxy in dev). Never throws on HTTP/JSON errors.
  */
-import { fetchApi } from './apiBase'
+import { RESOLVED_API_ORIGIN } from '../config/api'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 export type CmsPageJson = Record<string, unknown>
 
-/** Public API origin for CMS reads (Vercel → EC2 when env unset). Also used by `homepageConfig`. */
-export const BASE = String(
-  import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || 'http://54.198.211.113:10000',
+const stripTrailing = (value: string) => value.trim().replace(/\/+$/, '')
+
+const envApiOverride = stripTrailing(String(import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? ''))
+
+/** Public API origin for CMS reads (matches `API_BASE` / `RESOLVED_API_ORIGIN`). Used by `homepageConfig`. */
+export const BASE = stripTrailing(
+  envApiOverride ||
+    RESOLVED_API_ORIGIN ||
+    (typeof window !== 'undefined' ? stripTrailing(String(window.location?.origin ?? '')) : ''),
 )
-  .trim()
-  .replace(/\/+$/, '')
 
 const FALLBACK_BG_VIDEO =
   'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.mp4'
@@ -110,13 +115,20 @@ function emptyCmsPageJson(page: string): Record<string, unknown> {
 
 async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
   const path = pathAndQuery.startsWith('/') ? pathAndQuery : `/${pathAndQuery}`
-  const url = `${BASE}${path}`
-  try {
-    const res = await fetchApi(url, { cache: 'no-store' })
-    if (res.ok) return res
-    warnThrottled(`cms:http:${path}:${res.status}`, '[CMS] request not OK', res.status)
-  } catch {
-    /* network error */
+  const pageConfigAlias =
+    path.startsWith('/api/cms') ? `/api/page-config${path.slice('/api/cms'.length)}` : null
+  const targets = [...buildApiTargets(path), ...(pageConfigAlias ? buildApiTargets(pageConfigAlias) : [])]
+  const seen = new Set<string>()
+  for (const url of targets) {
+    if (seen.has(url)) continue
+    seen.add(url)
+    try {
+      const res = await fetchApi(url, { cache: 'no-store' })
+      if (res.ok) return res
+      warnThrottled(`cms:http:${path}:${res.status}`, '[CMS] request not OK', { url, status: res.status })
+    } catch {
+      /* network error */
+    }
   }
   return null
 }
