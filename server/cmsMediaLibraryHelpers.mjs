@@ -362,7 +362,7 @@ export async function syncUniversalCmsPrefixFromS3() {
         { s3Key: canon },
         {
           $set: setPayload,
-          $setOnInsert: { s3Key: canon, matchedId: '', contentType: '' },
+          $setOnInsert: { s3Key: canon, contentType: '' },
         },
         { upsert: true },
       ).exec()
