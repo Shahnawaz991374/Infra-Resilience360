@@ -1,6 +1,6 @@
+import './loadEnv.mjs'
 import compression from 'compression'
 import cors from 'cors'
-import dotenv from 'dotenv'
 import express from 'express'
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
@@ -63,8 +63,6 @@ httpServer.headersTimeout = 80_000
 const upload = multer({ limits: { fileSize: 10 * 1024 * 1024 } })
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
-dotenv.config({ path: path.resolve(__dirname, '..', '.env') })
-dotenv.config()
 
 process.on('uncaughtException', (err) => {
   console.error('UNCAUGHT EXCEPTION:', err)
@@ -402,7 +400,7 @@ const buildCorsAllowedOriginSet = () => {
 const CORS_ALLOWED_ORIGINS = buildCorsAllowedOriginSet()
 
 const corsOriginCallback = (origin, callback) => {
-  const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase()))
+  const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase())
   /** Reflect any Origin (incl. Capacitor `https://localhost`) when debugging mobile against a remote API. */
   if (truthyEnv(process.env.CORS_OPEN_MOBILE)) {
     callback(null, origin || true)

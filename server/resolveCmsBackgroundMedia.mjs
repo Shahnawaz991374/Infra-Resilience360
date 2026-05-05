@@ -1,5 +1,6 @@
 import { HomepageConfig } from './models/HomepageConfig.js'
 import { isMongoConnected } from './mongoConnection.mjs'
+import { defaultBackgroundMediaFromEnv } from './publicBackgroundDefaults.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -30,7 +31,7 @@ function pickActiveBackgroundImageFromLibrary(mediaLibrary) {
 }
 
 /**
- * Resolves shell background URLs from Mongo only: `page_config.backgroundMedia`,
+ * Resolves shell background URLs from Mongo first (`page_config.backgroundMedia`,
  * active `cms_media_library` background rows, then `homepage_config` when applicable.
  */
 export async function resolveCmsBackgroundMedia(page, doc, mediaLibrary) {
@@ -71,6 +72,10 @@ export async function resolveCmsBackgroundMedia(page, doc, mediaLibrary) {
       console.warn('[cms-background] homepage_config read failed:', e?.message || e)
     }
   }
+
+  const envDefaults = defaultBackgroundMediaFromEnv()
+  if (!video && envDefaults.video) video = envDefaults.video
+  if (!image && envDefaults.image) image = envDefaults.image
 
   return { video, image }
 }

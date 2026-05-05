@@ -20,6 +20,7 @@ import {
 } from './cmsMediaLibraryHelpers.mjs'
 import { getHomepageDefaultsForInsert, loadHomepageStaticDefaults } from './homepageStaticDefaults.mjs'
 import { buildHybridSectionPayload } from './s3MongoSync.mjs'
+import { applyEnvBackgroundToHomepageFields } from './publicBackgroundDefaults.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const isRecord = (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v)
@@ -382,7 +383,8 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
     try {
       if (!isMongoConnected()) {
         console.info('[homepage-config] GET: Mongo unavailable — merged static defaults')
-        return res.json({ ...mergePublicPayload(null), mediaLibrary: [] })
+        const payload = applyEnvBackgroundToHomepageFields({ ...mergePublicPayload(null), mediaLibrary: [] })
+        return res.json(payload)
       }
       await ensureHomepageSingletonSeeded()
       const doc = await HomepageConfig.findOne({ docKey: 'singleton' }).lean().exec()
@@ -402,10 +404,12 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
         console.error('[homepage-config] mediaLibrary load failed:', libErr)
       }
       const vTok = doc?.updatedAt ? new Date(doc.updatedAt).getTime() : Date.now()
-      return res.json(bustS3UrlsInJson({ ...base, mediaLibrary }, vTok))
+      const merged = applyEnvBackgroundToHomepageFields({ ...base, mediaLibrary })
+      return res.json(bustS3UrlsInJson(merged, vTok))
     } catch (e) {
       console.error('[homepage-config] GET failed:', e)
-      return res.json({ ...mergePublicPayload(null), mediaLibrary: [] })
+      const payload = applyEnvBackgroundToHomepageFields({ ...mergePublicPayload(null), mediaLibrary: [] })
+      return res.json(payload)
     }
   })
 

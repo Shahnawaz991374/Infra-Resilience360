@@ -11,6 +11,39 @@ const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
 export type CmsPageJson = Record<string, unknown>
 
+/** Last-resort public URLs when API/Mongo return empty (APK + offline-safe). */
+const FALLBACK_BG_VIDEO =
+  (typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    String(import.meta.env.VITE_PUBLIC_FALLBACK_BG_VIDEO || '').trim()) ||
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.mp4'
+
+const FALLBACK_BG_IMAGE =
+  (typeof import.meta !== 'undefined' &&
+    import.meta.env &&
+    String(import.meta.env.VITE_PUBLIC_FALLBACK_BG_IMAGE || '').trim()) ||
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.jpg'
+
+function ensureBackgroundMediaFallback(payload: CmsPageJson): CmsPageJson {
+  const p: CmsPageJson =
+    payload && typeof payload === 'object' ? ({ ...payload } as CmsPageJson) : ({ page: 'homepage' } as CmsPageJson)
+  const raw = p.backgroundMedia as unknown
+  const bm =
+    raw && typeof raw === 'object' && !Array.isArray(raw) ?
+      {
+        video: String((raw as { video?: unknown }).video ?? '').trim(),
+        image: String((raw as { image?: unknown }).image ?? '').trim(),
+      }
+    : { video: '', image: '' }
+  return {
+    ...p,
+    backgroundMedia: {
+      video: bm.video || FALLBACK_BG_VIDEO,
+      image: bm.image || FALLBACK_BG_IMAGE,
+    },
+  }
+}
+
 /** Client fallbacks when CMS HTTP fails — mirror server `PUBLIC_CMS_PAGE_DEFAULTS` (no 404 UX). */
 const PUBLIC_CMS_PAGE_FALLBACKS: Record<string, Pick<CmsPageJson, 'title' | 'sections' | 'success'>> = {
   homepage: {
@@ -51,9 +84,9 @@ const PUBLIC_CMS_PAGE_FALLBACKS: Record<string, Pick<CmsPageJson, 'title' | 'sec
 }
 
 function cmsPageNetworkFallback(slug: string): CmsPageJson {
-  const base = emptyCmsPageJson(slug)
+  const base = emptyCmsPageJson(slug) as CmsPageJson
   const extra = PUBLIC_CMS_PAGE_FALLBACKS[slug]
-  return extra ? { ...base, ...extra, page: slug } : base
+  return ensureBackgroundMediaFallback(extra ? { ...base, ...extra, page: slug } : base)
 }
 
 function cmsFetchBases(): string[] {
@@ -79,13 +112,13 @@ function warnThrottled(key: string, message: string, detail?: unknown) {
 
 function emptyCmsPageJson(page: string): Record<string, unknown> {
   const slug = String(page || 'homepage').trim() || 'homepage'
-  return {
+  return ensureBackgroundMediaFallback({
     page: slug,
     elements: {},
     mediaLibrary: [],
     updatedAt: null,
     backgroundMedia: { video: '', image: '' },
-  }
+  })
 }
 
 async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
@@ -104,12 +137,12 @@ async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
 
 export async function fetchCMS(section: string): Promise<CmsPageJson> {
   const sec = String(section ?? '').trim()
-  if (!sec) return emptyCmsPageJson('homepage')
+  if (!sec) return ensureBackgroundMediaFallback(emptyCmsPageJson('homepage') as CmsPageJson)
   const path = `/api/cms?section=${encodeURIComponent(sec)}`
   const res = await fetchCmsFirstOk(path)
   if (!res) {
     warnThrottled(`cms:section:${sec}`, '[CMS] fetchCMS: all bases failed, using empty fallback', sec)
-    return emptyCmsPageJson(sec || 'global')
+    return ensureBackgroundMediaFallback(emptyCmsPageJson(sec || 'global') as CmsPageJson)
   }
   try {
     const json = (await res.json()) as CmsPageJson
@@ -117,10 +150,10 @@ export async function fetchCMS(section: string): Promise<CmsPageJson> {
       cmsLoadedOkLogged = true
       console.info('[CMS] Loaded successfully', { section: sec })
     }
-    return json && typeof json === 'object' ? json : emptyCmsPageJson(sec)
+    return ensureBackgroundMediaFallback(json && typeof json === 'object' ? json : (emptyCmsPageJson(sec) as CmsPageJson))
   } catch {
     warnThrottled(`cms:section-json:${sec}`, '[CMS] fetchCMS: invalid JSON, using empty fallback', sec)
-    return emptyCmsPageJson(sec)
+    return ensureBackgroundMediaFallback(emptyCmsPageJson(sec) as CmsPageJson)
   }
 }
 
@@ -134,12 +167,12 @@ export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
   }
   try {
     const json = (await res.json()) as CmsPageJson
-    const out = json && typeof json === 'object' ? json : emptyCmsPageJson(slug)
+    const out = (json && typeof json === 'object' ? json : emptyCmsPageJson(slug)) as CmsPageJson
     if (!cmsLoadedOkLogged) {
       cmsLoadedOkLogged = true
       console.info('[CMS] Loaded successfully', { page: slug })
     }
-    return out
+    return ensureBackgroundMediaFallback(out)
   } catch {
     warnThrottled(`cms:page-json:${slug}`, '[CMS] fetchCMSPage: invalid JSON, using empty fallback', slug)
     return cmsPageNetworkFallback(slug)
