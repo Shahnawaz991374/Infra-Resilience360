@@ -60,7 +60,7 @@ import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
 import { canonicalRealtimePayload } from './realtimeMeta.mjs'
 
 if (typeof respondPublicCmsRead !== 'function') {
-  throw new Error('❌ respondPublicCmsRead import failed')
+  throw new Error('respondPublicCmsRead NOT LOADED')
 }
 
 assertCriticalCmsHandlers({

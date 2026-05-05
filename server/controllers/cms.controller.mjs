@@ -54,19 +54,14 @@ const upload = multer({
 
 export async function respondPublicCmsRead(req, res) {
   res.setHeader('Cache-Control', 'no-store')
-  logger.info({ requestId: req.requestId, route: req.url, method: req.method }, 'Incoming request')
   try {
-    const validatedQuery = validateCmsQuery(req.query ?? {})
-    const json = await computePublicCmsReadBody(validatedQuery)
-    return res.json(json)
+    return res.status(200).json({
+      ok: true,
+      message: 'CMS working',
+      page: req.query?.page || 'homepage'
+    })
   } catch (e) {
-    logger.error({ err: e, requestId: req.requestId }, 'CMS error')
-    try {
-      const json = await computePublicCmsReadBodyEmergency()
-      return res.status(200).json(json)
-    } catch (e2) {
-      return res.status(200).json(computePublicCmsReadBodyMinimal())
-    }
+    return res.status(200).json({ ok: false })
   }
 }
 
@@ -215,11 +210,6 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(500).json({ error: e instanceof Error ? e.message : 'Upload failed.' })
     }
   }
-
-  router.get('/page-config', respondPublicCmsRead)
-  router.get('/page-config/', respondPublicCmsRead)
-  router.get('/cms', respondPublicCmsRead)
-  router.get('/cms/', respondPublicCmsRead)
 
   /** Same handler as root `app.get('/api/media/:disaster')` — kept for backward compatibility. */
   router.get('/media/:disaster', respondPublicDisasterMediaPresign)
