@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 export type EarthquakeBuildingImpactRequest = {
   lat: number
@@ -24,7 +24,7 @@ export const fetchEarthquakeBuildingImpact = async (
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

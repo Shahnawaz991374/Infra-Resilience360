@@ -1,4 +1,5 @@
 import { io, type Socket } from 'socket.io-client'
+import { RESOLVED_API_ORIGIN } from '../config/api'
 import { API_BASE } from './apiBase'
 
 export type UiUpdatedPayload = {
@@ -12,7 +13,7 @@ let socket: Socket | null = null
 
 function getSocket(): Socket {
   if (!socket) {
-    socket = io(API_BASE || window.location.origin, {
+    socket = io(String(RESOLVED_API_ORIGIN || API_BASE || window.location.origin).replace(/\/+$/, ''), {
       path: '/socket.io',
       transports: ['websocket', 'polling'],
       withCredentials: true,

@@ -6,7 +6,8 @@ interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string
   /** Optional alias; prefer `VITE_API_BASE_URL` for new configs. */
   readonly VITE_API_URL?: string
-  /** Must match server `ADMIN_API_KEY` for `/api/admin/*` requests. */
+  /** When "1" or "true", production builds default the API origin to the Capacitor HTTPS host (see `src/config/api.ts`). */
+  readonly VITE_CAPACITOR?: string
   readonly VITE_ADMIN_API_KEY?: string
   readonly [key: string]: string | undefined
 }

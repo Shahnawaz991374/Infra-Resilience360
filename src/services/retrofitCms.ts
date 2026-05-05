@@ -3,6 +3,7 @@ import {
   validateRetrofitPayloadForCmsPriority,
 } from '../utils/retrofitCmsMerge'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchApi } from './apiBase'
 import { getCmsMappedSection } from './cmsReadAdapter'
 import type { RetrofitCmsPayload } from '../types/retrofitCms'
 
@@ -13,7 +14,7 @@ const LS_KEY = 'r360-retrofit-cms'
 export async function fetchRetrofitCms(): Promise<RetrofitCmsPayload> {
   const url = `${sameOriginApiBase()}/api/cms/retrofit`
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetchApi(url, { cache: 'no-store' })
     if (res.ok) {
       const data = (await res.json()) as Record<string, unknown>
       if (data && typeof data === 'object') {

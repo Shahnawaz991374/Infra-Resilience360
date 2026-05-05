@@ -1,5 +1,6 @@
 import { postAdminRegisterMedia } from './cmsMediaApi'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchApi } from './apiBase'
 import type { CmsMediaLibraryRowType } from '../types/cmsMedia'
 import type { MediaType } from '../types/media'
 
@@ -35,7 +36,7 @@ export async function uploadCmsUniversalMedia(
   }
 
   const url = `${API}/api/upload`
-  const res = await fetch(url, {
+  const res = await fetchApi(url, {
     method: 'POST',
     body: fd,
     credentials: 'include',

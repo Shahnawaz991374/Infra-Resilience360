@@ -402,6 +402,12 @@ const buildCorsAllowedOriginSet = () => {
 const CORS_ALLOWED_ORIGINS = buildCorsAllowedOriginSet()
 
 const corsOriginCallback = (origin, callback) => {
+  const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase()))
+  /** Reflect any Origin (incl. Capacitor `https://localhost`) when debugging mobile against a remote API. */
+  if (truthyEnv(process.env.CORS_OPEN_MOBILE)) {
+    callback(null, origin || true)
+    return
+  }
   if (!origin) {
     callback(null, true)
     return
@@ -427,8 +433,8 @@ const corsOriginCallback = (origin, callback) => {
     callback(null, origin)
     return
   }
-  if (['1', 'true', 'yes'].includes(String(process.env.CORS_ALLOW_ALL_ORIGINS ?? '').trim().toLowerCase())) {
-    callback(null, origin)
+  if (truthyEnv(process.env.CORS_ALLOW_ALL_ORIGINS)) {
+    callback(null, origin || true)
     return
   }
   console.warn('[cors] Origin not in allowlist (set CORS_ORIGIN, CORS_ORIGINS, or CORS_ALLOW_ALL_ORIGINS=1):', origin)

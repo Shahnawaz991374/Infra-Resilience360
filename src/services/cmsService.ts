@@ -4,7 +4,8 @@
  * then the page origin as fallback. Never throws on HTTP or JSON errors — returns an empty page
  * payload so hooks do not spin on failures.
  */
-import API_BASE_FROM_CONFIG from '../config/api'
+import { RESOLVED_API_ORIGIN } from '../config/api'
+import { fetchApi } from './apiBase'
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
@@ -56,13 +57,11 @@ function cmsPageNetworkFallback(slug: string): CmsPageJson {
 }
 
 function cmsFetchBases(): string[] {
-  const env = stripTrailingSlash(String(API_BASE_FROM_CONFIG ?? '').trim())
+  const env = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
+  if (env) return [env]
   const origin = typeof window !== 'undefined' && window.location?.origin ? window.location.origin : ''
-  const bases: string[] = []
-  if (env) bases.push(env)
-  if (origin && origin !== env) bases.push(origin)
-  if (bases.length === 0) bases.push('')
-  return [...new Set(bases)]
+  if (origin) return [origin]
+  return ['']
 }
 
 let cmsLoadedOkLogged = false
@@ -92,7 +91,7 @@ async function fetchCmsFirstOk(pathAndQuery: string): Promise<Response | null> {
   for (const base of cmsFetchBases()) {
     const url = base ? `${base}${pathAndQuery}` : pathAndQuery
     try {
-      const res = await fetch(url, { cache: 'no-store' })
+      const res = await fetchApi(url, { cache: 'no-store' })
       if (res.ok) return res
       warnThrottled(`cms:http:${pathAndQuery}:${res.status}`, '[CMS] request not OK, trying next base', res.status)
     } catch {

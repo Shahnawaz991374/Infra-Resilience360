@@ -1,5 +1,5 @@
 import { Capacitor } from '@capacitor/core'
-import { API_BASE } from './apiBase'
+import { API_BASE, fetchApi } from './apiBase'
 
 export type EarthquakeNotificationPayload = {
   magnitude: number
@@ -181,7 +181,7 @@ class EarthquakePushNotificationService {
 
   private async sendTokenToBackend(token: string): Promise<void> {
     try {
-      const response = await fetch(this.toApiUrl('/api/notifications/register-device'), {
+      const response = await fetchApi(this.toApiUrl('/api/notifications/register-device'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -203,7 +203,7 @@ class EarthquakePushNotificationService {
 
   async subscribeToEarthquakeAlerts(config?: { minMagnitude?: number; region?: string }): Promise<void> {
     try {
-      const response = await fetch(this.toApiUrl('/api/notifications/subscribe-earthquakes'), {
+      const response = await fetchApi(this.toApiUrl('/api/notifications/subscribe-earthquakes'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -225,7 +225,7 @@ class EarthquakePushNotificationService {
 
   async unsubscribeFromEarthquakeAlerts(): Promise<void> {
     try {
-      const response = await fetch(this.toApiUrl('/api/notifications/unsubscribe-earthquakes'), {
+      const response = await fetchApi(this.toApiUrl('/api/notifications/unsubscribe-earthquakes'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

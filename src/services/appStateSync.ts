@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 export type SharedAppState = {
   offlineMode: boolean
@@ -42,7 +42,7 @@ const fetchJsonWithFallback = async <T>(path: string, init?: RequestInit): Promi
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, init)
+      const response = await fetchApi(target, init)
       if (!response.ok) {
         lastError = new Error(`Request failed on ${target} (${response.status})`)
         continue

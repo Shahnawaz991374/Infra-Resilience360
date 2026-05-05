@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 export type LiveClimateSnapshot = {
   source: string
@@ -33,7 +33,7 @@ const withTimeout = async (input: RequestInfo | URL, timeoutMs = 20000): Promise
   const timer = setTimeout(() => controller.abort(), timeoutMs)
 
   try {
-    return await fetch(input, { signal: controller.signal })
+    return await fetchApi(input, { signal: controller.signal })
   } finally {
     clearTimeout(timer)
   }

@@ -2,6 +2,7 @@
 import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchApi } from './apiBase'
 import { fetchCMSPage } from './cmsService'
 
 const API = sameOriginApiBase()
@@ -150,7 +151,7 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
       `${API}/api/cms/${encodeURIComponent(pageKey)}`
     : `${API}/api/cms`
 
-  const res = await fetch(url, {
+  const res = await fetchApi(url, {
     method: pageKey ? 'PUT' : 'POST',
     headers: adminFetchHeaders(),
     credentials: 'include',
@@ -196,7 +197,7 @@ export async function postAdminPageConfig(body: PageConfigRecordPayload): Promis
 export async function deleteAdminPageConfig(idOrPageSlug: string): Promise<{ ok: boolean; deleted: boolean }> {
   const id = String(idOrPageSlug || '').trim()
   if (!id) throw new Error('deleteAdminPageConfig: id is required')
-  const res = await fetch(`${API}/api/cms/${encodeURIComponent(id)}`, {
+  const res = await fetchApi(`${API}/api/cms/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: adminFetchHeaders(),
     credentials: 'include',

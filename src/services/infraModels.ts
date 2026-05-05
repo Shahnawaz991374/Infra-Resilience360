@@ -1,10 +1,10 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 const fetchWithTimeout = async (input: RequestInfo | URL, init: RequestInit, timeoutMs = 70000): Promise<Response> => {
   const controller = new AbortController()
   const timer = window.setTimeout(() => controller.abort(), timeoutMs)
   try {
-    return await fetch(input, { ...init, signal: controller.signal })
+    return await fetchApi(input, { ...init, signal: controller.signal })
   } finally {
     window.clearTimeout(timer)
   }

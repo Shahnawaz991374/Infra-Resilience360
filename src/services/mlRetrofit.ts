@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 export type MlRetrofitEstimate = {
   model: string
@@ -96,7 +96,7 @@ export const getMlRetrofitEstimate = async (payload: {
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

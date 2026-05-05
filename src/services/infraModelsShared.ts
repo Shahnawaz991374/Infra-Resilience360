@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 import type { InfraModel } from './infraModels'
 
 type JsonError = { error?: string }
@@ -10,7 +10,7 @@ const fetchJsonWithFallback = async <T>(path: string, init?: RequestInit): Promi
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, init)
+      const response = await fetchApi(target, init)
       const contentType = response.headers.get('content-type')?.toLowerCase() ?? ''
       const isJson = contentType.includes('application/json')
 

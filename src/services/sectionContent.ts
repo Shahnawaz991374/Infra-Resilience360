@@ -1,6 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 import { fetchAllMedia, fetchMediaBySection } from './cmsMediaApi'
 import { isExcludedLearnCatalogRow } from '../utils/learnCatalogExclude'
 import type { CmsMediaLibraryItem, MediaType } from '../types/cmsMedia'
@@ -371,7 +371,7 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
   const targets = buildSectionContentFetchTargets(safe)
   for (const url of targets) {
     try {
-      const res = await fetch(url, {
+      const res = await fetchApi(url, {
         cache: 'no-store',
         headers: {
           'Cache-Control': 'no-cache',

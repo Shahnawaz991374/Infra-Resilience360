@@ -1,5 +1,6 @@
 import { getCmsMappedSection, type CmsMappedSectionDocument } from './cmsReadAdapter'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchApi } from './apiBase'
 import { fetchMediaBySection } from './cmsMediaApi'
 import { CmsBootstrapError } from './cmsBootstrapError'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
@@ -167,7 +168,7 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
 
 async function fetchLearnIconMapFromMapping(): Promise<Record<string, string>> {
   try {
-    const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
+    const res = await fetchApi(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
     if (!res.ok) return {}
     const data = (await res.json()) as { document?: CmsMappedSectionDocument }
     const doc = data?.document
@@ -228,7 +229,7 @@ export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
   }
 
   try {
-    const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
+    const res = await fetchApi(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
     if (res.ok) {
       const data = (await res.json()) as { document?: CmsMappedSectionDocument }
       const doc = data?.document

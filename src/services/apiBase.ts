@@ -1,19 +1,28 @@
-import apiBaseFromEnv from '../config/api'
+import { Capacitor } from '@capacitor/core'
+import { RESOLVED_API_ORIGIN } from '../config/api'
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
 const LOCAL_DIRECT = 'http://localhost:8787'
 
-const envApiBase = stripTrailingSlash(String(apiBaseFromEnv ?? '').trim())
+const envApiBase = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
+
+function isNativeRuntime(): boolean {
+  if (typeof window === 'undefined') return false
+  try {
+    return Capacitor.isNativePlatform() === true
+  } catch {
+    return false
+  }
+}
 
 /**
- * API origin: `VITE_API_BASE_URL` / `VITE_API_URL` when set (`src/config/api.ts`), else
- * `window.location.origin` for same-origin `/api/...`. Native/WebView builds should set
- * **`VITE_API_BASE_URL`** to the HTTPS API host at build time.
+ * API origin: baked `RESOLVED_API_ORIGIN` when set; otherwise same-origin in the browser.
+ * Capacitor builds must bake a non-empty origin (`npm run build:capacitor`).
  */
 export const API_BASE =
   typeof window !== 'undefined'
-    ? envApiBase || stripTrailingSlash(String(window.location?.origin ?? '').trim())
+    ? envApiBase || (isNativeRuntime() ? '' : stripTrailingSlash(String(window.location?.origin ?? '').trim()))
     : envApiBase
 
 let apiBackendLogged = false
@@ -23,7 +32,7 @@ if (typeof window !== 'undefined' && !apiBackendLogged) {
 }
 
 /**
- * Build API URL for a path. Empty resolved base → same-origin relative path only.
+ * Build API URL for a path. When `RESOLVED_API_ORIGIN` is set, always returns an absolute HTTPS URL.
  */
 export const buildApiUrl = (path: string): string => {
   if (!path.startsWith('/')) {
@@ -35,30 +44,46 @@ export const buildApiUrl = (path: string): string => {
 }
 
 /**
- * Ordered URL candidates: same-origin relative path first (avoids bad VITE_API_* blocking reachability),
- * then configured base URL, direct local Node (dev).
+ * Logs transport failures (TLS, DNS, offline) then rethrows so callers keep their control flow.
+ */
+export async function fetchApi(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  try {
+    return await fetch(input, init)
+  } catch (err) {
+    console.error('[API] Network error:', String(input), err)
+    throw err
+  }
+}
+
+/**
+ * Ordered URL candidates for API paths.
+ * When a remote API origin is configured (or the app runs in Capacitor), only that absolute origin is used.
  */
 export const buildApiTargets = (path: string): string[] => {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
   const preferred = buildApiUrl(path)
-  const targets: string[] = []
+  const useRemoteOnly = Boolean(envApiBase) || isNativeRuntime()
 
+  if (useRemoteOnly) {
+    if (!envApiBase) {
+      if (typeof window !== 'undefined') {
+        console.error(
+          '[API] Capacitor requires VITE_API_BASE_URL (or run `npm run build:capacitor` to bake the default HTTPS API).',
+        )
+      }
+      return preferred && preferred.startsWith('http') ? [preferred] : []
+    }
+    const absolute = `${stripTrailingSlash(envApiBase)}${path}`
+    return [absolute]
+  }
+
+  const targets: string[] = []
   if (typeof window !== 'undefined') {
-    const hasEnv = Boolean(envApiBase)
-    if (hasEnv) {
-      if (preferred !== path && !targets.includes(preferred)) {
-        targets.push(preferred)
-      }
-      if (!targets.includes(path)) {
-        targets.push(path)
-      }
-    } else {
-      targets.push(path)
-      if (preferred !== path && !targets.includes(preferred)) {
-        targets.push(preferred)
-      }
+    targets.push(path)
+    if (preferred !== path && !targets.includes(preferred)) {
+      targets.push(preferred)
     }
     const host = window.location.hostname
     const isLocal = host === 'localhost' || host === '127.0.0.1'

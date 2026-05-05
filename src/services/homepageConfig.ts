@@ -1,5 +1,6 @@
 import { mergeHomepagePublicPayload, validateHomepagePayloadForCmsPriority } from '../utils/homepageConfigMerge'
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchApi } from './apiBase'
 import { getCmsMappedSection } from './cmsReadAdapter'
 import type { HomepageConfigPayload } from '../types/homepageConfig'
 
@@ -10,7 +11,7 @@ const LS_KEY = 'r360-homepage-config'
 export async function fetchHomepageConfig(): Promise<HomepageConfigPayload> {
   const url = `${sameOriginApiBase()}/api/homepage-config`
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetchApi(url, { cache: 'no-store' })
     if (res.ok) {
       const data = (await res.json()) as Record<string, unknown>
       if (data && typeof data === 'object') {

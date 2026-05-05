@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 export type CommunityIssueStatus = 'Submitted' | 'In Review' | 'In Progress' | 'Resolved' | 'Rejected'
 
@@ -22,7 +22,7 @@ const postFormDataWithFallback = async <T>(path: string, formData: FormData): Pr
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method: 'POST',
         body: formData,
       })
@@ -73,7 +73,7 @@ const sendJsonWithFallback = async <T>(
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method,
         headers: {
           ...(payload ? { 'Content-Type': 'application/json' } : {}),

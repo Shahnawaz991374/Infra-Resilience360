@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 type TrainingUploadResponse = {
   message: string
@@ -20,7 +20,7 @@ const postJsonWithFallback = async <T>(path: string, payload: object): Promise<T
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -95,7 +95,7 @@ export const uploadRetrofitTrainingData = async (payload: {
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method: 'POST',
         body: formData,
       })

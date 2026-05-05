@@ -1,6 +1,7 @@
 import type { CmsMediaLibraryItem, CmsMediaLibraryRowType } from '../types/cmsMedia'
 import { normalizeCmsMediaLibraryItem } from '../types/cmsMedia'
 import type { MediaType } from '../types/media'
+import { fetchApi } from './apiBase'
 import { sameOriginApiBase } from './cmsApiOrigin'
 
 const API = sameOriginApiBase()
@@ -23,7 +24,7 @@ export async function postAdminMediaAiMapFromS3(body?: { force?: boolean; maxKey
 } | null> {
   const url = `${API}/api/admin/media/ai-map-from-s3`
   try {
-    const res = await fetch(url, {
+    const res = await fetchApi(url, {
       method: 'POST',
       credentials: 'include',
       headers: adminJsonHeaders(),
@@ -49,7 +50,7 @@ export async function postAdminCmsSyncS3(): Promise<{
 } | null> {
   const url = `${API}/api/admin/sync-s3`
   try {
-    const res = await fetch(url, {
+    const res = await fetchApi(url, {
       method: 'POST',
       credentials: 'include',
       headers: adminJsonHeaders(),
@@ -73,7 +74,7 @@ export async function fetchMediaBySection(section: string): Promise<CmsMediaLibr
   if (!q) return []
   const url = `${API}/api/media?section=${q}`
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetchApi(url, { cache: 'no-store' })
     if (!res.ok) return []
     const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
     return Array.isArray(data.items) ? data.items.map((row) => normalizeCmsMediaLibraryItem(row)) : []
@@ -86,7 +87,7 @@ export async function fetchMediaBySection(section: string): Promise<CmsMediaLibr
 export async function fetchAllMedia(): Promise<CmsMediaLibraryItem[]> {
   const url = `${API}/api/media`
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetchApi(url, { cache: 'no-store' })
     if (!res.ok) return []
     const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
     return Array.isArray(data.items) ? data.items.map((row) => normalizeCmsMediaLibraryItem(row)) : []
@@ -104,7 +105,7 @@ export type CmsMappingStatus = {
 export async function fetchCmsMappingStatus(): Promise<CmsMappingStatus> {
   const url = `${API}/api/cms/mapping-status`
   try {
-    const res = await fetch(url, { cache: 'no-store' })
+    const res = await fetchApi(url, { cache: 'no-store' })
     if (!res.ok) return { isCmsFullyMapped: false, sections: {} }
     const data = (await res.json()) as CmsMappingStatus
     return { isCmsFullyMapped: Boolean(data?.isCmsFullyMapped), sections: data?.sections || {} }
@@ -139,7 +140,7 @@ export async function postAdminRegisterMedia(body: {
   console.log('📤 SAVING:', payload)
 
   const url = `${API}/api/admin/media`
-  const res = await fetch(url, {
+  const res = await fetchApi(url, {
     method: 'POST',
     credentials: 'include',
     headers: adminJsonHeaders(),
@@ -164,7 +165,7 @@ export async function patchAdminMedia(
   if (!rawId) return null
   const reqUrl = `${API}/api/admin/media/${encodeURIComponent(rawId)}`
   try {
-    const res = await fetch(reqUrl, {
+    const res = await fetchApi(reqUrl, {
       method: 'PATCH',
       credentials: 'include',
       headers: adminJsonHeaders(),
@@ -203,7 +204,7 @@ export async function postAdminDeactivateMedia(body: {
   }
 
   const url = `${API}/api/admin/media/deactivate`
-  const res = await fetch(url, {
+  const res = await fetchApi(url, {
     method: 'POST',
     credentials: 'include',
     headers: adminJsonHeaders(),

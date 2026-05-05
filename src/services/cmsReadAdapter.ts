@@ -1,4 +1,5 @@
 import { sameOriginApiBase } from './cmsApiOrigin'
+import { fetchApi } from './apiBase'
 
 export type CmsMappedElement = {
   meta?: {
@@ -68,7 +69,7 @@ export async function fetchCmsMappingDefaults(): Promise<CmsMappingDefaultsRespo
   if (inflight) return inflight
   inflight = (async () => {
     try {
-      const res = await fetch(`${sameOriginApiBase()}/api/cms-mapping/defaults`, { cache: 'no-store' })
+      const res = await fetchApi(`${sameOriginApiBase()}/api/cms-mapping/defaults`, { cache: 'no-store' })
       if (!res.ok) return null
       const data = (await res.json()) as CmsMappingDefaultsResponse
       if (!data || typeof data !== 'object' || !data.sections || typeof data.sections !== 'object') {

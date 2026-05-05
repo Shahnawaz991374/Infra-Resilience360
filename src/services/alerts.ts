@@ -1,4 +1,4 @@
-import { buildApiTargets } from './apiBase'
+import { buildApiTargets, fetchApi } from './apiBase'
 
 export type LiveAlert = {
   id: string
@@ -19,7 +19,7 @@ const withTimeout = async (input: RequestInfo | URL, timeoutMs = 14000): Promise
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
-    return await fetch(input, { signal: controller.signal })
+    return await fetchApi(input, { signal: controller.signal })
   } finally {
     clearTimeout(timer)
   }
