@@ -31,6 +31,7 @@ import {
   warnDisasterHazardMediaFallback,
 } from './disasterDashboardHazardMedia.mjs'
 import { persistTemplateDisasterMediaUrlsIfMissing } from './disasterDashboardMongoMediaPersist.mjs'
+import { enrichDisasterDashboardContentWithBackgroundMedia } from './disasterDashboardBackgroundMedia.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const CMS_KNOWN_IDS = (() => {
@@ -473,6 +474,11 @@ function withDisasterDashboardStatus(manifest) {
 
 async function resolveDisasterDashboardPageDocs() {
   const defaults = leanDefaultAllPagesForOverlay()
+  const withBackground = (docs) =>
+    (Array.isArray(docs) ? docs : []).map((p) => ({
+      ...p,
+      content: enrichDisasterDashboardContentWithBackgroundMedia(String(p.hazardId ?? ''), p.content),
+    }))
   try {
     await ensureDisasterDashboardPagesSeeded(DisasterDashboardPage)
     await persistTemplateDisasterMediaUrlsIfMissing()
@@ -480,15 +486,16 @@ async function resolveDisasterDashboardPageDocs() {
       .sort({ order: 1 })
       .lean()
       .exec()
+    pageDocs = withBackground(pageDocs)
     const hazards = pageDocs.filter((p) => String(p.hazardId ?? '').trim().toLowerCase() !== 'portal')
     if (hazards.length === 0) {
       console.warn('[cms] Disaster dashboard: Mongo returned no hazard pages after seed attempt — using in-memory defaults')
-      return { pageDocs: defaults, usedDefaults: true }
+      return { pageDocs: withBackground(defaults), usedDefaults: true }
     }
     return { pageDocs, usedDefaults: false }
   } catch (e) {
     console.error('[cms] Disaster dashboard page resolution failed:', e)
-    return { pageDocs: defaults, usedDefaults: true }
+    return { pageDocs: withBackground(defaults), usedDefaults: true }
   }
 }
 
@@ -596,27 +603,48 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       return
     }
     if (!isMongoConnected()) {
-      res.status(503).json({ error: 'Database unavailable.' })
+      res.setHeader('Cache-Control', 'no-store')
+      res.setHeader('Pragma', 'no-cache')
+      res.status(200).json({
+        section: 'disasterdashboard',
+        pageId,
+        hazardId: '',
+        title: '',
+        order: 0,
+        content: enrichDisasterDashboardContentWithBackgroundMedia('', {}),
+        styles: {},
+      })
       return
     }
     try {
       const doc = await DisasterDashboardPage.findOne({ section: 'disasterdashboard', pageId }).lean().exec()
       if (!doc) {
-        res.status(404).json({ error: 'Not found.' })
+        res.setHeader('Cache-Control', 'no-store')
+        res.setHeader('Pragma', 'no-cache')
+        res.status(200).json({
+          section: 'disasterdashboard',
+          pageId,
+          hazardId: '',
+          title: '',
+          order: 0,
+          content: enrichDisasterDashboardContentWithBackgroundMedia('', {}),
+          styles: {},
+        })
         return
       }
       res.setHeader('Cache-Control', 'no-store')
       res.setHeader('Pragma', 'no-cache')
       const hid = String(doc.hazardId ?? '').trim().toLowerCase()
       const baseContent = doc.content && typeof doc.content === 'object' ? { ...doc.content } : {}
-      let outDoc = doc
+      const enrichedBase = enrichDisasterDashboardContentWithBackgroundMedia(hid, baseContent)
+      let outDoc = { ...doc, content: enrichedBase }
       if (hid && hid !== 'portal') {
-        const media = resolveHazardMediaUrls(hid, baseContent)
+        const media = resolveHazardMediaUrls(hid, enrichedBase)
         warnDisasterHazardMediaFallback(hid, doc.content)
         outDoc = {
           ...doc,
           content: {
-            ...baseContent,
+            ...enrichedBase,
             media: {
               video: media.video,
               audio: media.audio,

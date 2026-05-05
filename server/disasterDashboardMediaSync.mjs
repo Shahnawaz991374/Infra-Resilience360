@@ -9,6 +9,7 @@ import { ensureDisasterDashboardPagesSeeded } from './disasterDashboardPageDefau
 import { getS3CmsConfig, getS3Client, isS3CmsConfigured, normalizeS3ObjectKey } from './s3CmsHelpers.mjs'
 import { isMongoConnected } from './mongoConnection.mjs'
 import { buildPublicS3Url } from './utils/buildPublicS3Url.mjs'
+import { enrichDisasterDashboardContentWithBackgroundMedia } from './disasterDashboardBackgroundMedia.mjs'
 
 const DEFAULT_BUCKET = 'pak-population-data'
 
@@ -160,11 +161,12 @@ export async function syncDisasterDashboardGuidanceMediaFromS3() {
       ...(media.video ? { video: media.video } : {}),
       ...(media.audio ? { audio: media.audio } : {}),
     }
-    const mergedContent = {
+    const mergedContentRaw = {
       ...prev,
       guidanceMedia,
       media: mergedMedia,
     }
+    const mergedContent = enrichDisasterDashboardContentWithBackgroundMedia(hazardId, mergedContentRaw)
     await DisasterDashboardPage.updateOne(
       { section: 'disasterdashboard', hazardId },
       { $set: { content: mergedContent } },

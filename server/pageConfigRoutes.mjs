@@ -101,6 +101,21 @@ function attachBackgroundMediaEnvelope(payload) {
   }
 }
 
+/** Merge stored `backgroundMedia` with a PATCH: non-empty strings win; never wipe with empty. */
+function mergeBackgroundMediaForUpsert(previous, incoming) {
+  const prev =
+    previous && typeof previous === 'object' && !Array.isArray(previous) ?
+      { video: safeString(previous.video), image: safeString(previous.image) }
+    : { video: '', image: '' }
+  if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) {
+    return prev
+  }
+  const out = { ...prev }
+  if (typeof incoming.video === 'string' && incoming.video.trim()) out.video = incoming.video.trim()
+  if (typeof incoming.image === 'string' && incoming.image.trim()) out.image = incoming.image.trim()
+  return out
+}
+
 /** Adds `success` and per-page defaults when `elements` is empty so clients always get JSON 200 + stable shape. */
 function finalizePublicCmsPayload(payload) {
   if (!payload || typeof payload !== 'object') {
@@ -408,7 +423,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   }
 
-  router.get('/page-config', async (req, res) => {
+  async function respondPublicCmsRead(req, res) {
     res.setHeader('Cache-Control', 'no-store')
     let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
     const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
@@ -428,32 +443,12 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body)))
     }
     return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload)))
-  })
+  }
 
-  /**
-   * Public CMS read (alias of page-config). Use `page` or `section` (e.g. section=learn → page learn).
-   */
-  router.get('/cms', async (req, res) => {
-    res.setHeader('Cache-Control', 'no-store')
-    let page = normalizePageKey(req.query?.page ?? req.query?.slug ?? '')
-    const sectionRaw = String(req.query?.section ?? '').trim().toLowerCase()
-    if (!page && sectionRaw) {
-      page = sectionRaw === 'learn' ? 'learn' : normalizePageKey(sectionRaw)
-    }
-    if (!page) {
-      page = 'homepage'
-    }
-    const payload = await readPageConfigJsonPayload(page)
-    if (payload?.error === 'missing_page') {
-      const fallback = await readPageConfigJsonPayload('homepage')
-      const body =
-        fallback?.error === 'missing_page' ?
-          { page: 'homepage', elements: {}, mediaLibrary: [], updatedAt: null }
-        : fallback
-      return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(body)))
-    }
-    return res.json(await attachDisasterDashboardHazardsToPayload(finalizePublicCmsPayload(payload)))
-  })
+  router.get('/page-config', respondPublicCmsRead)
+  router.get('/page-config/', respondPublicCmsRead)
+  router.get('/cms', respondPublicCmsRead)
+  router.get('/cms/', respondPublicCmsRead)
 
   /** Public: media library only (Mongo truth; same data embedded in page-config too). */
   router.get('/media', async (req, res) => {
@@ -536,7 +531,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
   })
 
   /** Merge element maps and upsert Mongo `page_config` (authoritative CMS write). */
-  async function mergeAndUpsertPageConfig(page, incomingElements) {
+  async function mergeAndUpsertPageConfig(page, incomingElements, incomingBackgroundMedia) {
     const incoming = normalizeElementsPayload(incomingElements)
     if (process.env.NODE_ENV !== 'production') {
       console.info('[page-config] incoming elements keys:', Object.keys(incoming))
@@ -549,10 +544,11 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
 
     const merged = mergePageElementMaps(prev, incoming)
     const now = new Date()
+    const nextBackgroundMedia = mergeBackgroundMediaForUpsert(existing?.backgroundMedia, incomingBackgroundMedia)
 
     const saved = await PageConfig.findOneAndUpdate(
       { page },
-      { $set: { page, elements: merged, updatedAt: now } },
+      { $set: { page, elements: merged, backgroundMedia: nextBackgroundMedia, updatedAt: now } },
       { upsert: true, new: true, runValidators: true },
     )
       .lean()
@@ -618,7 +614,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
 
     try {
-      const out = await mergeAndUpsertPageConfig(page, body.elements)
+      const out = await mergeAndUpsertPageConfig(page, body.elements, body.backgroundMedia)
       return res.json(out)
     } catch (e) {
       console.error('[page-config] POST failed:', e)
@@ -649,7 +645,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Field "page" (or valid _id) is required.' })
     }
     try {
-      const out = await mergeAndUpsertPageConfig(page, body.elements)
+      const out = await mergeAndUpsertPageConfig(page, body.elements, body.backgroundMedia)
       return res.json(out)
     } catch (e) {
       console.error('[cms] POST failed:', e)
@@ -679,7 +675,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       return res.status(400).json({ error: 'Unknown page id or missing page field.' })
     }
     try {
-      const out = await mergeAndUpsertPageConfig(page, body.elements)
+      const out = await mergeAndUpsertPageConfig(page, body.elements, body.backgroundMedia)
       return res.json(out)
     } catch (e) {
       console.error('[cms] PUT failed:', e)

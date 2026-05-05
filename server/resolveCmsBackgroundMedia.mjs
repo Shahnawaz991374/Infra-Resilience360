@@ -1,6 +1,5 @@
 import { HomepageConfig } from './models/HomepageConfig.js'
 import { isMongoConnected } from './mongoConnection.mjs'
-import { buildPublicS3HttpUrl, buildPublicS3MediaUrl, isS3CmsConfigured } from './s3CmsHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -30,27 +29,17 @@ function pickActiveBackgroundImageFromLibrary(mediaLibrary) {
   return img ? safeString(img.url) : ''
 }
 
-function urlFromOptionalS3Key(key) {
-  const k = safeString(key)
-  if (!k) return ''
-  try {
-    if (isS3CmsConfigured()) {
-      return buildPublicS3HttpUrl(k)
-    }
-  } catch {
-    /* fall through */
-  }
-  return buildPublicS3MediaUrl(k)
-}
-
 /**
- * Mongo + `cms_media_library` (S3 URLs) are source of truth; optional env keys fill gaps.
- * `CMS_DEFAULT_BACKGROUND_VIDEO_S3_KEY` / `CMS_DEFAULT_BACKGROUND_IMAGE_S3_KEY` = object keys (not hardcoded URLs).
+ * Resolves shell background URLs from Mongo only: `page_config.backgroundMedia`,
+ * active `cms_media_library` background rows, then `homepage_config` when applicable.
  */
 export async function resolveCmsBackgroundMedia(page, doc, mediaLibrary) {
   let video = ''
   let image = ''
-  const bm = doc?.backgroundMedia && typeof doc.backgroundMedia === 'object' ? doc.backgroundMedia : {}
+  const bm =
+    doc?.backgroundMedia && typeof doc.backgroundMedia === 'object' && !Array.isArray(doc.backgroundMedia) ?
+      doc.backgroundMedia
+    : {}
   video = safeString(bm.video)
   image = safeString(bm.image)
 
@@ -82,11 +71,6 @@ export async function resolveCmsBackgroundMedia(page, doc, mediaLibrary) {
       console.warn('[cms-background] homepage_config read failed:', e?.message || e)
     }
   }
-
-  const vk = safeString(process.env.CMS_DEFAULT_BACKGROUND_VIDEO_S3_KEY)
-  const ik = safeString(process.env.CMS_DEFAULT_BACKGROUND_IMAGE_S3_KEY)
-  if (!video && vk) video = urlFromOptionalS3Key(vk)
-  if (!image && ik) image = urlFromOptionalS3Key(ik)
 
   return { video, image }
 }
