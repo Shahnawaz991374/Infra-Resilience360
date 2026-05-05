@@ -11,8 +11,7 @@ export type BackgroundMediaProps = {
 }
 
 /**
- * Global full-viewport background driven by `GET /api/cms` → `backgroundMedia` (Mongo + S3 URLs).
- * Mounted once at app root; does not alter main layout (fixed layer behind content).
+ * Global full-viewport background from `GET /api/cms` → `backgroundMedia` (Mongo URLs, direct HTTPS).
  */
 export function BackgroundMedia({ pageSlug, disabled }: BackgroundMediaProps) {
   const [videoResolved, setVideoResolved] = useState('')
@@ -36,7 +35,6 @@ export function BackgroundMedia({ pageSlug, disabled }: BackgroundMediaProps) {
       setVideoResolved(v)
       setImageResolved(i)
       setVideoFailed(false)
-      if (v) console.log('Background video:', v)
     }
     void load()
     const on = () => {
@@ -87,33 +85,28 @@ export function BackgroundMedia({ pageSlug, disabled }: BackgroundMediaProps) {
 
   if (disabled) return null
 
-  const showVideo = Boolean(videoResolved) && !videoFailed
-  const showImage = Boolean(imageResolved) && (!showVideo || videoFailed)
-
+  const showImage = Boolean(imageResolved) && (!videoResolved || videoFailed)
   const webkitPlaysInline = { 'webkit-playsinline': '' } as const
 
   return (
     <div className="global-bg-root" aria-hidden>
-      {showVideo ?
-        <video
-          ref={videoRef}
-          key={videoResolved}
-          className="global-bg-video"
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="auto"
-          {...webkitPlaysInline}
-          onError={() => setVideoFailed(true)}
-        >
-          <source src={videoResolved} type="video/mp4" />
-        </video>
-      : null}
+      <video
+        ref={videoRef}
+        key={videoResolved || 'no-video'}
+        className="global-bg-video"
+        src={videoResolved || undefined}
+        autoPlay
+        muted
+        loop
+        playsInline
+        preload="auto"
+        {...webkitPlaysInline}
+        onError={() => setVideoFailed(true)}
+      />
       {showImage ?
         <img className="global-bg-image" src={imageResolved} alt="" decoding="async" fetchPriority="low" />
       : null}
-      {!showVideo && !showImage ?
+      {!videoResolved && !imageResolved ?
         <div className="global-bg-fallback" />
       : null}
     </div>

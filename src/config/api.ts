@@ -1,11 +1,12 @@
 /**
  * Single source of truth for the SPA → API origin (no trailing slash).
  *
- * - **Browser + same-origin Node**: leave `VITE_API_BASE_URL` / `VITE_API_URL` unset → empty string
- *   (Vite dev proxy and same-host deploys use relative `/api/...`).
- * - **Vercel UI + AWS API**: set `VITE_API_BASE_URL=https://your-api.example.com`.
- * - **Capacitor APK**: run `npm run build:capacitor` (sets `VITE_CAPACITOR=1` and bakes
- *   `https://api.resilience360.com` unless you override `VITE_API_BASE_URL`).
+ * - **Production web** (`import.meta.env.PROD`, not Capacitor): if `VITE_API_BASE_URL` / `VITE_API_URL`
+ *   are unset, defaults to the deployed EC2 API (override with env in CI or `.env.production`).
+ * - **Development**: leave unset → empty string; `apiBase.ts` uses `window.location.origin` so
+ *   `buildApiUrl('/api/...')` is still an absolute URL (Vite proxy).
+ * - **Capacitor APK**: run `npm run build:capacitor` (defaults to `DEFAULT_CAPACITOR_API_ORIGIN` unless
+ *   you set `VITE_API_BASE_URL`).
  */
 const raw = String(import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? '')
   .trim()
@@ -13,6 +14,9 @@ const raw = String(import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API
 
 /** Default HTTPS API when building the Android/iOS shell without an explicit env URL. */
 export const DEFAULT_CAPACITOR_API_ORIGIN = 'https://api.resilience360.com'
+
+/** Default API when `VITE_API_BASE_URL` is unset in production web builds (EC2). */
+export const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'http://54.198.211.113:10000'
 
 const isCapacitorBuild =
   String(import.meta.env.VITE_CAPACITOR ?? '').toLowerCase() === 'true' ||
@@ -52,6 +56,9 @@ function resolveApiOrigin(): string {
   if (scrubbed) return scrubbed
   if (import.meta.env.PROD && isCapacitorBuild) {
     return DEFAULT_CAPACITOR_API_ORIGIN
+  }
+  if (import.meta.env.PROD) {
+    return DEFAULT_PRODUCTION_WEB_API_ORIGIN
   }
   return ''
 }

@@ -28,7 +28,7 @@ export const API_BASE =
 let apiBackendLogged = false
 if (typeof window !== 'undefined' && !apiBackendLogged) {
   apiBackendLogged = true
-  console.info('[API] Using backend:', envApiBase || '(same-origin / relative /api/*)')
+  console.info('[API] Using backend:', envApiBase || (import.meta.env.PROD ? '(production default API)' : '(dev: window origin)'))
 }
 
 /**

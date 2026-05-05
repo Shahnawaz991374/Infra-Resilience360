@@ -7,7 +7,8 @@ export function isAwsPresignedUrl(url: string): boolean {
 }
 
 /**
- * Preferred playback: same-origin `/api/media/s3/…` proxy (Range streaming), or non-expiring HTTPS URLs.
+ * Preferred playback: non-expiring HTTPS object URLs (S3 / CloudFront). Legacy `/api/media/s3/…` paths
+ * are still accepted if present in stored data.
  */
 export function isValidS3VideoSource(url: string): boolean {
   const u = String(url ?? '').trim()
@@ -28,10 +29,10 @@ export function isValidS3VideoSource(url: string): boolean {
 export function describeInvalidVideoSource(url: string): string {
   const u = String(url ?? '').trim()
   if (!u) return 'empty URL'
-  if (isAwsPresignedUrl(u)) return 'expiring presigned S3 URL — store stable path /api/media/s3/{key} in Mongo'
+  if (isAwsPresignedUrl(u)) return 'expiring presigned S3 URL — store a stable HTTPS object URL in Mongo'
   const pathOnly = u.split(/[?#]/)[0]
   if (!/\.(mp4|webm|mov|m4v)$/i.test(pathOnly) && !u.includes('/api/media/s3/') && !/amazonaws\.com/i.test(u)) {
-    return 'URL does not look like a video resource (expected .mp4/.webm/.mov, S3, or /api/media/s3/)'
+    return 'URL does not look like a video resource (expected .mp4/.webm/.mov or S3 HTTPS URL)'
   }
   return 'URL failed video source validation'
 }

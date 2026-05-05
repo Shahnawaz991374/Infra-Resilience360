@@ -40,7 +40,6 @@ import { registerRetrofitCmsRoutes } from './retrofitCmsRoutes.mjs'
 import { registerSectionContentRoutes } from './sectionContentRoutes.mjs'
 import { registerCmsMappingRoutes } from './cmsMappingRoutes.mjs'
 import { assertAdminApiKey } from './adminApiKey.mjs'
-import s3MediaRoutes from './s3MediaRoutes.mjs'
 import {
   deleteS3ObjectByPublicUrl,
   isS3CmsConfigured,
@@ -452,11 +451,7 @@ app.options('*', corsMiddleware)
 app.use(
   compression({
     threshold: 512,
-    filter: (req, res) => {
-      const p = String(req.url || '').split('?')[0]
-      if (p.startsWith('/api/media/s3')) return false
-      return compression.filter(req, res)
-    },
+    filter: (req, res) => compression.filter(req, res),
   }),
 )
 
@@ -467,13 +462,6 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
   })
 }
 
-/** Disable compression / encoding transforms for S3 proxy streams (HTML5 Range + pipe). */
-app.use('/api/media/s3', (req, res, next) => {
-  res.setHeader('Content-Encoding', 'identity')
-  next()
-})
-
-app.use('/api/media/s3', s3MediaRoutes)
 app.use(express.json({ limit: '2mb' }))
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */

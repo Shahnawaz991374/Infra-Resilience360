@@ -390,7 +390,7 @@ type LearnTrainingVideo = {
   mediaId?: string
 }
 
-/** Learn playback: Mongo `url` only — reject expiring presigned URLs (use `/api/media/s3/{key}`). */
+/** Learn playback: Mongo `url` only — reject expiring presigned URLs (use stable HTTPS S3 object URL in Mongo). */
 function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): string {
   const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
 
@@ -400,7 +400,7 @@ function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): st
   }
   if (isAwsPresignedUrl(u)) {
     throw new Error(
-      `[VIDEO ERROR] Expiring S3 URL for "${video?.id ?? 'unknown'}" — set Mongo url to /api/media/s3/{key} (see cms_media_library / sync).`,
+      `[VIDEO ERROR] Expiring S3 URL for "${video?.id ?? 'unknown'}" — store a stable https://…amazonaws.com/… or public object URL in Mongo (cms_media_library).`,
     )
   }
   if (u.startsWith('http://') || u.startsWith('https://')) {

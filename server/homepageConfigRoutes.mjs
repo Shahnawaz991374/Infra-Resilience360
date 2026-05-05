@@ -381,55 +381,33 @@ function toDirectCmsMediaUrl(row) {
   return u
 }
 
-function isHomepageShellBackgroundRow(r) {
-  const sec = safeString(r?.section).toLowerCase()
-  const sk = normalizeS3ObjectKey(String(r?.s3Key || ''))
-  return sec === 'background' || sk.includes('/homepage/background/')
-}
-
 /**
- * Hero shell video/image from `cms_media_library` only (direct S3 HTTPS URLs).
+ * Hero shell video/image from `cms_media_library` (`page: "homepage"`).
+ * Prefers `type` video/image; falls back to `type: background` + `mediaType`.
  */
 async function loadHomepageShellBackgroundFromMongo() {
-  const rows = await CmsMediaLibrary.find({
-    page: 'homepage',
-    $or: [{ type: { $in: ['video', 'image'] } }, { type: 'background' }],
-  })
-    .sort({ updatedAt: -1 })
-    .lean()
-    .exec()
-
-  const shell = rows.filter(isHomepageShellBackgroundRow)
-
-  const isVideoish = (r) => {
-    const t = String(r.type || '').toLowerCase()
-    const mt = String(r.mediaType || '').toLowerCase()
-    const u = String(r.url || '')
-    return (
-      t === 'video' ||
-      (t === 'background' && mt === 'video') ||
-      /\.(mp4|webm|mov)(\?|$)/i.test(u)
+  const media = await CmsMediaLibrary.find({ page: 'homepage' }).sort({ updatedAt: -1 }).lean().exec()
+  let v = media.find((m) => String(m.type || '').toLowerCase() === 'video')
+  let img = media.find((m) => String(m.type || '').toLowerCase() === 'image')
+  if (!v) {
+    v = media.find(
+      (m) =>
+        String(m.type || '').toLowerCase() === 'background' && String(m.mediaType || '').toLowerCase() === 'video',
     )
   }
-  const isImageish = (r) => {
-    const t = String(r.type || '').toLowerCase()
-    const mt = String(r.mediaType || '').toLowerCase()
-    const u = String(r.url || '')
-    return (
-      t === 'image' ||
-      (t === 'background' && mt === 'image') ||
-      /\.(png|jpe?g|webp|gif|svg)(\?|$)/i.test(u)
+  if (!img) {
+    img = media.find(
+      (m) =>
+        String(m.type || '').toLowerCase() === 'background' && String(m.mediaType || '').toLowerCase() === 'image',
     )
   }
+  const vidId = v?._id ? String(v._id) : ''
+  if (img && v && String(img._id) === String(v._id)) {
+    img = media.find((m) => String(m._id) !== vidId && String(m.type || '').toLowerCase() === 'image')
+  }
 
-  let videoRow = shell.find(isVideoish)
-  if (!videoRow) videoRow = rows.find(isVideoish)
-  const vidId = videoRow?._id ? String(videoRow._id) : ''
-  let imageRow = shell.find((r) => String(r._id) !== vidId && isImageish(r))
-  if (!imageRow) imageRow = rows.find((r) => String(r._id) !== vidId && isImageish(r))
-
-  const video = videoRow ? toDirectCmsMediaUrl(videoRow) : ''
-  const image = imageRow ? toDirectCmsMediaUrl(imageRow) : ''
+  const video = v ? toDirectCmsMediaUrl(v) : ''
+  const image = img ? toDirectCmsMediaUrl(img) : ''
   return { video, image }
 }
 

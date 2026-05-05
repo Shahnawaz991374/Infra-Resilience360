@@ -116,8 +116,6 @@ const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
   if (item.page && item.section) return folderSlugFromSegment(item.section)
 
   const section = normalizeSectionKey(String(item.page || item.section || ''))
-  const explicit = String(item.folder ?? '').trim()
-  if (explicit) return folderSlugFromSegment(explicit)
 
   const key = String(item.s3Key || '').trim()
   if (key) {
