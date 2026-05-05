@@ -132,10 +132,19 @@ export function HomePageHomeBody({
           }
           if (merged.styles && !hasInlineBgOverride) {
             const st = merged.styles
-            cardStyle = {
-              ...cardStyle,
-              ...(st.background ? { background: st.background } : {}),
-              ...(st.backgroundColor ? { backgroundColor: st.backgroundColor } : {}),
+            if (toneClass) {
+              // Do not let page_config solid fills override `.tone-*` gradients (common cause of flat gray tiles).
+              const { background: _b, backgroundColor: _bc, backgroundImage: _bi, ...styleRest } = st
+              cardStyle = {
+                ...cardStyle,
+                ...styleRest,
+              }
+            } else {
+              cardStyle = {
+                ...cardStyle,
+                ...(st.background ? { background: st.background } : {}),
+                ...(st.backgroundColor ? { backgroundColor: st.backgroundColor } : {}),
+              }
             }
           }
 
