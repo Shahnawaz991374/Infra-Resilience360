@@ -6,7 +6,7 @@ set -Eeuo pipefail
 #   ./deploy.sh
 #   ./deploy.sh --branch main --app resilience360 --migrate none
 #   ./deploy.sh --migrate all
-#   ./deploy.sh --migrate homepage,retrofit,inframodels,infrapdf,bestpractices
+#   ./deploy.sh --migrate homepage,retrofit,inframodels,infrapdf,bestpractices,portals
 #
 # Notes:
 # - Runs from repository root
@@ -15,7 +15,7 @@ set -Eeuo pipefail
 
 APP_NAME="resilience360"
 BRANCH="main"
-MIGRATE="none" # none | all | comma list: homepage,retrofit,inframodels,infrapdf,bestpractices
+MIGRATE="none" # none | all | comma list: homepage,retrofit,inframodels,infrapdf,bestpractices,portals
 SKIP_PULL="false"
 SKIP_SYNC="false"
 
@@ -26,7 +26,7 @@ Usage: ./deploy.sh [options]
 Options:
   --app <name>          PM2 app name (default: resilience360)
   --branch <name>       Git branch to pull (default: main)
-  --migrate <value>     none | all | comma list (homepage,retrofit,inframodels,infrapdf,bestpractices)
+  --migrate <value>     none | all | comma list (homepage,retrofit,inframodels,infrapdf,bestpractices,portals)
   --skip-pull           Skip git fetch/pull
   --skip-sync           Skip disaster-dashboard sync step
   -h, --help            Show this help
@@ -128,6 +128,7 @@ if [[ "$MIGRATE" != "none" ]]; then
   run_migration_if_selected "inframodels" "cms:inframodels:static-to-s3"
   run_migration_if_selected "infrapdf" "cms:inframodels:pdf-static-to-s3"
   run_migration_if_selected "bestpractices" "cms:bestpractices:static-to-s3"
+  run_migration_if_selected "portals" "cms:portals:smart-material:static-to-s3"
 fi
 
 run pm2 restart "$APP_NAME" --update-env

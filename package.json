@@ -40,6 +40,7 @@
     "cms:inframodels:static-to-s3": "node scripts/cms-inframodels-static-to-s3.mjs",
     "cms:inframodels:pdf-static-to-s3": "node scripts/cms-inframodels-pdf-static-to-s3.mjs",
     "cms:bestpractices:static-to-s3": "node scripts/cms-bestpractices-static-to-s3.mjs",
+    "cms:portals:smart-material:static-to-s3": "node scripts/cms-portals-smart-material-static-to-s3.mjs",
     "cms:clean-mongo-media": "node scripts/clean-invalid-mongo-media.mjs",
     "optimize:hero-webp": "node scripts/encode-hero-webp.mjs"
   },
