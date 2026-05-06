@@ -819,6 +819,41 @@ const CMS_MEDIA_BASE_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.
 const BEST_PRACTICES_MEDIA_BASE_URL = `${CMS_MEDIA_BASE_URL}/bestpractices`
 /** Default hero images for infra models: elevated / flood-housing visuals live under infra-resilience on S3. */
 const INFRA_RESILIENCE_MEDIA_BASE = `${CMS_MEDIA_BASE_URL}/infra-resilience`
+/** Legacy / API uploads often use this bucket prefix with `image.jpg` inside each model folder. */
+const S3_RESILIENT_INFRA_MODELS_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilient-infra-models'
+
+/**
+ * App model ids vs folder names used by `scripts/cms-inframodels-pdf-static-to-s3.mjs` (matchedId).
+ * Tries alternate folders so hero images resolve when only the short folder exists on S3.
+ */
+const INFRA_MODEL_FOLDER_ALIASES: Record<string, string[]> = {
+  'cement-bamboo-frame-structure': ['cement-bamboo'],
+  'confined-concrete-block-masonry-structure': ['confined-concrete'],
+  'earthbag-masonry-structure': ['earthbag'],
+  'fly-ash-masonry-structure': ['fly-ash'],
+  'geogrid-reinforced-retaining-wall-structure': ['geogrid'],
+  'light-gauge-steel-house-structure': ['light-gauge-steel'],
+  'loh-kaat-timber-house-structure': ['loh-kaat-timber'],
+  'pre-fabricated-house-structure': ['prefabricated'],
+  'raised-plinth-flood-resilient-house': ['raised-plinth'],
+  'rat-trap-bond-masonry-structure': ['rat-trap'],
+  'reinforced-adobe-brick-structure': ['adobe-brick'],
+  'floating-amphibious-structure': ['floating-amphibious'],
+}
+
+const INFRA_MODEL_VISUAL_PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Model visual placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <text x="480" y="248" text-anchor="middle" fill="#64748b" font-family="system-ui,Segoe UI,sans-serif" font-size="20" font-weight="600">Model illustration</text>
+  <text x="480" y="286" text-anchor="middle" fill="#475569" font-family="system-ui,Segoe UI,sans-serif" font-size="15">Add an image to S3 for this model folder, or open the PDF board.</text>
+</svg>`,
+)}`
 
 const toBestPracticeSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -830,8 +865,15 @@ const getBestPracticeImage = (practiceId: string, title?: string) => {
 
 const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
+const collectInfraModelFolderSlugs = (id: string, title?: string): string[] => {
+  const primary = toInfraModelSlug(id) || toInfraModelSlug(title ?? '')
+  if (!primary) return []
+  const extra = INFRA_MODEL_FOLDER_ALIASES[primary] ?? []
+  return [primary, ...extra].filter((s, i, a) => a.indexOf(s) === i)
+}
+
 const uniqueInfraLookupKeys = (id: string, title?: string): string[] => {
-  const raw = [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')]
+  const raw = [id, toInfraModelSlug(id), toInfraModelSlug(title ?? ''), ...collectInfraModelFolderSlugs(id, title)]
     .map((v) => String(v || '').trim())
     .filter(Boolean)
   return [...new Set(raw)]
@@ -949,19 +991,32 @@ const prefersInfraResilienceHeroFolder = (key: string, title?: string): boolean 
 }
 
 const buildInfraModelHeroFallbackUrls = (id: string, title?: string): string[] => {
-  const key = toInfraModelSlug(id) || toInfraModelSlug(title ?? '')
-  if (!key) return []
-  const resilienceFirst = prefersInfraResilienceHeroFolder(key, title)
-  const folderBases = resilienceFirst
-    ? [`${INFRA_RESILIENCE_MEDIA_BASE}/${key}`, `${CMS_MEDIA_BASE_URL}/infra-models/${key}`]
-    : [`${CMS_MEDIA_BASE_URL}/infra-models/${key}`, `${INFRA_RESILIENCE_MEDIA_BASE}/${key}`]
-  const exts = ['jpg', 'png', 'webp'] as const
+  const folderSlugs = collectInfraModelFolderSlugs(id, title)
+  if (folderSlugs.length === 0) return []
+
   const urls: string[] = []
-  for (const base of folderBases) {
+  const exts = ['jpg', 'jpeg', 'png', 'webp'] as const
+
+  for (const folderSlug of folderSlugs) {
+    const resilienceFirst = prefersInfraResilienceHeroFolder(folderSlug, title)
+    const universalBases = resilienceFirst
+      ? [`${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`, `${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`]
+      : [`${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`, `${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`]
+    const resilientBase = `${S3_RESILIENT_INFRA_MODELS_BASE}/${folderSlug}`
+
+    for (const base of universalBases) {
+      for (const ext of exts) {
+        urls.push(`${base}/${folderSlug}.${ext}`)
+      }
+      for (const ext of exts) {
+        urls.push(`${base}/image.${ext}`)
+      }
+    }
     for (const ext of exts) {
-      urls.push(`${base}/${key}.${ext}`)
+      urls.push(`${resilientBase}/image.${ext}`)
     }
   }
+
   return urls.filter((u, i, arr) => arr.indexOf(u) === i)
 }
 
@@ -985,7 +1040,8 @@ const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string =>
 }
 
 const getInfraModelImage = (id: string, title?: string) => {
-  const key = toInfraModelSlug(id) || toInfraModelSlug(title ?? '')
+  const slugs = collectInfraModelFolderSlugs(id, title)
+  const key = slugs[0] || ''
   if (!key) return ''
   const base = prefersInfraResilienceHeroFolder(key, title) ? INFRA_RESILIENCE_MEDIA_BASE : `${CMS_MEDIA_BASE_URL}/infra-models`
   return `${base}/${key}/${key}.jpg`
@@ -2337,7 +2393,9 @@ function App({
     const primary = selectedInfraModelHeroImageSrc?.trim()
     const extras = buildInfraModelHeroFallbackUrls(selectedInfraModel.id, selectedInfraModel.title)
     const ordered = primary ? [primary, ...extras.filter((u) => u !== primary)] : extras
-    return [...new Set(ordered.filter(Boolean))]
+    const unique = [...new Set(ordered.filter(Boolean))]
+    unique.push(INFRA_MODEL_VISUAL_PLACEHOLDER)
+    return unique
   }, [selectedInfraModel, selectedInfraModelHeroImageSrc])
 
   const infraModelPdfEmbedKey = useMemo(
