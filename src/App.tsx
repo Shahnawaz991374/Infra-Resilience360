@@ -1925,7 +1925,7 @@ function App({
       )
       const hasInfraCmsSignals =
         matchedIds.size > 0 || docKeys.size > 0 || Object.keys(effectiveModelPDFMap || {}).length > 0
-      return infraModels.filter((model) => {
+      const filtered = infraModels.filter((model) => {
         if (isInfraFullyMapped) {
           // Guard rail: if mapping claims "fully mapped" but media rows are unavailable, keep app usable.
           if (!hasInfraCmsSignals) return true
@@ -1938,6 +1938,8 @@ function App({
         const keys = uniqueInfraLookupKeys(model.id, model.title)
         return keys.some((k) => docKeys.has(k))
       })
+      // Last safety net: never blank out the Infra Models panel due to mapping/index drift.
+      return filtered.length > 0 ? filtered : infraModels
     },
     [infraModels, sectionContentBySection.infraModels?.documents, sectionContentBySection.infraModels?.images, effectiveModelPDFMap, isInfraFullyMapped],
   )

@@ -217,6 +217,11 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
     return toTimestamp(b) - toTimestamp(a)
   })
   const isLearnSection = aliases.has('learn')
+  const keepDistinctAssetsSection =
+    aliases.has('inframodels') ||
+    aliases.has('infra-models') ||
+    aliases.has('bestpractices') ||
+    aliases.has('best-practices')
 
   /** Learn catalogue: keep every distinct video row (per `s3Key` / URL), not one winner per folder. */
   let latest: CmsMediaLibraryItem[]
@@ -236,7 +241,21 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
     for (const item of sorted) {
       const type = resolveLibraryItemType(item)
       const folder = inferFolderFromItem(item) || 'general'
-      const key = `${normalizeSectionKey(item.section)}|${folder.toLowerCase()}|${type}`
+      const matchedId = String((item as { matchedId?: string }).matchedId || '')
+        .trim()
+        .toLowerCase()
+      const fileName = String(item.fileName || '')
+        .trim()
+        .toLowerCase()
+      const s3Key = String(item.s3Key || '')
+        .trim()
+        .toLowerCase()
+      const rawUrl = String(item.url || '').trim().split('?')[0].toLowerCase()
+      const uniqueToken =
+        keepDistinctAssetsSection ?
+          matchedId || fileName || s3Key || rawUrl || folder.toLowerCase()
+        : folder.toLowerCase()
+      const key = `${normalizeSectionKey(item.section)}|${type}|${uniqueToken}`
       if (!latestByGroup.has(key)) latestByGroup.set(key, item)
     }
     latest = [...latestByGroup.values()].sort((a, b) => toTimestamp(b) - toTimestamp(a))
