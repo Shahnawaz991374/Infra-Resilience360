@@ -75,6 +75,24 @@ const DISASTER_TO_FOLDER: Record<string, string> = {
   smog: 'smog',
 }
 
+function normalizeFolderSlug(raw: string): string {
+  const normalized = String(raw ?? '')
+    .toLowerCase()
+    .trim()
+    .replace(/\s*\/\s*/g, '-')
+    .replace(/[_\s]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+  if (!normalized) return ''
+  const compact = normalized.replace(/-/g, '')
+  if (compact === 'stormcyclone' || compact === 'cyclone') return 'storm-cyclone'
+  if (compact === 'loadshedding' || compact === 'loadscheduling' || compact === 'loadshedding') return 'load-shedding'
+  if (compact === 'urbanfire') return 'urban-fire'
+  if (compact === 'cropfire') return 'crop-fire'
+  if (compact === 'coldwave') return 'cold-wave'
+  return normalized
+}
+
 /** Alternate Content/S3 folder keys for the same hazard (see server `s3FolderToHazardId`). */
 export function folderSlugCandidates(normalizedKey: string): string[] {
   const k = normalizedKey.toLowerCase()
@@ -90,9 +108,25 @@ export function folderSlugCandidates(normalizedKey: string): string[] {
 
 /** Manifest rows may contain non-strings from legacy or bad CMS data; never propagate those to `.trim()` / URL code. */
 function coerceFolderMediaUrl(value: unknown): string | undefined {
-  if (typeof value !== 'string') return undefined
-  const t = value.trim()
-  return t.length > 0 ? t : undefined
+  if (typeof value === 'string') {
+    const t = value.trim()
+    return t.length > 0 ? t : undefined
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const picked = coerceFolderMediaUrl(item)
+      if (picked) return picked
+    }
+    return undefined
+  }
+  if (value && typeof value === 'object') {
+    const maybeUrl = (value as { url?: unknown }).url
+    if (typeof maybeUrl === 'string') {
+      const t = maybeUrl.trim()
+      return t.length > 0 ? t : undefined
+    }
+  }
+  return undefined
 }
 
 function firstMediaUrl(
@@ -284,7 +318,8 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
 
       const ingestFolderRow = (folderKey: string, row: unknown) => {
         if (!row || typeof row !== 'object' || Array.isArray(row)) return
-        const slug = folderKey.toLowerCase()
+        const slug = normalizeFolderSlug(folderKey)
+        if (!slug) return
         const r = row as FolderRow & {
           images?: unknown
           videos?: unknown
@@ -334,7 +369,8 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
           const m = (p as { media?: unknown }).media
           if (!m || typeof m !== 'object' || Array.isArray(m)) continue
           const r = m as FolderRow
-          const slug = hid
+          const slug = normalizeFolderSlug(hid)
+          if (!slug) continue
           const prev = next[slug] || {}
           next[slug] = {
             video: coerceFolderMediaUrl(r.video) ?? prev.video,
@@ -382,6 +418,12 @@ export const normalizeDisasterVideoKey = (raw: string): string =>
     .replace(/\s*\/\s*/g, '-')
     .replace(/\s+/g, '-')
     .replace(/-+/g, '-')
+
+function folderRowForCandidate(disasterKey: string, candidateSlug: string): FolderRow | undefined {
+  const slug = normalizeFolderSlug(candidateSlug)
+  const key = normalizeFolderSlug(disasterKey)
+  return disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+}
 
 function activeSignedVideoUrlForKey(disasterKey: string): string | undefined {
   const key = normalizeDisasterVideoKey(disasterKey)
@@ -448,7 +490,7 @@ export const resolveGuidanceVideoPath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
   const slugs = folderSlugCandidates(key)
   for (const slug of slugs) {
-    const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+    const row = folderRowForCandidate(key, slug)
     const v = row?.video
     if (v) return v
   }
@@ -463,7 +505,7 @@ export const resolveGuidanceAudioPath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
   const slugs = folderSlugCandidates(key)
   for (const slug of slugs) {
-    const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+    const row = folderRowForCandidate(key, slug)
     const a = row?.audio
     if (a) return a
   }
@@ -479,7 +521,7 @@ export const resolveGuidanceImagePath = (disasterKey: string): string => {
   const key = normalizeDisasterVideoKey(disasterKey)
   const slugs = folderSlugCandidates(key)
   for (const slug of slugs) {
-    const row = disasterFolderCache?.[slug] ?? disasterFolderCache?.[key]
+    const row = folderRowForCandidate(key, slug)
     const img = row?.image
     if (img) return img
   }
@@ -553,7 +595,7 @@ export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: num
   const seen = new Set<string>()
   const out: string[] = []
   for (const slug of folderSlugCandidates(key)) {
-    const row = disasterFolderCache?.[slug]
+    const row = folderRowForCandidate(key, slug)
     const tmpl = templateUrlsForFolderSlug(slug)
     const raw = row?.video ?? tmpl.video ?? ''
     const safe = toGuidanceManifestVideoUrl(raw)
@@ -571,7 +613,7 @@ export const getGuidanceAudioCandidates = (disasterKey: string, cacheBustMs: num
   const seen = new Set<string>()
   const out: string[] = []
   for (const slug of folderSlugCandidates(key)) {
-    const row = disasterFolderCache?.[slug]
+    const row = folderRowForCandidate(key, slug)
     const tmpl = templateUrlsForFolderSlug(slug)
     const raw = row?.audio ?? tmpl.audio ?? ''
     const safe = toWebSafeUrl(raw)

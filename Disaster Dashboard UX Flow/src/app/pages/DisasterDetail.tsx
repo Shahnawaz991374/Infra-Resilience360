@@ -14,7 +14,7 @@ import {
   fetchDisasterDashboardPage,
   type DisasterDashboardPageDoc,
 } from '../../services/disasterDashboardApi';
-import { loadDisasterDashboardMediaFromApi, resetDisasterDashboardMediaCache } from '../../utils/guidanceVideoUrls';
+import { loadDisasterDashboardMediaFromApi, resetDisasterDashboardMediaCache, toWebSafeUrl } from '../../utils/guidanceVideoUrls';
 
 type DisasterDetailTheme = {
   iconGradient: string;
@@ -342,8 +342,10 @@ export default function DisasterDetail() {
       ? (pageContent.media as Record<string, string>)
       : null;
   const pickMedia = (a?: string, b?: string) => {
-    const t = String(a ?? '').trim();
-    return t.length > 0 ? t : String(b ?? '').trim();
+    const first = toWebSafeUrl(String(a ?? '').trim());
+    if (first) return first;
+    const second = toWebSafeUrl(String(b ?? '').trim());
+    return second ?? '';
   };
   const mergedGuidanceMedia = {
     image: pickMedia(cm?.image, gm?.image),
