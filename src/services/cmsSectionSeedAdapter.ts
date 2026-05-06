@@ -112,11 +112,47 @@ function resolveLibraryRowMediaType(item: CmsMediaLibraryItem): string {
   return t
 }
 
+function learnVideoStemFromPath(value: string): string {
+  const raw = String(value || '').split(/[?#]/)[0]
+  const last = raw.split('/').filter(Boolean).pop() || ''
+  return last.replace(/\.(mp4|webm|mov|m4v)$/i, '').trim().toLowerCase()
+}
+
+function normalizeLearnKeyPath(s3Key: string): string {
+  const k = String(s3Key || '').trim().toLowerCase()
+  if (!k) return ''
+  return k
+    .replace(/^resilience360\/learn\//, '')
+    .replace(/^universal-cms\/learn\//, '')
+    .replace(/^learn-and-train\//, '')
+    .replace(/^learn\//, '')
+}
+
+function learnDedupeKey(item: CmsMediaLibraryItem, matchedId: string, resolvedUrl: string): string {
+  if (matchedId) return `id:${matchedId.toLowerCase()}`
+  const s3Norm = normalizeLearnKeyPath(String(item.s3Key || ''))
+  if (s3Norm) return `s3:${learnVideoStemFromPath(s3Norm)}`
+  const fileName = String(item.fileName || '').trim()
+  if (fileName) return `file:${learnVideoStemFromPath(fileName)}`
+  return `url:${learnVideoStemFromPath(resolvedUrl)}`
+}
+
+function learnSourceRank(item: CmsMediaLibraryItem, resolvedUrl: string): number {
+  const s3 = String(item.s3Key || '').toLowerCase()
+  if (s3.startsWith('resilience360/learn/')) return 4
+  if (s3.startsWith('learn-and-train/')) return 3
+  if (s3.startsWith('universal-cms/learn/')) return 2
+  const u = String(resolvedUrl || '').toLowerCase()
+  if (u.includes('/resilience360/learn/')) return 4
+  if (u.includes('/learn-and-train/')) return 3
+  if (u.includes('/universal-cms/learn/')) return 2
+  return 1
+}
+
 /** Build Learn & Train catalog rows from `GET /api/media?section=learn` (Mongo + S3). */
 export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[]): LearnVideoSeed[] {
   const items = rawItems.map((r) => normalizeCmsMediaLibraryItem(r))
-  const out: LearnVideoSeed[] = []
-  const seenKey = new Set<string>()
+  const byLogicalKey = new Map<string, { seed: LearnVideoSeed; rank: number }>()
   for (const item of items) {
     const sec = String(item.section || '').toLowerCase().trim()
     const page = String(item.page || '').toLowerCase().trim()
@@ -129,7 +165,8 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
     if (!resolved || !isValidS3VideoSource(resolved)) continue
     const matched = String(item.matchedId || '').trim()
     const mongoId = String(item.id || '').trim()
-    const id = matched || mongoId
+    const dedupeKey = learnDedupeKey(item, matched, resolved)
+    const id = matched || dedupeKey || mongoId
     if (!id) continue
     if (
       isExcludedLearnCatalogRow({
@@ -143,9 +180,6 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
     ) {
       continue
     }
-    const dedupe = String(item.s3Key || '').trim() || url.split('?')[0]
-    if (seenKey.has(dedupe)) continue
-    seenKey.add(dedupe)
     const title = learnRowDisplayTitle({
       title: item.title,
       fileName: item.fileName,
@@ -154,7 +188,7 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
       id,
     })
     const summary = title
-    out.push({
+    const nextSeed: LearnVideoSeed = {
       id,
       title,
       summary,
@@ -162,9 +196,14 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
       url,
       s3Key: String(item.s3Key || '').trim() || undefined,
       mediaId: mongoId || undefined,
-    })
+    }
+    const nextRank = learnSourceRank(item, resolved)
+    const prev = byLogicalKey.get(dedupeKey)
+    if (!prev || nextRank > prev.rank) {
+      byLogicalKey.set(dedupeKey, { seed: nextSeed, rank: nextRank })
+    }
   }
-  return out.sort((a, b) => a.title.localeCompare(b.title))
+  return [...byLogicalKey.values()].map((x) => x.seed).sort((a, b) => a.title.localeCompare(b.title))
 }
 
 async function fetchLearnIconMapFromMapping(): Promise<Record<string, string>> {
