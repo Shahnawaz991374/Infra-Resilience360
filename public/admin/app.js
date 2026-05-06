@@ -134,9 +134,6 @@ const KNOWN_MATCHED_IDS = {
   ],
   infra: [
     'flood-housing-cluster-pk',
-    'seismic-school-block-pk',
-    'bridge-approach-resilience-pk',
-    'community-shelter-hub-pk',
     'layout',
   ],
 }

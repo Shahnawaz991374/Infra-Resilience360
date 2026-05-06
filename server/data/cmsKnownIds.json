@@ -16,9 +16,6 @@
   ],
   "infra-models": [
     "flood-housing-cluster-pk",
-    "seismic-school-block-pk",
-    "bridge-approach-resilience-pk",
-    "community-shelter-hub-pk",
     "layout"
   ],
   "disaster-dashboard": ["flood", "earthquake", "heatwave", "drought", "landslide", "cyclone", "general"],

@@ -868,6 +868,14 @@ const inferInfraModelKeyFromMediaItem = (item: {
   return ''
 }
 
+/** True when URL belongs to infra-models storage (excludes best-practices assets wrongly linked to infra). */
+const infraSectionMediaUrl = (url: string): boolean => {
+  const u = String(url || '').trim().toLowerCase()
+  if (!u) return false
+  if (u.includes('/bestpractices/') || u.includes('/best-practices/')) return false
+  return u.includes('/infra-models/')
+}
+
 const titleFromModelKey = (key: string): string =>
   String(key || '')
     .replace(/[-_]+/g, ' ')
@@ -915,27 +923,6 @@ const preloadedInfraModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
     description: 'Neighborhood housing cluster with raised plinths, safe egress lanes, and flood-compatible lower levels.',
     features: ['Raised plinth blocks and dry refuge deck', 'Flood-compatible ground floor detailing', 'Protected lifeline utility shafts'],
     advantagesPakistan: ['Suitable for riverine settlements in Sindh/South Punjab', 'Cuts repetitive household flood losses', 'Faster re-occupancy after inundation'],
-  },
-  {
-    id: 'seismic-school-block-pk',
-    title: 'Ductile Seismic School Block Retrofit',
-    description: 'Public school strengthening package with confined elements and safe evacuation circulation.',
-    features: ['Column/beam confinement strengthening', 'Masonry infill anchorage strategy', 'Non-structural seismic hazard restraint'],
-    advantagesPakistan: ['Improves school safety in KP and GB', 'Supports phased district retrofit programs', 'Reduces disruption after seismic events'],
-  },
-  {
-    id: 'bridge-approach-resilience-pk',
-    title: 'Bridge Approach and Embankment Resilience Model',
-    description: 'Approach slab, toe protection, and drainage model for bridge connectivity during floods and quakes.',
-    features: ['Scour-resistant toe protection', 'Controlled drainage and erosion barriers', 'Seismic joint movement safety detailing'],
-    advantagesPakistan: ['Protects evacuation and trade routes', 'Reduces emergency access failures', 'Lower lifecycle maintenance burden'],
-  },
-  {
-    id: 'community-shelter-hub-pk',
-    title: 'Community Multi-Hazard Shelter Hub',
-    description: 'Dual-use community shelter with resilient core, emergency power/water, and warning support systems.',
-    features: ['Hardened shelter core with safe capacity layout', 'Backup power-water-communications room', 'Accessible evacuation ramp/circulation'],
-    advantagesPakistan: ['Supports UC-level emergency planning', 'Useful for daily community services', 'Improves last-mile response readiness'],
   },
   {
     id: 'flood-health-post-pk',
@@ -2139,7 +2126,8 @@ function App({
         const tb = Date.parse(String(b.updatedAt || '')) || 0
         return tb - ta
       })
-      return sorted[0] ?? null
+      const infraOk = sorted.find((it) => infraSectionMediaUrl(String(it.url || '')))
+      return infraOk ?? null
     }
 
     const imageMatched = byMatchedId(images, selectedInfraModel.id)
@@ -2152,6 +2140,7 @@ function App({
 
     const imageByKey = new Map<string, SectionMediaItem>()
     for (const im of sortedImages) {
+      if (!infraSectionMediaUrl(String(im.url || ''))) continue
       const k = inferInfraModelKeyFromMediaItem({
         id: im.id,
         title: im.title,
@@ -2165,6 +2154,7 @@ function App({
     }
     const docByKey = new Map<string, SectionMediaItem>()
     for (const d of sortedDocs) {
+      if (!infraSectionMediaUrl(String(d.url || ''))) continue
       const k = inferInfraModelKeyFromMediaItem({
         id: d.id,
         title: d.title,
@@ -2177,15 +2167,24 @@ function App({
       if (k && !docByKey.has(k)) docByKey.set(k, d)
     }
 
+    const idSlug = toInfraModelSlug(selectedInfraModel.id)
+    const pickByInfraPath = (items: SectionMediaItem[]) => {
+      if (!idSlug) return null
+      const needle = `/infra-models/${idSlug}/`
+      const rows = items.filter((it) => String(it.url || '').trim() && infraSectionMediaUrl(String(it.url || '')))
+      const sorted = [...rows].sort(byNewest)
+      return sorted.find((it) => String(it.url || '').toLowerCase().includes(needle)) ?? null
+    }
+
     const imageItem =
       imageMatched ??
       keys.map((k) => imageByKey.get(k)).find(Boolean) ??
-      sortedImages.find((it) => String(it.url || '').trim()) ??
+      pickByInfraPath(images) ??
       null
     const pdfItem =
       pdfMatched ??
       keys.map((k) => docByKey.get(k)).find(Boolean) ??
-      sortedDocs.find((it) => String(it.url || '').trim()) ??
+      pickByInfraPath(docs) ??
       null
     return { imageItem, pdfItem }
   }, [selectedInfraModel, sectionContentBySection.infraModels])
@@ -2212,7 +2211,8 @@ function App({
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
     const cms = selectedInfraModelMedia.imageItem
-    if (resolveMedia(cms).trim()) {
+    const cmsUrl = resolveMedia(cms).trim()
+    if (cmsUrl && infraSectionMediaUrl(cmsUrl)) {
       const updatedAt = sectionContentBySection.infraModels?.updatedAt
       const imgToken = stablePlaybackToken(
         selectedInfraModel.id,

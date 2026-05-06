@@ -36,18 +36,6 @@ const INFRA_IMAGE_SEEDS = [
     fileName: 'flood-housing-cluster-pk.jpg',
   },
   {
-    matchedId: 'seismic-school-block-pk',
-    fileName: 'seismic-school-block-pk.jpg',
-  },
-  {
-    matchedId: 'bridge-approach-resilience-pk',
-    fileName: 'bridge-approach-resilience-pk.jpg',
-  },
-  {
-    matchedId: 'community-shelter-hub-pk',
-    fileName: 'community-shelter-hub-pk.jpg',
-  },
-  {
     matchedId: 'flood-health-post-pk',
     fileName: 'flood-health-post-pk.jpg',
   },

@@ -113,9 +113,6 @@ const S3_INFRA_MEDIA_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws
 
 const practicalModelImagePool = [
   `${S3_INFRA_MEDIA_BASE}/flood-housing-cluster-pk/flood-housing-cluster-pk.jpg`,
-  `${S3_INFRA_MEDIA_BASE}/seismic-school-block-pk/seismic-school-block-pk.jpg`,
-  `${S3_INFRA_MEDIA_BASE}/bridge-approach-resilience-pk/bridge-approach-resilience-pk.jpg`,
-  `${S3_INFRA_MEDIA_BASE}/community-shelter-hub-pk/community-shelter-hub-pk.jpg`,
   `${S3_INFRA_MEDIA_BASE}/flood-health-post-pk/flood-health-post-pk.jpg`,
   `${S3_INFRA_MEDIA_BASE}/lifeline-utility-corridor-pk/lifeline-utility-corridor-pk.jpg`,
   `${S3_INFRA_MEDIA_BASE}/sponge-street-drainage-pk/sponge-street-drainage-pk.jpg`,
@@ -124,9 +121,6 @@ const practicalModelImagePool = [
 
 const infraKnownMediaKeys = [
   'flood-housing-cluster-pk',
-  'seismic-school-block-pk',
-  'bridge-approach-resilience-pk',
-  'community-shelter-hub-pk',
 ]
 
 const slug = (v: string): string =>
