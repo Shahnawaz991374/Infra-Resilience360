@@ -19,6 +19,7 @@ import { ADMIN_API_KEY } from '../../services/adminApi'
 import { CMS_UPDATED_EVENT } from '../cmsEditorScope'
 import { AdminEditWrapper } from './AdminEditWrapper'
 import { HomepageEditPopoverContent } from './homepageEditPopoverContent'
+import { fetchGlobalShellConfig } from '../../services/globalShellConfig'
 
 type EditTarget =
   | { kind: 'hero' }
@@ -67,6 +68,7 @@ export function HomepageWysiwygApp() {
   const [pendingBgVideo, setPendingBgVideo] = useState<File | null>(null)
   const [pendingCardIconByIndex, setPendingCardIconByIndex] = useState<Record<number, File>>({})
   const [pendingCardBgByIndex, setPendingCardBgByIndex] = useState<Record<number, File>>({})
+  const [logoUrl, setLogoUrl] = useState('/NDMA-logo.png')
 
   const t = appLocale[language]
 
@@ -109,6 +111,23 @@ export function HomepageWysiwygApp() {
   useEffect(() => {
     void reload()
   }, [reload])
+
+  useEffect(() => {
+    let isMounted = true
+    void fetchGlobalShellConfig()
+      .then((cfg) => {
+        if (!isMounted) return
+        const next = String(cfg?.logoUrl || '').trim()
+        setLogoUrl(next || '/NDMA-logo.png')
+      })
+      .catch(() => {
+        if (!isMounted) return
+        setLogoUrl('/NDMA-logo.png')
+      })
+    return () => {
+      isMounted = false
+    }
+  }, [])
 
   useEffect(() => {
     const ch = new BroadcastChannel('r360-homepage')
@@ -358,6 +377,7 @@ export function HomepageWysiwygApp() {
                 onAdminFooterClick={openFooter}
                 onAdminBackgroundClick={openPage}
                 onAdminCardClick={openCard}
+                logoUrl={logoUrl}
               />
             </AdminEditWrapper>
           </PageConfigElementsProvider>
