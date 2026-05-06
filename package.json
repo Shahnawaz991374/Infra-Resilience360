@@ -36,6 +36,7 @@
     "cms:sync-s3": "node scripts/run-sync-s3.mjs",
     "cms:sync-s3:direct": "node scripts/sync-s3.js",
     "cms:homepage:static-to-s3": "node scripts/cms-homepage-static-to-s3.mjs",
+    "cms:retrofit:local-to-s3": "node scripts/cms-retrofit-local-media-to-s3.mjs",
     "cms:clean-mongo-media": "node scripts/clean-invalid-mongo-media.mjs",
     "optimize:hero-webp": "node scripts/encode-hero-webp.mjs"
   },
