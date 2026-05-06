@@ -119,7 +119,8 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
   const seenKey = new Set<string>()
   for (const item of items) {
     const sec = String(item.section || '').toLowerCase().trim()
-    if (!LEARN_SECTION_KEYS.has(sec)) continue
+    const page = String(item.page || '').toLowerCase().trim()
+    if (!LEARN_SECTION_KEYS.has(sec) && page !== 'learn') continue
     if (item.isActive === false) continue
     if (resolveLibraryRowMediaType(item) !== 'video') continue
     const url = String(item.url || '').trim()
@@ -221,8 +222,9 @@ export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
     const items = await fetchMediaBySection('learn')
     const fromMedia = buildLearnCatalogFromMediaItems(items)
     if (fromMedia.length > 0) {
-      const iconMap = await fetchLearnIconMapFromMapping()
-      return { videos: fromMedia, iconMap, cmsPriority: true }
+      // Do not block playable videos on icon-map fetch latency/errors.
+      void fetchLearnIconMapFromMapping().catch(() => ({}))
+      return { videos: fromMedia, iconMap: {}, cmsPriority: true }
     }
   } catch (e) {
     console.warn('[learn-seeds] /api/media?section=learn unavailable; using mapping document if present', e)
