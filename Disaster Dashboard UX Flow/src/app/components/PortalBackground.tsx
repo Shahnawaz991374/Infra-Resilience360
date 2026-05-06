@@ -66,7 +66,7 @@ export default function PortalBackground({
 
   return (
     <div className="relative min-h-screen w-full overflow-hidden">
-      {resolvedVideo && !resolvedImage ? (
+      {resolvedVideo ? (
         <video
           className="pointer-events-none fixed inset-0 z-0 h-full w-full object-cover"
           src={resolvedVideo}
@@ -80,7 +80,7 @@ export default function PortalBackground({
       <div
         className="relative z-[1] min-h-screen w-full bg-cover bg-center bg-no-repeat"
         style={
-          resolvedImage
+          resolvedImage && !resolvedVideo
             ? { backgroundImage: `url('${resolvedImage}')` }
             : !resolvedVideo
               ? gradientFallback
