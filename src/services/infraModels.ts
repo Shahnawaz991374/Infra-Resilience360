@@ -109,15 +109,17 @@ const fallbackModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
   },
 ]
 
+const S3_INFRA_MEDIA_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/infra-models'
+
 const practicalModelImagePool = [
-  new URL('../assets/infra-models/flood-housing-cluster-pk.jpg', import.meta.url).toString(),
-  new URL('../assets/infra-models/seismic-school-block-pk.jpg', import.meta.url).toString(),
-  new URL('../assets/infra-models/bridge-approach-resilience-pk.jpg', import.meta.url).toString(),
-  new URL('../assets/infra-models/community-shelter-hub-pk.jpg', import.meta.url).toString(),
-  new URL('../assets/infra-models/flood-health-post-pk.jpg', import.meta.url).toString(),
-  new URL('../assets/infra-models/lifeline-utility-corridor-pk.jpg', import.meta.url).toString(),
-  new URL('../assets/infra-models/sponge-street-drainage-pk.jpg', import.meta.url).toString(),
-  new URL('../assets/infra-models/resilient-waterpoint-pk.jpg', import.meta.url).toString(),
+  `${S3_INFRA_MEDIA_BASE}/flood-housing-cluster-pk/flood-housing-cluster-pk.jpg`,
+  `${S3_INFRA_MEDIA_BASE}/seismic-school-block-pk/seismic-school-block-pk.jpg`,
+  `${S3_INFRA_MEDIA_BASE}/bridge-approach-resilience-pk/bridge-approach-resilience-pk.jpg`,
+  `${S3_INFRA_MEDIA_BASE}/community-shelter-hub-pk/community-shelter-hub-pk.jpg`,
+  `${S3_INFRA_MEDIA_BASE}/flood-health-post-pk/flood-health-post-pk.jpg`,
+  `${S3_INFRA_MEDIA_BASE}/lifeline-utility-corridor-pk/lifeline-utility-corridor-pk.jpg`,
+  `${S3_INFRA_MEDIA_BASE}/sponge-street-drainage-pk/sponge-street-drainage-pk.jpg`,
+  `${S3_INFRA_MEDIA_BASE}/resilient-waterpoint-pk/resilient-waterpoint-pk.jpg`,
 ]
 
 const infraKnownMediaKeys = [

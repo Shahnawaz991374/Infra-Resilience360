@@ -785,22 +785,11 @@ const resolveBestPracticeView = (
   }
 }
 
-const bestPracticeImageModules = import.meta.glob('./assets/best-practices/*.{jpg,png}', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>
+const CMS_MEDIA_BASE_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms'
 
 const toBestPracticeSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-const getBestPracticeImage = (title: string) =>
-  bestPracticeImageModules[`./assets/best-practices/${toBestPracticeSlug(title)}.jpg`] ??
-  bestPracticeImageModules[`./assets/best-practices/${toBestPracticeSlug(title)}.png`] ??
-  ''
-
-const infraModelImageModules = import.meta.glob('./assets/infra-models/*.{jpg,png}', {
-  eager: true,
-  import: 'default',
-}) as Record<string, string>
+const getBestPracticeImage = (_title: string) => ''
 
 const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -838,29 +827,11 @@ const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string =>
   return 'Video not available or failed to load.'
 }
 
-const resolveInfraModelAssetWithExtensions = (
-  modules: Record<string, string>,
-  directory: string,
-  candidates: string[],
-  extensions: string[],
-) => {
-  const uniqueCandidates = [...new Set(candidates.filter((candidate) => candidate.trim().length > 0))]
-
-  for (const candidate of uniqueCandidates) {
-    for (const extension of extensions) {
-      const asset = modules[`./assets/${directory}/${candidate}.${extension}`]
-      if (asset) return asset
-    }
-  }
-
-  return ''
+const getInfraModelImage = (id: string, title?: string) => {
+  const key = toInfraModelSlug(id) || toInfraModelSlug(title ?? '')
+  if (!key) return ''
+  return `${CMS_MEDIA_BASE_URL}/infra-models/${key}/${key}.jpg`
 }
-
-const resolveInfraModelAsset = (modules: Record<string, string>, directory: string, candidates: string[]) =>
-  resolveInfraModelAssetWithExtensions(modules, directory, candidates, ['png', 'jpg'])
-
-const getInfraModelImage = (id: string, title?: string) =>
-  resolveInfraModelAsset(infraModelImageModules, 'infra-models', [id, toInfraModelSlug(id), toInfraModelSlug(title ?? '')])
 
 const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
   const signature = `${model.id} ${model.title}`.toLowerCase()

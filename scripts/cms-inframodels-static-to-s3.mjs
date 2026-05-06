@@ -30,9 +30,6 @@ import { registerCmsMediaRecord } from '../server/cmsMediaLibraryHelpers.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(__dirname, '..')
 
-/**
- * We intentionally keep a short known-id set that mirrors `cmsKnownIds.json` infra-models ids.
- */
 const INFRA_IMAGE_SEEDS = [
   {
     matchedId: 'flood-housing-cluster-pk',
@@ -49,6 +46,22 @@ const INFRA_IMAGE_SEEDS = [
   {
     matchedId: 'community-shelter-hub-pk',
     fileName: 'community-shelter-hub-pk.jpg',
+  },
+  {
+    matchedId: 'flood-health-post-pk',
+    fileName: 'flood-health-post-pk.jpg',
+  },
+  {
+    matchedId: 'lifeline-utility-corridor-pk',
+    fileName: 'lifeline-utility-corridor-pk.jpg',
+  },
+  {
+    matchedId: 'sponge-street-drainage-pk',
+    fileName: 'sponge-street-drainage-pk.jpg',
+  },
+  {
+    matchedId: 'resilient-waterpoint-pk',
+    fileName: 'resilient-waterpoint-pk.jpg',
   },
 ]
 
