@@ -5,6 +5,7 @@ import express from 'express'
 import multer from 'multer'
 import mongoose from 'mongoose'
 import { PageConfig } from '../models/PageConfig.js'
+import { Content } from '../models/Content.js'
 import { getMongoConnectionState, isMongoConnected } from '../mongoConnection.mjs'
 import {
   buildPublicS3MediaUrl,
@@ -111,6 +112,44 @@ export async function respondPublicDisasterMediaPresign(req, res) {
 
 export function registerPageConfigRoutes(app, { requireAdminSession }) {
   const router = express.Router()
+
+  const legacyLearnMediaRows = async () => {
+    try {
+      const rows = await Content.find({
+        section: { $in: ['learn', 'learn-and-train', 'learntrain', 'learnandtrain'] },
+        type: 'video',
+        url: { $exists: true, $ne: '' },
+      })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .lean()
+        .exec()
+      return rows.map((row) => {
+        const id = row?._id?.toString?.() ?? ''
+        const fileName = safeString(row.fileName)
+        const title = safeString(row.title) || fileName || safeString(row.externalKey) || 'Learn video'
+        return {
+          id,
+          page: 'learn',
+          section: 'learn',
+          type: 'video',
+          mediaType: 'video',
+          url: safeString(row.url),
+          s3Key: safeString(row.s3Key),
+          fileName: fileName || undefined,
+          title,
+          matchedId: safeString(row.externalKey) || undefined,
+          externalKey: safeString(row.externalKey) || undefined,
+          createdAt: row?.createdAt ? new Date(row.createdAt).toISOString() : null,
+          updatedAt: row?.updatedAt ? new Date(row.updatedAt).toISOString() : null,
+          isActive: true,
+          source: 'legacy-content',
+        }
+      })
+    } catch (e) {
+      console.warn('[media] learn legacy fallback query failed:', e?.message || e)
+      return []
+    }
+  }
 
   const handleUniversalUpload = async (req, res) => {
     if (!req.file?.buffer?.length) {
@@ -246,7 +285,14 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
         })
       }
       const rows = await listMediaBySection(section)
-      const media = rows.map(toMediaRow).filter(Boolean)
+      let media = rows.map(toMediaRow).filter(Boolean)
+      if (section === 'learn' && media.filter((m) => String(m?.type || '').toLowerCase() === 'video').length === 0) {
+        const legacy = await legacyLearnMediaRows()
+        if (legacy.length > 0) {
+          console.warn('[media] learn fallback: using legacy content rows because cms_media_library has no videos')
+          media = legacy
+        }
+      }
       if (section === 'learn') {
         console.log('Videos fetched:', media.filter((m) => String(m?.type || '').toLowerCase() === 'video').length)
       }
