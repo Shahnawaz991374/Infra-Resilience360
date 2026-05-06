@@ -247,6 +247,9 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       }
       const rows = await listMediaBySection(section)
       const media = rows.map(toMediaRow).filter(Boolean)
+      if (section === 'learn') {
+        console.log('Videos fetched:', media.filter((m) => String(m?.type || '').toLowerCase() === 'video').length)
+      }
       return res.json({
         success: true,
         section,

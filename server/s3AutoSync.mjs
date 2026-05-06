@@ -227,10 +227,17 @@ export async function autoSyncHomepageMedia() {
 export async function runCmsMediaLibraryAutoSync() {
   console.log('[s3-auto-sync] runCmsMediaLibraryAutoSync starting')
   const strict = await runStrictS3MongoAutoSync()
+  const learnLegacy = await autoSyncLearnVideos()
   const repaired = await fixMissingUrls()
   const added = Number(strict?.resilience360?.upserted ?? 0) + Number(strict?.universal?.upserted ?? 0)
   const scanned = Number(strict?.resilience360?.scanned ?? 0) + Number(strict?.universal?.scanned ?? 0)
-  const out = { strict, repaired, added, scanned }
+  const out = {
+    strict,
+    learnLegacy,
+    repaired,
+    added: added + Number(learnLegacy?.upserted ?? 0),
+    scanned: scanned + Number(learnLegacy?.scanned ?? 0),
+  }
   console.log('[s3-auto-sync] runCmsMediaLibraryAutoSync complete', out)
   return out
 }

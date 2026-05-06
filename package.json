@@ -34,6 +34,7 @@
     "disaster-dashboard:seed": "node scripts/seed-disaster-dashboard-pages.mjs",
     "disaster-subtitles": "node scripts/generate-disaster-subtitles.mjs",
     "cms:sync-s3": "node scripts/run-sync-s3.mjs",
+    "cms:sync-s3:direct": "node scripts/sync-s3.js",
     "cms:clean-mongo-media": "node scripts/clean-invalid-mongo-media.mjs",
     "optimize:hero-webp": "node scripts/encode-hero-webp.mjs"
   },
