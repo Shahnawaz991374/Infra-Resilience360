@@ -175,6 +175,9 @@ const en = {
     benefitCostRatio: 'Benefit-Cost Ratio:',
     loadMore: '➕ Load More Global Practices',
     constructInRegion: '📍 Construct in my Region',
+    openFullScreen: 'View full screen',
+    closeFullScreen: 'Close',
+    imagePreviewHint: 'Click the image to open full screen',
   },
   riskMap: {
     provinceView: 'Province View',
@@ -998,6 +1001,9 @@ const ur: AppLocaleStrings = {
     benefitCostRatio: 'فائدہ لاگت تناسب:',
     loadMore: '➕ مزید عالمی طریقے لوڈ کریں',
     constructInRegion: '📍 میرے علاقے میں تعمیر',
+    openFullScreen: 'مکمل سکرین پر دیکھیں',
+    closeFullScreen: 'بند کریں',
+    imagePreviewHint: 'تصویر پر کلک کریں — مکمل سکرین کھلے گی',
   },
   riskMap: {
     provinceView: 'صوبے کا منظر',

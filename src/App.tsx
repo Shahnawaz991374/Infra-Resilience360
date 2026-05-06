@@ -1525,6 +1525,9 @@ function App({
   const globalEarthquakeAbortRef = useRef<AbortController | null>(null)
   const [bestPracticeHazard, setBestPracticeHazard] = useState<'flood' | 'earthquake'>('flood')
   const [bestPracticeVisibleCount, setBestPracticeVisibleCount] = useState(2)
+  const [bestPracticeImageLightbox, setBestPracticeImageLightbox] = useState<{ src: string; title: string } | null>(
+    null,
+  )
   const [applyProvince, setApplyProvince] = useState('Punjab')
   const [applyCity, setApplyCity] = useState('Lahore')
   const [applyHazard, setApplyHazard] = useState<'flood' | 'earthquake'>('flood')
@@ -3096,7 +3099,26 @@ function App({
 
   useEffect(() => {
     setBestPracticeVisibleCount(2)
+    setBestPracticeImageLightbox(null)
   }, [bestPracticeHazard])
+
+  useEffect(() => {
+    if (activeSection !== 'bestPractices') setBestPracticeImageLightbox(null)
+  }, [activeSection])
+
+  useEffect(() => {
+    if (!bestPracticeImageLightbox) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setBestPracticeImageLightbox(null)
+    }
+    window.addEventListener('keydown', onKey)
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prevOverflow
+    }
+  }, [bestPracticeImageLightbox])
 
   const generateApplyAreaGuidance = async (bestPracticeNameOverride?: string) => {
     setGuidanceError(null)
@@ -5078,69 +5100,128 @@ function App({
 
     if (activeSection === 'bestPractices') {
       return (
-        <div className="panel section-panel section-best-practices">
-          <CmsSectionHeading fallback={t.sections.bestPractices} />
-          <CmsText id="sectionIntro" fallback={t.homeCards.bestPractices.subtitle} className="section-lead" />
-          <div className="inline-controls best-practices-controls">
-            <label className="best-practices-label">
-              {t.bestPractices.hazardType}
-              <select
-                value={bestPracticeHazard}
-                onChange={(event) => setBestPracticeHazard(event.target.value as 'flood' | 'earthquake')}
-              >
-                <option value="flood">{t.bestPractices.flood}</option>
-                <option value="earthquake">{t.bestPractices.earthquake}</option>
-              </select>
-            </label>
+        <Fragment>
+          <div className="panel section-panel section-best-practices">
+            <CmsSectionHeading fallback={t.sections.bestPractices} />
+            <CmsText id="sectionIntro" fallback={t.homeCards.bestPractices.subtitle} className="section-lead" />
+            <div className="inline-controls best-practices-controls">
+              <label className="best-practices-label">
+                {t.bestPractices.hazardType}
+                <select
+                  value={bestPracticeHazard}
+                  onChange={(event) => setBestPracticeHazard(event.target.value as 'flood' | 'earthquake')}
+                >
+                  <option value="flood">{t.bestPractices.flood}</option>
+                  <option value="earthquake">{t.bestPractices.earthquake}</option>
+                </select>
+              </label>
+            </div>
+
+            {visibleGlobalPractices.map((practice) => {
+              const view = resolveBestPracticeView(practice, isUrdu)
+              const practiceImage = resolveBestPracticeImage(practice.id, view.imageTitle)
+              const openPracticeLightbox = () => {
+                if (practiceImage) setBestPracticeImageLightbox({ src: practiceImage, title: view.title })
+              }
+
+              return (
+                <details key={practice.id} className="best-practice-item">
+                  <summary>{view.title}</summary>
+                  <div className="best-practice-item-content">
+                    {practiceImage ? (
+                      <div className="best-practice-media-col">
+                        <figure className="best-practice-figure">
+                          <button
+                            type="button"
+                            className="best-practice-thumb-wrap"
+                            onClick={openPracticeLightbox}
+                            aria-label={`${t.bestPractices.openFullScreen}: ${view.title}`}
+                          >
+                            <img
+                              className="practice-image-thumb"
+                              src={practiceImage}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                            />
+                            <span className="best-practice-thumb-overlay" aria-hidden="true">
+                              <span className="best-practice-expand-glyph">⤢</span>
+                            </span>
+                          </button>
+                          <figcaption className="best-practice-media-caption">
+                            <span className="best-practice-media-hint">{t.bestPractices.imagePreviewHint}</span>
+                            <button type="button" className="best-practice-open-full" onClick={openPracticeLightbox}>
+                              {t.bestPractices.openFullScreen}
+                            </button>
+                          </figcaption>
+                        </figure>
+                      </div>
+                    ) : null}
+                    <div className="best-practice-item-text">
+                      <p>
+                        <strong>{t.bestPractices.globalReference}</strong> {view.region}
+                      </p>
+                      <p>{view.summary}</p>
+                      <ol>
+                        {view.steps.map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ol>
+                      <p>
+                        <strong>{t.bestPractices.benefitCostRatio}</strong> {practice.bcr}
+                      </p>
+                      <button
+                        className="best-practice-action"
+                        onClick={() => {
+                          setApplyHazard(bestPracticeHazard)
+                          setApplyBestPracticeTitle(practice.title)
+                          navigateToSection('applyRegion')
+                        }}
+                      >
+                        <CmsText as="span" id="block.bestPracticesConstructInRegion" fallback={t.bestPractices.constructInRegion} />
+                      </button>
+                    </div>
+                  </div>
+                </details>
+              )
+            })}
+
+            {bestPracticeVisibleCount < globalPracticeLibrary[bestPracticeHazard].length && (
+              <button className="best-practices-load-more" onClick={() => setBestPracticeVisibleCount((value) => value + 2)}>
+                <CmsText as="span" id="block.bestPracticesLoadMore" fallback={t.bestPractices.loadMore} />
+              </button>
+            )}
           </div>
 
-          {visibleGlobalPractices.map((practice) => {
-            const view = resolveBestPracticeView(practice, isUrdu)
-            const practiceImage = resolveBestPracticeImage(practice.id, view.imageTitle)
-
-            return (
-              <details key={practice.id} className="best-practice-item">
-                <summary>{view.title}</summary>
-                {practiceImage && (
-                  <img
-                    className="practice-image"
-                    src={practiceImage}
-                    alt={`${view.title} AI illustration`}
-                    loading="lazy"
-                  />
-                )}
-                <p>
-                  <strong>{t.bestPractices.globalReference}</strong> {view.region}
-                </p>
-                <p>{view.summary}</p>
-                <ol>
-                  {view.steps.map((step) => (
-                    <li key={step}>{step}</li>
-                  ))}
-                </ol>
-                <p>
-                  <strong>{t.bestPractices.benefitCostRatio}</strong> {practice.bcr}
-                </p>
-                <button
-                  className="best-practice-action"
-                  onClick={() => {
-                    setApplyHazard(bestPracticeHazard)
-                    setApplyBestPracticeTitle(practice.title)
-                    navigateToSection('applyRegion')
-                  }}
-                >
-                  <CmsText as="span" id="block.bestPracticesConstructInRegion" fallback={t.bestPractices.constructInRegion} />
-                </button>
-              </details>
-            )
-          })}
-
-          {bestPracticeVisibleCount < globalPracticeLibrary[bestPracticeHazard].length && (
-            <button className="best-practices-load-more" onClick={() => setBestPracticeVisibleCount((value) => value + 2)}>
-              <CmsText as="span" id="block.bestPracticesLoadMore" fallback={t.bestPractices.loadMore} />
-            </button>
-          )}
-        </div>
+          {bestPracticeImageLightbox ? (
+            <div
+              className="best-practice-lightbox"
+              role="dialog"
+              aria-modal="true"
+              aria-label={bestPracticeImageLightbox.title}
+              onClick={() => setBestPracticeImageLightbox(null)}
+            >
+              <div className="best-practice-lightbox-inner" onClick={(event) => event.stopPropagation()}>
+                <div className="best-practice-lightbox-toolbar">
+                  <p className="best-practice-lightbox-title">{bestPracticeImageLightbox.title}</p>
+                  <button
+                    type="button"
+                    className="best-practice-lightbox-close"
+                    onClick={() => setBestPracticeImageLightbox(null)}
+                    aria-label={t.bestPractices.closeFullScreen}
+                  >
+                    ×
+                  </button>
+                </div>
+                <img
+                  className="best-practice-lightbox-img"
+                  src={bestPracticeImageLightbox.src}
+                  alt={bestPracticeImageLightbox.title}
+                />
+              </div>
+            </div>
+          ) : null}
+        </Fragment>
       )
     }
 

@@ -3535,6 +3535,10 @@ summary {
 }
 
 .section-best-practices .best-practices-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
   background: rgba(27, 21, 68, 0.58);
   border: 1px solid rgba(120, 97, 184, 0.42);
   border-radius: 10px;
@@ -3562,6 +3566,9 @@ summary {
 
 .section-best-practices .best-practice-item summary {
   list-style: none;
+  padding: 4px 2px 8px;
+  font-size: clamp(0.95rem, 2.5vw, 1.05rem);
+  line-height: 1.35;
 }
 
 .section-best-practices .best-practice-item summary::-webkit-details-marker {
@@ -3570,7 +3577,7 @@ summary {
 
 .section-best-practices .best-practice-item summary::before {
   content: '▸';
-  margin-right: 8px;
+  margin-inline-end: 8px;
   color: rgba(223, 216, 252, 0.9);
 }
 
@@ -3588,6 +3595,247 @@ summary {
 .section-best-practices .best-practice-action:hover,
 .section-best-practices .best-practices-load-more:hover {
   filter: brightness(1.08);
+}
+
+.section-best-practices .best-practice-item-content {
+  display: grid;
+  gap: clamp(12px, 3vw, 20px);
+  margin-top: 10px;
+  align-items: start;
+}
+
+@media (min-width: 720px) {
+  .section-best-practices .best-practice-item-content {
+    grid-template-columns: minmax(0, min(280px, 36vw)) minmax(0, 1fr);
+  }
+}
+
+.section-best-practices .best-practice-media-col {
+  min-width: 0;
+}
+
+.section-best-practices .best-practice-figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.section-best-practices .best-practice-thumb-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  max-width: min(100%, 320px);
+  margin: 0;
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  cursor: zoom-in;
+  overflow: hidden;
+  background: rgba(12, 8, 40, 0.55);
+  box-shadow: 0 8px 24px rgba(8, 4, 28, 0.45);
+  transition:
+    transform var(--motion-base) var(--ease-standard),
+    box-shadow var(--motion-base) var(--ease-standard);
+}
+
+.section-best-practices .best-practice-thumb-wrap:hover,
+.section-best-practices .best-practice-thumb-wrap:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(8, 4, 28, 0.55);
+  outline: 2px solid rgba(186, 164, 255, 0.85);
+  outline-offset: 2px;
+}
+
+.section-best-practices .practice-image-thumb {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  display: block;
+  vertical-align: bottom;
+  border-radius: 0;
+  border: none;
+  margin: 0;
+  background: rgba(20, 16, 58, 0.9);
+}
+
+.section-best-practices .best-practice-thumb-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 35%, rgba(8, 4, 24, 0.55) 100%);
+  opacity: 0;
+  transition: opacity 0.2s var(--ease-standard);
+}
+
+.section-best-practices .best-practice-thumb-wrap:hover .best-practice-thumb-overlay,
+.section-best-practices .best-practice-thumb-wrap:focus-visible .best-practice-thumb-overlay {
+  opacity: 1;
+}
+
+.section-best-practices .best-practice-expand-glyph {
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.95);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+.section-best-practices .best-practice-media-caption {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: min(100%, 320px);
+  font-size: clamp(0.78rem, 2vw, 0.875rem);
+  color: rgba(228, 222, 255, 0.88);
+}
+
+.section-best-practices .best-practice-media-hint {
+  line-height: 1.4;
+}
+
+.section-best-practices .best-practice-open-full {
+  align-self: flex-start;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #f4f2ff;
+  cursor: pointer;
+  border-radius: 8px;
+  border: 1px solid rgba(167, 131, 228, 0.75);
+  background: rgba(40, 28, 88, 0.75);
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.section-best-practices .best-practice-open-full:hover,
+.section-best-practices .best-practice-open-full:focus-visible {
+  background: rgba(70, 48, 130, 0.9);
+  border-color: rgba(200, 178, 255, 0.95);
+  outline: none;
+}
+
+.section-best-practices .best-practice-item-text {
+  min-width: 0;
+}
+
+.section-best-practices .best-practice-item-text p,
+.section-best-practices .best-practice-item-text li {
+  font-size: clamp(0.875rem, 2.2vw, 0.95rem);
+  line-height: 1.55;
+}
+
+.section-best-practices .best-practice-item-text ol {
+  margin: 0.5rem 0 0.75rem;
+  padding-inline-start: 1.25rem;
+}
+
+.section-best-practices .best-practice-item-text .best-practice-action {
+  margin-top: 10px;
+  width: 100%;
+  max-width: 22rem;
+}
+
+@media (min-width: 720px) {
+  .section-best-practices .best-practice-item-text .best-practice-action {
+    width: auto;
+  }
+}
+
+.best-practice-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 9000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: clamp(10px, 3vw, 28px);
+  background: rgba(6, 3, 22, 0.88);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  cursor: zoom-out;
+}
+
+.best-practice-lightbox-inner {
+  position: relative;
+  width: min(96vw, 1320px);
+  max-height: min(92vh, 900px);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  cursor: default;
+}
+
+.best-practice-lightbox-toolbar {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.best-practice-lightbox-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+  font-weight: 600;
+  line-height: 1.35;
+  color: #f2efff;
+}
+
+.best-practice-lightbox-close {
+  flex-shrink: 0;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin: 0;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: #fff;
+  cursor: pointer;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(40, 28, 88, 0.65);
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.best-practice-lightbox-close:hover,
+.best-practice-lightbox-close:focus-visible {
+  background: rgba(90, 60, 160, 0.85);
+  transform: scale(1.05);
+  outline: none;
+}
+
+.best-practice-lightbox-img {
+  width: 100%;
+  max-height: min(78vh, 760px);
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid rgba(140, 118, 200, 0.45);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55);
+  background: rgba(12, 8, 36, 0.5);
+}
+
+@media (max-width: 480px) {
+  .section-best-practices .best-practice-thumb-wrap {
+    max-width: 100%;
+  }
+
+  .section-best-practices .best-practice-media-caption {
+    max-width: 100%;
+  }
 }
 
 .risk-maps-view {
