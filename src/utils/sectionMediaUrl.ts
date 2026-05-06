@@ -39,6 +39,19 @@ function rewriteKnownApiMediaPath(url: string): string | null {
 
   try {
     const parsed = new URL(normalizedRaw)
+    const host = parsed.hostname.toLowerCase()
+    const path = parsed.pathname.replace(/^\/+/, '')
+    const isKnownCmsS3 =
+      /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i.test(host) &&
+      (path.startsWith('universal-cms/') || path.startsWith('resilience360/'))
+    if (isKnownCmsS3) {
+      try {
+        const rel = `/api/media/s3/${encodeURI(path)}`
+        return buildApiUrl(rel)
+      } catch {
+        return `/api/media/s3/${encodeURI(path)}`
+      }
+    }
     const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`
     if (pathWithQuery.startsWith('/api/media/s3/') || pathWithQuery.startsWith('/api/content/media')) {
       try {

@@ -829,7 +829,21 @@ const scoreBestPracticeKeyMatch = (target: string, candidate: string): number =>
   return score
 }
 
-const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; url?: string }): string => {
+const inferInfraModelKeyFromMediaItem = (item: {
+  id?: string
+  title?: string
+  url?: string
+  matchedId?: string
+  folder?: string
+  fileName?: string
+  externalKey?: string
+}): string => {
+  const fromMatched = toInfraModelSlug(String(item.matchedId ?? ''))
+  if (fromMatched) return fromMatched
+  const fromExternal = toInfraModelSlug(String(item.externalKey ?? ''))
+  if (fromExternal) return fromExternal
+  const fromFolder = toInfraModelSlug(String(item.folder ?? ''))
+  if (fromFolder) return fromFolder
   const fromId = toInfraModelSlug(String(item.id ?? ''))
   if (fromId) return fromId
 
@@ -841,8 +855,17 @@ const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; ur
   }
 
   const fromTitle = toInfraModelSlug(String(item.title ?? ''))
-  return fromTitle
+  if (fromTitle) return fromTitle
+  const fromFile = toInfraModelSlug(String(item.fileName ?? '').replace(/\.[^.]+$/, ''))
+  return fromFile
 }
+
+const titleFromModelKey = (key: string): string =>
+  String(key || '')
+    .replace(/[-_]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\b\w/g, (m) => m.toUpperCase())
 
 const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string => {
   if (!isValidS3VideoSource(src)) return 'Invalid video source.'
@@ -1684,6 +1707,65 @@ function App({
   }, [cmsInfraOverrides?.models])
 
   useEffect(() => {
+    const section = sectionContentBySection.infraModels
+    if (!section) return
+    const images = Array.isArray(section.images) ? section.images : []
+    const docs = Array.isArray(section.documents) ? section.documents : []
+    if (images.length === 0 && docs.length === 0) return
+
+    const imageByKey = new Map<string, SectionMediaItem>()
+    for (const row of images) {
+      const key = inferInfraModelKeyFromMediaItem({
+        id: row.id,
+        title: row.title,
+        url: row.url,
+        matchedId: row.matchedId,
+        folder: row.folder,
+        fileName: row.fileName,
+        externalKey: row.externalKey,
+      })
+      if (key && !imageByKey.has(key) && String(row.url || '').trim()) imageByKey.set(key, row)
+    }
+    const docByKey = new Map<string, SectionMediaItem>()
+    for (const row of docs) {
+      const key = inferInfraModelKeyFromMediaItem({
+        id: row.id,
+        title: row.title,
+        url: row.url,
+        matchedId: row.matchedId,
+        folder: row.folder,
+        fileName: row.fileName,
+        externalKey: row.externalKey,
+      })
+      if (key && !docByKey.has(key) && String(row.url || '').trim()) docByKey.set(key, row)
+    }
+
+    const allKeys = new Set<string>([...imageByKey.keys(), ...docByKey.keys()])
+    if (allKeys.size === 0) return
+
+    const inferred: InfraModel[] = Array.from(allKeys).map((key) => {
+      const image = imageByKey.get(key)
+      const doc = docByKey.get(key)
+      const title =
+        String(image?.title || doc?.title || '').trim() ||
+        titleFromModelKey(String(image?.matchedId || doc?.matchedId || key))
+      return {
+        id: key,
+        title,
+        description: 'Resilient infrastructure model sourced from CMS media library.',
+        features: ['Media and model board are loaded from S3-backed CMS records.'],
+        advantagesPakistan: ['Supports dynamic updates without app rebuilds.'],
+        imageDataUrl: resolveSectionMediaUrl(resolveMedia(image)),
+      }
+    })
+
+    setInfraModels((existing) => {
+      const merged = mergeInfraModelsBySignature(existing, inferred)
+      return merged.length === existing.length ? existing : merged
+    })
+  }, [sectionContentBySection.infraModels?.updatedAt, sectionContentBySection.infraModels?.images, sectionContentBySection.infraModels?.documents])
+
+  useEffect(() => {
     setRetrofitDraftEn({ ...retrofitCmsPayload.textOverrides.en })
     setRetrofitDraftUr({ ...retrofitCmsPayload.textOverrides.ur })
     setRetrofitDraftGlobal({ ...retrofitCmsPayload.globalStyles })
@@ -1918,7 +2000,19 @@ function App({
       const docs = sectionContentBySection.infraModels?.documents ?? []
       const images = sectionContentBySection.infraModels?.images ?? []
       const docKeys = new Set(
-        docs.map((d) => inferInfraModelKeyFromMediaItem({ id: d.id, title: d.title, url: d.url })).filter(Boolean),
+        docs
+          .map((d) =>
+            inferInfraModelKeyFromMediaItem({
+              id: d.id,
+              title: d.title,
+              url: d.url,
+              matchedId: d.matchedId,
+              folder: d.folder,
+              fileName: d.fileName,
+              externalKey: d.externalKey,
+            }),
+          )
+          .filter(Boolean),
       )
       const matchedIds = new Set(
         [...docs, ...images].map((d) => String(d.matchedId || '').trim()).filter(Boolean),
@@ -1974,7 +2068,7 @@ function App({
       const keys = [toBestPracticeSlug(practiceId), toBestPracticeSlug(imageTitle)].filter(Boolean)
       for (const key of keys) {
         const hit = bestPracticeCmsImageByKey.get(key)
-        if (hit) return hit
+        if (hit) return resolveSectionMediaUrl(hit)
       }
       let bestUrl = ''
       let bestScore = 0
@@ -1986,11 +2080,12 @@ function App({
           bestUrl = candidateUrl
         }
       }
-      if (bestUrl && bestScore > 0) return bestUrl
+      if (bestUrl && bestScore > 0) return resolveSectionMediaUrl(bestUrl)
       if (isBestPracticesFullyMapped && bestPracticeCmsImageByKey.size > 0) {
-        return Array.from(bestPracticeCmsImageByKey.values())[0] || getBestPracticeImage(practiceId, imageTitle)
+        const first = Array.from(bestPracticeCmsImageByKey.values())[0] || getBestPracticeImage(practiceId, imageTitle)
+        return resolveSectionMediaUrl(first)
       }
-      return getBestPracticeImage(practiceId, imageTitle)
+      return resolveSectionMediaUrl(getBestPracticeImage(practiceId, imageTitle))
     },
     [bestPracticeCmsImageByKey, isBestPracticesFullyMapped],
   )
@@ -2029,12 +2124,28 @@ function App({
 
     const imageByKey = new Map<string, SectionMediaItem>()
     for (const im of sortedImages) {
-      const k = inferInfraModelKeyFromMediaItem({ id: im.id, title: im.title, url: im.url })
+      const k = inferInfraModelKeyFromMediaItem({
+        id: im.id,
+        title: im.title,
+        url: im.url,
+        matchedId: im.matchedId,
+        folder: im.folder,
+        fileName: im.fileName,
+        externalKey: im.externalKey,
+      })
       if (k && !imageByKey.has(k)) imageByKey.set(k, im)
     }
     const docByKey = new Map<string, SectionMediaItem>()
     for (const d of sortedDocs) {
-      const k = inferInfraModelKeyFromMediaItem({ id: d.id, title: d.title, url: d.url })
+      const k = inferInfraModelKeyFromMediaItem({
+        id: d.id,
+        title: d.title,
+        url: d.url,
+        matchedId: d.matchedId,
+        folder: d.folder,
+        fileName: d.fileName,
+        externalKey: d.externalKey,
+      })
       if (k && !docByKey.has(k)) docByKey.set(k, d)
     }
 
