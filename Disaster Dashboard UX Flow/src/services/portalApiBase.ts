@@ -21,6 +21,7 @@ export function buildPortalApiUrl(path: string): string {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
+  if (API_BASE_HINT) return `${API_BASE_HINT}${path}`
   if (typeof window === 'undefined') return path
   try {
     return new URL(path, window.location.origin).toString()

@@ -31,8 +31,12 @@ async function fetchJsonFirstOk(urls: string[]): Promise<Response | null> {
   for (const url of urls) {
     if (seen.has(url)) continue
     seen.add(url)
-    const attempt = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
-    if (attempt.ok) return attempt
+    try {
+      const attempt = await fetch(url, { cache: 'no-store' })
+      if (attempt.ok) return attempt
+    } catch {
+      // try next candidate (same-origin, then hinted API base)
+    }
   }
   return null
 }

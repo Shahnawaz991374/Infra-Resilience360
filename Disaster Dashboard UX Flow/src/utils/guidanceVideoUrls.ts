@@ -207,7 +207,7 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
     let res: Response | null = null
     for (const url of targets) {
       try {
-        const attempt = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
+        const attempt = await fetch(url, { cache: 'no-store' })
         if (attempt.ok) {
           res = attempt
           break
@@ -280,10 +280,14 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
       for (const url of candidateUrls) {
         if (seen.has(url)) continue
         seen.add(url)
-        const attempt = await fetch(url, { cache: 'no-store', headers: { 'Cache-Control': 'no-cache' } })
-        if (attempt.ok) {
-          res = attempt
-          break
+        try {
+          const attempt = await fetch(url, { cache: 'no-store' })
+          if (attempt.ok) {
+            res = attempt
+            break
+          }
+        } catch {
+          // keep trying fallbacks
         }
       }
       if (!res || !res.ok) {
