@@ -44,6 +44,7 @@ import {
 import { resolvePageKeyForCmsWrite, upsertPageConfig } from '../services/admin.service.mjs'
 import { logger } from '../services/logger.service.mjs'
 import { validateCmsQuery } from '../services/validation.service.mjs'
+import { listAllObjectKeysUnderPrefix } from '../s3CmsHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 const firstCsvToken = (v) => safeString(v).split(',')[0].trim()
@@ -70,24 +71,73 @@ function buildAbsoluteApiBaseFromRequest(req) {
 function candidateDisasterVideoS3Keys(primaryKey, disaster) {
   const out = []
   const add = (k) => {
-    const s = normalizeS3ObjectKey(safeString(k))
+    const s = safeString(k).replace(/^\/+/, '')
     if (!s || out.includes(s)) return
     out.push(s)
   }
-  const key = normalizeS3ObjectKey(primaryKey)
-  const hazard = normalizeS3ObjectKey(safeString(disaster))
+  const key = safeString(primaryKey).replace(/^\/+/, '')
+  const hazard = safeString(disaster)
+  const hazardLower = hazard.toLowerCase()
+  const hazardCases = [...new Set([hazardLower, hazardLower.charAt(0).toUpperCase() + hazardLower.slice(1)])]
   add(key)
-  if (key.startsWith('resilience360/disaster-dashboard/')) {
+  const keyLower = key.toLowerCase()
+  if (keyLower.startsWith('resilience360/disaster-dashboard/')) {
     add(key.replace(/^resilience360\/disaster-dashboard\//, 'universal-cms/disaster-dashboard/'))
   }
-  if (key.startsWith('universal-cms/disaster-dashboard/')) {
+  if (keyLower.startsWith('universal-cms/disaster-dashboard/')) {
     add(key.replace(/^universal-cms\/disaster-dashboard\//, 'resilience360/disaster-dashboard/'))
   }
-  if (hazard) {
-    add(`resilience360/disaster-dashboard/${hazard}/video.mp4`)
-    add(`universal-cms/disaster-dashboard/${hazard}/video.mp4`)
+  for (const h of hazardCases) {
+    add(`resilience360/disaster-dashboard/${h}/video.mp4`)
+    add(`universal-cms/disaster-dashboard/${h}/video.mp4`)
+    add(`disasterdashboard/${h}/video.mp4`)
   }
   return out
+}
+
+async function discoverDisasterVideoS3Key(disaster) {
+  const hazard = safeString(disaster).toLowerCase()
+  if (!hazard) return ''
+  const hazardCases = [...new Set([hazard, hazard.charAt(0).toUpperCase() + hazard.slice(1)])]
+  const prefixes = [
+    ...hazardCases.map((h) => `resilience360/disaster-dashboard/${h}`),
+    ...hazardCases.map((h) => `universal-cms/disaster-dashboard/${h}`),
+    ...hazardCases.map((h) => `disasterdashboard/${h}`),
+  ]
+  const videoRank = ['video.mp4', '.mp4', '.webm', '.mov', '.m4v']
+  let best = ''
+  let bestScore = 999
+  for (const prefix of prefixes) {
+    let keys = []
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      keys = await listAllObjectKeysUnderPrefix(prefix)
+    } catch {
+      keys = []
+    }
+    for (const k of keys) {
+      const key = safeString(k)
+      if (!key) continue
+      const lower = key.toLowerCase()
+      if (!/\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(lower)) continue
+      let score = 999
+      if (lower.endsWith('/video.mp4')) score = 0
+      else {
+        for (let i = 1; i < videoRank.length; i += 1) {
+          if (lower.endsWith(videoRank[i])) {
+            score = i
+            break
+          }
+        }
+      }
+      if (score < bestScore) {
+        best = key
+        bestScore = score
+      }
+    }
+    if (bestScore === 0) break
+  }
+  return best
 }
 
 function buildApiMediaProxyUrl(req, s3Key) {
@@ -158,6 +208,9 @@ export async function respondPublicDisasterMediaPresign(req, res) {
         resolvedVideoKey = candidate
         break
       }
+    }
+    if (!resolvedVideoKey) {
+      resolvedVideoKey = await discoverDisasterVideoS3Key(disaster)
     }
     if (!resolvedVideoKey) {
       return res.status(404).json({ error: 'video not available', videoUrl: '', title, description })
