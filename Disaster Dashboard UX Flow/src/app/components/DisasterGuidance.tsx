@@ -5,7 +5,9 @@ import type { DisasterDashboardStrings } from '../../i18n/disasterDashboardStrin
 import {
   getGuidanceAudioCandidates,
   getGuidanceVideoCandidates,
+  invalidateDisasterSignedVideoCache,
   loadDisasterDashboardMediaFromApi,
+  loadDisasterSignedVideoPlayback,
   resolveGuidanceImagePath,
   toWebSafeUrl
 } from '../../utils/guidanceVideoUrls';
@@ -58,6 +60,12 @@ const SUBTITLE_OPTIONS = ['off', 'en', 'ur'] as const;
 type SubtitleOption = (typeof SUBTITLE_OPTIONS)[number];
 
 const MAX_S3_RELOAD_ATTEMPTS = 2;
+
+function isSyntheticHazardTemplateVideo(url: string): boolean {
+  const u = String(url ?? '').trim().toLowerCase()
+  if (!u) return false
+  return /\/resilience360\/disaster-dashboard\/[^/?#]+\/video\.mp4(?:[?#]|$)/.test(u)
+}
 
 /** Dedupe by URL path (ignore cache-bust query) while preserving order. */
 function dedupeMediaCandidates(urls: string[]): string[] {
@@ -135,7 +143,8 @@ export function DisasterGuidance({
     const o = mediaOverride;
     if (o && (o.image || o.video || o.audio)) {
       const cmsImg = o.image ? toWebSafeUrl(String(o.image)) : undefined;
-      const cmsVid = o.video ? toWebSafeUrl(String(o.video)) : undefined;
+      const rawCmsVid = o.video ? toWebSafeUrl(String(o.video)) : undefined;
+      const cmsVid = rawCmsVid && !isSyntheticHazardTemplateVideo(rawCmsVid) ? rawCmsVid : undefined;
       const cmsAud = o.audio ? toWebSafeUrl(String(o.audio)) : undefined;
       return {
         image: cmsImg || imageFromManifest,
@@ -175,17 +184,27 @@ export function DisasterGuidance({
   const [audioSrc, setAudioSrc] = useState('');
 
   useEffect(() => {
-    void loadDisasterDashboardMediaFromApi().then(() => setApiMediaGen((n) => n + 1))
-    setVideoReady(false)
-    setPlayVideoRequested(false)
-    setVideoError(null)
-    setVideoLoadFailed(false)
-    setVideoPlaying(false)
-    setImageVisible(false)
-    setVideoCandidateIndex(0)
-    s3ReloadAttemptsRef.current = 0
-    setGuidanceVideoBust(Date.now())
-  }, [disaster, mediaOverride])
+    let alive = true
+    void (async () => {
+      await loadDisasterDashboardMediaFromApi()
+      if (!alive) return
+      await loadDisasterSignedVideoPlayback(videoPathKey)
+      if (!alive) return
+      setApiMediaGen((n) => n + 1)
+      setVideoReady(false)
+      setPlayVideoRequested(false)
+      setVideoError(null)
+      setVideoLoadFailed(false)
+      setVideoPlaying(false)
+      setImageVisible(false)
+      setVideoCandidateIndex(0)
+      s3ReloadAttemptsRef.current = 0
+      setGuidanceVideoBust(Date.now())
+    })()
+    return () => {
+      alive = false
+    }
+  }, [disaster, mediaOverride, videoPathKey])
 
   useEffect(() => {
     setVideoSrc(media.videoCandidates[0] ?? '');
@@ -303,6 +322,8 @@ export function DisasterGuidance({
     }
 
     s3ReloadAttemptsRef.current += 1;
+    invalidateDisasterSignedVideoCache(videoPathKey);
+    void loadDisasterSignedVideoPlayback(videoPathKey).then(() => setApiMediaGen((n) => n + 1));
     setVideoCandidateIndex(0);
     setGuidanceVideoBust(Date.now());
   };
