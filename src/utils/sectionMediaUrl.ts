@@ -1,6 +1,22 @@
 import { buildApiUrl } from '../services/apiBase'
 import { fixApiUrl } from './fixApiUrl'
 
+function enforceHttpsOnSecurePage(url: string): string {
+  const raw = String(url ?? '').trim()
+  if (!raw) return raw
+  if (typeof window === 'undefined') return raw
+  if (window.location.protocol !== 'https:') return raw
+  if (!/^http:\/\//i.test(raw)) return raw
+  try {
+    const parsed = new URL(raw)
+    const host = parsed.hostname.toLowerCase()
+    if (host === 'localhost' || host === '127.0.0.1') return raw
+  } catch {
+    return raw
+  }
+  return raw.replace(/^http:\/\//i, 'https://')
+}
+
 function rewriteKnownApiMediaPath(url: string): string | null {
   const raw = String(url ?? '').trim()
   if (!raw) return null
@@ -43,15 +59,15 @@ export function resolveSectionMediaUrl(maybeRelative: string): string {
   const u = String(maybeRelative ?? '').trim()
   if (!u) return ''
   const rewrittenKnownPath = rewriteKnownApiMediaPath(u)
-  if (rewrittenKnownPath) return rewrittenKnownPath
-  if (/^https?:\/\//i.test(u)) return u
+  if (rewrittenKnownPath) return enforceHttpsOnSecurePage(rewrittenKnownPath)
+  if (/^https?:\/\//i.test(u)) return enforceHttpsOnSecurePage(u)
   const fixed = fixApiUrl(u)
-  if (fixed) return fixed
+  if (fixed) return enforceHttpsOnSecurePage(fixed)
   const path = u.startsWith('/') ? u : `/${u}`
   try {
-    return buildApiUrl(path)
+    return enforceHttpsOnSecurePage(buildApiUrl(path))
   } catch {
-    return path
+    return enforceHttpsOnSecurePage(path)
   }
 }
 

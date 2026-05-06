@@ -46,6 +46,7 @@ export function EmbeddedPortalFrame({
       className="pgbc-portal-frame r360-embedded-portal-frame"
       data-r360-cms-portal="true"
       src={src}
+      allow="autoplay; fullscreen; picture-in-picture"
       loading={loading}
       referrerPolicy="no-referrer"
       onLoad={(e) => {

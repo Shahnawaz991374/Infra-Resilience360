@@ -53,8 +53,12 @@ export default function PortalBackground({
   const isEmbeddedShell =
     typeof window !== 'undefined' && window.self !== window.top
 
-  /** Parent app provides the hero video; skip portal video/image/gradient and dim overlays. */
-  if (isEmbeddedShell) {
+  /**
+   * Parent app usually provides the hero background when embedded.
+   * Keep legacy transparent behavior unless this page has an explicit background media,
+   * in which case render that media inside the iframe to avoid blank backgrounds.
+   */
+  if (isEmbeddedShell && !resolvedVideo && !resolvedImage) {
     return (
       <div className="relative min-h-screen w-full overflow-x-hidden bg-transparent">{children}</div>
     )
