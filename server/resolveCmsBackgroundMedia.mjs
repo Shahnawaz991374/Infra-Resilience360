@@ -3,6 +3,25 @@ import { isMongoConnected } from './mongoConnection.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
+function normalizeMediaIdentity(value) {
+  const raw = safeString(value).split(/[?#]/)[0].toLowerCase()
+  if (!raw) return ''
+  const parts = raw.split('/').filter(Boolean)
+  const last = parts[parts.length - 1] || raw
+  return last.replace(/\.(mp4|webm|mov|m4v|ogg|ogv)$/i, '')
+}
+
+function rankBackgroundVideoRow(row) {
+  const section = String(row?.section || '').toLowerCase()
+  const folder = String(row?.folder || '').toLowerCase()
+  const s3 = String(row?.s3Key || '').toLowerCase()
+  if (section && section !== 'background') return 6
+  if (folder && folder !== 'background') return 5
+  if (s3.startsWith('resilience360/background/')) return 4
+  if (s3) return 3
+  return 1
+}
+
 function pickActiveBackgroundVideoFromLibrary(mediaLibrary) {
   const rows = Array.isArray(mediaLibrary) ? mediaLibrary : []
   const bg = rows.filter(
@@ -14,13 +33,31 @@ function pickActiveBackgroundVideoFromLibrary(mediaLibrary) {
       return isBackgroundBucket && r.isActive !== false
     },
   )
-  const v = bg.find(
+  const videos = bg.filter(
     (r) =>
       String(r.type || '').toLowerCase() === 'video' ||
       String(r.mediaType || '').toLowerCase() === 'video' ||
       /\.(mp4|webm|mov|m4v)(\?|$)/i.test(String(r.url || '').split('?')[0]),
   )
-  return v ? safeString(v.url) : ''
+  if (videos.length === 0) return ''
+
+  const byIdentity = new Map()
+  for (const row of videos) {
+    const url = safeString(row.url)
+    if (!url) continue
+    const identity =
+      normalizeMediaIdentity(row.s3Key) ||
+      normalizeMediaIdentity(row.fileName) ||
+      normalizeMediaIdentity(url)
+    if (!identity) continue
+    const rank = rankBackgroundVideoRow(row)
+    const prev = byIdentity.get(identity)
+    if (!prev || rank > prev.rank) byIdentity.set(identity, { url, rank })
+  }
+  const unique = [...byIdentity.values()]
+  if (unique.length === 0) return ''
+  unique.sort((a, b) => b.rank - a.rank)
+  return unique[0].url
 }
 
 function pickActiveBackgroundImageFromLibrary(mediaLibrary) {

@@ -129,12 +129,14 @@ function normalizeLearnKeyPath(s3Key: string): string {
 }
 
 function learnDedupeKey(item: CmsMediaLibraryItem, matchedId: string, resolvedUrl: string): string {
-  if (matchedId) return `id:${matchedId.toLowerCase()}`
   const s3Norm = normalizeLearnKeyPath(String(item.s3Key || ''))
-  if (s3Norm) return `s3:${learnVideoStemFromPath(s3Norm)}`
+  if (s3Norm) return `stem:${learnVideoStemFromPath(s3Norm)}`
   const fileName = String(item.fileName || '').trim()
-  if (fileName) return `file:${learnVideoStemFromPath(fileName)}`
-  return `url:${learnVideoStemFromPath(resolvedUrl)}`
+  if (fileName) return `stem:${learnVideoStemFromPath(fileName)}`
+  const urlStem = learnVideoStemFromPath(resolvedUrl)
+  if (urlStem) return `stem:${urlStem}`
+  if (matchedId) return `id:${matchedId.toLowerCase()}`
+  return ''
 }
 
 function learnSourceRank(item: CmsMediaLibraryItem, resolvedUrl: string): number {
@@ -166,7 +168,8 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
     const matched = String(item.matchedId || '').trim()
     const mongoId = String(item.id || '').trim()
     const dedupeKey = learnDedupeKey(item, matched, resolved)
-    const id = matched || dedupeKey || mongoId
+    if (!dedupeKey) continue
+    const id = matched || mongoId || dedupeKey
     if (!id) continue
     if (
       isExcludedLearnCatalogRow({
