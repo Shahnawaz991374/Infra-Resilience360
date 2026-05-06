@@ -1715,15 +1715,26 @@ function App({
 
   useEffect(() => {
     let alive = true
+    const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const timer = window.setTimeout(() => reject(new Error(`${label} timed out after ${timeoutMs}ms`)), timeoutMs)
+        promise.then(
+          (value) => {
+            window.clearTimeout(timer)
+            resolve(value)
+          },
+          (error) => {
+            window.clearTimeout(timer)
+            reject(error)
+          },
+        )
+      })
+
     const load = async () => {
       setCmsSeedStatus('loading')
       setCmsSeedErrorMessage(null)
       try {
-      const [learn, infra, risk, portals, shell, mappingStatus] = await Promise.all([
-        fetchLearnSeedsWithFallback({ videos: [], iconMap: {} }),
-        fetchInfraSeedsWithFallback({ models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }),
-        fetchRiskSeedsWithFallback({ provinceRisk, districtCenters }),
-        fetchPortalSeedsWithFallback({
+        const portalFallback = {
           pgbcSrc: '/pgbc/index.html',
           materialHubsSrc: '/material-hubs/index.html',
           retrofitCalculatorSrc: '/retrofit-calculator/index.html',
@@ -1736,45 +1747,78 @@ function App({
             smartConstruction: true,
             disasterDashboard: true,
           },
-        }),
-        fetchGlobalShellConfig(),
-        fetchCmsMappingStatus(),
-      ])
-      if (!alive) return
-      setCmsLearnOverrides({
-        videos: Array.isArray(learn.videos) ? (learn.videos as LearnTrainingVideo[]) : [],
-        iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : {},
-        cmsPriority: learn.cmsPriority === true,
-      })
-      setCmsInfraOverrides({
-        models: Array.isArray(infra.models) ? (infra.models as Omit<InfraModel, 'imageDataUrl'>[]) : [],
-        pdfMap: { ...(infra.pdfMap ?? {}) },
-      })
-      setCmsRiskOverrides({
-        provinceRisk: { ...(risk.provinceRisk ?? {}) },
-        districtCenters: { ...(risk.districtCenters ?? {}) },
-      })
-      setCmsPortalOverrides({
-        pgbcSrc: portals.pgbcSrc ?? '',
-        materialHubsSrc: portals.materialHubsSrc ?? '',
-        retrofitCalculatorSrc: portals.retrofitCalculatorSrc ?? '',
-        smartConstructionSrc: portals.smartConstructionSrc ?? '',
-        disasterDashboardCandidates:
-          Array.isArray(portals.disasterDashboardCandidates) ? portals.disasterDashboardCandidates : [],
-        visibility: {
-          pgbc: portals.visibility?.pgbc !== false,
-          materialHubs: portals.visibility?.materialHubs !== false,
-          retrofitCalculator: portals.visibility?.retrofitCalculator !== false,
-          smartConstruction: portals.visibility?.smartConstruction !== false,
-          disasterDashboard: portals.visibility?.disasterDashboard !== false,
-        },
-      })
-      setGlobalShellConfig(shell)
-      setCmsMappingStatus({
-        isCmsFullyMapped: Boolean(mappingStatus?.isCmsFullyMapped),
-        sections: mappingStatus?.sections || {},
-      })
-      setCmsSeedStatus('ready')
+        }
+        const shellFallback: GlobalShellConfig = {
+          logoUrl: '/NDMA-logo.png',
+          adminTitle: 'Resilience360 Admin',
+          adminNavigationModeLabel: 'Navigation mode',
+          adminEditModeLabel: 'Edit mode',
+          adminSyncLabel: 'Sync',
+        }
+        const timeoutMs = 12_000
+        const [learnResult, infraResult, riskResult, portalResult, shellResult, mappingResult] =
+          await Promise.allSettled([
+            withTimeout(fetchLearnSeedsWithFallback({ videos: [], iconMap: {} }), timeoutMs, 'learn seeds'),
+            withTimeout(
+              fetchInfraSeedsWithFallback({ models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }),
+              timeoutMs,
+              'infra seeds',
+            ),
+            withTimeout(fetchRiskSeedsWithFallback({ provinceRisk, districtCenters }), timeoutMs, 'risk seeds'),
+            withTimeout(fetchPortalSeedsWithFallback(portalFallback), timeoutMs, 'portal seeds'),
+            withTimeout(fetchGlobalShellConfig(), timeoutMs, 'global shell'),
+            withTimeout(fetchCmsMappingStatus(), timeoutMs, 'mapping status'),
+          ])
+        if (!alive) return
+
+        const learn = learnResult.status === 'fulfilled' ? learnResult.value : { videos: [], iconMap: {}, cmsPriority: false }
+        const infra =
+          infraResult.status === 'fulfilled' ?
+            infraResult.value
+          : { models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }
+        const risk =
+          riskResult.status === 'fulfilled' ?
+            riskResult.value
+          : { provinceRisk: { ...provinceRisk }, districtCenters: { ...districtCenters } }
+        const portals = portalResult.status === 'fulfilled' ? portalResult.value : portalFallback
+        const shell = shellResult.status === 'fulfilled' ? shellResult.value : shellFallback
+        const mappingStatus =
+          mappingResult.status === 'fulfilled' ? mappingResult.value : { isCmsFullyMapped: false, sections: {} }
+
+        setCmsLearnOverrides({
+          videos: Array.isArray(learn.videos) ? (learn.videos as LearnTrainingVideo[]) : [],
+          iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : {},
+          cmsPriority: learn.cmsPriority === true,
+        })
+        setCmsInfraOverrides({
+          models: Array.isArray(infra.models) ? (infra.models as Omit<InfraModel, 'imageDataUrl'>[]) : [],
+          pdfMap: { ...(infra.pdfMap ?? {}) },
+        })
+        setCmsRiskOverrides({
+          provinceRisk: { ...(risk.provinceRisk ?? {}) },
+          districtCenters: { ...(risk.districtCenters ?? {}) },
+        })
+        setCmsPortalOverrides({
+          pgbcSrc: portals.pgbcSrc ?? '',
+          materialHubsSrc: portals.materialHubsSrc ?? '',
+          retrofitCalculatorSrc: portals.retrofitCalculatorSrc ?? '',
+          smartConstructionSrc: portals.smartConstructionSrc ?? '',
+          disasterDashboardCandidates:
+            Array.isArray(portals.disasterDashboardCandidates) ? portals.disasterDashboardCandidates : [],
+          visibility: {
+            pgbc: portals.visibility?.pgbc !== false,
+            materialHubs: portals.visibility?.materialHubs !== false,
+            retrofitCalculator: portals.visibility?.retrofitCalculator !== false,
+            smartConstruction: portals.visibility?.smartConstruction !== false,
+            disasterDashboard: portals.visibility?.disasterDashboard !== false,
+          },
+        })
+        setGlobalShellConfig(shell)
+        setCmsMappingStatus({
+          isCmsFullyMapped: Boolean(mappingStatus?.isCmsFullyMapped),
+          sections: mappingStatus?.sections || {},
+        })
+        setCmsSeedStatus('ready')
       } catch (e) {
         if (!alive) return
         const msg =
