@@ -6582,8 +6582,8 @@ function App({
           <div className="readiness-layout">
             <aside className="readiness-sidebar">
               <section className="readiness-card">
-                <div className="readiness-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                  <h3 style={{ margin: 0, flex: 1 }}>
+                <div className="readiness-card-header">
+                  <h3 className="readiness-card-header__title">
                     <button type="button" className="section-collapsible-toggle" onClick={() => togglePanel('selfAssessment')} aria-expanded={expandedPanels.selfAssessment}>
                       <CmsText as="span" id="block.selfAssessmentTitle" fallback={t.readiness.selfAssessmentTitle} />
                       <span>{expandedPanels.selfAssessment ? '▾' : '▸'}</span>
@@ -6591,128 +6591,126 @@ function App({
                   </h3>
                   <button
                     type="button"
+                    className="readiness-logic-btn"
                     onClick={() => setShowReadinessLogicModal(true)}
-                    style={{
-                      padding: '0.4rem 0.8rem',
-                      backgroundColor: '#007bff',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      fontSize: '0.85rem',
-                      fontWeight: 500,
-                      whiteSpace: 'nowrap',
-                    }}
                     aria-label={t.readiness.logicButtonAria}
                   >
                     <CmsText as="span" id="block.readinessLogicBtn" fallback={t.readiness.logicBtn} />
                   </button>
                 </div>
                 {expandedPanels.selfAssessment && (
-                  <>
-                    <label>
-                      {t.readiness.buildingType}
-                      <select value={buildingType} onChange={(event) => setBuildingType(event.target.value)}>
-                        <option value="Residential">{t.readiness.residential}</option>
-                        <option value="Commercial">{t.readiness.commercial}</option>
-                        <option value="Critical Infrastructure">{t.readiness.criticalInfrastructure}</option>
-                      </select>
-                    </label>
-                    <label>
-                      {t.readiness.lifelinePresence}
-                      <select value={lifeline} onChange={(event) => setLifeline(event.target.value)}>
-                        <option value="No">{t.readiness.no}</option>
-                        <option value="Yes">{t.readiness.yes}</option>
-                      </select>
-                    </label>
-                    <label>
-                      {t.readiness.yearBuilt}
-                      <input
-                        type="number"
-                        min={1950}
-                        max={new Date().getFullYear()}
-                        value={selfAssessmentYearBuilt}
-                        onChange={(event) => setSelfAssessmentYearBuilt(Number(event.target.value) || 2000)}
-                      />
-                    </label>
-                    <label>
-                      {t.readiness.constructionType}
-                      <select
-                        value={selfAssessmentConstruction}
-                        onChange={(event) => setSelfAssessmentConstruction(event.target.value)}
-                      >
-                        <option value="Reinforced Concrete">{t.readiness.reinforcedConcrete}</option>
-                        <option value="Steel Frame">{t.readiness.steelFrame}</option>
-                        <option value="Unreinforced Masonry">{t.readiness.unreinforcedMasonry}</option>
-                      </select>
-                    </label>
-                    <div className="readiness-advanced-grid">
-                      <label>
-                        {t.readiness.nearbyDrainage}
-                        <select
-                          value={selfAssessmentDrainage}
-                          onChange={(event) => setSelfAssessmentDrainage(event.target.value as 'Good' | 'Average' | 'Poor')}
-                        >
-                          <option value="Good">{t.readiness.good}</option>
-                          <option value="Average">{t.readiness.average}</option>
-                          <option value="Poor">{t.readiness.poor}</option>
-                        </select>
-                      </label>
-                      <label>
-                        {t.readiness.seismicZoneLabel}
-                        <select
-                          value={selfAssessmentSeismicZone}
-                          onChange={(event) => setSelfAssessmentSeismicZone(event.target.value as 'Low' | 'Medium' | 'High')}
-                        >
-                          <option value="Low">{t.designToolkit.low}</option>
-                          <option value="Medium">{t.designToolkit.medium}</option>
-                          <option value="High">{t.designToolkit.high}</option>
-                        </select>
-                      </label>
-                      <label>
-                        {t.readiness.foundation}
-                        <select
-                          value={selfAssessmentFoundation}
-                          onChange={(event) =>
-                            setSelfAssessmentFoundation(event.target.value as 'Isolated Footing' | 'Raft' | 'Stone Masonry' | 'Unknown')
-                          }
-                        >
-                          <option value="Isolated Footing">{t.readiness.isolatedFooting}</option>
-                          <option value="Raft">{t.readiness.raft}</option>
-                          <option value="Stone Masonry">{t.readiness.stoneMasonry}</option>
-                          <option value="Unknown">{t.readiness.unknown}</option>
-                        </select>
-                      </label>
-                    </div>
-                    <div className="readiness-summary-divider" />
-                    
-                    <CmsText
-                      as="h4"
-                      id="block.readinessSummary"
-                      fallback={t.readiness.readinessSummary}
-                      style={{ marginTop: '1.5rem', marginBottom: '1rem', fontSize: '1.1rem', fontWeight: 600 } satisfies CSSProperties}
-                    />
-                    <div className="readiness-gauge-shell" aria-label={`${t.readiness.readinessSummary} ${readinessScore} / 100`}>
-                      <div className="readiness-gauge-track">
-                        <span className="readiness-gauge-pointer" style={{ transform: `translateX(-50%) rotate(${readinessGaugeAngle - 90}deg)` }} />
-                        <div className="readiness-gauge-hole" />
+                  <div className="readiness-self-assessment-body">
+                    <div className="readiness-self-layout">
+                      <div className="readiness-self-layout__form">
+                        <div className="readiness-form-grid readiness-form-grid--primary">
+                          <label className="readiness-field">
+                            {t.readiness.buildingType}
+                            <select value={buildingType} onChange={(event) => setBuildingType(event.target.value)}>
+                              <option value="Residential">{t.readiness.residential}</option>
+                              <option value="Commercial">{t.readiness.commercial}</option>
+                              <option value="Critical Infrastructure">{t.readiness.criticalInfrastructure}</option>
+                            </select>
+                          </label>
+                          <label className="readiness-field">
+                            {t.readiness.lifelinePresence}
+                            <select value={lifeline} onChange={(event) => setLifeline(event.target.value)}>
+                              <option value="No">{t.readiness.no}</option>
+                              <option value="Yes">{t.readiness.yes}</option>
+                            </select>
+                          </label>
+                          <label className="readiness-field">
+                            {t.readiness.yearBuilt}
+                            <input
+                              type="number"
+                              min={1950}
+                              max={new Date().getFullYear()}
+                              value={selfAssessmentYearBuilt}
+                              onChange={(event) => setSelfAssessmentYearBuilt(Number(event.target.value) || 2000)}
+                            />
+                          </label>
+                          <label className="readiness-field">
+                            {t.readiness.constructionType}
+                            <select
+                              value={selfAssessmentConstruction}
+                              onChange={(event) => setSelfAssessmentConstruction(event.target.value)}
+                            >
+                              <option value="Reinforced Concrete">{t.readiness.reinforcedConcrete}</option>
+                              <option value="Steel Frame">{t.readiness.steelFrame}</option>
+                              <option value="Unreinforced Masonry">{t.readiness.unreinforcedMasonry}</option>
+                            </select>
+                          </label>
+                        </div>
+                        <div className="readiness-advanced-grid">
+                          <label className="readiness-field">
+                            {t.readiness.nearbyDrainage}
+                            <select
+                              value={selfAssessmentDrainage}
+                              onChange={(event) => setSelfAssessmentDrainage(event.target.value as 'Good' | 'Average' | 'Poor')}
+                            >
+                              <option value="Good">{t.readiness.good}</option>
+                              <option value="Average">{t.readiness.average}</option>
+                              <option value="Poor">{t.readiness.poor}</option>
+                            </select>
+                          </label>
+                          <label className="readiness-field">
+                            {t.readiness.seismicZoneLabel}
+                            <select
+                              value={selfAssessmentSeismicZone}
+                              onChange={(event) => setSelfAssessmentSeismicZone(event.target.value as 'Low' | 'Medium' | 'High')}
+                            >
+                              <option value="Low">{t.designToolkit.low}</option>
+                              <option value="Medium">{t.designToolkit.medium}</option>
+                              <option value="High">{t.designToolkit.high}</option>
+                            </select>
+                          </label>
+                          <label className="readiness-field">
+                            {t.readiness.foundation}
+                            <select
+                              value={selfAssessmentFoundation}
+                              onChange={(event) =>
+                                setSelfAssessmentFoundation(event.target.value as 'Isolated Footing' | 'Raft' | 'Stone Masonry' | 'Unknown')
+                              }
+                            >
+                              <option value="Isolated Footing">{t.readiness.isolatedFooting}</option>
+                              <option value="Raft">{t.readiness.raft}</option>
+                              <option value="Stone Masonry">{t.readiness.stoneMasonry}</option>
+                              <option value="Unknown">{t.readiness.unknown}</option>
+                            </select>
+                          </label>
+                        </div>
                       </div>
-                      <p className="readiness-gauge-score">
-                        {readinessScore}
-                        <span>/100</span>
-                      </p>
-                      <p className="readiness-gauge-label">{readinessRiskLabel}</p>
+
+                      <div className="readiness-self-layout__summary">
+                        <div className="readiness-summary-divider" aria-hidden="true" />
+                        <CmsText
+                          as="h4"
+                          className="readiness-summary-heading"
+                          id="block.readinessSummary"
+                          fallback={t.readiness.readinessSummary}
+                        />
+                        <div className="readiness-gauge-shell" aria-label={`${t.readiness.readinessSummary} ${readinessScore} / 100`}>
+                          <div className="readiness-gauge-track">
+                            <span className="readiness-gauge-pointer" style={{ transform: `translateX(-50%) rotate(${readinessGaugeAngle - 90}deg)` }} />
+                            <div className="readiness-gauge-hole" />
+                          </div>
+                          <p className="readiness-gauge-score">
+                            {readinessScore}
+                            <span>/100</span>
+                          </p>
+                          <p className="readiness-gauge-label">{readinessRiskLabel}</p>
+                        </div>
+                        <p className="readiness-recommendation">
+                          <strong>{t.readiness.customRecommendations}</strong> {readinessCustomRecommendation}
+                        </p>
+                      </div>
                     </div>
-                    <p className="readiness-recommendation">
-                      <strong>{t.readiness.customRecommendations}</strong> {readinessCustomRecommendation}
-                    </p>
-                  </>
+                  </div>
                 )}
               </section>
 
               <section className="readiness-card readiness-fire-card">
-                <div className="readiness-card-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
-                  <h3 style={{ margin: 0, flex: 1 }}>
+                <div className="readiness-card-header">
+                  <h3 className="readiness-card-header__title">
                     <button
                       type="button"
                       className="section-collapsible-toggle readiness-fire-toggle"
@@ -6725,18 +6723,8 @@ function App({
                   </h3>
                   <button
                     type="button"
+                    className="readiness-logic-btn"
                     onClick={() => togglePanel('fireSafetyCalculator')}
-                    style={{
-                      padding: '0.4rem 0.8rem',
-                      backgroundColor: '#007bff',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '4px',
-                      cursor: 'pointer',
-                      fontSize: '0.85rem',
-                      fontWeight: 500,
-                      whiteSpace: 'nowrap',
-                    }}
                     aria-label={t.readiness.fireSafetyTitle}
                   >
                     <CmsText as="span" id="block.readinessLogicBtnFire" fallback={t.readiness.logicBtn} />
