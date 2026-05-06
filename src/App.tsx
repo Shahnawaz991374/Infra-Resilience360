@@ -786,10 +786,15 @@ const resolveBestPracticeView = (
 }
 
 const CMS_MEDIA_BASE_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms'
+const BEST_PRACTICES_MEDIA_BASE_URL = `${CMS_MEDIA_BASE_URL}/bestpractices`
 
 const toBestPracticeSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
-const getBestPracticeImage = (_title: string) => ''
+const getBestPracticeImage = (practiceId: string, title?: string) => {
+  const key = toBestPracticeSlug(practiceId) || toBestPracticeSlug(title ?? '')
+  if (!key) return ''
+  return `${BEST_PRACTICES_MEDIA_BASE_URL}/${key}/${key}.jpg`
+}
 
 const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -798,6 +803,30 @@ const uniqueInfraLookupKeys = (id: string, title?: string): string[] => {
     .map((v) => String(v || '').trim())
     .filter(Boolean)
   return [...new Set(raw)]
+}
+
+const toBestPracticeTokens = (value: string): string[] =>
+  String(value || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+
+const scoreBestPracticeKeyMatch = (target: string, candidate: string): number => {
+  const targetTokens = toBestPracticeTokens(target)
+  const candidateTokens = toBestPracticeTokens(candidate)
+  if (targetTokens.length === 0 || candidateTokens.length === 0) return 0
+  const candidateSet = new Set(candidateTokens)
+  let score = 0
+  for (const token of targetTokens) {
+    if (candidateSet.has(token)) {
+      score += 3
+    } else if (candidateTokens.some((c) => c.includes(token) || token.includes(c))) {
+      score += 1
+    }
+  }
+  return score
 }
 
 const inferInfraModelKeyFromMediaItem = (item: { id?: string; title?: string; url?: string }): string => {
@@ -1894,8 +1923,16 @@ function App({
       const matchedIds = new Set(
         [...docs, ...images].map((d) => String(d.matchedId || '').trim()).filter(Boolean),
       )
+      const hasInfraCmsSignals =
+        matchedIds.size > 0 || docKeys.size > 0 || Object.keys(effectiveModelPDFMap || {}).length > 0
       return infraModels.filter((model) => {
-        if (isInfraFullyMapped) return matchedIds.has(model.id)
+        if (isInfraFullyMapped) {
+          // Guard rail: if mapping claims "fully mapped" but media rows are unavailable, keep app usable.
+          if (!hasInfraCmsSignals) return true
+          if (matchedIds.has(model.id)) return true
+          const keys = uniqueInfraLookupKeys(model.id, model.title)
+          return keys.some((k) => docKeys.has(k))
+        }
         if (effectiveModelPDFMap[model.title]) return true
         if (matchedIds.has(model.id)) return true
         const keys = uniqueInfraLookupKeys(model.id, model.title)
@@ -1937,8 +1974,21 @@ function App({
         const hit = bestPracticeCmsImageByKey.get(key)
         if (hit) return hit
       }
-      if (isBestPracticesFullyMapped) return ''
-      return getBestPracticeImage(imageTitle)
+      let bestUrl = ''
+      let bestScore = 0
+      const target = `${practiceId} ${imageTitle}`.trim()
+      for (const [candidateKey, candidateUrl] of bestPracticeCmsImageByKey.entries()) {
+        const score = scoreBestPracticeKeyMatch(target, candidateKey)
+        if (score > bestScore) {
+          bestScore = score
+          bestUrl = candidateUrl
+        }
+      }
+      if (bestUrl && bestScore > 0) return bestUrl
+      if (isBestPracticesFullyMapped && bestPracticeCmsImageByKey.size > 0) {
+        return Array.from(bestPracticeCmsImageByKey.values())[0] || getBestPracticeImage(practiceId, imageTitle)
+      }
+      return getBestPracticeImage(practiceId, imageTitle)
     },
     [bestPracticeCmsImageByKey, isBestPracticesFullyMapped],
   )
