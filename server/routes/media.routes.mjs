@@ -1,5 +1,5 @@
 import { respondPublicDisasterMediaPresign } from '../controllers/cms.controller.mjs'
-import { streamS3ObjectToResponse } from '../s3CmsHelpers.mjs'
+import { listAllObjectKeysUnderPrefix, streamS3ObjectToResponse } from '../s3CmsHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -45,6 +45,73 @@ function mediaKeyCandidates(rawKey) {
   return out
 }
 
+function hazardAssetMetaFromKey(rawKey) {
+  const key = safeString(rawKey).replace(/^\/+/, '')
+  const m = key.match(/^(?:resilience360|universal-cms)\/disaster-dashboard\/([^/]+)\/([^/?#]+)$/i)
+  if (!m) return null
+  const hazard = safeString(m[1]).toLowerCase()
+  const fileName = safeString(m[2]).toLowerCase()
+  const kind =
+    fileName.endsWith('.mp4') || fileName.endsWith('.webm') || fileName.endsWith('.mov') ? 'video'
+    : fileName.endsWith('.m4a') || fileName.endsWith('.mp3') || fileName.endsWith('.wav') ? 'audio'
+    : fileName.endsWith('.png') || fileName.endsWith('.jpg') || fileName.endsWith('.jpeg') || fileName.endsWith('.webp')
+      ? 'image'
+    : ''
+  if (!hazard || !kind) return null
+  return { hazard, kind, fileName }
+}
+
+async function discoverHazardAssetFallbackKeys(rawKey) {
+  const meta = hazardAssetMetaFromKey(rawKey)
+  if (!meta) return []
+  const prefixes = [
+    `resilience360/disaster-dashboard/${meta.hazard}`,
+    `universal-cms/disaster-dashboard/${meta.hazard}`,
+    `disasterdashboard/${meta.hazard}`,
+  ]
+  const keys = []
+  const seen = new Set()
+  const add = (k) => {
+    const key = safeString(k).replace(/^\/+/, '')
+    if (!key || seen.has(key)) return
+    seen.add(key)
+    keys.push(key)
+  }
+
+  const extRank =
+    meta.kind === 'video' ? ['.mp4', '.webm', '.mov', '.m4v']
+    : meta.kind === 'audio' ? ['.m4a', '.mp3', '.wav', '.ogg', '.aac']
+    : ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif']
+
+  for (const prefix of prefixes) {
+    let listed = []
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      listed = await listAllObjectKeysUnderPrefix(prefix)
+    } catch {
+      listed = []
+    }
+    if (!Array.isArray(listed) || listed.length === 0) continue
+    const typed = listed.filter((k) => {
+      const lower = safeString(k).toLowerCase()
+      if (meta.kind === 'video') return /\.(mp4|webm|mov|m4v)(?:[?#]|$)/i.test(lower)
+      if (meta.kind === 'audio') return /\.(m4a|mp3|wav|ogg|aac)(?:[?#]|$)/i.test(lower)
+      return /\.(png|jpe?g|webp|gif|avif)(?:[?#]|$)/i.test(lower)
+    })
+    typed.sort((a, b) => {
+      const al = safeString(a).toLowerCase()
+      const bl = safeString(b).toLowerCase()
+      const ar = extRank.findIndex((ext) => al.endsWith(ext))
+      const br = extRank.findIndex((ext) => bl.endsWith(ext))
+      const ai = ar >= 0 ? ar : 999
+      const bi = br >= 0 ? br : 999
+      return ai - bi
+    })
+    for (const k of typed) add(k)
+  }
+  return keys
+}
+
 export function registerMediaRoutes(app) {
   /**
    * Same-origin media proxy for S3 objects.
@@ -64,6 +131,16 @@ export function registerMediaRoutes(app) {
       if (out.ok) return
       last = out
       if (out.status !== 404) break
+    }
+    if (last.status === 404) {
+      const discovered = await discoverHazardAssetFallbackKeys(key)
+      for (const candidate of discovered) {
+        // eslint-disable-next-line no-await-in-loop
+        const out = await streamS3ObjectToResponse(res, candidate, { cacheControl: 'public, max-age=86400' })
+        if (out.ok) return
+        last = out
+        if (out.status !== 404) break
+      }
     }
     if (last.status === 404) return res.status(404).json({ error: 'Not found.' })
     if (last.status === 503) return res.status(503).json({ error: 'S3 not configured.' })
