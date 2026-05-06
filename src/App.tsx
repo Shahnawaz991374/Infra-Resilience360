@@ -1562,6 +1562,7 @@ function App({
   const [structuralDesignReport, setStructuralDesignReport] = useState<StructuralDesignReport | null>(null)
   const [showInfraLayoutVideo, setShowInfraLayoutVideo] = useState(false)
   const [showReadinessLogicModal, setShowReadinessLogicModal] = useState(false)
+  const [showFireSafetyLogicModal, setShowFireSafetyLogicModal] = useState(false)
   const [designProvince, setDesignProvince] = useState('Punjab')
   const [designCity, setDesignCity] = useState('Lahore')
   const [designSoilType, setDesignSoilType] = useState<'Rocky' | 'Sandy' | 'Clayey' | 'Silty' | 'Saline'>('Clayey')
@@ -3119,6 +3120,25 @@ function App({
       document.body.style.overflow = prevOverflow
     }
   }, [bestPracticeImageLightbox])
+
+  useEffect(() => {
+    if (activeSection !== 'readiness') {
+      setShowReadinessLogicModal(false)
+      setShowFireSafetyLogicModal(false)
+    }
+  }, [activeSection])
+
+  useEffect(() => {
+    if (!showReadinessLogicModal && !showFireSafetyLogicModal) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setShowReadinessLogicModal(false)
+        setShowFireSafetyLogicModal(false)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showReadinessLogicModal, showFireSafetyLogicModal])
 
   const generateApplyAreaGuidance = async (bestPracticeNameOverride?: string) => {
     setGuidanceError(null)
@@ -6724,8 +6744,8 @@ function App({
                   <button
                     type="button"
                     className="readiness-logic-btn"
-                    onClick={() => togglePanel('fireSafetyCalculator')}
-                    aria-label={t.readiness.fireSafetyTitle}
+                    onClick={() => setShowFireSafetyLogicModal(true)}
+                    aria-label={t.fireSafety.logicButtonAria}
                   >
                     <CmsText as="span" id="block.readinessLogicBtnFire" fallback={t.readiness.logicBtn} />
                   </button>
@@ -7021,6 +7041,236 @@ function App({
                     <CmsText
                       id="logicModal.disclaimerModal"
                       fallback={t.readiness.disclaimerModal}
+                      style={{ margin: 0, color: '#004085', fontSize: '0.95rem', lineHeight: 1.8 } satisfies CSSProperties}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showFireSafetyLogicModal && (
+            <div
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                backgroundColor: 'rgba(0, 0, 0, 0.7)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                zIndex: 1000,
+                padding: '1rem',
+                backdropFilter: 'blur(2px)',
+              }}
+              onClick={() => setShowFireSafetyLogicModal(false)}
+            >
+              <div
+                style={{
+                  backgroundColor: '#ffffff',
+                  borderRadius: '12px',
+                  maxWidth: '950px',
+                  maxHeight: '95vh',
+                  overflow: 'auto',
+                  boxShadow: '0 10px 40px rgba(0, 0, 0, 0.4), 0 0 0 1px rgba(0, 0, 0, 0.1)',
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div
+                  style={{
+                    background: 'linear-gradient(135deg, #ff922b 0%, #e8590c 100%)',
+                    padding: '2rem',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    borderBottom: '3px solid #c2410c',
+                    borderRadius: '12px 12px 0 0',
+                  }}
+                >
+                  <CmsText
+                    as="h2"
+                    id="fireLogicModal.headerTitle"
+                    fallback={t.fireSafety.logicModalTitle}
+                    style={{ margin: 0, color: 'white', fontSize: 'clamp(1.15rem, 3.5vw, 1.75rem)', fontWeight: 700 } satisfies CSSProperties}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowFireSafetyLogicModal(false)}
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.2)',
+                      border: '2px solid white',
+                      color: 'white',
+                      borderRadius: '50%',
+                      width: '40px',
+                      height: '40px',
+                      fontSize: '1.5rem',
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      transition: 'all 0.3s ease',
+                    }}
+                    aria-label={t.fireSafety.logicModalClose}
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="readiness-logic-content" style={{ padding: '2.5rem', fontSize: '1rem', lineHeight: 1.9, color: '#2c3e50' }}>
+                  <div
+                    style={{
+                      backgroundColor: '#fff8f0',
+                      padding: '1.5rem',
+                      borderRadius: '8px',
+                      marginBottom: '1.75rem',
+                      borderLeft: '5px solid #fd7e14',
+                    }}
+                  >
+                    <CmsText
+                      as="h3"
+                      id="fireLogicModal.overviewTitle"
+                      fallback={t.fireSafety.logicOverviewTitle}
+                      style={{ marginTop: 0, color: '#d9480f', fontSize: '1.2rem' } satisfies CSSProperties}
+                    />
+                    <CmsText
+                      id="fireLogicModal.overviewBody"
+                      fallback={t.fireSafety.logicOverviewBody}
+                      style={{ margin: '0.5rem 0 0 0', color: '#34495e', lineHeight: 1.8 } satisfies CSSProperties}
+                    />
+                  </div>
+
+                  <CmsText
+                    as="h3"
+                    id="fireLogicModal.scoringTitle"
+                    fallback={t.fireSafety.logicScoringTitle}
+                    style={{
+                      marginTop: 0,
+                      marginBottom: '0.75rem',
+                      color: '#e8590c',
+                      fontSize: '1.15rem',
+                      fontWeight: 700,
+                      borderBottom: '3px solid #ffc078',
+                      paddingBottom: '0.5rem',
+                    } satisfies CSSProperties}
+                  />
+                  <div
+                    style={{
+                      backgroundColor: '#fff4e6',
+                      padding: '1.25rem 1.5rem',
+                      borderRadius: '8px',
+                      marginBottom: '1.75rem',
+                      borderLeft: '5px solid #ff922b',
+                    }}
+                  >
+                    <p style={{ margin: 0, whiteSpace: 'pre-line', color: '#2c3e50' }}>{t.fireSafety.logicScoringDetails}</p>
+                  </div>
+
+                  <CmsText
+                    as="h3"
+                    id="fireLogicModal.bandsTitle"
+                    fallback={t.fireSafety.logicBandsTitle}
+                    style={{ marginTop: 0, marginBottom: '0.75rem', color: '#e8590c', fontSize: '1.15rem', fontWeight: 700 } satisfies CSSProperties}
+                  />
+                  <div
+                    style={{
+                      backgroundColor: '#fff9db',
+                      padding: '1.25rem 1.5rem',
+                      borderRadius: '8px',
+                      marginBottom: '1.75rem',
+                      borderLeft: '5px solid #fab005',
+                    }}
+                  >
+                    <p style={{ margin: 0, whiteSpace: 'pre-line', color: '#2c3e50' }}>{t.fireSafety.logicBandsDetails}</p>
+                  </div>
+
+                  <CmsText
+                    as="h3"
+                    id="fireLogicModal.extinguishersTitle"
+                    fallback={t.fireSafety.logicExtinguishersTitle}
+                    style={{ marginTop: 0, marginBottom: '0.75rem', color: '#e8590c', fontSize: '1.15rem', fontWeight: 700 } satisfies CSSProperties}
+                  />
+                  <div
+                    style={{
+                      backgroundColor: '#e7f5ff',
+                      padding: '1.25rem 1.5rem',
+                      borderRadius: '8px',
+                      marginBottom: '1.75rem',
+                      borderLeft: '5px solid #339af0',
+                    }}
+                  >
+                    <p style={{ margin: 0, whiteSpace: 'pre-line', color: '#2c3e50' }}>{t.fireSafety.logicExtinguishersDetails}</p>
+                  </div>
+
+                  <CmsText
+                    as="h3"
+                    id="fireLogicModal.classesTitle"
+                    fallback={t.fireSafety.logicClassesTitle}
+                    style={{ marginTop: 0, marginBottom: '0.75rem', color: '#e8590c', fontSize: '1.15rem', fontWeight: 700 } satisfies CSSProperties}
+                  />
+                  <div
+                    style={{
+                      backgroundColor: '#f3f0ff',
+                      padding: '1.25rem 1.5rem',
+                      borderRadius: '8px',
+                      marginBottom: '1.75rem',
+                      borderLeft: '5px solid #9775fa',
+                    }}
+                  >
+                    <p style={{ margin: 0, color: '#2c3e50' }}>{t.fireSafety.logicClassesDetails}</p>
+                  </div>
+
+                  <CmsText
+                    as="h3"
+                    id="fireLogicModal.placementTitle"
+                    fallback={t.fireSafety.logicPlacementTitle}
+                    style={{ marginTop: 0, marginBottom: '0.75rem', color: '#e8590c', fontSize: '1.15rem', fontWeight: 700 } satisfies CSSProperties}
+                  />
+                  <div
+                    style={{
+                      backgroundColor: '#e6fcf5',
+                      padding: '1.25rem 1.5rem',
+                      borderRadius: '8px',
+                      marginBottom: '1.75rem',
+                      borderLeft: '5px solid #38d9a9',
+                    }}
+                  >
+                    <p style={{ margin: 0, whiteSpace: 'pre-line', color: '#2c3e50' }}>{t.fireSafety.logicPlacementDetails}</p>
+                  </div>
+
+                  <CmsText
+                    as="h3"
+                    id="fireLogicModal.recoTitle"
+                    fallback={t.fireSafety.logicRecoTitle}
+                    style={{ marginTop: 0, marginBottom: '0.75rem', color: '#e8590c', fontSize: '1.15rem', fontWeight: 700 } satisfies CSSProperties}
+                  />
+                  <div
+                    style={{
+                      backgroundColor: '#fff0f6',
+                      padding: '1.25rem 1.5rem',
+                      borderRadius: '8px',
+                      marginBottom: '1.75rem',
+                      borderLeft: '5px solid #f783ac',
+                    }}
+                  >
+                    <p style={{ margin: 0, whiteSpace: 'pre-line', color: '#2c3e50' }}>{t.fireSafety.logicRecoDetails}</p>
+                  </div>
+
+                  <div style={{ backgroundColor: '#f1f3f5', padding: '1.5rem', borderRadius: '8px', marginBottom: '1.75rem', borderLeft: '5px solid #6c757d' }}>
+                    <CmsText
+                      as="h3"
+                      id="fireLogicModal.howTitle"
+                      fallback={t.fireSafety.logicHowTitle}
+                      style={{ marginTop: 0, color: '#495057', fontSize: '1.1rem', fontWeight: 700 } satisfies CSSProperties}
+                    />
+                    <p style={{ margin: '0.5rem 0 0 0', whiteSpace: 'pre-line', color: '#2c3e50', lineHeight: 1.85 }}>{t.fireSafety.logicHowDetails}</p>
+                  </div>
+
+                  <div style={{ backgroundColor: '#e7f5ff', padding: '1.5rem', borderRadius: '8px', borderLeft: '5px solid #1864ab', borderRight: '5px solid #1864ab' }}>
+                    <CmsText
+                      id="fireLogicModal.disclaimer"
+                      fallback={t.fireSafety.logicDisclaimer}
                       style={{ margin: 0, color: '#004085', fontSize: '0.95rem', lineHeight: 1.8 } satisfies CSSProperties}
                     />
                   </div>

@@ -777,6 +777,35 @@ const en = {
     placementFlammable: 'Provide Class B extinguishers at flammable storage/handling points.',
     floorPlanLine:
       'Floor {floor}: {count} extinguisher(s), place near exits/stair lobbies and high-risk zones.',
+    logicButtonAria: 'Show fire safety calculator methodology',
+    logicModalClose: 'Close',
+    logicModalTitle: 'Fire Safety Calculator — Methodology',
+    logicOverviewTitle: 'Purpose and scope',
+    logicOverviewBody:
+      'This tool gives a screening-level relative fire risk score and a practical minimum portable extinguisher count for planning and awareness. Rules reflect common practice themes (coverage bands, vertical travel, occupant load, ignition sources) and are aligned with educational references such as Pakistan Building Code (BCP) 2016 style extinguisher planning. It does not replace a licensed fire protection engineer, authority having jurisdiction (AHJ) review, sprinkler/hydrant design, or alarm/detector commissioning.',
+    logicScoringTitle: '1. Internal risk score (additive points)',
+    logicScoringDetails:
+      'When you click Calculate Risk, the app sums these contributions (higher total → higher tier):\n• Floors: +2 if floors are 3 or more; +3 more if floors are 6 or more (stackable with the first rule).\n• Occupants: +2 if count is greater than 10; +3 more if greater than 50.\n• Floor area (sq ft): +2 if area exceeds 2,000; +3 more if it exceeds 5,000.\n• Kitchen present: +2.\n• Electrical load: +3 only when set to High (Low and Medium add 0).\n• Flammable materials stored: +4 when set to Yes.',
+    logicBandsTitle: '2. Risk tier from total score',
+    logicBandsDetails:
+      '• Low: total score is 4 or less.\n• Medium: total score is 5 through 8 (inclusive).\n• High: total score is greater than 8.',
+    logicExtinguishersTitle: '3. Minimum extinguisher count',
+    logicExtinguishersDetails:
+      'The displayed quantity is built as follows:\n• Base coverage: ceiling of floor area ÷ 2,000 sq ft (nominal one unit per 2,000 sq ft band).\n• Vertical spread: if there is more than one floor, add the number of floors (extra nominal units for level-to-level access).\n• High-risk uplift: add +2 when the risk tier is High.\n• Kitchen uplift: add +1 when a kitchen is present (dedicated Class K location).',
+    logicClassesTitle: '4. Recommended extinguisher classes',
+    logicClassesDetails:
+      'Class A (ordinary combustibles) is always included. Class C is added when electrical load is Medium or High. Class B is added when flammable storage is Yes. Class K is added when a kitchen is present.',
+    logicPlacementTitle: '5. Placement narrative',
+    logicPlacementDetails:
+      'The app distributes extinguishers across floors (even split with remainder assigned from lower floor indices upward), then lists mounting, visibility, travel distance (≤75 ft), kitchen, and flammable-storage rules consistent with the on-screen placement guidance.',
+    logicRecoTitle: '6. Recommendation list',
+    logicRecoDetails:
+      'Recommendations start from a tier bundle (low / medium / high), then append contextual items for tall buildings, kitchen, high electrical load, flammables, large occupant counts, and large floor area—matching the same conditions used in the live calculator.',
+    logicHowTitle: '7. How to use',
+    logicHowDetails:
+      '1. Enter building type, floor area, number of floors, occupants, and hazard flags.\n2. Click Calculate Risk to compute score, tier, extinguisher count, classes, placement text, and actions.\n3. Use Reset to compare alternate scenarios.\n4. Treat results as planning-level guidance; validate with adopted codes, insurance, and qualified professionals.\n5. Re-run after major fit-outs or occupancy changes.',
+    logicDisclaimer:
+      'Disclaimer: Generic heuristics for demonstration and self-assessment education. Mandatory requirements depend on occupancy, jurisdiction, and code edition. Always engage licensed engineers and the AHJ for required design, inspection, and sign-off.',
   },
   errors: {
     uploadPhotosFirst: 'Upload one or more building defect photos before calculating.',
@@ -1603,6 +1632,35 @@ const ur: AppLocaleStrings = {
     placementFlammable: 'جلن پذیر ذخیرہ / ہینڈلنگ پوائنٹس پر کلاس B آتش گیر۔',
     floorPlanLine:
       'منزل {floor}: {count} آتش گیر، نکلنے کی جگہوں / سیڑھی لابی اور اعلیٰ خطرے والے زون کے قریب۔',
+    logicButtonAria: 'آگ حفاظتی کیلکولیٹر کا طریقہ کار دکھائیں',
+    logicModalClose: 'بند کریں',
+    logicModalTitle: 'آگ حفاظتی کیلکولیٹر — طریقہ کار',
+    logicOverviewTitle: 'مقصد اور دائرہ',
+    logicOverviewBody:
+      'یہ ٹول نسبتی آگ کے خطرے کا اسکریننگ اسکور اور منصوبہ بندی کے لیے کم از کم پورٹیبل آتش گیروں کی تعداد دیتا ہے۔ قواعدعمارت کی شکل، آبادی، جلن کے ذرائع اور بجلی کے خطرے سے مطابقت رکھتے ہیں، اور تعلیمی حوالوں جیسے BCP 2016 طرز کی آتش گیر منصوبہ بندی سے ہم آہنگ ہیں۔ یہ لائسنس یافتہ فائر انجینئر، مقامی اتھارٹی، سپرنکلر/ہائیڈرنٹ ڈیزائن یا الرٹ/ڈیٹیکٹر کمیشننگ کی جگہ نہیں لے سکتا۔',
+    logicScoringTitle: '۱. اندرونی خطرے کا اسکور (جمع شدہ پوائنٹس)',
+    logicScoringDetails:
+      'جب آپ «خطرہ حساب کریں» دباتے ہیں، یہ شرحیں جمع ہوتی ہیں (زیادہ کل = زیادہ زون):\n• منزلیں: 3+ منزلوں پر +2؛ 6+ پر مزید +3 (پہلے اصول کے ساتھ جمع)۔\n• افراد: 10 سے زیادہ پر +2؛ 50 سے زیادہ پر مزید +3۔\n• رقبہ (مربع فٹ): 2000 سے زیادہ پر +2؛ 5000 سے زیادہ پر مزید +3۔\n• باورچی خانہ: ہاں پر +2۔\n• بجلی کا بوجھ: صرف «زیادہ» پر +3 (کم/درمیانہ پر 0)۔\n• جلن پذیر ذخیرہ: ہاں پر +4۔',
+    logicBandsTitle: '۲. کل اسکور سے خطرے کا زون',
+    logicBandsDetails:
+      '• کم: کل اسکور 4 یا اس سے کم۔\n• درمیانہ: کل اسکور 5 سے 8 تک۔\n• زیادہ: کل اسکور 8 سے زیادہ۔',
+    logicExtinguishersTitle: '۳. کم از کم آتش گیروں کی تعداد',
+    logicExtinguishersDetails:
+      'یہ اس طرح بنتی ہے:\n• بنیادی کوریج: رقبہ ÷ 2000 کا چھت (ہر 2000 مربع فٹ بینڈ کے لیے ایک)۔\n• عمودی تقسیم: ایک سے زیادہ منزل پر منزلوں کی تعداد جمع (ہر سطح تک رسائی)۔\n• زیادہ خطرے کی اضافہ: زون «زیادہ» ہونے پر +2۔\n• باورچی خانے کی اضافہ: باورچی خانہ ہونے پر +1 (کلاس K)۔',
+    logicClassesTitle: '۴. تجویز کردہ آتش گیر کی اقسام',
+    logicClassesDetails:
+      'کلاس A ہمیشہ۔ بجلی درمیانہ/زیادہ ہونے پر کلاس C۔ جلن پذیر ذخیرہ «ہاں» پر کلاس B۔ باورچی خانہ ہونے پر کلاس K۔',
+    logicPlacementTitle: '۵. نصب کی وضاحت',
+    logicPlacementDetails:
+      'آتش گیر منزلوں پر تقسیم ہوتے ہیں (برابر حصے، باقی نچلی منزلوں سے اوپر)، پھر اونچائی، نظر آنا، 75 فٹ تک فاصلہ، باورچی خانہ اور جلن پذیر ذخیرے کے وہی اصول دکھائے جاتے ہیں جو نتیجے میں ہیں۔',
+    logicRecoTitle: '۶. سفارشات کی فہرست',
+    logicRecoDetails:
+      'سفارشات زون کے بنڈل سے شروع ہو کر لمبی عمارت، باورچی خانہ، زیادہ بجلی، جلن پذیر مواد، زیادہ افراد اور بڑے رقبے کی شرائط پر مبنی اضافی نکات شامل کرتی ہیں—جیسا کہ لائیو کیلکولیٹر میں ہے۔',
+    logicHowTitle: '۷. استعمال کا طریقہ',
+    logicHowDetails:
+      '۱. عمارت کی قسم، رقبہ، منزلیں، افراد اور خطرے کے پرچم درج کریں۔\n۲. «خطرہ حساب کریں» سے اسکور، زون، تعداد، اقسام، نصب اور اقدامات حاصل کریں۔\n۳. منظرنامے بدلنے کے لیے «دوبارہ سیٹ» استعمال کریں۔\n۴. نتائج کو منصوبہ سطح کی رہنمائی سمجھیں؛ کوڈ، انشورنس اور ماہرین سے تصدیق کریں۔\n۵. بڑی تبدیلیوں کے بعد دوبارہ چلائیں۔',
+    logicDisclaimer:
+      'اعلان: یہ عام حسیات نمائش اور خود جائزے کی تعلیم کے لیے ہیں۔ لازمی تقاضے قبضے، علاقے اور کوڈ ایڈیشن پر منحصر ہیں۔ لائسنس یافتہ انجینئر اور مقامی اتھارٹی سے لازمی ڈیزائن، معائنہ اور منظوری لیں۔',
   },
   errors: {
     uploadPhotosFirst: 'حساب سے پہلے ایک یا زیادہ نقص کی تصاویر اپ لوڈ کریں۔',
