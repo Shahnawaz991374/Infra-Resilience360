@@ -404,6 +404,31 @@ function firstNonEmptyMediaUrl(...candidates) {
   return ''
 }
 
+function isTemplateHazardMediaUrl(hazardId, mediaKind, value) {
+  const hid = String(hazardId ?? '').trim().toLowerCase()
+  const url = String(value ?? '').trim()
+  const kind = String(mediaKind ?? '').trim().toLowerCase()
+  if (!hid || !url || !['video', 'audio', 'image'].includes(kind)) return false
+  const fileName = kind === 'video' ? 'video.mp4' : kind === 'audio' ? 'audio.m4a' : 'image.png'
+  const escapedHid = hid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const escapedFile = fileName.replace('.', '\\.')
+  return new RegExp(
+    `/(?:api/media/s3/)?(?:resilience360|universal-cms)/disaster-dashboard/${escapedHid}/${escapedFile}(?:[?#]|$)`,
+    'i',
+  ).test(url)
+}
+
+function preferResolvedHazardMediaUrl(hazardId, mediaKind, incoming, existing) {
+  const next = normalizeKnownDisasterMediaTypos(firstNonEmptyMediaUrl(incoming))
+  const prev = normalizeKnownDisasterMediaTypos(firstNonEmptyMediaUrl(existing))
+  if (!next) return prev
+  if (!prev) return next
+  if (isTemplateHazardMediaUrl(hazardId, mediaKind, next) && !isTemplateHazardMediaUrl(hazardId, mediaKind, prev)) {
+    return prev
+  }
+  return next
+}
+
 /**
  * Merges DisasterDashboardPage docs into the legacy manifest shape and exposes `pages` for the portal UI.
  * Non-empty CMS URLs override folder rows in `groupedByFolder` (same keys as hazard / portal).
@@ -415,6 +440,8 @@ function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
 
   merged.pages = hazardDocs
     .map((p) => {
+      const hid = String(p.hazardId ?? '').trim().toLowerCase()
+      const fallbackRow = merged.groupedByFolder?.[hid] || {}
       const c = p.content && typeof p.content === 'object' ? p.content : {}
       const media = resolveHazardMediaUrls(p.hazardId, c)
       return {
@@ -428,9 +455,9 @@ function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
         description: typeof p.content?.description === 'string' ? p.content.description : undefined,
         backgroundImage: typeof p.content?.backgroundImage === 'string' ? p.content.backgroundImage : undefined,
         media: {
-          video: media.video,
-          audio: media.audio,
-          image: media.image,
+          video: preferResolvedHazardMediaUrl(hid, 'video', media.video, fallbackRow.video),
+          audio: preferResolvedHazardMediaUrl(hid, 'audio', media.audio, fallbackRow.audio),
+          image: preferResolvedHazardMediaUrl(hid, 'image', media.image, fallbackRow.image),
         },
       }
     })
@@ -452,9 +479,9 @@ function overlayDisasterPagesOntoManifest(baseManifest, pageDocs) {
     const video = firstNonEmptyMediaUrl(media.video, gm.video, c.videos, c.backgroundVideo)
     const audio = firstNonEmptyMediaUrl(media.audio, gm.audio, c.audios)
     const row = { ...(gf[hid] || {}) }
-    if (image) row.image = image
-    if (video) row.video = video
-    if (audio) row.audio = audio
+    if (image) row.image = preferResolvedHazardMediaUrl(hid, 'image', image, row.image)
+    if (video) row.video = preferResolvedHazardMediaUrl(hid, 'video', video, row.video)
+    if (audio) row.audio = preferResolvedHazardMediaUrl(hid, 'audio', audio, row.audio)
     gf[hid] = row
   }
 
