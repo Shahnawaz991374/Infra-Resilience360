@@ -1,4 +1,5 @@
 import { buildApiTargets, fetchApi } from './apiBase'
+import { fetchSectionContent } from './sectionContent'
 
 const fetchWithTimeout = async (input: RequestInfo | URL, init: RequestInit, timeoutMs = 70000): Promise<Response> => {
   const controller = new AbortController()
@@ -119,6 +120,64 @@ const practicalModelImagePool = [
   new URL('../assets/infra-models/resilient-waterpoint-pk.jpg', import.meta.url).toString(),
 ]
 
+const infraKnownMediaKeys = [
+  'flood-housing-cluster-pk',
+  'seismic-school-block-pk',
+  'bridge-approach-resilience-pk',
+  'community-shelter-hub-pk',
+]
+
+const slug = (v: string): string =>
+  String(v || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '')
+
+let infraCmsImagePoolPromise: Promise<string[]> | null = null
+
+async function loadInfraCmsImagePool(): Promise<string[]> {
+  if (!infraCmsImagePoolPromise) {
+    infraCmsImagePoolPromise = (async () => {
+      try {
+        const payload = await fetchSectionContent('inframodels')
+        const images = Array.isArray(payload.images) ? payload.images : []
+        if (images.length === 0) return []
+
+        const byKey = new Map<string, string>()
+        for (const row of images) {
+          const url = String(row?.url || '').trim()
+          if (!url) continue
+          const keys = [
+            slug(String(row?.matchedId || '')),
+            slug(String(row?.externalKey || '')),
+            slug(String(row?.folder || '')),
+            slug(String(row?.fileName || '').replace(/\.[^.]+$/, '')),
+          ].filter(Boolean)
+          for (const key of keys) {
+            if (!byKey.has(key)) byKey.set(key, url)
+          }
+        }
+
+        const ordered = infraKnownMediaKeys.map((key) => byKey.get(key) || '').filter(Boolean)
+        const allUnique = images
+          .map((row) => String(row?.url || '').trim())
+          .filter(Boolean)
+          .filter((url, idx, arr) => arr.indexOf(url) === idx)
+        return [...ordered, ...allUnique.filter((url) => !ordered.includes(url))]
+      } catch {
+        return []
+      }
+    })()
+  }
+  return infraCmsImagePoolPromise
+}
+
+function mergedFallbackImagePool(dynamicPool: string[]): string[] {
+  const merged = [...dynamicPool, ...practicalModelImagePool].filter(Boolean)
+  return merged.filter((url, idx) => merged.indexOf(url) === idx)
+}
+
 const practicalPakistanModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
   {
     id: 'pk-flood-elevated-housing-cluster',
@@ -178,7 +237,7 @@ const practicalPakistanModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
   },
 ]
 
-const buildPracticalFallbackModels = (count = 4): InfraModel[] => {
+const buildPracticalFallbackModels = (count = 4, imagePool: string[] = practicalModelImagePool): InfraModel[] => {
   const seed = Date.now()
   const start = seed % practicalPakistanModelSpecs.length
   const selected = Array.from({ length: count }, (_, index) => practicalPakistanModelSpecs[(start + index) % practicalPakistanModelSpecs.length])
@@ -186,11 +245,13 @@ const buildPracticalFallbackModels = (count = 4): InfraModel[] => {
   return selected.map((model, index) => ({
     ...model,
     id: `${model.id}-${seed}-${index}`,
-    imageDataUrl: practicalModelImagePool[(start + index) % practicalModelImagePool.length] ?? '',
+    imageDataUrl: imagePool[(start + index) % imagePool.length] ?? '',
   }))
 }
 
 const generateImagesFromGuidanceApi = async (payload: { country?: string; province?: string }) => {
+  const dynamicPool = await loadInfraCmsImagePool()
+  const imagePool = mergedFallbackImagePool(dynamicPool)
   try {
     const imageResponse = await postJsonWithFallback('/api/guidance/step-images', {
       province: payload.province ?? 'Punjab',
@@ -213,11 +274,11 @@ const generateImagesFromGuidanceApi = async (payload: { country?: string; provin
       return {
         ...item,
         id: `${item.id}-${Date.now()}-${index}`,
-        imageDataUrl: matched?.imageDataUrl ?? practicalModelImagePool[index % practicalModelImagePool.length] ?? '',
+        imageDataUrl: matched?.imageDataUrl ?? imagePool[index % imagePool.length] ?? '',
       }
     })
   } catch {
-    return buildPracticalFallbackModels(4)
+    return buildPracticalFallbackModels(4, imagePool)
   }
 }
 
@@ -242,18 +303,20 @@ export const fetchResilienceInfraModels = async (payload: {
   country?: string
   province?: string
 }): Promise<{ models: InfraModel[] }> => {
+  const dynamicPool = await loadInfraCmsImagePool()
+  const imagePool = mergedFallbackImagePool(dynamicPool)
   try {
     const response = await postJsonWithFallback('/api/models/resilience-catalog', payload)
     const parsed = await parseJsonResponse<{ models: InfraModel[] }>(response, 'Infra model generation failed')
     if (!Array.isArray(parsed.models) || parsed.models.length === 0) {
-      return { models: buildPracticalFallbackModels(4) }
+      return { models: buildPracticalFallbackModels(4, imagePool) }
     }
 
     return {
       models: parsed.models.map((model, index) => ({
         ...model,
         id: `${model.id}-${Date.now()}-${index}`,
-        imageDataUrl: model.imageDataUrl || practicalModelImagePool[index % practicalModelImagePool.length] || '',
+        imageDataUrl: model.imageDataUrl || imagePool[index % imagePool.length] || '',
       })),
     }
   } catch {
