@@ -90,8 +90,21 @@ export default defineConfig(({ mode }) => ({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,webp,json,woff2}'],
-        maximumFileSizeToCacheInBytes: 60 * 1024 * 1024,
+        // Keep precache lean: portal trees ship huge PNG/PDF copies under public/. Those paths are
+        // excluded here so SW install/update stays fast; portals still load from network and can use
+        // runtime caching below on repeat visits.
+        globPatterns: ['**/*.{js,css,html,svg,webp,json,woff2}'],
+        globIgnores: [
+          '**/node_modules/**/*',
+          '**/pgbc/**',
+          '**/material-hubs/**',
+          '**/disaster-dashboard/**',
+          '**/assets/for-disaster-dashboard/**',
+          '**/retrofit-calculator/**',
+          '**/smart-construction/**',
+        ],
+        // Skip any individual build artifact larger than this (defense in depth vs glob mistakes).
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         navigateFallbackDenylist: [
           // Match with or without Vite base (e.g. /pgbc/ and /Resilience360/pgbc/)
           /\/material-hubs(?:\/|$)/,
@@ -104,6 +117,25 @@ export default defineConfig(({ mode }) => ({
           /\/api\/content(?:\/|$)/,
         ],
         runtimeCaching: [
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' &&
+              !url.pathname.includes('/api/') &&
+              /\/(pgbc|material-hubs|disaster-dashboard|retrofit-calculator|smart-construction)(?:\/|$)/i.test(
+                url.pathname,
+              ),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'portal-static',
+              expiration: {
+                maxEntries: 120,
+                maxAgeSeconds: 60 * 60 * 24 * 14,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
           {
             urlPattern: /\/api\/(homepage-config|page-config|media)(?:\?|$)/i,
             handler: 'NetworkOnly',
@@ -120,6 +152,21 @@ export default defineConfig(({ mode }) => ({
               expiration: {
                 maxEntries: 220,
                 maxAgeSeconds: 60 * 60 * 24 * 14,
+              },
+            },
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' && /\.geojson$/i.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'geojson-assets',
+              expiration: {
+                maxEntries: 4,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
               },
             },
           },
