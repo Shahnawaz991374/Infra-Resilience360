@@ -52,6 +52,17 @@ const isKnownMatchedId = (section, matchedId) => {
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 
+/**
+ * Temporary typo guard for legacy uploaded disaster audio keys.
+ * Some rows were persisted as `auio.m4a`; normalize those to `audio.m4a`
+ * so clients can resolve the correct asset without waiting on manual data repair.
+ */
+function normalizeKnownDisasterMediaTypos(url) {
+  const raw = String(url ?? '').trim()
+  if (!raw) return raw
+  return raw.replace(/\/auio\.m4a(?=([?#].*)?$)/i, '/audio.m4a')
+}
+
 const sanitizeSection = (raw) => {
   const s = String(raw ?? '')
     .trim()
@@ -144,7 +155,9 @@ const mapDocToItem = (doc) => {
     (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3Url(extractS3KeyFromPublicUrl(doc.url)) : '') ||
     (doc.s3Key ? buildPublicS3HttpUrl(doc.s3Key) : '') ||
     (extractS3KeyFromPublicUrl(doc.url) ? buildPublicS3HttpUrl(extractS3KeyFromPublicUrl(doc.url)) : '')
-  const resolvedUrl = String(buildS3Url(resolvedRaw) || buildS3Url(doc.s3Key) || resolvedRaw || '').trim()
+  const resolvedUrl = normalizeKnownDisasterMediaTypos(
+    String(buildS3Url(resolvedRaw) || buildS3Url(doc.s3Key) || resolvedRaw || '').trim(),
+  )
   const displayFile =
     String(doc.fileName || '').trim() || String(doc.title || '').trim() || safeFileName(doc.s3Key.split('/').pop())
   return {
@@ -375,14 +388,16 @@ function mergeDisasterDashboardManifest(base) {
 
 function firstNonEmptyMediaUrl(...candidates) {
   for (const c of candidates) {
-    if (typeof c === 'string' && c.trim()) return c.trim()
+    if (typeof c === 'string' && c.trim()) return normalizeKnownDisasterMediaTypos(c.trim())
     if (c && typeof c === 'object' && !Array.isArray(c) && typeof c.url === 'string' && c.url.trim()) {
-      return c.url.trim()
+      return normalizeKnownDisasterMediaTypos(c.url.trim())
     }
     if (Array.isArray(c)) {
       for (const x of c) {
-        if (typeof x === 'string' && x.trim()) return x.trim()
-        if (x && typeof x === 'object' && typeof x.url === 'string' && x.url.trim()) return x.url.trim()
+        if (typeof x === 'string' && x.trim()) return normalizeKnownDisasterMediaTypos(x.trim())
+        if (x && typeof x === 'object' && typeof x.url === 'string' && x.url.trim()) {
+          return normalizeKnownDisasterMediaTypos(x.url.trim())
+        }
       }
     }
   }
