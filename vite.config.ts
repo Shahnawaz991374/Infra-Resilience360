@@ -70,6 +70,12 @@ export default defineConfig(({ mode }) => ({
         start_url: base,
         icons: [
           {
+            src: 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/Icon%20of%20application.png',
+            sizes: '512x512',
+            type: 'image/png',
+            purpose: 'any',
+          },
+          {
             src: `${base}icons/icon.svg`,
             sizes: 'any',
             type: 'image/svg+xml',

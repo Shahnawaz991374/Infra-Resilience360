@@ -1,4 +1,4 @@
-import { type CSSProperties, type MouseEvent } from 'react'
+import { type CSSProperties, type MouseEvent, useMemo } from 'react'
 import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
@@ -8,7 +8,8 @@ import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
 import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
 import { BackgroundMedia } from '../BackgroundMedia'
-import { DEFAULT_SHELL_LOGO_URL } from '../../services/globalShellConfig'
+import { DEFAULT_SHELL_LOGO_URL, APP_BRAND_ICON_URL } from '../../services/globalShellConfig'
+import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
 
 export type HomePageViewProps = {
   language: Language
@@ -66,6 +67,7 @@ export function HomePageView({
   logoUrl,
 }: HomePageViewProps) {
   const adminEdit = Boolean(editMode ?? isEditMode)
+  const appBrandIconSrc = useMemo(() => resolveSectionMediaUrl(APP_BRAND_ICON_URL), [])
   const shellOnClick =
     adminEdit && onAdminBackgroundClick ?
       (e: MouseEvent<HTMLDivElement>) => {
@@ -100,7 +102,18 @@ export function HomePageView({
                 decoding="async"
                 fetchPriority="high"
               />
-              <div className="logo-badge">{t.logoText}</div>
+              <div className="app-brand-mark" aria-label={t.appTitle}>
+                <img
+                  src={appBrandIconSrc}
+                  alt=""
+                  className="app-brand-mark__icon"
+                  width={44}
+                  height={44}
+                  decoding="async"
+                  fetchPriority="high"
+                />
+                <span className="app-brand-mark__wordmark">{t.logoText}</span>
+              </div>
               <div
                 className={`hero-title-wrap${adminEdit ? ' hp-edit-target' : ''}`}
                 role={adminEdit ? 'button' : undefined}
