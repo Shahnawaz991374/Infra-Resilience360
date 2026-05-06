@@ -416,6 +416,34 @@ const CORS_ALLOWED_ORIGIN_SET = buildCorsAllowedOriginSet()
 
 const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase())
 
+/** Sync mirror of browser-origin checks (used for error responses that skip normal CORS middleware headers). */
+const isBrowserOriginAllowed = (origin) => {
+  if (!origin) return false
+  if (origin === 'https://resilience360.vercel.app' || origin === 'http://localhost:5173') return true
+  if (CORS_ALLOWED_ORIGIN_SET.has(origin)) return true
+  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) return true
+  if (/^https:\/\/localhost$/i.test(origin)) return true
+  if (/^capacitor:\/\/localhost$/i.test(origin) || /^ionic:\/\/localhost$/i.test(origin)) return true
+  if (/^https:\/\/127\.0\.0\.1$/i.test(origin)) return true
+  return false
+}
+
+function applyApiCorsHeaders(req, res) {
+  const origin = req.headers?.origin
+  if (!origin) return
+  if (truthyEnv(process.env.CORS_OPEN_MOBILE) || truthyEnv(process.env.CORS_ALLOW_ALL_ORIGINS)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Credentials', 'true')
+    res.setHeader('Vary', 'Origin')
+    return
+  }
+  if (isBrowserOriginAllowed(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin)
+    res.setHeader('Access-Control-Allow-Credentials', 'true')
+    res.setHeader('Vary', 'Origin')
+  }
+}
+
 const corsOriginCallback = (origin, callback) => {
   if (truthyEnv(process.env.CORS_OPEN_MOBILE)) {
     callback(null, origin || true)
@@ -425,33 +453,12 @@ const corsOriginCallback = (origin, callback) => {
     callback(null, true)
     return
   }
-  /** Explicit production + dev entry points (also present in `CORS_ALLOWED_ORIGIN_SET`). */
-  if (origin === 'https://resilience360.vercel.app' || origin === 'http://localhost:5173') {
-    callback(null, origin)
-    return
-  }
-  if (CORS_ALLOWED_ORIGIN_SET.has(origin)) {
-    callback(null, origin)
-    return
-  }
-  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) {
-    callback(null, origin)
-    return
-  }
-  if (/^https:\/\/localhost$/i.test(origin)) {
-    callback(null, origin)
-    return
-  }
-  if (/^capacitor:\/\/localhost$/i.test(origin) || /^ionic:\/\/localhost$/i.test(origin)) {
-    callback(null, origin)
-    return
-  }
-  if (/^https:\/\/127\.0\.0\.1$/i.test(origin)) {
-    callback(null, origin)
-    return
-  }
   if (truthyEnv(process.env.CORS_ALLOW_ALL_ORIGINS)) {
-    callback(null, origin || true)
+    callback(null, origin)
+    return
+  }
+  if (isBrowserOriginAllowed(origin)) {
+    callback(null, origin)
     return
   }
   console.warn('[cors] Origin not in allowlist (set CORS_ORIGIN, CORS_ORIGINS, or CORS_ALLOW_ALL_ORIGINS=1):', origin)
@@ -462,7 +469,16 @@ const corsOptions = {
   origin: corsOriginCallback,
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH'],
-  allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-key', 'X-Admin-Key', 'Range'],
+  allowedHeaders: [
+    'Content-Type',
+    'Authorization',
+    'x-admin-key',
+    'X-Admin-Key',
+    'Range',
+    'Accept',
+    'Accept-Language',
+    'X-Requested-With',
+  ],
   /** Lets browser JS read length/range on cross-origin media responses where applicable (S3 CORS must also allow). */
   exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges'],
 }
@@ -470,7 +486,8 @@ const corsOptions = {
 const corsMiddleware = cors(corsOptions)
 
 app.use(corsMiddleware)
-app.options('*', cors())
+/** Must use the same policy as `corsMiddleware`; a bare `cors()` here breaks preflight for credentialed cross-origin POSTs (e.g. Vercel → Render `/api/vision/analyze`). */
+app.options('*', cors(corsOptions))
 
 /** One-line request log for ops (`R360_REQUEST_LOG=1`). Does not replace `R360_VERBOSE_HTTP`. */
 if (truthyEnv(process.env.R360_REQUEST_LOG)) {
@@ -5678,6 +5695,9 @@ app.use(express.static(frontendStaticPath, { setHeaders: staticPdfHeaders }))
 
 app.use((error, req, res, next) => {
   const apiPath = String(req.path ?? '')
+  if (apiPath.startsWith('/api')) {
+    applyApiCorsHeaders(req, res)
+  }
   if (error instanceof SyntaxError && 'body' in error && apiPath.startsWith('/api/')) {
     res.status(400).json({ error: 'Invalid JSON payload.' })
     return
@@ -5693,6 +5713,7 @@ app.use((error, req, res, next) => {
 })
 
 app.use('/api', (req, res) => {
+  applyApiCorsHeaders(req, res)
   console.error(`[api] no route matched: ${req.method} ${req.originalUrl ?? req.url}`)
   res.status(404).json({ error: 'API route not found' })
 })
