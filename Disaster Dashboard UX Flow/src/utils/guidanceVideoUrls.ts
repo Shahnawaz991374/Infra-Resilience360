@@ -3,6 +3,15 @@
 import { buildPortalApiTargets, buildPortalApiUrl } from '../services/portalApiBase'
 
 type FolderRow = { video?: string; audio?: string; image?: string }
+type DisasterMediaRow = {
+  section?: unknown
+  page?: unknown
+  folder?: unknown
+  type?: unknown
+  mediaType?: unknown
+  url?: unknown
+  s3Key?: unknown
+}
 
 /** Matches server `s3CmsHelpers` default for rewriting direct object URLs to the app proxy. */
 const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com'
@@ -91,6 +100,37 @@ function normalizeFolderSlug(raw: string): string {
   if (compact === 'cropfire') return 'crop-fire'
   if (compact === 'coldwave') return 'cold-wave'
   return normalized
+}
+
+function inferFolderSlugFromMediaRow(row: DisasterMediaRow): string {
+  const folder = normalizeFolderSlug(String(row.folder ?? ''))
+  if (folder) return folder
+  const s3Key = String(row.s3Key ?? '').trim().toLowerCase()
+  if (s3Key) {
+    const parts = s3Key.split('/').filter(Boolean)
+    if (parts[0] === 'resilience360' && parts[1] === 'disaster-dashboard' && parts[2]) {
+      return normalizeFolderSlug(parts[2])
+    }
+    if ((parts[0] === 'disaster-dashboard' || parts[0] === 'for-disaster-dashboard') && parts[1]) {
+      return normalizeFolderSlug(parts[1])
+    }
+  }
+  return ''
+}
+
+function inferMediaTypeFromRow(row: DisasterMediaRow): 'video' | 'audio' | 'image' | '' {
+  const explicit = String(row.type ?? row.mediaType ?? '').trim().toLowerCase()
+  if (explicit === 'video' || explicit === 'audio' || explicit === 'image') return explicit
+  const url = String(row.url ?? '').trim().toLowerCase().split('?')[0]
+  if (/\.(mp4|webm|mov|m4v)$/i.test(url)) return 'video'
+  if (/\.(m4a|mp3|wav|ogg|aac)$/i.test(url)) return 'audio'
+  if (/\.(png|jpe?g|webp|gif|svg|avif)$/i.test(url)) return 'image'
+  return ''
+}
+
+function isDisasterSectionRow(row: DisasterMediaRow): boolean {
+  const sec = String(row.section ?? row.page ?? '').trim().toLowerCase()
+  return sec === 'disaster-dashboard' || sec === 'disasterdashboard'
 }
 
 /** Alternate Content/S3 folder keys for the same hazard (see server `s3FolderToHazardId`). */
@@ -359,6 +399,30 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
 
         if (v && typeof v === 'object') {
           ingestFolderRow(k, v)
+        }
+      }
+
+      // Fallback shape: GET /api/media?section=disaster-dashboard -> { items: CmsMediaLibraryItem[] }.
+      const items = Array.isArray((data as { items?: unknown }).items) ?
+        ((data as { items: unknown[] }).items as DisasterMediaRow[])
+      : []
+      if (items.length > 0) {
+        for (const row of items) {
+          if (!row || typeof row !== 'object') continue
+          if (!isDisasterSectionRow(row)) continue
+          const folder = inferFolderSlugFromMediaRow(row)
+          if (!folder) continue
+          const mediaType = inferMediaTypeFromRow(row)
+          if (!mediaType) continue
+          const safeUrl = coerceFolderMediaUrl(row.url)
+          if (!safeUrl) continue
+          const prev = next[folder] || {}
+          next[folder] = {
+            ...prev,
+            ...(mediaType === 'video' ? { video: prev.video || safeUrl } : {}),
+            ...(mediaType === 'audio' ? { audio: prev.audio || safeUrl } : {}),
+            ...(mediaType === 'image' ? { image: prev.image || safeUrl } : {}),
+          }
         }
       }
 
