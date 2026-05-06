@@ -113,6 +113,66 @@ async function discoverHazardAssetFallbackKeys(rawKey) {
   return keys
 }
 
+function capitalizeSegment(s) {
+  const v = safeString(s)
+  if (!v) return v
+  return `${v.charAt(0).toUpperCase()}${v.slice(1)}`
+}
+
+function prefixVariantsForCaseSearch(prefix) {
+  const raw = safeString(prefix).replace(/^\/+|\/+$/g, '')
+  const parts = raw.split('/').filter(Boolean)
+  if (parts.length === 0) return []
+  const out = new Set([parts.join('/')])
+  // Case drift in bucket trees is usually on one segment (folder name); try one-at-a-time variants.
+  for (let i = 0; i < parts.length; i += 1) {
+    const seg = parts[i]
+    const lowered = seg.toLowerCase()
+    const upperFirst = capitalizeSegment(lowered)
+    const copyLower = [...parts]
+    copyLower[i] = lowered
+    out.add(copyLower.join('/'))
+    const copyUpperFirst = [...parts]
+    copyUpperFirst[i] = upperFirst
+    out.add(copyUpperFirst.join('/'))
+  }
+  return [...out]
+}
+
+async function discoverGenericCaseFallbackKeys(rawKey) {
+  const key = safeString(rawKey).replace(/^\/+/, '')
+  if (!key) return []
+  const segments = key.split('/').filter(Boolean)
+  if (segments.length < 2) return []
+  const fileName = safeString(segments[segments.length - 1]).toLowerCase()
+  const parentPrefix = segments.slice(0, -1).join('/')
+  const variants = prefixVariantsForCaseSearch(parentPrefix)
+  const out = []
+  const seen = new Set()
+  const add = (k) => {
+    const v = safeString(k).replace(/^\/+/, '')
+    if (!v || seen.has(v)) return
+    seen.add(v)
+    out.push(v)
+  }
+  for (const prefix of variants) {
+    let listed = []
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      listed = await listAllObjectKeysUnderPrefix(prefix)
+    } catch {
+      listed = []
+    }
+    for (const k of listed) {
+      const kk = safeString(k)
+      if (!kk) continue
+      const lower = kk.toLowerCase()
+      if (lower === key.toLowerCase() || lower.endsWith(`/${fileName}`)) add(kk)
+    }
+  }
+  return out
+}
+
 export function registerMediaRoutes(app) {
   /**
    * Same-origin media proxy for S3 objects.
@@ -136,6 +196,16 @@ export function registerMediaRoutes(app) {
     if (last.status === 404) {
       const discovered = await discoverHazardAssetFallbackKeys(key)
       for (const candidate of discovered) {
+        // eslint-disable-next-line no-await-in-loop
+        const out = await streamS3ObjectToResponse(res, candidate, { cacheControl: 'public, max-age=86400' })
+        if (out.ok) return
+        last = out
+        if (out.status !== 404) break
+      }
+    }
+    if (last.status === 404) {
+      const discoveredGeneric = await discoverGenericCaseFallbackKeys(key)
+      for (const candidate of discoveredGeneric) {
         // eslint-disable-next-line no-await-in-loop
         const out = await streamS3ObjectToResponse(res, candidate, { cacheControl: 'public, max-age=86400' })
         if (out.ok) return
