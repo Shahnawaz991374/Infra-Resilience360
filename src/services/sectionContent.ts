@@ -68,6 +68,10 @@ const sectionAliases = (section: string): Set<string> => {
     out.add('inframodels')
     out.add('infra-models')
   }
+  if (s === 'bestpractices' || s === 'best-practices') {
+    out.add('bestpractices')
+    out.add('best-practices')
+  }
   /** Mongo `cms_media_library.section` often stores `learn-and-train` while the app section key is `learn`. */
   if (s === 'learn' || s === 'learn-and-train' || s === 'learnandtrain' || s === 'learntrain') {
     out.add('learn')

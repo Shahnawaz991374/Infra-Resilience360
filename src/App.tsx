@@ -2022,21 +2022,34 @@ function App({
     const imageMatched = byMatchedId(images, selectedInfraModel.id)
     const pdfMatched = byMatchedId(docs, selectedInfraModel.id)
 
+    const byNewest = (a: SectionMediaItem, b: SectionMediaItem) =>
+      (Date.parse(String(b.updatedAt || '')) || 0) - (Date.parse(String(a.updatedAt || '')) || 0)
+    const sortedImages = [...images].sort(byNewest)
+    const sortedDocs = [...docs].sort(byNewest)
+
     const imageByKey = new Map<string, SectionMediaItem>()
-    for (const im of images) {
+    for (const im of sortedImages) {
       const k = inferInfraModelKeyFromMediaItem({ id: im.id, title: im.title, url: im.url })
-      if (k) imageByKey.set(k, im)
+      if (k && !imageByKey.has(k)) imageByKey.set(k, im)
     }
     const docByKey = new Map<string, SectionMediaItem>()
-    for (const d of docs) {
+    for (const d of sortedDocs) {
       const k = inferInfraModelKeyFromMediaItem({ id: d.id, title: d.title, url: d.url })
-      if (k) docByKey.set(k, d)
+      if (k && !docByKey.has(k)) docByKey.set(k, d)
     }
 
-    const imageItem = imageMatched ?? (isInfraFullyMapped ? null : keys.map((k) => imageByKey.get(k)).find(Boolean) ?? null)
-    const pdfItem = pdfMatched ?? (isInfraFullyMapped ? null : keys.map((k) => docByKey.get(k)).find(Boolean) ?? null)
+    const imageItem =
+      imageMatched ??
+      keys.map((k) => imageByKey.get(k)).find(Boolean) ??
+      sortedImages.find((it) => String(it.url || '').trim()) ??
+      null
+    const pdfItem =
+      pdfMatched ??
+      keys.map((k) => docByKey.get(k)).find(Boolean) ??
+      sortedDocs.find((it) => String(it.url || '').trim()) ??
+      null
     return { imageItem, pdfItem }
-  }, [selectedInfraModel, sectionContentBySection.infraModels, isInfraFullyMapped])
+  }, [selectedInfraModel, sectionContentBySection.infraModels])
 
   const selectedInfraModelPdfSrc = useMemo(() => {
     if (!selectedInfraModel) return undefined
@@ -2049,14 +2062,13 @@ function App({
       )
       return finalizeRemoteMediaUrl(resolveSectionMediaUrl(resolveMedia(match)), pdfToken, updatedAt)
     }
-    if (isInfraFullyMapped) return undefined
     const staticPath = effectiveModelPDFMap[selectedInfraModel.title]
     if (!staticPath) return undefined
     const base = import.meta.env.BASE_URL
     const normalized = `${base.replace(/\/$/, '')}${staticPath.startsWith('/') ? staticPath : `/${staticPath}`}`
     const pdfToken = stablePlaybackToken(selectedInfraModel.id, 'static')
     return finalizeRemoteMediaUrl(normalized, pdfToken, undefined)
-  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt, effectiveModelPDFMap, isInfraFullyMapped])
+  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt, effectiveModelPDFMap])
 
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
@@ -2073,9 +2085,8 @@ function App({
         updatedAt,
       )
     }
-    if (isInfraFullyMapped) return ''
     return selectedInfraModel.imageDataUrl
-  }, [selectedInfraModel, selectedInfraModelMedia.imageItem, sectionContentBySection.infraModels?.updatedAt, isInfraFullyMapped])
+  }, [selectedInfraModel, selectedInfraModelMedia.imageItem, sectionContentBySection.infraModels?.updatedAt])
 
   const infraModelPdfEmbedKey = useMemo(
     () => {
