@@ -110,9 +110,11 @@ const fallbackModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
 ]
 
 const S3_INFRA_MEDIA_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/infra-models'
+/** Elevated / flood-housing hero assets are synced under infra-resilience on S3. */
+const S3_INFRA_RESILIENCE_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/infra-resilience'
 
 const practicalModelImagePool = [
-  `${S3_INFRA_MEDIA_BASE}/flood-housing-cluster-pk/flood-housing-cluster-pk.jpg`,
+  `${S3_INFRA_RESILIENCE_BASE}/flood-housing-cluster-pk/flood-housing-cluster-pk.jpg`,
   `${S3_INFRA_MEDIA_BASE}/flood-health-post-pk/flood-health-post-pk.jpg`,
   `${S3_INFRA_MEDIA_BASE}/lifeline-utility-corridor-pk/lifeline-utility-corridor-pk.jpg`,
   `${S3_INFRA_MEDIA_BASE}/sponge-street-drainage-pk/sponge-street-drainage-pk.jpg`,

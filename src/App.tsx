@@ -153,6 +153,36 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   )
 })
 
+const InfraModelHeroImage = memo(function InfraModelHeroImage({
+  candidates,
+  alt,
+  className,
+}: {
+  candidates: string[]
+  alt: string
+  className?: string
+}) {
+  const [index, setIndex] = useState(0)
+  useEffect(() => {
+    setIndex(0)
+  }, [candidates.join('|')])
+  if (candidates.length === 0) return null
+  if (index >= candidates.length) {
+    return <p className="infra-model-hero-missing">Content not available</p>
+  }
+  return (
+    <img
+      src={candidates[index]}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+      sizes="(max-width: 700px) 100vw, min(560px, 45vw)"
+      onError={() => setIndex((i) => i + 1)}
+    />
+  )
+})
+
 type RetrofitImageSeriesResult = {
   id: string
   fileName: string
@@ -787,6 +817,8 @@ const resolveBestPracticeView = (
 
 const CMS_MEDIA_BASE_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms'
 const BEST_PRACTICES_MEDIA_BASE_URL = `${CMS_MEDIA_BASE_URL}/bestpractices`
+/** Default hero images for infra models: elevated / flood-housing visuals live under infra-resilience on S3. */
+const INFRA_RESILIENCE_MEDIA_BASE = `${CMS_MEDIA_BASE_URL}/infra-resilience`
 
 const toBestPracticeSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
 
@@ -857,10 +889,18 @@ const inferInfraModelKeyFromMediaItem = (item: {
   if (isStableInfraMediaKey(fromId)) return fromId
 
   const url = String(item.url ?? '')
-  const m = url.match(/\/infra-?models\/([^/?#]+)/i)
-  if (m?.[1]) {
-    const fromPath = toInfraModelSlug(decodeURIComponent(m[1]))
-    if (isStableInfraMediaKey(fromPath)) return fromPath
+  const pathPatterns = [
+    /\/infra-?models\/([^/?#]+)/i,
+    /\/infra-resilience\/([^/?#]+)/i,
+    /\/infra_resilience\/([^/?#]+)/i,
+    /resilient-infra-models\/([^/?#]+)/i,
+  ]
+  for (const pat of pathPatterns) {
+    const m = url.match(pat)
+    if (m?.[1]) {
+      const fromPath = toInfraModelSlug(decodeURIComponent(m[1]))
+      if (isStableInfraMediaKey(fromPath)) return fromPath
+    }
   }
 
   const fromTitle = toInfraModelSlug(String(item.title ?? ''))
@@ -868,12 +908,61 @@ const inferInfraModelKeyFromMediaItem = (item: {
   return ''
 }
 
-/** True when URL belongs to infra-models storage (excludes best-practices assets wrongly linked to infra). */
+/** True when URL belongs to infra storage on S3 (not best-practices / learn / homepage). */
 const infraSectionMediaUrl = (url: string): boolean => {
   const u = String(url || '').trim().toLowerCase()
   if (!u) return false
-  if (u.includes('/bestpractices/') || u.includes('/best-practices/')) return false
-  return u.includes('/infra-models/')
+  if (
+    u.includes('/bestpractices/') ||
+    u.includes('/best-practices/') ||
+    u.includes('/best_practices/') ||
+    u.includes('/learn-and-train/') ||
+    u.includes('/homepage/')
+  ) {
+    return false
+  }
+  return (
+    u.includes('/infra-models/') ||
+    u.includes('/infra-resilience/') ||
+    u.includes('/infra_resilience/') ||
+    u.includes('resilient-infra-models/')
+  )
+}
+
+const prefersInfraResilienceHeroFolder = (key: string, title?: string): boolean => {
+  const k = toInfraModelSlug(key)
+  const t = String(title || '').toLowerCase()
+  if (!k && !t) return false
+  if (
+    k.includes('elevated') ||
+    k.includes('raised-plinth') ||
+    k === 'flood-housing-cluster-pk' ||
+    k === 'pk-flood-elevated-housing-cluster' ||
+    (k.includes('flood') && k.includes('housing') && k.includes('pk'))
+  ) {
+    return true
+  }
+  if ((/elevated|raised\s*plinth/.test(t) && /flood|housing/.test(t)) || /elevated\s*flood/.test(t)) {
+    return true
+  }
+  return false
+}
+
+const buildInfraModelHeroFallbackUrls = (id: string, title?: string): string[] => {
+  const key = toInfraModelSlug(id) || toInfraModelSlug(title ?? '')
+  if (!key) return []
+  const resilienceFirst = prefersInfraResilienceHeroFolder(key, title)
+  const folderBases = resilienceFirst
+    ? [`${INFRA_RESILIENCE_MEDIA_BASE}/${key}`, `${CMS_MEDIA_BASE_URL}/infra-models/${key}`]
+    : [`${CMS_MEDIA_BASE_URL}/infra-models/${key}`, `${INFRA_RESILIENCE_MEDIA_BASE}/${key}`]
+  const exts = ['jpg', 'png', 'webp'] as const
+  const urls: string[] = []
+  for (const base of folderBases) {
+    for (const ext of exts) {
+      urls.push(`${base}/${key}.${ext}`)
+    }
+  }
+  return urls.filter((u, i, arr) => arr.indexOf(u) === i)
 }
 
 const titleFromModelKey = (key: string): string =>
@@ -898,7 +987,8 @@ const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string =>
 const getInfraModelImage = (id: string, title?: string) => {
   const key = toInfraModelSlug(id) || toInfraModelSlug(title ?? '')
   if (!key) return ''
-  return `${CMS_MEDIA_BASE_URL}/infra-models/${key}/${key}.jpg`
+  const base = prefersInfraResilienceHeroFolder(key, title) ? INFRA_RESILIENCE_MEDIA_BASE : `${CMS_MEDIA_BASE_URL}/infra-models`
+  return `${base}/${key}/${key}.jpg`
 }
 
 const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
@@ -2176,10 +2266,19 @@ function App({
     const idSlug = toInfraModelSlug(selectedInfraModel.id)
     const pickByInfraPath = (items: SectionMediaItem[]) => {
       if (!idSlug) return null
-      const needle = `/infra-models/${idSlug}/`
+      const needles = [
+        `/infra-models/${idSlug}/`,
+        `/infra-resilience/${idSlug}/`,
+        `/infra_resilience/${idSlug}/`,
+        `/resilient-infra-models/${idSlug}/`,
+      ]
       const rows = items.filter((it) => String(it.url || '').trim() && infraSectionMediaUrl(String(it.url || '')))
       const sorted = [...rows].sort(byNewest)
-      return sorted.find((it) => String(it.url || '').toLowerCase().includes(needle)) ?? null
+      for (const needle of needles) {
+        const hit = sorted.find((it) => String(it.url || '').toLowerCase().includes(needle))
+        if (hit) return hit
+      }
+      return null
     }
 
     const imageItem =
@@ -2232,6 +2331,14 @@ function App({
     }
     return selectedInfraModel.imageDataUrl
   }, [selectedInfraModel, selectedInfraModelMedia.imageItem, sectionContentBySection.infraModels?.updatedAt])
+
+  const infraModelHeroCandidates = useMemo(() => {
+    if (!selectedInfraModel) return []
+    const primary = selectedInfraModelHeroImageSrc?.trim()
+    const extras = buildInfraModelHeroFallbackUrls(selectedInfraModel.id, selectedInfraModel.title)
+    const ordered = primary ? [primary, ...extras.filter((u) => u !== primary)] : extras
+    return [...new Set(ordered.filter(Boolean))]
+  }, [selectedInfraModel, selectedInfraModelHeroImageSrc])
 
   const infraModelPdfEmbedKey = useMemo(
     () => {
@@ -6365,10 +6472,10 @@ function App({
                   <div className="infra-model-media-block">
                     <div className="infra-model-side-by-side">
                       <div className="infra-model-left-pane">
-                        {selectedInfraModelHeroImageSrc ? (
-                          <img
-                            src={selectedInfraModelHeroImageSrc}
-                            alt={`${selectedInfraModel.title} AI visual`}
+                        {infraModelHeroCandidates.length > 0 ? (
+                          <InfraModelHeroImage
+                            candidates={infraModelHeroCandidates}
+                            alt={`${selectedInfraModel.title} model visual`}
                             className="retrofit-preview infra-model-preview-image"
                           />
                         ) : (
