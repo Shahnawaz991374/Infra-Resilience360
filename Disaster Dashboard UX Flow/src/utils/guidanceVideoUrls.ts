@@ -288,7 +288,8 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
       continue
     }
 
-    const videoUrl = typeof data.videoUrl === 'string' ? data.videoUrl.trim() : ''
+    const rawVideoUrl = typeof data.videoUrl === 'string' ? data.videoUrl.trim() : ''
+    const videoUrl = toWebSafeUrl(rawVideoUrl) ?? enforceHttpsWhenPageIsHttps(rawVideoUrl)
     if (!videoUrl) {
       signedPlaybackNegativeAt[slug] = Date.now()
       continue
@@ -541,6 +542,22 @@ function shouldSkipVideoCacheBust(url: string): boolean {
   return isAwsSigV4PresignedGetUrl(url) || isCloudFrontSignedUrl(url)
 }
 
+function enforceHttpsWhenPageIsHttps(url: string): string {
+  const raw = String(url ?? '').trim()
+  if (!raw) return raw
+  if (typeof window === 'undefined') return raw
+  if (window.location.protocol !== 'https:') return raw
+  if (!/^http:\/\//i.test(raw)) return raw
+  try {
+    const parsed = new URL(raw)
+    const host = parsed.hostname.toLowerCase()
+    if (host === 'localhost' || host === '127.0.0.1') return raw
+  } catch {
+    return raw
+  }
+  return raw.replace(/^http:\/\//i, 'https://')
+}
+
 const appendCacheBust = (url: string, t: number): string => {
   if (shouldSkipVideoCacheBust(url)) return url
   const sep = url.includes('?') ? '&' : '?'
@@ -644,7 +661,7 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
       const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`
       if (pathWithQuery.startsWith('/api/media/s3/')) {
         try {
-          return buildApiUrl(pathWithQuery)
+          return buildPortalApiUrl(pathWithQuery)
         } catch {
           return pathWithQuery
         }
@@ -654,7 +671,7 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
     }
     const proxied = rewriteDirectHttpsDisasterDashboard(trimmed)
     if (proxied) return proxied
-    return trimmed
+    return enforceHttpsWhenPageIsHttps(trimmed)
   }
 
   if (trimmed.startsWith('/')) {

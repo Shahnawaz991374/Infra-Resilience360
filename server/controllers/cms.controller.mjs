@@ -49,12 +49,45 @@ const safeString = (v) => String(v ?? '').trim()
 const firstCsvToken = (v) => safeString(v).split(',')[0].trim()
 
 function buildAbsoluteApiBaseFromRequest(req) {
+  const envBase = safeString(process.env.PUBLIC_API_BASE_URL || process.env.API_BASE_URL || '')
+  if (/^https?:\/\//i.test(envBase)) {
+    return envBase.replace(/\/+$/, '')
+  }
   const forwardedProto = firstCsvToken(req?.headers?.['x-forwarded-proto'])
   const forwardedHost = firstCsvToken(req?.headers?.['x-forwarded-host'])
-  const proto = forwardedProto || safeString(req?.protocol) || 'https'
+  const reqProto = safeString(req?.protocol)
+  let proto = forwardedProto || reqProto || 'https'
   const host = forwardedHost || safeString(req?.get?.('host'))
   if (!host) return ''
+  // Behind proxies, `x-forwarded-proto` may be absent/incorrect while the public host is HTTPS.
+  // Avoid returning insecure media URLs for non-local hosts.
+  if (proto === 'http' && !/^localhost(?::\d+)?$/i.test(host) && !/^127\.0\.0\.1(?::\d+)?$/.test(host)) {
+    proto = 'https'
+  }
   return `${proto}://${host}`
+}
+
+function candidateDisasterVideoS3Keys(primaryKey, disaster) {
+  const out = []
+  const add = (k) => {
+    const s = normalizeS3ObjectKey(safeString(k))
+    if (!s || out.includes(s)) return
+    out.push(s)
+  }
+  const key = normalizeS3ObjectKey(primaryKey)
+  const hazard = normalizeS3ObjectKey(safeString(disaster))
+  add(key)
+  if (key.startsWith('resilience360/disaster-dashboard/')) {
+    add(key.replace(/^resilience360\/disaster-dashboard\//, 'universal-cms/disaster-dashboard/'))
+  }
+  if (key.startsWith('universal-cms/disaster-dashboard/')) {
+    add(key.replace(/^universal-cms\/disaster-dashboard\//, 'resilience360/disaster-dashboard/'))
+  }
+  if (hazard) {
+    add(`resilience360/disaster-dashboard/${hazard}/video.mp4`)
+    add(`universal-cms/disaster-dashboard/${hazard}/video.mp4`)
+  }
+  return out
 }
 
 function buildApiMediaProxyUrl(req, s3Key) {
@@ -116,14 +149,23 @@ export async function respondPublicDisasterMediaPresign(req, res) {
     if (!s3Key) {
       return res.status(404).json({ error: 'video not available', videoUrl: '', title: '', description: '' })
     }
-    const exists = await doesS3ObjectExist(s3Key)
-    if (!exists) {
+    const candidateKeys = candidateDisasterVideoS3Keys(s3Key, disaster)
+    let resolvedVideoKey = ''
+    for (const candidate of candidateKeys) {
+      // eslint-disable-next-line no-await-in-loop
+      const exists = await doesS3ObjectExist(candidate)
+      if (exists) {
+        resolvedVideoKey = candidate
+        break
+      }
+    }
+    if (!resolvedVideoKey) {
       return res.status(404).json({ error: 'video not available', videoUrl: '', title, description })
     }
     if (!isS3CmsConfigured()) {
       return res.status(503).json({ error: 'S3 is not configured.', videoUrl: '', title: '', description: '' })
     }
-    const videoUrl = buildApiMediaProxyUrl(req, s3Key)
+    const videoUrl = buildApiMediaProxyUrl(req, resolvedVideoKey)
     if (!videoUrl) {
       return res.status(404).json({ error: 'video not available', videoUrl: '', title, description })
     }
