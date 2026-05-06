@@ -1,6 +1,6 @@
 /// <reference path="../../../src/vite-env.d.ts" />
 
-import { buildApiTargets, buildApiUrl } from '../../../src/services/apiBase'
+import { buildPortalApiTargets, buildPortalApiUrl } from '../services/portalApiBase'
 
 type FolderRow = { video?: string; audio?: string; image?: string }
 
@@ -15,7 +15,7 @@ function absoluteProxyUrlForS3Key(canonicalKey: string): string {
   const rel = `/api/media/s3/${segments.join('/')}`
   if (typeof window === 'undefined') return rel
   try {
-    return buildApiUrl(rel)
+    return buildPortalApiUrl(rel)
   } catch {
     return rel
   }
@@ -203,7 +203,7 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
     if (negAt && now - negAt < SIGNED_PLAYBACK_NEGATIVE_MS) continue
 
     const enc = encodeURIComponent(slug)
-    const targets = [...new Set(buildApiTargets(`/api/media/${enc}`))]
+    const targets = [...new Set(buildPortalApiTargets(`/api/media/${enc}`))]
     let res: Response | null = null
     for (const url of targets) {
       try {
@@ -271,9 +271,9 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
   disasterLoadPromise = (async () => {
     try {
       const candidateUrls = [
-        ...buildApiTargets('/api/disaster-dashboard'),
-        ...buildApiTargets('/content/disasterdashboard'),
-        ...buildApiTargets('/api/content/disasterdashboard'),
+        ...buildPortalApiTargets('/api/disaster-dashboard'),
+        ...buildPortalApiTargets('/content/disasterdashboard'),
+        ...buildPortalApiTargets('/api/content/disasterdashboard'),
       ]
       const seen = new Set<string>()
       let res: Response | null = null
@@ -548,7 +548,7 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
 
   if (trimmed.startsWith('/api/media/s3/') && typeof window !== 'undefined') {
     try {
-      return buildApiUrl(trimmed)
+      return buildPortalApiUrl(trimmed)
     } catch {
       return trimmed
     }

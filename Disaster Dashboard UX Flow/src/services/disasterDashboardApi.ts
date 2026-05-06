@@ -1,4 +1,4 @@
-import { buildApiTargets } from '../../../src/services/apiBase'
+import { buildPortalApiTargets } from './portalApiBase'
 
 export type DisasterPageSummary = {
   pageId: string
@@ -43,7 +43,7 @@ async function fetchJsonFirstOk(urls: string[]): Promise<Response | null> {
  * Returns `[]` only when the server responded OK with an empty `pages` array.
  */
 export async function fetchDisasterDashboardPages(): Promise<DisasterPageSummary[] | null> {
-  const res = await fetchJsonFirstOk(buildApiTargets('/api/disaster-dashboard'))
+  const res = await fetchJsonFirstOk(buildPortalApiTargets('/api/disaster-dashboard'))
   if (!res) return null
   const data = (await res.json()) as { pages?: DisasterPageSummary[]; status?: string }
   console.log('Dashboard API response:', data)
@@ -55,7 +55,7 @@ export async function fetchDisasterDashboardPages(): Promise<DisasterPageSummary
 
 export async function fetchDisasterDashboardPage(pageId: string): Promise<DisasterDashboardPageDoc | null> {
   const enc = encodeURIComponent(pageId)
-  const res = await fetchJsonFirstOk(buildApiTargets(`/api/disaster-dashboard/${enc}`))
+  const res = await fetchJsonFirstOk(buildPortalApiTargets(`/api/disaster-dashboard/${enc}`))
   if (!res) return null
   if (res.status === 404) return null
   return (await res.json()) as DisasterDashboardPageDoc
