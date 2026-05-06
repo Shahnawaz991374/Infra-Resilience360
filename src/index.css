@@ -4340,17 +4340,22 @@ progress {
   border-radius: 10px;
   padding: 12px;
   background: radial-gradient(circle at 48% 100%, rgba(255, 152, 86, 0.24), rgba(10, 17, 42, 0.84) 58%);
+  display: grid;
+  justify-items: center;
+  overflow: hidden;
 }
 
 .readiness-gauge-track {
-  width: 100%;
-  max-width: 360px;
-  aspect-ratio: 2 / 1;
+  width: min(100%, 360px) !important;
+  max-width: 360px !important;
+  min-width: 200px;
+  aspect-ratio: 2 / 1 !important;
   margin: 0 auto;
   border-radius: 999px 999px 0 0;
   background: conic-gradient(from 180deg, #25c65a 0deg, #f4c63f 85deg, #ff8b3d 130deg, #f04456 180deg);
   position: relative;
   overflow: hidden;
+  flex: 0 0 auto;
 }
 
 .readiness-gauge-hole {
@@ -4612,6 +4617,12 @@ progress {
 
   .readiness-gauge-score {
     font-size: 1.7rem;
+  }
+
+  .readiness-gauge-track {
+    width: min(100%, 300px) !important;
+    max-width: 300px !important;
+    min-width: 0;
   }
 
   .fire-safety-actions {
