@@ -38,13 +38,13 @@ export function buildPortalApiTargets(path: string): string[] {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
-  const out: string[] = [path]
+  const out: string[] = []
+  // If the iframe received an explicit API base, use it first to avoid noisy 404s
+  // from same-origin `/api/*` requests on hosts that don't proxy these routes.
+  if (API_BASE_HINT) out.push(`${API_BASE_HINT}${path}`)
+  out.push(path)
   const absSameOrigin = buildPortalApiUrl(path)
   if (!out.includes(absSameOrigin)) out.push(absSameOrigin)
-  if (API_BASE_HINT) {
-    const hinted = `${API_BASE_HINT}${path}`
-    if (!out.includes(hinted)) out.push(hinted)
-  }
   return out
 }
 

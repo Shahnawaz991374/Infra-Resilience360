@@ -10,9 +10,7 @@ import { getMongoConnectionState, isMongoConnected } from '../mongoConnection.mj
 import {
   buildPublicS3MediaUrl,
   doesS3ObjectExist,
-  computeDisasterPresignTtlSeconds,
   extractS3KeyFromPublicUrl,
-  getPresignedUrl,
   isS3CmsConfigured,
   normalizeS3ObjectKey,
   uploadBufferToS3,
@@ -48,6 +46,30 @@ import { logger } from '../services/logger.service.mjs'
 import { validateCmsQuery } from '../services/validation.service.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
+const firstCsvToken = (v) => safeString(v).split(',')[0].trim()
+
+function buildAbsoluteApiBaseFromRequest(req) {
+  const forwardedProto = firstCsvToken(req?.headers?.['x-forwarded-proto'])
+  const forwardedHost = firstCsvToken(req?.headers?.['x-forwarded-host'])
+  const proto = forwardedProto || safeString(req?.protocol) || 'https'
+  const host = forwardedHost || safeString(req?.get?.('host'))
+  if (!host) return ''
+  return `${proto}://${host}`
+}
+
+function buildApiMediaProxyUrl(req, s3Key) {
+  const key = safeString(s3Key)
+  if (!key) return ''
+  const encoded = key
+    .split('/')
+    .filter(Boolean)
+    .map((seg) => encodeURIComponent(seg))
+    .join('/')
+  if (!encoded) return ''
+  const rel = `/api/media/s3/${encoded}`
+  const base = buildAbsoluteApiBaseFromRequest(req)
+  return base ? `${base}${rel}` : rel
+}
 
 const upload = multer({
   storage: multer.memoryStorage(),
@@ -101,8 +123,10 @@ export async function respondPublicDisasterMediaPresign(req, res) {
     if (!isS3CmsConfigured()) {
       return res.status(503).json({ error: 'S3 is not configured.', videoUrl: '', title: '', description: '' })
     }
-    const ttl = computeDisasterPresignTtlSeconds()
-    const videoUrl = await getPresignedUrl(s3Key, ttl)
+    const videoUrl = buildApiMediaProxyUrl(req, s3Key)
+    if (!videoUrl) {
+      return res.status(404).json({ error: 'video not available', videoUrl: '', title, description })
+    }
     return res.json({ videoUrl, title, description })
   } catch (e) {
     logger.error({ err: e, requestId: req.requestId, disaster }, 'Media presign failed')
