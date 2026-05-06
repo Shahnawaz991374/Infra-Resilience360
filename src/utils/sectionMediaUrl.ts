@@ -1,10 +1,49 @@
 import { buildApiUrl } from '../services/apiBase'
 import { fixApiUrl } from './fixApiUrl'
 
+function rewriteKnownApiMediaPath(url: string): string | null {
+  const raw = String(url ?? '').trim()
+  if (!raw) return null
+
+  // Accept both "/api/..." and "api/..." CMS values.
+  const normalizedRaw =
+    raw.startsWith('/api/') || raw.startsWith('/content/') ? raw
+    : raw.startsWith('api/') || raw.startsWith('content/') ? `/${raw}`
+    : raw
+
+  if (normalizedRaw.startsWith('/api/media/s3/') || normalizedRaw.startsWith('/api/content/media')) {
+    try {
+      return buildApiUrl(normalizedRaw)
+    } catch {
+      return normalizedRaw
+    }
+  }
+
+  if (!/^https?:\/\//i.test(normalizedRaw)) return null
+
+  try {
+    const parsed = new URL(normalizedRaw)
+    const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`
+    if (pathWithQuery.startsWith('/api/media/s3/') || pathWithQuery.startsWith('/api/content/media')) {
+      try {
+        return buildApiUrl(pathWithQuery)
+      } catch {
+        return pathWithQuery
+      }
+    }
+  } catch {
+    return null
+  }
+
+  return null
+}
+
 /** Resolve relative API paths (e.g. `/api/content/media/...`) to absolute URLs on native. */
 export function resolveSectionMediaUrl(maybeRelative: string): string {
   const u = String(maybeRelative ?? '').trim()
   if (!u) return ''
+  const rewrittenKnownPath = rewriteKnownApiMediaPath(u)
+  if (rewrittenKnownPath) return rewrittenKnownPath
   if (/^https?:\/\//i.test(u)) return u
   const fixed = fixApiUrl(u)
   if (fixed) return fixed

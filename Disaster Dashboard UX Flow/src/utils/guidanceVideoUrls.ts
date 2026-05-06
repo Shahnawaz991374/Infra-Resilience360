@@ -16,6 +16,24 @@ type DisasterMediaRow = {
 /** Matches server `s3CmsHelpers` default for rewriting direct object URLs to the app proxy. */
 const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com'
 
+function isLikelyS3ObjectKey(raw: string): boolean {
+  const s = String(raw ?? '').trim().toLowerCase()
+  if (!s) return false
+  return (
+    s.startsWith('resilience360/disaster-dashboard/') ||
+    s.startsWith('disaster-dashboard/') ||
+    s.startsWith('for-disaster-dashboard/')
+  )
+}
+
+function toApiMediaProxyFromKey(raw: string): string {
+  const canonical = String(raw ?? '')
+    .trim()
+    .replace(/^\/+/, '')
+    .split('?')[0]
+  return absoluteProxyUrlForS3Key(canonical)
+}
+
 function absoluteProxyUrlForS3Key(canonicalKey: string): string {
   const segments = canonicalKey
     .split('/')
@@ -610,19 +628,40 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
     return undefined
   }
 
+  if (isLikelyS3ObjectKey(trimmed)) {
+    return toApiMediaProxyFromKey(trimmed)
+  }
+
   if (/^[a-zA-Z]:\\/.test(trimmed) || /^file:\/\//i.test(trimmed)) {
     return undefined
   }
 
-  if (trimmed.startsWith('/api/media/s3/') && typeof window !== 'undefined') {
+  const normalizedApiPath =
+    trimmed.startsWith('/api/media/s3/') ? trimmed
+    : trimmed.startsWith('api/media/s3/') ? `/${trimmed}`
+    : ''
+  if (normalizedApiPath) {
     try {
-      return buildPortalApiUrl(trimmed)
+      return buildPortalApiUrl(normalizedApiPath)
     } catch {
-      return trimmed
+      return normalizedApiPath
     }
   }
 
   if (/^https?:\/\//i.test(trimmed)) {
+    try {
+      const parsed = new URL(trimmed)
+      const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`
+      if (pathWithQuery.startsWith('/api/media/s3/')) {
+        try {
+          return buildApiUrl(pathWithQuery)
+        } catch {
+          return pathWithQuery
+        }
+      }
+    } catch {
+      /* keep legacy absolute URL fallback below */
+    }
     const proxied = rewriteDirectHttpsDisasterDashboard(trimmed)
     if (proxied) return proxied
     return trimmed
@@ -630,6 +669,14 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
 
   if (trimmed.startsWith('/')) {
     return trimmed
+  }
+
+  if (trimmed.startsWith('api/')) {
+    return `/${trimmed}`
+  }
+
+  if (trimmed.startsWith('content/')) {
+    return `/${trimmed}`
   }
 
   try {

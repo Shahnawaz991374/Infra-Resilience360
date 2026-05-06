@@ -123,6 +123,13 @@ const RetrofitCmsAdminLayer = lazy(() =>
   import('./components/retrofitCms/RetrofitCmsAdminLayer').then((m) => ({ default: m.RetrofitCmsAdminLayer })),
 )
 
+function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): string {
+  const value = String(raw ?? '').trim()
+  if (!value) return ''
+  if (/^https?:\/\//i.test(value) || value.startsWith('file:')) return value
+  return `${normalizedAppBase}${value.replace(/^\//, '')}`
+}
+
 const modelPDFMap: Record<string, string> = {
   'Bamboo Frame with Wattle and Daub': '/assets/models/bamboo-frame-wattle-daub.pdf',
   'Cement Bamboo Frame Structure': '/assets/models/cement-bamboo.pdf',
@@ -2162,7 +2169,9 @@ function App({
   const pgbcPortalSrcBase = useMemo(
     () =>
       appendPortalLangAndApiHint(
-        cmsPortalOverrides?.pgbcSrc ? `${normalizedAppBase}${cmsPortalOverrides.pgbcSrc.replace(/^\//, '')}` : `${normalizedAppBase}pgbc/index.html`,
+        cmsPortalOverrides?.pgbcSrc ?
+          normalizePortalIframeSrc(cmsPortalOverrides.pgbcSrc, normalizedAppBase)
+        : `${normalizedAppBase}pgbc/index.html`,
         language,
         portalIframeApiHint,
       ),
@@ -2172,7 +2181,7 @@ function App({
     () =>
       appendPortalLangAndApiHint(
         cmsPortalOverrides?.materialHubsSrc ?
-          `${normalizedAppBase}${cmsPortalOverrides.materialHubsSrc.replace(/^\//, '')}`
+          normalizePortalIframeSrc(cmsPortalOverrides.materialHubsSrc, normalizedAppBase)
         : `${normalizedAppBase}material-hubs/index.html`,
         language,
         portalIframeApiHint,
@@ -2183,7 +2192,7 @@ function App({
     () =>
       appendPortalLangAndApiHint(
         cmsPortalOverrides?.retrofitCalculatorSrc ?
-          `${normalizedAppBase}${cmsPortalOverrides.retrofitCalculatorSrc.replace(/^\//, '')}`
+          normalizePortalIframeSrc(cmsPortalOverrides.retrofitCalculatorSrc, normalizedAppBase)
         : `${normalizedAppBase}retrofit-calculator/index.html`,
         language,
         portalIframeApiHint,
@@ -2194,7 +2203,7 @@ function App({
     () =>
       appendPortalLangAndApiHint(
         cmsPortalOverrides?.smartConstructionSrc ?
-          `${normalizedAppBase}${cmsPortalOverrides.smartConstructionSrc.replace(/^\//, '')}`
+          normalizePortalIframeSrc(cmsPortalOverrides.smartConstructionSrc, normalizedAppBase)
         : `${normalizedAppBase}smart-construction/index.html`,
         language,
         portalIframeApiHint,
@@ -4781,7 +4790,7 @@ function App({
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.pgbc)
     if (fromMongo) {
       return appendPortalLangAndApiHint(
-        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        normalizePortalIframeSrc(fromMongo, normalizedAppBase),
         language,
         portalIframeApiHint,
       )
@@ -4793,7 +4802,7 @@ function App({
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.materialHubs)
     if (fromMongo) {
       return appendPortalLangAndApiHint(
-        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        normalizePortalIframeSrc(fromMongo, normalizedAppBase),
         language,
         portalIframeApiHint,
       )
@@ -4805,7 +4814,7 @@ function App({
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.retrofitCalculator)
     if (fromMongo) {
       return appendPortalLangAndApiHint(
-        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        normalizePortalIframeSrc(fromMongo, normalizedAppBase),
         language,
         portalIframeApiHint,
       )
@@ -4817,7 +4826,7 @@ function App({
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.smartConstruction)
     if (fromMongo) {
       return appendPortalLangAndApiHint(
-        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        normalizePortalIframeSrc(fromMongo, normalizedAppBase),
         language,
         portalIframeApiHint,
       )
@@ -4829,7 +4838,7 @@ function App({
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.disasterDashboard)
     if (fromMongo) {
       return appendPortalLangAndApiHint(
-        /^https?:\/\//i.test(fromMongo) ? fromMongo : `${normalizedAppBase}${fromMongo.replace(/^\//, '')}`,
+        normalizePortalIframeSrc(fromMongo, normalizedAppBase),
         language,
         portalIframeApiHint,
       )
