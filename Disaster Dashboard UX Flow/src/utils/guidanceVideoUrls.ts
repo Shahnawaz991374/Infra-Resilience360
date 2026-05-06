@@ -573,17 +573,7 @@ export const resolvePublicAssetUrl = (pathFromPublicRoot: string): string => {
 export const resolveGuidanceVideoPath = (disasterKey: string): string => {
   const signed = activeSignedVideoUrlForKey(disasterKey)
   if (signed) return signed
-  const key = normalizeDisasterVideoKey(disasterKey)
-  const slugs = folderSlugCandidates(key)
-  for (const slug of slugs) {
-    const row = folderRowForCandidate(key, slug)
-    const v = row?.video
-    if (v) return v
-  }
-  for (const slug of slugs) {
-    const tmpl = templateUrlsForFolderSlug(slug)
-    if (tmpl.video) return tmpl.video
-  }
+  // Avoid guessing non-existent video keys (e.g. .../video.mp4) when hazard has no uploaded video.
   return ''
 }
 
@@ -694,33 +684,12 @@ export const getResolvedGuidanceVideoSrc = (disasterKey: string): { primary: str
   }
 }
 
-/** Manifest video URLs: keep direct HTTPS (no proxy rewrite); relative paths still resolve via `toWebSafeUrl`. */
-function toGuidanceManifestVideoUrl(raw: string): string | undefined {
-  const trimmed = raw.trim()
-  if (!trimmed) return undefined
-  if (/^https?:\/\//i.test(trimmed)) return trimmed
-  return toWebSafeUrl(trimmed)
-}
-
 export const getGuidanceVideoCandidates = (disasterKey: string, cacheBustMs: number): string[] => {
   const signed = activeSignedVideoUrlForKey(disasterKey)
   if (signed) return [String(signed).trim()]
-
-  const key = normalizeDisasterVideoKey(disasterKey)
-  const seen = new Set<string>()
-  const out: string[] = []
-  for (const slug of folderSlugCandidates(key)) {
-    const row = folderRowForCandidate(key, slug)
-    const tmpl = templateUrlsForFolderSlug(slug)
-    const raw = row?.video ?? tmpl.video ?? ''
-    const safe = toGuidanceManifestVideoUrl(raw)
-    if (!safe) continue
-    const dedupeKey = safe.split('?')[0]
-    if (seen.has(dedupeKey)) continue
-    seen.add(dedupeKey)
-    out.push(shouldSkipVideoCacheBust(safe) ? safe.trim() : appendCacheBust(safe, cacheBustMs))
-  }
-  return out
+  void disasterKey
+  void cacheBustMs
+  return []
 }
 
 export const getGuidanceAudioCandidates = (disasterKey: string, cacheBustMs: number): string[] => {

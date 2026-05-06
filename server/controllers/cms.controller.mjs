@@ -9,6 +9,7 @@ import { Content } from '../models/Content.js'
 import { getMongoConnectionState, isMongoConnected } from '../mongoConnection.mjs'
 import {
   buildPublicS3MediaUrl,
+  doesS3ObjectExist,
   computeDisasterPresignTtlSeconds,
   extractS3KeyFromPublicUrl,
   getPresignedUrl,
@@ -92,6 +93,10 @@ export async function respondPublicDisasterMediaPresign(req, res) {
     const s3Key = resolved.s3Key
     if (!s3Key) {
       return res.status(404).json({ error: 'video not available', videoUrl: '', title: '', description: '' })
+    }
+    const exists = await doesS3ObjectExist(s3Key)
+    if (!exists) {
+      return res.status(404).json({ error: 'video not available', videoUrl: '', title, description })
     }
     if (!isS3CmsConfigured()) {
       return res.status(503).json({ error: 'S3 is not configured.', videoUrl: '', title: '', description: '' })
