@@ -228,33 +228,42 @@ export async function streamS3ObjectToResponse(res, key, opts = {}) {
     return { ok: false, status: 503, code: 's3_unconfigured' }
   }
   const cfg = getS3CmsConfig()
-  const canonical = normalizeS3ObjectKey(key)
   const client = getS3Client()
-  try {
-    const out = await client.send(
-      new GetObjectCommand({
-        Bucket: cfg.bucket,
-        Key: canonical,
-      }),
-    )
-    res.setHeader('Content-Type', String(out.ContentType || 'image/tiff'))
-    if (out.ContentLength != null) res.setHeader('Content-Length', String(out.ContentLength))
-    res.setHeader('Accept-Ranges', 'bytes')
-    res.setHeader('Cache-Control', cacheControl)
-    const body = out.Body
-    if (body && typeof body.pipe === 'function') {
-      body.pipe(res)
-      return { ok: true }
+  const raw = String(key ?? '').trim().replace(/^\/+/, '')
+  const candidates = [...new Set([raw, normalizeS3ObjectKey(raw)].filter(Boolean))]
+  let lastErr = null
+  for (const candidate of candidates) {
+    try {
+      // eslint-disable-next-line no-await-in-loop
+      const out = await client.send(
+        new GetObjectCommand({
+          Bucket: cfg.bucket,
+          Key: candidate,
+        }),
+      )
+      res.setHeader('Content-Type', String(out.ContentType || 'image/tiff'))
+      if (out.ContentLength != null) res.setHeader('Content-Length', String(out.ContentLength))
+      res.setHeader('Accept-Ranges', 'bytes')
+      res.setHeader('Cache-Control', cacheControl)
+      const body = out.Body
+      if (body && typeof body.pipe === 'function') {
+        body.pipe(res)
+        return { ok: true }
+      }
+      return { ok: false, status: 500, code: 'empty_body' }
+    } catch (e) {
+      lastErr = e
+      const status = e?.$metadata?.httpStatusCode
+      if (status === 404 || e?.name === 'NoSuchKey') {
+        continue
+      }
+      console.error('[s3] streamS3ObjectToResponse failed:', e?.message || e)
+      return { ok: false, status: 500, code: 's3_error' }
     }
-    return { ok: false, status: 500, code: 'empty_body' }
-  } catch (e) {
-    const status = e?.$metadata?.httpStatusCode
-    if (status === 404 || e?.name === 'NoSuchKey') {
-      return { ok: false, status: 404, code: 'not_found' }
-    }
-    console.error('[s3] streamS3ObjectToResponse failed:', e?.message || e)
-    return { ok: false, status: 500, code: 's3_error' }
   }
+  const status = lastErr?.$metadata?.httpStatusCode
+  if (status === 404 || lastErr?.name === 'NoSuchKey') return { ok: false, status: 404, code: 'not_found' }
+  return { ok: false, status: 404, code: 'not_found' }
 }
 
 export async function uploadBufferToS3({ key, buffer, contentType }) {
@@ -307,7 +316,10 @@ export async function listAllObjectKeysUnderPrefix(prefix) {
   if (!isS3CmsConfigured()) {
     throw new Error('S3 is not configured')
   }
-  const base = normalizeS3ObjectKey(prefix).replace(/\/$/, '')
+  const base = String(prefix ?? '')
+    .trim()
+    .replace(/^\/+/, '')
+    .replace(/\/$/, '')
   if (!base) {
     throw new Error('S3 list prefix is required')
   }

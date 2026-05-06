@@ -17,17 +17,29 @@ export function computeDisasterPresignTtlSeconds() {
 export async function doesS3ObjectExist(key) {
   if (!isS3CmsConfigured()) return false
   const cfg = getS3CmsConfig()
-  const canonical = normalizeS3ObjectKey(String(key ?? '').trim())
-  if (!canonical) return false
+  const raw = String(key ?? '').trim().replace(/^\/+/, '')
+  const candidates = [...new Set([raw, normalizeS3ObjectKey(raw)].filter(Boolean))]
+  if (candidates.length === 0) return false
   try {
     const client = getS3Client()
-    await client.send(
-      new HeadObjectCommand({
-        Bucket: cfg.bucket,
-        Key: canonical,
-      }),
-    )
-    return true
+    for (const candidate of candidates) {
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        await client.send(
+          new HeadObjectCommand({
+            Bucket: cfg.bucket,
+            Key: candidate,
+          }),
+        )
+        return true
+      } catch (e) {
+        const status = Number(e?.$metadata?.httpStatusCode || 0)
+        if (status === 404 || e?.name === 'NotFound' || e?.name === 'NoSuchKey') continue
+        console.error('[media] S3 HEAD failed:', e?.message || e)
+        return false
+      }
+    }
+    return false
   } catch (e) {
     const status = Number(e?.$metadata?.httpStatusCode || 0)
     if (status === 404 || e?.name === 'NotFound' || e?.name === 'NoSuchKey') return false

@@ -64,10 +64,11 @@ function hazardAssetMetaFromKey(rawKey) {
 async function discoverHazardAssetFallbackKeys(rawKey) {
   const meta = hazardAssetMetaFromKey(rawKey)
   if (!meta) return []
+  const caseVariants = [...new Set([meta.hazard, meta.hazard.charAt(0).toUpperCase() + meta.hazard.slice(1)])]
   const prefixes = [
-    `resilience360/disaster-dashboard/${meta.hazard}`,
-    `universal-cms/disaster-dashboard/${meta.hazard}`,
-    `disasterdashboard/${meta.hazard}`,
+    ...caseVariants.map((h) => `resilience360/disaster-dashboard/${h}`),
+    ...caseVariants.map((h) => `universal-cms/disaster-dashboard/${h}`),
+    ...caseVariants.map((h) => `disasterdashboard/${h}`),
   ]
   const keys = []
   const seen = new Set()
