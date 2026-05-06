@@ -805,6 +805,15 @@ const uniqueInfraLookupKeys = (id: string, title?: string): string[] => {
   return [...new Set(raw)]
 }
 
+const isStableInfraMediaKey = (value: string): boolean => {
+  const key = toInfraModelSlug(value)
+  if (!key || key.length < 4) return false
+  if (/^\d{10,}(?:-[a-z0-9-]+)?$/.test(key)) return false
+  if (key === 'background' || key === 'model-pictures' || key === 'fullvideo') return false
+  if (/\b(?:jpg|jpeg|png|webp|gif|pdf|mp4|webm|mov)\b/.test(key)) return false
+  return true
+}
+
 const toBestPracticeTokens = (value: string): string[] =>
   String(value || '')
     .toLowerCase()
@@ -839,25 +848,24 @@ const inferInfraModelKeyFromMediaItem = (item: {
   externalKey?: string
 }): string => {
   const fromMatched = toInfraModelSlug(String(item.matchedId ?? ''))
-  if (fromMatched) return fromMatched
+  if (isStableInfraMediaKey(fromMatched)) return fromMatched
   const fromExternal = toInfraModelSlug(String(item.externalKey ?? ''))
-  if (fromExternal) return fromExternal
+  if (isStableInfraMediaKey(fromExternal)) return fromExternal
   const fromFolder = toInfraModelSlug(String(item.folder ?? ''))
-  if (fromFolder) return fromFolder
+  if (isStableInfraMediaKey(fromFolder)) return fromFolder
   const fromId = toInfraModelSlug(String(item.id ?? ''))
-  if (fromId) return fromId
+  if (isStableInfraMediaKey(fromId)) return fromId
 
   const url = String(item.url ?? '')
   const m = url.match(/\/infra-?models\/([^/?#]+)/i)
   if (m?.[1]) {
     const fromPath = toInfraModelSlug(decodeURIComponent(m[1]))
-    if (fromPath) return fromPath
+    if (isStableInfraMediaKey(fromPath)) return fromPath
   }
 
   const fromTitle = toInfraModelSlug(String(item.title ?? ''))
-  if (fromTitle) return fromTitle
-  const fromFile = toInfraModelSlug(String(item.fileName ?? '').replace(/\.[^.]+$/, ''))
-  return fromFile
+  if (isStableInfraMediaKey(fromTitle)) return fromTitle
+  return ''
 }
 
 const titleFromModelKey = (key: string): string =>
@@ -1740,10 +1748,12 @@ function App({
       if (key && !docByKey.has(key) && String(row.url || '').trim()) docByKey.set(key, row)
     }
 
-    const allKeys = new Set<string>([...imageByKey.keys(), ...docByKey.keys()])
+    const allKeys = new Set<string>([...imageByKey.keys()].filter((k) => docByKey.has(k)))
     if (allKeys.size === 0) return
 
-    const inferred: InfraModel[] = Array.from(allKeys).map((key) => {
+    const inferred: InfraModel[] = Array.from(allKeys)
+      .sort()
+      .map((key) => {
       const image = imageByKey.get(key)
       const doc = docByKey.get(key)
       const title =
@@ -1757,7 +1767,7 @@ function App({
         advantagesPakistan: ['Supports dynamic updates without app rebuilds.'],
         imageDataUrl: resolveSectionMediaUrl(resolveMedia(image)),
       }
-    })
+      })
 
     setInfraModels((existing) => {
       const merged = mergeInfraModelsBySignature(existing, inferred)
@@ -1999,6 +2009,21 @@ function App({
     () => {
       const docs = sectionContentBySection.infraModels?.documents ?? []
       const images = sectionContentBySection.infraModels?.images ?? []
+      const imageKeys = new Set(
+        images
+          .map((d) =>
+            inferInfraModelKeyFromMediaItem({
+              id: d.id,
+              title: d.title,
+              url: d.url,
+              matchedId: d.matchedId,
+              folder: d.folder,
+              fileName: d.fileName,
+              externalKey: d.externalKey,
+            }),
+          )
+          .filter(Boolean),
+      )
       const docKeys = new Set(
         docs
           .map((d) =>
@@ -2014,23 +2039,26 @@ function App({
           )
           .filter(Boolean),
       )
+      const mediaKeys = new Set([...docKeys].filter((k) => imageKeys.has(k)))
       const matchedIds = new Set(
-        [...docs, ...images].map((d) => String(d.matchedId || '').trim()).filter(Boolean),
+        [...docs, ...images]
+          .map((d) => toInfraModelSlug(String(d.matchedId || '').trim()))
+          .filter((k) => isStableInfraMediaKey(k)),
       )
       const hasInfraCmsSignals =
-        matchedIds.size > 0 || docKeys.size > 0 || Object.keys(effectiveModelPDFMap || {}).length > 0
+        matchedIds.size > 0 || mediaKeys.size > 0 || Object.keys(effectiveModelPDFMap || {}).length > 0
       const filtered = infraModels.filter((model) => {
         if (isInfraFullyMapped) {
           // Guard rail: if mapping claims "fully mapped" but media rows are unavailable, keep app usable.
           if (!hasInfraCmsSignals) return true
           if (matchedIds.has(model.id)) return true
           const keys = uniqueInfraLookupKeys(model.id, model.title)
-          return keys.some((k) => docKeys.has(k))
+          return keys.some((k) => mediaKeys.has(k))
         }
         if (effectiveModelPDFMap[model.title]) return true
         if (matchedIds.has(model.id)) return true
         const keys = uniqueInfraLookupKeys(model.id, model.title)
-        return keys.some((k) => docKeys.has(k))
+        return keys.some((k) => mediaKeys.has(k) || docKeys.has(k))
       })
       // Last safety net: never blank out the Infra Models panel due to mapping/index drift.
       return filtered.length > 0 ? filtered : infraModels
