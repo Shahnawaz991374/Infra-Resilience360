@@ -5738,23 +5738,25 @@ async function startServer() {
     60_000,
     Math.max(0, Number.parseInt(String(process.env.MONGO_STARTUP_WAIT_MS ?? '2500').trim(), 10) || 2500),
   )
-  const mongoReady = await waitForMongoReady(mongoStartupWaitMs)
-  if (mongoReady && isS3CmsConfigured()) {
-    try {
-      await runCmsMediaLibraryAutoSync()
-    } catch (err) {
-      console.error('[s3-auto-sync] startup sync failed:', err?.message || err)
+  const runStartupSyncs = async () => {
+    const mongoReady = await waitForMongoReady(mongoStartupWaitMs)
+    if (mongoReady && isS3CmsConfigured()) {
+      try {
+        await runCmsMediaLibraryAutoSync()
+      } catch (err) {
+        console.error('[s3-auto-sync] startup sync failed:', err?.message || err)
+      }
+      try {
+        const dm = await syncDisasterDashboardGuidanceMediaFromS3()
+        console.info('[disaster-media-sync] startup:', dm)
+      } catch (err) {
+        console.error('[disaster-media-sync] startup failed:', err?.message || err)
+      }
+    } else if (!mongoReady && mongoUri) {
+      console.warn(
+        `[mongo] not connected within ${mongoStartupWaitMs}ms — startup sync skipped until DB is up`,
+      )
     }
-    try {
-      const dm = await syncDisasterDashboardGuidanceMediaFromS3()
-      console.info('[disaster-media-sync] startup:', dm)
-    } catch (err) {
-      console.error('[disaster-media-sync] startup failed:', err?.message || err)
-    }
-  } else if (!mongoReady && mongoUri) {
-    console.warn(
-      `[mongo] not connected within ${mongoStartupWaitMs}ms — HTTP server still starting (API uses isMongoConnected()); s3-auto-sync skipped until DB is up`,
-    )
   }
 
   const CMS_MEDIA_LIBRARY_SYNC_MS = 5 * 60 * 1000
@@ -5766,7 +5768,6 @@ async function startServer() {
   }, CMS_MEDIA_LIBRARY_SYNC_MS)
 
   initRealtimeHub(httpServer)
-
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log('🔥 BACKEND BOOTED SUCCESSFULLY')
     console.log('🚀 Server running on port:', PORT)
@@ -5788,6 +5789,9 @@ async function startServer() {
         .then((out) => console.log('[s3-sync] startup sync complete:', out))
         .catch((err) => console.error('[s3-sync] startup sync failed:', err?.message || err))
     }
+    void runStartupSyncs().catch((err) => {
+      console.error('[startup-sync] failed:', err?.message || err)
+    })
   })
 }
 
