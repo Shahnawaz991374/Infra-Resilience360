@@ -94,7 +94,7 @@ import {
   fetchRiskSeedsWithFallback,
 } from './services/cmsSectionSeedAdapter'
 import { CmsBootstrapError } from './services/cmsBootstrapError'
-import { fetchGlobalShellConfig, type GlobalShellConfig } from './services/globalShellConfig'
+import { DEFAULT_SHELL_LOGO_URL, fetchGlobalShellConfig, type GlobalShellConfig } from './services/globalShellConfig'
 
 const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
@@ -130,24 +130,7 @@ function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): strin
   return `${normalizedAppBase}${value.replace(/^\//, '')}`
 }
 
-const modelPDFMap: Record<string, string> = {
-  'Bamboo Frame with Wattle and Daub': '/assets/models/bamboo-frame-wattle-daub.pdf',
-  'Cement Bamboo Frame Structure': '/assets/models/cement-bamboo.pdf',
-  'Confined Concrete Block Masonry Structure': '/assets/models/confined-concrete.pdf',
-  'Earthbag Masonry Structure': '/assets/models/earthbag.pdf',
-  'Elevated Flood Resilient House Structure': '/assets/models/elevated-flood.pdf',
-  'Elevated Flood-Resilient Housing Cluster': '/assets/models/Elevated Flood Resilient House Structure Updated.pdf',
-  'Floating Amphibious Structure': '/assets/models/floating-amphibious.pdf',
-  'Fly Ash Masonry Structure': '/assets/models/fly-ash.pdf',
-  'Geogrid Reinforced Retaining Wall Structure': '/assets/models/geogrid.pdf',
-  'Light Gauge Steel House Structure': '/assets/models/light-gauge-steel.pdf',
-  'Loh-Kaat Timber House Structure': '/assets/models/loh-kaat-timber.pdf',
-  'Pre-Fabricated House Structure': '/assets/models/prefabricated.pdf',
-  'Raised Plinth Flood Resilient House': '/assets/models/raised-plinth.pdf',
-  'Rat Trap Bond Masonry Structure': '/assets/models/rat-trap.pdf',
-  'Reinforced Adobe Brick Structure': '/assets/models/adobe-brick.pdf',
-  'Timber Frame with Lath and Plaster': '/assets/models/timber-frame-lath-plaster.pdf',
-}
+const modelPDFMap: Record<string, string> = {}
 
 const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   pdfSrc,
@@ -1756,7 +1739,7 @@ function App({
           },
         }
         const shellFallback: GlobalShellConfig = {
-          logoUrl: '/NDMA-logo.png',
+          logoUrl: DEFAULT_SHELL_LOGO_URL,
           adminTitle: 'Resilience360 Admin',
           adminNavigationModeLabel: 'Navigation mode',
           adminEditModeLabel: 'Edit mode',
@@ -1919,6 +1902,7 @@ function App({
   const isLiveEarthquakeMapView = activeSection === 'liveEarthquakeMap'
   const isReadinessView = activeSection === 'readiness'
   const isInfraFullyMapped = cmsMappingStatus.sections?.['infra-models']?.isFullyMapped === true
+  const isBestPracticesFullyMapped = cmsMappingStatus.sections?.['best-practices']?.isFullyMapped === true
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
     activeSection === 'materialHubs' ||
@@ -1952,6 +1936,40 @@ function App({
   const selectedInfraModel = useMemo(
     () => filteredInfraModels.find((model) => model.id === selectedInfraModelId) ?? null,
     [filteredInfraModels, selectedInfraModelId],
+  )
+
+  const bestPracticeCmsImageByKey = useMemo(() => {
+    const rows = sectionContentBySection.bestPractices?.images ?? []
+    const out = new Map<string, string>()
+    for (const row of rows) {
+      const url = String(row?.url || '').trim()
+      if (!url) continue
+      const keys = [
+        toBestPracticeSlug(String(row?.matchedId || '')),
+        toBestPracticeSlug(String(row?.externalKey || '')),
+        toBestPracticeSlug(String(row?.folder || '')),
+        toBestPracticeSlug(String(row?.id || '')),
+        toBestPracticeSlug(String(row?.title || '')),
+        toBestPracticeSlug(String(row?.fileName || '').replace(/\.[^.]+$/, '')),
+      ].filter(Boolean)
+      for (const key of keys) {
+        if (!out.has(key)) out.set(key, url)
+      }
+    }
+    return out
+  }, [sectionContentBySection.bestPractices?.images, sectionContentBySection.bestPractices?.updatedAt])
+
+  const resolveBestPracticeImage = useCallback(
+    (practiceId: string, imageTitle: string): string => {
+      const keys = [toBestPracticeSlug(practiceId), toBestPracticeSlug(imageTitle)].filter(Boolean)
+      for (const key of keys) {
+        const hit = bestPracticeCmsImageByKey.get(key)
+        if (hit) return hit
+      }
+      if (isBestPracticesFullyMapped) return ''
+      return getBestPracticeImage(imageTitle)
+    },
+    [bestPracticeCmsImageByKey, isBestPracticesFullyMapped],
   )
 
   const selectedInfraModelMedia = useMemo(() => {
@@ -4905,7 +4923,7 @@ function App({
 
           {visibleGlobalPractices.map((practice) => {
             const view = resolveBestPracticeView(practice, isUrdu)
-            const practiceImage = getBestPracticeImage(view.imageTitle)
+            const practiceImage = resolveBestPracticeImage(practice.id, view.imageTitle)
 
             return (
               <details key={practice.id} className="best-practice-item">
@@ -7786,7 +7804,7 @@ function App({
           <div className="navbar-start">
             <div className="brand">
               <img
-                src={globalShellConfig?.logoUrl ?? '/NDMA-logo.png'}
+                src={globalShellConfig?.logoUrl ?? DEFAULT_SHELL_LOGO_URL}
                 alt={t.ndmaLogoAlt}
                 className="ndma-logo"
                 width={120}

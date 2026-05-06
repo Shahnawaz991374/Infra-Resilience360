@@ -9,8 +9,11 @@ export type GlobalShellConfig = {
   adminSyncLabel: string
 }
 
+export const DEFAULT_SHELL_LOGO_URL =
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/shell/ndma-logo.png'
+
 const defaults: GlobalShellConfig = {
-  logoUrl: '/NDMA-logo.png',
+  logoUrl: DEFAULT_SHELL_LOGO_URL,
   adminTitle: 'Resilience360 Admin',
   adminNavigationModeLabel: 'Navigation mode',
   adminEditModeLabel: 'Edit mode',

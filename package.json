@@ -38,6 +38,8 @@
     "cms:homepage:static-to-s3": "node scripts/cms-homepage-static-to-s3.mjs",
     "cms:retrofit:local-to-s3": "node scripts/cms-retrofit-local-media-to-s3.mjs",
     "cms:inframodels:static-to-s3": "node scripts/cms-inframodels-static-to-s3.mjs",
+    "cms:inframodels:pdf-static-to-s3": "node scripts/cms-inframodels-pdf-static-to-s3.mjs",
+    "cms:bestpractices:static-to-s3": "node scripts/cms-bestpractices-static-to-s3.mjs",
     "cms:clean-mongo-media": "node scripts/clean-invalid-mongo-media.mjs",
     "optimize:hero-webp": "node scripts/encode-hero-webp.mjs"
   },

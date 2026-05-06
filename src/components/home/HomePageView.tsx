@@ -8,6 +8,7 @@ import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
 import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
 import { BackgroundMedia } from '../BackgroundMedia'
+import { DEFAULT_SHELL_LOGO_URL } from '../../services/globalShellConfig'
 
 export type HomePageViewProps = {
   language: Language
@@ -91,7 +92,7 @@ export function HomePageView({
           <div className="navbar-start">
             <div className="brand">
               <img
-                src={logoUrl || '/NDMA-logo.png'}
+                src={logoUrl || DEFAULT_SHELL_LOGO_URL}
                 alt={t.ndmaLogoAlt}
                 className="ndma-logo"
                 width={120}

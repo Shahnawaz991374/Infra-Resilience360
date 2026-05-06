@@ -19,7 +19,7 @@ import { ADMIN_API_KEY } from '../../services/adminApi'
 import { CMS_UPDATED_EVENT } from '../cmsEditorScope'
 import { AdminEditWrapper } from './AdminEditWrapper'
 import { HomepageEditPopoverContent } from './homepageEditPopoverContent'
-import { fetchGlobalShellConfig } from '../../services/globalShellConfig'
+import { DEFAULT_SHELL_LOGO_URL, fetchGlobalShellConfig } from '../../services/globalShellConfig'
 
 type EditTarget =
   | { kind: 'hero' }
@@ -68,7 +68,7 @@ export function HomepageWysiwygApp() {
   const [pendingBgVideo, setPendingBgVideo] = useState<File | null>(null)
   const [pendingCardIconByIndex, setPendingCardIconByIndex] = useState<Record<number, File>>({})
   const [pendingCardBgByIndex, setPendingCardBgByIndex] = useState<Record<number, File>>({})
-  const [logoUrl, setLogoUrl] = useState('/NDMA-logo.png')
+  const [logoUrl, setLogoUrl] = useState(DEFAULT_SHELL_LOGO_URL)
 
   const t = appLocale[language]
 
@@ -118,11 +118,11 @@ export function HomepageWysiwygApp() {
       .then((cfg) => {
         if (!isMounted) return
         const next = String(cfg?.logoUrl || '').trim()
-        setLogoUrl(next || '/NDMA-logo.png')
+        setLogoUrl(next || DEFAULT_SHELL_LOGO_URL)
       })
       .catch(() => {
         if (!isMounted) return
-        setLogoUrl('/NDMA-logo.png')
+        setLogoUrl(DEFAULT_SHELL_LOGO_URL)
       })
     return () => {
       isMounted = false

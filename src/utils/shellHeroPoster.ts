@@ -13,7 +13,5 @@ export function resolveShellVideoPoster(shellBackgroundImage: string): string {
       return resolved
     }
   }
-  const base = String(import.meta.env.BASE_URL || '/')
-  const prefix = base.endsWith('/') ? base : `${base}/`
-  return `${prefix}app-background.webp`
+  return 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/background/app-background.webp'
 }
