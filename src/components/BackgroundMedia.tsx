@@ -64,6 +64,24 @@ function pickShellPageBackgroundMedia(data: {
   }
 }
 
+function scoreBackgroundVideoCandidate(row: {
+  matchedId?: unknown
+  folder?: unknown
+  title?: unknown
+  fileName?: unknown
+  url?: unknown
+  section?: unknown
+  externalKey?: unknown
+}): number {
+  const joined = `${String(row.matchedId ?? '')} ${String(row.folder ?? '')} ${String(row.title ?? '')} ${String(row.fileName ?? '')} ${String(row.url ?? '')} ${String(row.section ?? '')} ${String(row.externalKey ?? '')}`.toLowerCase()
+  if (/\bshell\.pagebackground\b/.test(joined)) return 14
+  if (/\b(pagebackground|page-background)\b/.test(joined)) return 13
+  if (/\b(backgroundvideo|background-video|bgvideo|bg-video)\b/.test(joined)) return 12
+  if (/\b(background|bg|hero)\b/.test(joined)) return 10
+  if (/\b(section|page)\b/.test(joined)) return 8
+  return 1
+}
+
 /**
  * Global full-viewport background from `GET /api/cms` → `backgroundMedia` (Mongo URLs, direct HTTPS).
  * Seeds homepage URLs from `homepage-config` when provided so video starts loading immediately.
@@ -118,14 +136,7 @@ export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: Background
       const sectionRows = (sectionPayload as { videos?: Array<{ url?: unknown }> })?.videos
       const rankedSectionRows = Array.isArray(sectionRows) ?
           [...sectionRows].sort((a, b) => {
-            const score = (row: { matchedId?: unknown; folder?: unknown; title?: unknown; fileName?: unknown; url?: unknown }) => {
-              const joined = `${String(row.matchedId ?? '')} ${String(row.folder ?? '')} ${String(row.title ?? '')} ${String(row.fileName ?? '')} ${String(row.url ?? '')}`.toLowerCase()
-              if (/\bshell\.pagebackground\b/.test(joined)) return 12
-              if (/\b(background|bg|hero)\b/.test(joined)) return 10
-              if (/\b(section|page)\b/.test(joined)) return 8
-              return 1
-            }
-            return score(b) - score(a)
+            return scoreBackgroundVideoCandidate(b) - scoreBackgroundVideoCandidate(a)
           })
         : []
       const sectionVideos = rankedSectionRows.length > 0 ?

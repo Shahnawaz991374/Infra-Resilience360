@@ -60,6 +60,30 @@ const normalizeSectionKey = (raw: string): string =>
 const sectionAliases = (section: string): Set<string> => {
   const s = normalizeSectionKey(section)
   const out = new Set<string>([s])
+  const compact = s.replace(/-/g, '')
+  if (compact && compact !== s) out.add(compact)
+
+  const addPair = (a: string, b: string) => {
+    if (s === a || s === b) {
+      out.add(a)
+      out.add(b)
+    }
+  }
+
+  addPair('disasterdashboard', 'disaster-dashboard')
+  addPair('inframodels', 'infra-models')
+  addPair('bestpractices', 'best-practices')
+  addPair('designtoolkit', 'design-toolkit')
+  addPair('riskmaps', 'risk-maps')
+  addPair('materialhubs', 'material-hubs')
+  addPair('smartconstruction', 'smart-construction')
+  addPair('retrofitcalculator', 'retrofit-calculator')
+  addPair('applyregion', 'apply-region')
+  addPair('liveearthquakemap', 'live-earthquake-map')
+  addPair('liveearthquakealerts', 'live-earthquake-alerts')
+  addPair('buildingcodes', 'pgbc')
+  addPair('readinesscalculator', 'readiness')
+
   if (s === 'disasterdashboard' || s === 'disaster-dashboard') {
     out.add('disasterdashboard')
     out.add('disaster-dashboard')
