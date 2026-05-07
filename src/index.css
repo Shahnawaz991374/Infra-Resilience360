@@ -414,6 +414,88 @@ body,
   justify-content: flex-end;
 }
 
+.nav-toolbar-menu {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.nav-toolbar-menu-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(135deg, rgba(36, 79, 150, 0.88), rgba(20, 45, 90, 0.88));
+  color: #eaf3ff;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 10px 18px rgba(2, 10, 26, 0.35);
+}
+
+.nav-toolbar-menu-trigger__icon {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.nav-toolbar-menu-trigger__text {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.nav-toolbar-menu-trigger.is-open {
+  border-color: rgba(191, 219, 254, 0.8);
+  box-shadow:
+    0 0 0 2px rgba(147, 197, 253, 0.26),
+    0 12px 20px rgba(2, 10, 26, 0.4);
+}
+
+.nav-toolbar-menu-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: clamp(260px, 32vw, 360px);
+  max-width: min(92vw, 360px);
+  border-radius: 16px;
+  border: 1px solid rgba(190, 220, 255, 0.4);
+  background: linear-gradient(160deg, rgba(7, 25, 57, 0.96), rgba(10, 37, 80, 0.94));
+  box-shadow:
+    0 20px 40px rgba(1, 7, 20, 0.42),
+    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
+  padding: 12px;
+  z-index: 18;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.985);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.nav-toolbar-menu-panel.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+}
+
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls label {
+  width: 100%;
+}
+
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls button,
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls select {
+  width: 100%;
+}
+
 .navbar h1 {
   color: var(--white);
 }
@@ -488,6 +570,26 @@ body,
   padding: 7px clamp(10px, 2vw, 16px);
   font-size: clamp(11px, 1.2vw, 13px);
   line-height: 1.28;
+}
+
+.ndma-authority-badge--tone-home {
+  background: linear-gradient(135deg, rgba(42, 97, 177, 0.42), rgba(20, 56, 115, 0.4));
+  border-color: rgba(176, 215, 255, 0.42);
+}
+
+.ndma-authority-badge--tone-bestPractices {
+  background: linear-gradient(135deg, rgba(122, 72, 196, 0.42), rgba(63, 47, 131, 0.4));
+  border-color: rgba(210, 186, 255, 0.4);
+}
+
+.ndma-authority-badge--tone-riskMaps {
+  background: linear-gradient(135deg, rgba(10, 101, 126, 0.45), rgba(8, 64, 99, 0.42));
+  border-color: rgba(164, 236, 252, 0.4);
+}
+
+.ndma-authority-badge--tone-readiness {
+  background: linear-gradient(135deg, rgba(94, 72, 174, 0.42), rgba(42, 34, 88, 0.46));
+  border-color: rgba(204, 188, 255, 0.44);
 }
 
 .ndma-authority-badge__text {
@@ -5276,6 +5378,22 @@ progress {
     max-width: 100%;
   }
 
+  .nav-toolbar-menu {
+    width: 100%;
+  }
+
+  .nav-toolbar-menu-trigger {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .nav-toolbar-menu-panel {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
   .brand {
     width: 100%;
     max-width: 100%;
@@ -5369,6 +5487,22 @@ progress {
 
   .navbar-end {
     justify-content: stretch;
+  }
+
+  .nav-toolbar-menu {
+    width: 100%;
+  }
+
+  .nav-toolbar-menu-trigger {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .nav-toolbar-menu-panel {
+    left: 0;
+    right: 0;
+    width: 100%;
+    max-width: 100%;
   }
 
   .brand {

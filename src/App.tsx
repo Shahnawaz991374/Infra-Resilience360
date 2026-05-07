@@ -1583,6 +1583,8 @@ function App({
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() => 'Admin (Full Access)')
+  const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false)
+  const topbarMenuRef = useRef<HTMLDivElement | null>(null)
   const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() =>
     mergeHomepagePublicPayload(null),
@@ -2078,6 +2080,27 @@ function App({
   }, [language])
 
   useEffect(() => {
+    if (!isTopbarMenuOpen) return
+    const onPointerDown = (event: MouseEvent | TouchEvent) => {
+      const target = event.target as Node | null
+      if (!target) return
+      if (topbarMenuRef.current?.contains(target)) return
+      setIsTopbarMenuOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setIsTopbarMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('touchstart', onPointerDown)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('touchstart', onPointerDown)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [isTopbarMenuOpen])
+
+  useEffect(() => {
     reportUiLanguage?.(language === 'ur' ? 'ur' : 'en')
   }, [language, reportUiLanguage])
 
@@ -2132,6 +2155,12 @@ function App({
   const isRiskMapsView = activeSection === 'riskMaps'
   const isLiveEarthquakeMapView = activeSection === 'liveEarthquakeMap'
   const isReadinessView = activeSection === 'readiness'
+  const ndmaBadgeTone: 'default' | 'home' | 'bestPractices' | 'riskMaps' | 'readiness' =
+    isHomeView ? 'home'
+    : isRiskMapsView || isLiveEarthquakeMapView ? 'riskMaps'
+    : isBestPracticesView || isLearnView ? 'bestPractices'
+    : isReadinessView ? 'readiness'
+    : 'default'
   const isInfraFullyMapped = cmsMappingStatus.sections?.['infra-models']?.isFullyMapped === true
   const isBestPracticesFullyMapped = cmsMappingStatus.sections?.['best-practices']?.isFullyMapped === true
   const isEmbeddedPortalSection =
@@ -2735,6 +2764,7 @@ function App({
       } catch {
         /* ignore invalid history / file URLs */
       }
+      setIsTopbarMenuOpen(false)
       setActiveSection(nextSection)
     },
     [activeSection, isAdminMode, isEditMode],
@@ -8459,6 +8489,7 @@ function App({
         </button>
       : null}
       <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
+        <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
         <div className="navbar-top">
           <div className="navbar-start">
             <div className="brand">
@@ -8535,41 +8566,62 @@ function App({
             </div>
           </div>
           <div className="navbar-end">
-            <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
-              <label htmlFor="toolbar-lang-select">
-                <span className="nav-toolbar-label-text">{t.language}</span>
-                <select
-                  id="toolbar-lang-select"
-                  value={language}
-                  onChange={(event) => setLanguage(event.target.value as Language)}
-                  aria-label={t.language}
-                >
-                  <option value="ur">{t.langOptionPkUrdu}</option>
-                  <option value="en">{t.langOptionGbEnglish}</option>
-                </select>
-              </label>
-              <label htmlFor="toolbar-role-select">
-                <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-                <select
-                  id="toolbar-role-select"
-                  value={selectedRole}
-                  onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-                  aria-label={t.navbarRole}
-                >
-                  {roleOptions.map((role) => (
-                    <option key={role} value={role}>
-                      {t.roles[role]}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <button type="button" onClick={() => navigateToSection(null)}>
-                {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
+            <div className="nav-toolbar-menu" ref={topbarMenuRef}>
+              <button
+                type="button"
+                className={`nav-toolbar-menu-trigger ${isTopbarMenuOpen ? 'is-open' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={isTopbarMenuOpen}
+                aria-label="Open top bar controls"
+                onClick={() => setIsTopbarMenuOpen((v) => !v)}
+              >
+                <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">☰</span>
+                <span className="nav-toolbar-menu-trigger__text">Menu</span>
               </button>
+              <div
+                className={`nav-toolbar-menu-panel ${isTopbarMenuOpen ? 'is-open' : ''}`}
+                role="menu"
+                aria-label="Top bar controls"
+              >
+                <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
+                  <label htmlFor="toolbar-lang-select">
+                    <span className="nav-toolbar-label-text">{t.language}</span>
+                    <select
+                      id="toolbar-lang-select"
+                      value={language}
+                      onChange={(event) => setLanguage(event.target.value as Language)}
+                      aria-label={t.language}
+                    >
+                      <option value="ur">{t.langOptionPkUrdu}</option>
+                      <option value="en">{t.langOptionGbEnglish}</option>
+                    </select>
+                  </label>
+                  <label htmlFor="toolbar-role-select">
+                    <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+                    <select
+                      id="toolbar-role-select"
+                      value={selectedRole}
+                      onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
+                      aria-label={t.navbarRole}
+                    >
+                      {roleOptions.map((role) => (
+                        <option key={role} value={role}>
+                          {t.roles[role]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" onClick={() => navigateToSection('settings')}>
+                    Settings
+                  </button>
+                  <button type="button" onClick={() => navigateToSection(null)}>
+                    {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
+                  </button>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-        <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" />
       </header>
 
       <main>
