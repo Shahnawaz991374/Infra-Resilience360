@@ -8750,7 +8750,7 @@ function App({
               aria-label="Top bar controls"
             >
               <div className="nav-controls nav-toolbar-controls" role="menu">
-                <label htmlFor="toolbar-lang-select-main">
+                <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-main">
                   <span className="nav-toolbar-label-text">{t.language}</span>
                   <select
                     id="toolbar-lang-select-main"
@@ -8762,7 +8762,7 @@ function App({
                     <option value="en">{t.langOptionGbEnglish}</option>
                   </select>
                 </label>
-                <label htmlFor="toolbar-role-select-main">
+                <label className="nav-toolbar-field" htmlFor="toolbar-role-select-main">
                   <span className="nav-toolbar-label-text">{t.navbarRole}</span>
                   <select
                     id="toolbar-role-select-main"
@@ -8780,6 +8780,7 @@ function App({
                 <button
                   type="button"
                   role="menuitem"
+                  className="nav-toolbar-action"
                   onClick={() => {
                     setHomeLayoutMode('carousel')
                     try {

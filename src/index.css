@@ -534,15 +534,15 @@ body,
   position: absolute;
   top: calc(100% + 8px);
   right: 0;
-  width: clamp(260px, 32vw, 360px);
-  max-width: min(92vw, 360px);
-  border-radius: 16px;
+  width: clamp(280px, 33vw, 380px);
+  max-width: min(96vw, 380px);
+  border-radius: 14px;
   border: 1px solid rgba(190, 220, 255, 0.4);
   background: linear-gradient(160deg, rgba(7, 25, 57, 0.96), rgba(10, 37, 80, 0.94));
   box-shadow:
     0 20px 40px rgba(1, 7, 20, 0.42),
     0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-  padding: 12px;
+  padding: 14px;
   z-index: 18;
   opacity: 0;
   transform: translateY(-6px) scale(0.985);
@@ -559,27 +559,63 @@ body,
 .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 10px;
+  gap: 12px;
   width: 100%;
   max-width: 100%;
 }
 
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls label {
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls label,
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-field {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  gap: 7px;
   width: 100%;
+  min-width: 0;
 }
 
 .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
+  display: block;
   max-width: 100%;
-  color: rgba(225, 239, 255, 0.9);
+  color: rgba(235, 245, 255, 0.96);
+  font-size: 0.84rem;
+  font-weight: 650;
+  line-height: 1.3;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .navbar .nav-toolbar-menu-panel .nav-toolbar-controls button,
 .navbar .nav-toolbar-menu-panel .nav-toolbar-controls select {
   width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  height: auto;
+  padding: 9px 12px;
+  border-radius: 10px;
+  line-height: 1.3;
+  font-size: 0.9rem;
+  box-sizing: border-box;
+}
+
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls select {
+  appearance: auto;
+  padding-inline-end: 2.3rem;
+  background: linear-gradient(180deg, rgba(12, 38, 79, 0.92), rgba(11, 32, 67, 0.9));
+  color: #f2f8ff;
+}
+
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-action {
+  margin-top: 2px;
+  background: linear-gradient(135deg, rgba(36, 83, 167, 0.94), rgba(20, 52, 111, 0.94));
+  border: 1px solid rgba(198, 224, 255, 0.4);
+  color: #eef6ff;
+  font-weight: 650;
+  white-space: normal;
 }
 
 .navbar h1 {
@@ -5895,9 +5931,9 @@ progress {
   .nav-toolbar-menu-panel {
     left: auto;
     right: 0;
-    width: min(92vw, 360px);
-    min-width: min(82vw, 280px);
-    max-width: min(92vw, 360px);
+    width: min(94vw, 360px);
+    min-width: min(88vw, 296px);
+    max-width: min(94vw, 360px);
   }
 
   .brand,
@@ -5936,9 +5972,12 @@ progress {
     max-width: 100%;
     overflow: visible;
     text-overflow: unset;
-    white-space: nowrap;
+    white-space: normal;
     writing-mode: horizontal-tb;
-    line-height: 1.35;
+    line-height: 1.32;
+    font-size: clamp(0.8rem, 2vw, 0.9rem);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   .navbar .nav-toolbar-controls select {
@@ -6025,9 +6064,9 @@ progress {
   .nav-toolbar-menu-panel {
     left: auto;
     right: 0;
-    width: min(92vw, 360px);
-    min-width: min(86vw, 270px);
-    max-width: min(92vw, 360px);
+    width: min(95vw, 350px);
+    min-width: min(90vw, 290px);
+    max-width: min(95vw, 350px);
   }
 
   .brand,
@@ -6116,12 +6155,14 @@ progress {
     overflow: hidden;
     clip: auto;
     clip-path: none;
-    white-space: nowrap;
+    white-space: normal;
     writing-mode: horizontal-tb;
     max-width: 100%;
-    font-size: clamp(0.7rem, 2.6vw, 0.88rem);
-    line-height: 1.35;
-    text-overflow: ellipsis;
+    font-size: clamp(0.78rem, 2.8vw, 0.92rem);
+    line-height: 1.32;
+    text-overflow: clip;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
   }
 
   .navbar .nav-toolbar-controls select {
@@ -6544,6 +6585,33 @@ progress {
 
   .navbar .nav-toolbar-controls label {
     font-size: clamp(0.7rem, 2vw, 0.82rem);
+  }
+
+  .nav-toolbar-menu-trigger {
+    width: 36px;
+    min-width: 36px;
+    min-height: 36px;
+    border-radius: 11px;
+  }
+
+  .nav-toolbar-menu-trigger__icon {
+    font-size: 18px;
+  }
+
+  .nav-toolbar-menu-panel {
+    right: 0;
+    width: min(96vw, 336px);
+    min-width: min(92vw, 272px);
+    max-width: min(96vw, 336px);
+    padding: 12px;
+  }
+
+  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
+    gap: 10px;
+  }
+
+  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
+    font-size: clamp(0.8rem, 3.4vw, 0.95rem);
   }
 
   .hero-title {
