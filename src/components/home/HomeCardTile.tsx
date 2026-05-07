@@ -223,27 +223,29 @@ export function HomeCardTile({
   const spotlightHomeMedia = SPOTLIGHT_HOME_MEDIA_FILES[key]
   const spotlightVideoCandidates = useMemo(() => {
     const out: string[] = []
-    if (row.customBgImage && /\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
-      out.push(resolveSectionMediaUrl(row.customBgImage))
-    }
     if (spotlightHomeMedia?.videos) {
       for (const fileName of spotlightHomeMedia.videos) {
         const url = toS3ObjectUrl(fileName)
         if (url && !out.includes(url)) out.push(url)
       }
     }
+    if (row.customBgImage && /\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
+      const customVideo = resolveSectionMediaUrl(row.customBgImage)
+      if (customVideo && !out.includes(customVideo)) out.push(customVideo)
+    }
     return out
   }, [row.customBgImage, spotlightHomeMedia?.videos])
   const spotlightImageCandidates = useMemo(() => {
     const out: string[] = []
-    if (row.customBgImage && !/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
-      out.push(resolveSectionMediaUrl(row.customBgImage))
-    }
     if (spotlightHomeMedia?.images) {
       for (const fileName of spotlightHomeMedia.images) {
         const url = toS3ObjectUrl(fileName)
         if (url && !out.includes(url)) out.push(url)
       }
+    }
+    if (row.customBgImage && !/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
+      const customImage = resolveSectionMediaUrl(row.customBgImage)
+      if (customImage && !out.includes(customImage)) out.push(customImage)
     }
     if (spotlightVisualUrl && !out.includes(spotlightVisualUrl)) out.push(spotlightVisualUrl)
     return out
