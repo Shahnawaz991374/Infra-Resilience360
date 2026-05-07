@@ -64,6 +64,24 @@
   vertical-align: top;
 }
 
+.embedded-earthquake-page__fallback {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 10px;
+}
+
+.embedded-earthquake-page__open-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(186, 216, 255, 0.45);
+  background: linear-gradient(135deg, rgba(38, 90, 173, 0.95), rgba(23, 58, 123, 0.95));
+  color: #eef6ff;
+  font-size: 0.85rem;
+  font-weight: 650;
+  line-height: 1.2;
+}
+
 @media (max-width: 900px) {
   .embedded-earthquake-page__frame-wrap {
     --embed-frame-min: clamp(440px, calc(100dvh - 88px), min(88dvh, 1000px));
@@ -84,5 +102,13 @@
 
   .embedded-earthquake-page__frame-wrap {
     --embed-frame-min: clamp(400px, calc(100dvh - 80px), min(82dvh, 900px));
+  }
+
+  .embedded-earthquake-page__fallback {
+    justify-content: stretch;
+  }
+
+  .embedded-earthquake-page__open-btn {
+    width: 100%;
   }
 }
