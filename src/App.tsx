@@ -151,22 +151,30 @@ function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): strin
 const modelPDFMap: Record<string, string> = {}
 
 const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
-  pdfSrc,
+  pdfCandidates,
   embedKey,
 }: {
-  pdfSrc: string | undefined
+  pdfCandidates: string[]
   /** Remount embed only when model or CMS document version changes — not on unrelated re-renders. */
   embedKey: string
 }) {
-  if (!pdfSrc) return null
+  const [index, setIndex] = useState(0)
+  useEffect(() => {
+    setIndex(0)
+  }, [embedKey, pdfCandidates.join('|')])
+
+  if (pdfCandidates.length === 0) return null
+  const src = pdfCandidates[index]
+  if (!src) return <p className="infra-model-hero-missing">Content not available</p>
 
   return (
     <embed
-      key={embedKey}
-      src={pdfSrc}
+      key={`${embedKey}-${index}`}
+      src={src}
       type="application/pdf"
       width="100%"
       className="infra-model-board-pdf"
+      onError={() => setIndex((i) => i + 1)}
     />
   )
 })
@@ -845,6 +853,7 @@ const S3_RESILIENT_INFRA_MODELS_BASE = 'https://pak-population-data.s3.eu-north-
  * Tries alternate folders so hero images resolve when only the short folder exists on S3.
  */
 const INFRA_MODEL_FOLDER_ALIASES: Record<string, string[]> = {
+  'flood-housing-cluster-pk': ['elevated-flood', 'elevated-flood-resilient-housing-cluster'],
   'cement-bamboo-frame-structure': ['cement-bamboo'],
   'confined-concrete-block-masonry-structure': ['confined-concrete'],
   'earthbag-masonry-structure': ['earthbag'],
@@ -857,6 +866,11 @@ const INFRA_MODEL_FOLDER_ALIASES: Record<string, string[]> = {
   'rat-trap-bond-masonry-structure': ['rat-trap'],
   'reinforced-adobe-brick-structure': ['adobe-brick'],
   'floating-amphibious-structure': ['floating-amphibious'],
+}
+
+/** Known PDF filenames from historical infra uploads/scripts (per folder slug). */
+const INFRA_MODEL_PDF_FILE_ALIASES: Record<string, string[]> = {
+  'elevated-flood-resilient-housing-cluster': ['Elevated Flood Resilient House Structure Updated.pdf'],
 }
 
 const INFRA_MODEL_VISUAL_PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(
@@ -1032,6 +1046,50 @@ const buildInfraModelHeroFallbackUrls = (id: string, title?: string): string[] =
     }
     for (const ext of exts) {
       urls.push(`${resilientBase}/image.${ext}`)
+    }
+  }
+
+  return urls.filter((u, i, arr) => arr.indexOf(u) === i)
+}
+
+const buildInfraModelPdfFallbackUrls = (id: string, title?: string): string[] => {
+  const folderSlugs = collectInfraModelFolderSlugs(id, title)
+  if (folderSlugs.length === 0) return []
+  const urls: string[] = []
+  const pushPdf = (base: string, fileName: string) => {
+    const encoded = fileName
+      .split('/')
+      .map((seg) => encodeURIComponent(seg))
+      .join('/')
+    urls.push(`${base}/${encoded}`)
+  }
+
+  for (const folderSlug of folderSlugs) {
+    const resilienceFirst = prefersInfraResilienceHeroFolder(folderSlug, title)
+    const bases = resilienceFirst
+      ? [
+          `${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`,
+          `${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`,
+          `${S3_RESILIENT_INFRA_MODELS_BASE}/${folderSlug}`,
+        ]
+      : [
+          `${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`,
+          `${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`,
+          `${S3_RESILIENT_INFRA_MODELS_BASE}/${folderSlug}`,
+        ]
+
+    const knownNames = INFRA_MODEL_PDF_FILE_ALIASES[folderSlug] ?? []
+    const candidateNames = [
+      ...knownNames,
+      'model.pdf',
+      `${folderSlug}.pdf`,
+      'image.pdf',
+    ].filter((n, i, arr) => arr.indexOf(n) === i)
+
+    for (const base of bases) {
+      for (const fileName of candidateNames) {
+        pushPdf(base, fileName)
+      }
     }
   }
 
@@ -2439,6 +2497,14 @@ function App({
     return finalizeRemoteMediaUrl(normalized, pdfToken, undefined)
   }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt, effectiveModelPDFMap])
 
+  const infraModelPdfCandidates = useMemo(() => {
+    if (!selectedInfraModel) return []
+    const primary = selectedInfraModelPdfSrc?.trim()
+    const extras = buildInfraModelPdfFallbackUrls(selectedInfraModel.id, selectedInfraModel.title)
+    const ordered = primary ? [primary, ...extras.filter((u) => u !== primary)] : extras
+    return [...new Set(ordered.filter(Boolean))]
+  }, [selectedInfraModel, selectedInfraModelPdfSrc])
+
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
     const cms = selectedInfraModelMedia.imageItem
@@ -2472,7 +2538,7 @@ function App({
     () => {
       if (!selectedInfraModel) return 'none'
       const match = selectedInfraModelMedia.pdfItem
-      return match ? `${selectedInfraModel.id}|${match.assetId ?? ''}|${match.url}` : `${selectedInfraModel.id}|static`
+      return match ? `${selectedInfraModel.id}|${match.assetId ?? ''}|${match.url}` : `${selectedInfraModel.id}|pdf-fallbacks`
     },
     [selectedInfraModel, selectedInfraModelMedia.pdfItem],
   )
@@ -2482,9 +2548,9 @@ function App({
     console.log('[infra-models] selection', {
       id: selectedInfraModelId,
       image: selectedInfraModelHeroImageSrc?.slice(0, 160),
-      pdf: selectedInfraModelPdfSrc?.slice(0, 160),
+      pdf: (infraModelPdfCandidates[0] ?? '').slice(0, 160),
     })
-  }, [selectedInfraModelId, selectedInfraModelHeroImageSrc, selectedInfraModelPdfSrc])
+  }, [selectedInfraModelId, selectedInfraModelHeroImageSrc, infraModelPdfCandidates])
   const openLearnVideoPlayer = useCallback(
     (videoId: string) => {
       setLearnVideoError(null)
@@ -6614,8 +6680,8 @@ function App({
                       <div className="infra-model-board-wrap infra-model-right-pane">
                         <CmsText id="block.modelBoardPdf" className="infra-model-board-label" fallback={t.infraModels.modelBoardPdf} />
                         <CmsText id="block.modelBoardNote" className="infra-model-board-note" fallback={t.infraModels.modelBoardNote} />
-                        {selectedInfraModelPdfSrc ? (
-                          <ModelBoardPdfViewer pdfSrc={selectedInfraModelPdfSrc} embedKey={infraModelPdfEmbedKey} />
+                        {infraModelPdfCandidates.length > 0 ? (
+                          <ModelBoardPdfViewer pdfCandidates={infraModelPdfCandidates} embedKey={infraModelPdfEmbedKey} />
                         ) : (
                           <p>Content not available</p>
                         )}
