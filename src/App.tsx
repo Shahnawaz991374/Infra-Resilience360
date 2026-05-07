@@ -106,7 +106,13 @@ import {
   fetchRiskSeedsWithFallback,
 } from './services/cmsSectionSeedAdapter'
 import { CmsBootstrapError } from './services/cmsBootstrapError'
-import { APP_BRAND_ICON_URL, DEFAULT_SHELL_LOGO_URL, fetchGlobalShellConfig, type GlobalShellConfig } from './services/globalShellConfig'
+import {
+  APP_BRAND_ICON_URL,
+  APP_BRAND_ICON_URL_CANDIDATES,
+  DEFAULT_SHELL_LOGO_URL,
+  fetchGlobalShellConfig,
+  type GlobalShellConfig,
+} from './services/globalShellConfig'
 
 const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
@@ -2074,7 +2080,8 @@ function App({
 
   const isUrdu = language === 'ur'
 
-  const appBrandIconSrc = useMemo(() => APP_BRAND_ICON_URL, [])
+  const [appBrandIconIndex, setAppBrandIconIndex] = useState(0)
+  const appBrandIconSrc = APP_BRAND_ICON_URL_CANDIDATES[appBrandIconIndex] ?? APP_BRAND_ICON_URL
 
   useEffect(() => {
     const id = 'r360-app-brand-icon-preload'
@@ -8580,6 +8587,11 @@ function App({
                   height={44}
                   decoding="async"
                   fetchPriority="high"
+                  onError={() => {
+                    setAppBrandIconIndex((i) =>
+                      i + 1 < APP_BRAND_ICON_URL_CANDIDATES.length ? i + 1 : i,
+                    )
+                  }}
                 />
                 {isHomeView ||
                 isBestPracticesView ||

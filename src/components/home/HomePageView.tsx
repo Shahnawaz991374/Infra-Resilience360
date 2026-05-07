@@ -1,4 +1,4 @@
-import { type CSSProperties, type MouseEvent, useMemo } from 'react'
+import { type CSSProperties, type MouseEvent, useState } from 'react'
 import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
@@ -8,7 +8,11 @@ import { CmsText } from '../cms/CmsText'
 import { HomePageHomeBody } from './HomePageHomeBody'
 import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
 import { BackgroundMedia } from '../BackgroundMedia'
-import { DEFAULT_SHELL_LOGO_URL, APP_BRAND_ICON_URL } from '../../services/globalShellConfig'
+import {
+  DEFAULT_SHELL_LOGO_URL,
+  APP_BRAND_ICON_URL,
+  APP_BRAND_ICON_URL_CANDIDATES,
+} from '../../services/globalShellConfig'
 
 export type HomePageViewProps = {
   language: Language
@@ -66,7 +70,8 @@ export function HomePageView({
   logoUrl,
 }: HomePageViewProps) {
   const adminEdit = Boolean(editMode ?? isEditMode)
-  const appBrandIconSrc = useMemo(() => APP_BRAND_ICON_URL, [])
+  const [appBrandIconIndex, setAppBrandIconIndex] = useState(0)
+  const appBrandIconSrc = APP_BRAND_ICON_URL_CANDIDATES[appBrandIconIndex] ?? APP_BRAND_ICON_URL
   const shellOnClick =
     adminEdit && onAdminBackgroundClick ?
       (e: MouseEvent<HTMLDivElement>) => {
@@ -110,6 +115,11 @@ export function HomePageView({
                   height={44}
                   decoding="async"
                   fetchPriority="high"
+                  onError={() => {
+                    setAppBrandIconIndex((i) =>
+                      i + 1 < APP_BRAND_ICON_URL_CANDIDATES.length ? i + 1 : i,
+                    )
+                  }}
                 />
                 <span className="app-brand-mark__wordmark">{t.logoText}</span>
               </div>
