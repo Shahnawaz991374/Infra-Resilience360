@@ -15,7 +15,6 @@ import { HomeBottomStrip } from './HomeBottomStrip'
 import { HomeCardTile } from './HomeCardTile'
 
 const SWIPE_PX = 56
-const SWIPE_CLICK_SUPPRESS_MS = 160
 
 export type HomePageCarouselBodyProps = {
   t: AppLocaleStrings
@@ -42,9 +41,11 @@ export function HomePageCarouselBody({
   const [dragDx, setDragDx] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
   const draggingRef = useRef(false)
+  const didDragRef = useRef(false)
   const startXRef = useRef(0)
   const dragDxRef = useRef(0)
-  const lastSwipeAtRef = useRef(0)
+  const suppressSwipeReleaseClickRef = useRef(false)
+  const clearSuppressTimerRef = useRef<number | null>(null)
   const viewportRef = useRef<HTMLDivElement | null>(null)
 
   const n = homeCardRows.length
@@ -73,12 +74,25 @@ export function HomePageCarouselBody({
     const dx = dragDxRef.current
     dragDxRef.current = 0
     setDragDx(0)
-    if (Math.abs(dx) >= SWIPE_PX) {
-      lastSwipeAtRef.current = Date.now()
+    if (didDragRef.current && Math.abs(dx) >= SWIPE_PX) {
+      suppressSwipeReleaseClickRef.current = true
+      if (clearSuppressTimerRef.current != null) window.clearTimeout(clearSuppressTimerRef.current)
+      clearSuppressTimerRef.current = window.setTimeout(() => {
+        suppressSwipeReleaseClickRef.current = false
+        clearSuppressTimerRef.current = null
+      }, 0)
       if (dx < 0) go(1)
       else go(-1)
     }
+    didDragRef.current = false
   }, [go])
+
+  useEffect(
+    () => () => {
+      if (clearSuppressTimerRef.current != null) window.clearTimeout(clearSuppressTimerRef.current)
+    },
+    [],
+  )
 
   useEffect(() => {
     if (editMode || n === 0) return
@@ -99,20 +113,19 @@ export function HomePageCarouselBody({
   const onPointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (editMode || n <= 1) return
     draggingRef.current = true
-    setIsDragging(true)
+    didDragRef.current = false
+    setIsDragging(false)
     startXRef.current = e.clientX
     dragDxRef.current = 0
     setDragDx(0)
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId)
-    } catch {
-      /* ignore */
-    }
   }
 
   const onPointerMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     if (!draggingRef.current || editMode) return
     const dx = e.clientX - startXRef.current
+    if (!didDragRef.current && Math.abs(dx) < 10) return
+    didDragRef.current = true
+    if (!isDragging) setIsDragging(true)
     dragDxRef.current = dx
     setDragDx(dx)
   }
@@ -122,9 +135,10 @@ export function HomePageCarouselBody({
   }
 
   const onCardClickCapture = (e: MouseEvent) => {
-    if (Date.now() - lastSwipeAtRef.current <= SWIPE_CLICK_SUPPRESS_MS) {
+    if (suppressSwipeReleaseClickRef.current) {
       e.preventDefault()
       e.stopPropagation()
+      suppressSwipeReleaseClickRef.current = false
     }
   }
 
