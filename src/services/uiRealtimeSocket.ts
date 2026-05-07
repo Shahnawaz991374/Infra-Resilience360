@@ -47,7 +47,8 @@ function getSocket(): Socket {
   if (!socket) {
     socket = io(String(RESOLVED_API_ORIGIN || API_BASE || window.location.origin).replace(/\/+$/, ''), {
       path: '/socket.io',
-      transports: ['polling', 'websocket'],
+      transports: ['polling'],
+      upgrade: false,
       withCredentials: true,
       reconnection: true,
       reconnectionAttempts: RECONNECT_ATTEMPTS_BEFORE_DISABLE,

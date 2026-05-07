@@ -205,7 +205,8 @@ export function HomeCardTile({
       data-hp-card={key}
       data-cms-id={cmsId}
       onClick={(e) => {
-        if (editMode && onAdminCardClick) {
+        const allowDirectLiveEarthquakeNav = key === 'liveEarthquakeMap' || key === 'riskMaps'
+        if (editMode && onAdminCardClick && !allowDirectLiveEarthquakeNav) {
           e.preventDefault()
           e.stopPropagation()
           onAdminCardClick(key, row, e.currentTarget)
