@@ -8554,84 +8554,114 @@ function App({
         </button>
       : null}
       <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
-        <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
-        <div className="navbar-top">
+        <div className="navbar-top-strip">
+          <div className="navbar-top-strip__logo-wrap">
+            <img
+              src={globalShellConfig?.logoUrl ?? DEFAULT_SHELL_LOGO_URL}
+              alt={t.ndmaLogoAlt}
+              className="ndma-logo ndma-logo--top-strip"
+              width={40}
+              height={40}
+              decoding="async"
+              fetchPriority="high"
+            />
+          </div>
+          <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
+        </div>
+        <div className="navbar-top navbar-main">
           <div className="navbar-start">
             <div className="brand">
-              <img
-                src={globalShellConfig?.logoUrl ?? DEFAULT_SHELL_LOGO_URL}
-                alt={t.ndmaLogoAlt}
-                className="ndma-logo"
-                width={120}
-                height={48}
-                decoding="async"
-                fetchPriority="high"
-              />
-              <div className="app-brand-mark" aria-label={t.appTitle}>
+              <div className="app-main-brand app-brand-mark" aria-label={t.appTitle}>
                 <img
                   src={appBrandIconSrc}
                   alt=""
-                  className="app-brand-mark__icon"
+                  className="app-main-brand__icon app-brand-mark__icon"
                   width={44}
                   height={44}
                   decoding="async"
                   fetchPriority="high"
                 />
-                <span className="app-brand-mark__wordmark">{t.logoText}</span>
-              </div>
-              {isHomeView ||
-              isBestPracticesView ||
-              isLearnView ||
-              isRiskMapsView ||
-              isLiveEarthquakeMapView ||
-              isReadinessView ? (
-                <div
-                  className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
-                  role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}
-                  tabIndex={isAdminMode && isEditMode && isHomeView ? 0 : undefined}
-                  onClick={
-                    isAdminMode && isEditMode && isHomeView ?
-                      (e) => {
-                        e.stopPropagation()
-                        homepageAdminEditRef.current?.openHero()
-                      }
-                    : undefined
-                  }
-                  onKeyDown={
-                    isAdminMode && isEditMode && isHomeView ?
-                      (e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.preventDefault()
+                {isHomeView ||
+                isBestPracticesView ||
+                isLearnView ||
+                isRiskMapsView ||
+                isLiveEarthquakeMapView ||
+                isReadinessView ? (
+                  <div
+                    className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
+                    role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}
+                    tabIndex={isAdminMode && isEditMode && isHomeView ? 0 : undefined}
+                    onClick={
+                      isAdminMode && isEditMode && isHomeView ?
+                        (e) => {
+                          e.stopPropagation()
                           homepageAdminEditRef.current?.openHero()
                         }
-                      }
-                    : undefined
-                  }
-                >
-                  <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
-                    <CmsText
-                      as="span"
-                      id={isHomeView ? 'hero.title' : 'hero.navbarTitle'}
-                      fallback={isHomeView ? homeHeroTitleDisplay : t.heroTitle}
-                    />
+                      : undefined
+                    }
+                    onKeyDown={
+                      isAdminMode && isEditMode && isHomeView ?
+                        (e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault()
+                            homepageAdminEditRef.current?.openHero()
+                          }
+                        }
+                      : undefined
+                    }
+                  >
+                    <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
+                      <CmsText
+                        as="span"
+                        id={isHomeView ? 'hero.title' : 'hero.navbarTitle'}
+                        fallback={isHomeView ? homeHeroTitleDisplay : t.heroTitle}
+                      />
+                    </h1>
+                    <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
+                      <CmsText
+                        as="span"
+                        id={isHomeView ? 'hero.subtitle' : 'hero.navbarSubtitle'}
+                        fallback={isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
+                      />
+                    </p>
+                  </div>
+                ) : (
+                  <h1 dir={isUrdu ? 'rtl' : 'ltr'}>
+                    <CmsText as="span" id="hero.appTitle" fallback={t.appTitle} />
                   </h1>
-                  <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
-                    <CmsText
-                      as="span"
-                      id={isHomeView ? 'hero.subtitle' : 'hero.navbarSubtitle'}
-                      fallback={isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
-                    />
-                  </p>
-                </div>
-              ) : (
-                <h1 dir={isUrdu ? 'rtl' : 'ltr'}>
-                  <CmsText as="span" id="hero.appTitle" fallback={t.appTitle} />
-                </h1>
-              )}
+                )}
+              </div>
             </div>
           </div>
           <div className="navbar-end">
-            <div className="navbar-end-controls-row">
+            <div className="nav-controls nav-main-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
+              <label htmlFor="toolbar-lang-select-main">
+                <span className="nav-toolbar-label-text">{t.language}</span>
+                <select
+                  id="toolbar-lang-select-main"
+                  value={language}
+                  onChange={(event) => setLanguage(event.target.value as Language)}
+                  aria-label={t.language}
+                >
+                  <option value="ur">{t.langOptionPkUrdu}</option>
+                  <option value="en">{t.langOptionGbEnglish}</option>
+                </select>
+              </label>
+              <label htmlFor="toolbar-role-select-main">
+                <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+                <select
+                  id="toolbar-role-select-main"
+                  value={selectedRole}
+                  onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
+                  aria-label={t.navbarRole}
+                >
+                  {roleOptions.map((role) => (
+                    <option key={role} value={role}>
+                      {t.roles[role]}
+                    </option>
+                  ))}
+                </select>
+              </label>
               <button
                 type="button"
                 className="nav-toolbar-home-btn"
@@ -8656,35 +8686,8 @@ function App({
                   role="menu"
                   aria-label="Top bar controls"
                 >
-                  <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
-                    <label htmlFor="toolbar-lang-select">
-                      <span className="nav-toolbar-label-text">{t.language}</span>
-                      <select
-                        id="toolbar-lang-select"
-                        value={language}
-                        onChange={(event) => setLanguage(event.target.value as Language)}
-                        aria-label={t.language}
-                      >
-                        <option value="ur">{t.langOptionPkUrdu}</option>
-                        <option value="en">{t.langOptionGbEnglish}</option>
-                      </select>
-                    </label>
-                    <label htmlFor="toolbar-role-select">
-                      <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-                      <select
-                        id="toolbar-role-select"
-                        value={selectedRole}
-                        onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-                        aria-label={t.navbarRole}
-                      >
-                        {roleOptions.map((role) => (
-                          <option key={role} value={role}>
-                            {t.roles[role]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button type="button" onClick={() => navigateToSection('settings')}>
+                  <div className="nav-controls nav-toolbar-controls" role="menu">
+                    <button type="button" role="menuitem" onClick={() => navigateToSection('settings')}>
                       Settings
                     </button>
                   </div>

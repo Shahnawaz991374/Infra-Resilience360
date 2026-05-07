@@ -10,6 +10,7 @@ import { mergeCms } from '../../utils/mergeCms'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
 import { getCmsElement } from '../../utils/getCmsElement'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
+import { APP_BRAND_ICON_URL } from '../../services/globalShellConfig'
 
 function cardCmsId(key: SectionKey) {
   return `card.${key}` as const
@@ -154,6 +155,11 @@ export function HomeCardTile({
     </span>
   )
 
+  const spotlightVisualUrl =
+    row.customBgImage ? resolveSectionMediaUrl(row.customBgImage)
+    : iconIsUrl ? resolveSectionMediaUrl(rawIcon)
+    : APP_BRAND_ICON_URL
+
   const copyEl = (
     <span className="home-card-copy" style={copyStyle}>
       <strong
@@ -230,7 +236,9 @@ export function HomeCardTile({
             </button>
           </div>
           <div className="home-card-spotlight-col home-card-spotlight-col--visual" aria-hidden="true">
-            <div className="home-card-spotlight-orbs" />
+            <div className="home-card-spotlight-orbs">
+              <img src={spotlightVisualUrl} alt="" className="home-card-spotlight-media" loading="lazy" decoding="async" />
+            </div>
           </div>
         </>
       : <>
