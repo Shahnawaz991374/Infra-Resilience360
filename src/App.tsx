@@ -1052,6 +1052,38 @@ const buildInfraModelHeroFallbackUrls = (id: string, title?: string): string[] =
   return urls.filter((u, i, arr) => arr.indexOf(u) === i)
 }
 
+const buildInfraImageCandidatesFromPdfUrl = (pdfUrl: string): string[] => {
+  const src = String(pdfUrl || '').trim()
+  if (!src) return []
+  const clean = src.split('?')[0].split('#')[0]
+  const cut = clean.lastIndexOf('/')
+  if (cut <= 0) return []
+  const dir = clean.slice(0, cut)
+  const file = clean.slice(cut + 1)
+  const fileBaseRaw = file.replace(/\.pdf$/i, '')
+  const folder = dir.slice(dir.lastIndexOf('/') + 1)
+  const safeDecode = (value: string) => {
+    try {
+      return decodeURIComponent(value)
+    } catch {
+      return value
+    }
+  }
+  const fileBaseSlug = toInfraModelSlug(safeDecode(fileBaseRaw))
+  const folderSlug = toInfraModelSlug(safeDecode(folder))
+  const exts = ['jpg', 'jpeg', 'png', 'webp'] as const
+  const out: string[] = []
+  for (const ext of exts) {
+    out.push(`${dir}/image.${ext}`)
+  }
+  for (const ext of exts) {
+    if (folderSlug) out.push(`${dir}/${folderSlug}.${ext}`)
+    if (fileBaseRaw) out.push(`${dir}/${fileBaseRaw}.${ext}`)
+    if (fileBaseSlug && fileBaseSlug !== fileBaseRaw) out.push(`${dir}/${fileBaseSlug}.${ext}`)
+  }
+  return out.filter((u, i, arr) => arr.indexOf(u) === i)
+}
+
 const buildInfraModelPdfFallbackUrls = (id: string, title?: string): string[] => {
   const folderSlugs = collectInfraModelFolderSlugs(id, title)
   if (folderSlugs.length === 0) return []
@@ -2528,11 +2560,13 @@ function App({
     if (!selectedInfraModel) return []
     const primary = selectedInfraModelHeroImageSrc?.trim()
     const extras = buildInfraModelHeroFallbackUrls(selectedInfraModel.id, selectedInfraModel.title)
-    const ordered = primary ? [primary, ...extras.filter((u) => u !== primary)] : extras
+    const extrasFromPdf = infraModelPdfCandidates.flatMap((src) => buildInfraImageCandidatesFromPdfUrl(src))
+    const combinedExtras = [...extras, ...extrasFromPdf]
+    const ordered = primary ? [primary, ...combinedExtras.filter((u) => u !== primary)] : combinedExtras
     const unique = [...new Set(ordered.filter(Boolean))]
     unique.push(INFRA_MODEL_VISUAL_PLACEHOLDER)
     return unique
-  }, [selectedInfraModel, selectedInfraModelHeroImageSrc])
+  }, [selectedInfraModel, selectedInfraModelHeroImageSrc, infraModelPdfCandidates])
 
   const infraModelPdfEmbedKey = useMemo(
     () => {
