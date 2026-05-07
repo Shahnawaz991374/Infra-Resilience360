@@ -14,13 +14,19 @@ export const DEFAULT_SHELL_LOGO_URL =
 
 /** Primary app mark / favicon source (S3 universal-cms homepage). */
 export const APP_BRAND_ICON_URL =
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/icon%20of%20application.png'
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/shell/icon%20of%20application.png'
+
+const LOCAL_APP_BRAND_ICON_FALLBACK = `${import.meta.env.BASE_URL}icons/icon.svg`
 
 /** Ordered fallbacks for app icon keys used across older/newer uploads. */
 export const APP_BRAND_ICON_URL_CANDIDATES = [
   APP_BRAND_ICON_URL,
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/shell/Icon%20of%20application.png',
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/icon%20of%20application.png',
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/Icon%20of%20application.png',
   'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/icon-of-application.png',
   'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/shell/icon-of-application.png',
+  LOCAL_APP_BRAND_ICON_FALLBACK,
 ] as const
 
 const defaults: GlobalShellConfig = {
