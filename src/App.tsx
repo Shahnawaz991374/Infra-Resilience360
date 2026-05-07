@@ -8805,8 +8805,20 @@ function App({
                   aria-label="Top bar controls"
                 >
                   <div className="nav-controls nav-toolbar-controls" role="menu">
-                    <button type="button" role="menuitem" onClick={() => navigateToSection('settings')}>
-                      Settings
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setHomeLayoutMode('carousel')
+                        try {
+                          localStorage.setItem(HOME_LAYOUT_LS_KEY, 'carousel')
+                        } catch {
+                          /* ignore */
+                        }
+                        navigateToSection(null)
+                      }}
+                    >
+                      {t.settings.homeLayoutCarouselToggle}
                     </button>
                   </div>
                 </div>
