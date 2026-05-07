@@ -73,14 +73,19 @@ const SPOTLIGHT_HOME_MEDIA_FILES: Partial<Record<SectionKey, { images: string[] 
   },
 }
 
-const toS3ObjectUrl = (fileName: string): string => {
+const toS3ObjectUrls = (fileName: string): string[] => {
   const f = String(fileName || '').trim()
-  if (!f) return ''
+  if (!f) return []
   const encoded = f
     .split('/')
     .map((seg) => encodeURIComponent(seg))
     .join('/')
-  return `${SPOTLIGHT_HOME_MEDIA_BASE}/${encoded}`
+  const direct = `${SPOTLIGHT_HOME_MEDIA_BASE}/${encoded}`
+  const viaResolver = resolveSectionMediaUrl(direct)
+  const out: string[] = []
+  if (viaResolver) out.push(viaResolver)
+  if (direct && !out.includes(direct)) out.push(direct)
+  return out
 }
 
 export function HomeCardTile({
@@ -217,8 +222,9 @@ export function HomeCardTile({
     const out: string[] = []
     if (spotlightHomeMedia?.images) {
       for (const fileName of spotlightHomeMedia.images) {
-        const url = toS3ObjectUrl(fileName)
-        if (url && !out.includes(url)) out.push(url)
+        for (const url of toS3ObjectUrls(fileName)) {
+          if (url && !out.includes(url)) out.push(url)
+        }
       }
     }
     if (row.customBgImage && !/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
