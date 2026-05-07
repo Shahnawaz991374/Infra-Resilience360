@@ -856,7 +856,7 @@ body,
   box-sizing: border-box;
   border-radius: 50%;
   object-fit: cover;
-  object-position: center;
+  object-position: 50% 48%;
   display: block;
   flex-shrink: 0;
   border: 1px solid rgba(255, 255, 255, 0.2);
