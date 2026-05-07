@@ -91,7 +91,7 @@ const en = {
   settings: {
     backendMode: 'Backend Mode: Firebase / Node or Django REST API compatible interface.',
     kioskMode: 'Kiosk Mode: Solar-ready simplified layout for rural centers and field offices.',
-    homeLayoutCarouselToggle: 'Spotlight carousel home',
+    homeLayoutCarouselToggle: 'New interface',
     homeLayoutCarouselHelp:
       'When enabled, the home page shows one featured section at a time. Swipe on touch devices or drag with the mouse; use the arrows or dots to move between sections.',
   },

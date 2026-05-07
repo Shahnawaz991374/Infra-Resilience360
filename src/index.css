@@ -399,6 +399,11 @@ body,
   align-items: center;
 }
 
+.navbar-top-strip__menu {
+  margin-inline-start: auto;
+  flex: 0 0 auto;
+}
+
 .ndma-logo.ndma-logo--top-strip {
   width: 34px;
   height: 34px;
@@ -443,11 +448,11 @@ body,
 }
 
 .nav-main-controls {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-areas: "home menu";
+  display: flex;
+  justify-content: flex-end;
+  width: 100%;
   align-items: center;
-  gap: 8px;
+  gap: 0;
 }
 
 .nav-main-controls label {
@@ -470,7 +475,6 @@ body,
 }
 
 .nav-toolbar-home-btn {
-  grid-area: home;
   min-height: 34px;
   padding: 6px 10px;
   border-radius: 12px;
@@ -5863,21 +5867,9 @@ progress {
 
   .nav-main-controls {
     width: 100%;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "menu menu"
-      "home home";
-    gap: 8px;
-  }
-
-  .nav-main-controls label {
-    grid-column: span 1;
-  }
-
-  .nav-main-controls .nav-toolbar-home-btn,
-  .nav-main-controls .nav-toolbar-menu {
-    grid-column: auto;
+    display: flex;
+    justify-content: stretch;
+    gap: 0;
   }
 
   .nav-toolbar-home-btn {
@@ -5901,10 +5893,11 @@ progress {
   }
 
   .nav-toolbar-menu-panel {
-    left: 0;
+    left: auto;
     right: 0;
-    width: 100%;
-    max-width: 100%;
+    width: min(92vw, 360px);
+    min-width: min(82vw, 280px);
+    max-width: min(92vw, 360px);
   }
 
   .brand,
@@ -6004,11 +5997,9 @@ progress {
   }
 
   .nav-main-controls {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "menu menu"
-      "home home";
-    gap: 8px;
+    display: flex;
+    justify-content: stretch;
+    gap: 0;
   }
 
   .nav-toolbar-home-btn {
@@ -6032,10 +6023,11 @@ progress {
   }
 
   .nav-toolbar-menu-panel {
-    left: 0;
+    left: auto;
     right: 0;
-    width: 100%;
-    max-width: 100%;
+    width: min(92vw, 360px);
+    min-width: min(86vw, 270px);
+    max-width: min(92vw, 360px);
   }
 
   .brand,

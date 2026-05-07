@@ -8733,6 +8733,68 @@ function App({
             />
           </div>
           <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
+          <div className="navbar-top-strip__menu nav-toolbar-menu" ref={topbarMenuRef}>
+            <button
+              type="button"
+              className={`nav-toolbar-menu-trigger ${isTopbarMenuOpen ? 'is-open' : ''}`}
+              aria-haspopup="menu"
+              aria-expanded={isTopbarMenuOpen}
+              aria-label="Open top bar controls"
+              onClick={() => setIsTopbarMenuOpen((v) => !v)}
+            >
+              <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">☰</span>
+            </button>
+            <div
+              className={`nav-toolbar-menu-panel ${isTopbarMenuOpen ? 'is-open' : ''}`}
+              role="menu"
+              aria-label="Top bar controls"
+            >
+              <div className="nav-controls nav-toolbar-controls" role="menu">
+                <label htmlFor="toolbar-lang-select-main">
+                  <span className="nav-toolbar-label-text">{t.language}</span>
+                  <select
+                    id="toolbar-lang-select-main"
+                    value={language}
+                    onChange={(event) => setLanguage(event.target.value as Language)}
+                    aria-label={t.language}
+                  >
+                    <option value="ur">{t.langOptionPkUrdu}</option>
+                    <option value="en">{t.langOptionGbEnglish}</option>
+                  </select>
+                </label>
+                <label htmlFor="toolbar-role-select-main">
+                  <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+                  <select
+                    id="toolbar-role-select-main"
+                    value={selectedRole}
+                    onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
+                    aria-label={t.navbarRole}
+                  >
+                    {roleOptions.map((role) => (
+                      <option key={role} value={role}>
+                        {t.roles[role]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setHomeLayoutMode('carousel')
+                    try {
+                      localStorage.setItem(HOME_LAYOUT_LS_KEY, 'carousel')
+                    } catch {
+                      /* ignore */
+                    }
+                    navigateToSection(null)
+                  }}
+                >
+                  {t.settings.homeLayoutCarouselToggle}
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
         <div className="navbar-top navbar-main">
           <div className="navbar-start">
@@ -8813,68 +8875,6 @@ function App({
               >
                 {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
               </button>
-              <div className="nav-toolbar-menu" ref={topbarMenuRef}>
-                <button
-                  type="button"
-                  className={`nav-toolbar-menu-trigger ${isTopbarMenuOpen ? 'is-open' : ''}`}
-                  aria-haspopup="menu"
-                  aria-expanded={isTopbarMenuOpen}
-                  aria-label="Open top bar controls"
-                  onClick={() => setIsTopbarMenuOpen((v) => !v)}
-                >
-                  <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">☰</span>
-                </button>
-                <div
-                  className={`nav-toolbar-menu-panel ${isTopbarMenuOpen ? 'is-open' : ''}`}
-                  role="menu"
-                  aria-label="Top bar controls"
-                >
-                  <div className="nav-controls nav-toolbar-controls" role="menu">
-                    <label htmlFor="toolbar-lang-select-main">
-                      <span className="nav-toolbar-label-text">{t.language}</span>
-                      <select
-                        id="toolbar-lang-select-main"
-                        value={language}
-                        onChange={(event) => setLanguage(event.target.value as Language)}
-                        aria-label={t.language}
-                      >
-                        <option value="ur">{t.langOptionPkUrdu}</option>
-                        <option value="en">{t.langOptionGbEnglish}</option>
-                      </select>
-                    </label>
-                    <label htmlFor="toolbar-role-select-main">
-                      <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-                      <select
-                        id="toolbar-role-select-main"
-                        value={selectedRole}
-                        onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-                        aria-label={t.navbarRole}
-                      >
-                        {roleOptions.map((role) => (
-                          <option key={role} value={role}>
-                            {t.roles[role]}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setHomeLayoutMode('carousel')
-                        try {
-                          localStorage.setItem(HOME_LAYOUT_LS_KEY, 'carousel')
-                        } catch {
-                          /* ignore */
-                        }
-                        navigateToSection(null)
-                      }}
-                    >
-                      {t.settings.homeLayoutCarouselToggle}
-                    </button>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
