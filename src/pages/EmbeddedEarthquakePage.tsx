@@ -1,10 +1,9 @@
 import './embeddedEarthquakePage.css'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { CmsSectionHeading } from '../components/cms/CmsSectionHeading'
 import { CmsText } from '../components/cms/CmsText'
 import { appendPortalLangAndApiHint } from '../utils/appendPortalLangParam'
 import type { Language } from '../types/sectionKeys'
-import { openInSystemBrowser } from '../utils/portalNavigation'
 
 /** Same-origin static experience — `embed=1` fixes layout inside iframe (avoid outer-viewport `dvh` bugs). */
 const LIVE_EARTHQUAKE_EMBED_SRC = `${import.meta.env.BASE_URL}live-earthquake-alerts.html?embed=1`
@@ -23,20 +22,23 @@ type EmbeddedEarthquakePageProps = {
 }
 
 export default function EmbeddedEarthquakePage({ title, language = 'en' }: EmbeddedEarthquakePageProps) {
-  const iframeSrc = useMemo(() => buildLiveEarthquakeIframeSrc(language), [language])
+  const iframeBaseSrc = useMemo(() => buildLiveEarthquakeIframeSrc(language), [language])
   const [hasLoaded, setHasLoaded] = useState(false)
-  const fallbackRedirectedRef = useRef(false)
+  const [retryNonce, setRetryNonce] = useState(0)
+  const iframeSrc = useMemo(() => {
+    const sep = iframeBaseSrc.includes('?') ? '&' : '?'
+    return `${iframeBaseSrc}${sep}embed_retry=${retryNonce}`
+  }, [iframeBaseSrc, retryNonce])
 
   useEffect(() => {
     setHasLoaded(false)
-    fallbackRedirectedRef.current = false
-  }, [iframeSrc, language])
+    setRetryNonce(0)
+  }, [iframeBaseSrc, language])
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (hasLoaded || fallbackRedirectedRef.current) return
-      fallbackRedirectedRef.current = true
-      window.location.assign(iframeSrc)
+      if (hasLoaded) return
+      setRetryNonce((current) => (current < 2 ? current + 1 : current))
     }, 2200)
     return () => window.clearTimeout(timer)
   }, [iframeSrc, hasLoaded])
@@ -54,10 +56,7 @@ export default function EmbeddedEarthquakePage({ title, language = 'en' }: Embed
           src={iframeSrc}
           title={title}
           referrerPolicy="no-referrer-when-downgrade"
-          onLoad={() => {
-            fallbackRedirectedRef.current = false
-            setHasLoaded(true)
-          }}
+          onLoad={() => setHasLoaded(true)}
           onError={() => setHasLoaded(false)}
         />
       </div>
@@ -67,12 +66,10 @@ export default function EmbeddedEarthquakePage({ title, language = 'en' }: Embed
             type="button"
             className="embedded-earthquake-page__open-btn"
             onClick={() => {
-              void openInSystemBrowser(iframeSrc).then((ok) => {
-                if (!ok) window.open(iframeSrc, '_blank', 'noopener,noreferrer')
-              })
+              setRetryNonce((current) => current + 1)
             }}
           >
-            Open live earthquake alerts
+            Retry live earthquake alerts
           </button>
         </div>
       : null}
