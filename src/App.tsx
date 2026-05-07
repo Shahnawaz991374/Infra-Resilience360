@@ -2897,7 +2897,15 @@ function App({
           adminNavigationLocked: Boolean(isAdminMode && isEditMode && !opts?.bypassEditLock),
         })
       }
-      if (isAdminMode && isEditMode && !opts?.bypassEditLock && nextSection !== 'disasterDashboard') return
+      if (
+        isAdminMode &&
+        isEditMode &&
+        !opts?.bypassEditLock &&
+        nextSection !== 'disasterDashboard' &&
+        nextSection !== 'liveEarthquakeMap'
+      ) {
+        return
+      }
       if (nextSection === activeSection) return
       try {
         const nextUrl = buildHrefWithAppSection(window.location.href, nextSection)
