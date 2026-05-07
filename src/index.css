@@ -446,6 +446,11 @@ body,
   box-sizing: border-box;
 }
 
+.ndma-authority-badge-container--topbar {
+  margin: clamp(6px, 1.1vw, 10px) 0 0;
+  padding: 0;
+}
+
 .ndma-authority-badge {
   display: flex;
   align-items: center;
@@ -475,6 +480,14 @@ body,
   animation:
     ndma-authority-badge-fade-in 0.35s ease forwards,
     ndma-authority-badge-glow-pulse 3s ease-in-out 0.4s 2;
+}
+
+.ndma-authority-badge-container--topbar .ndma-authority-badge {
+  width: min(100%, 56rem);
+  max-width: 100%;
+  padding: 7px clamp(10px, 2vw, 16px);
+  font-size: clamp(11px, 1.2vw, 13px);
+  line-height: 1.28;
 }
 
 .ndma-authority-badge__text {
@@ -547,6 +560,12 @@ body,
   position: sticky;
   top: max(6px, env(safe-area-inset-top, 0px));
   z-index: 2;
+}
+
+.page-home .ndma-authority-badge-container--topbar {
+  position: static;
+  top: auto;
+  z-index: auto;
 }
 
 .best-practices-navbar {
@@ -5449,6 +5468,18 @@ progress {
     line-height: 1.25;
     overflow: visible;
     text-overflow: clip;
+  }
+
+  .ndma-authority-badge-container--topbar {
+    margin-top: 4px;
+  }
+
+  .ndma-authority-badge-container--topbar .ndma-authority-badge {
+    width: 100%;
+    max-width: 100%;
+    border-radius: 14px;
+    font-size: clamp(10.5px, 2.4vw, 12px);
+    letter-spacing: 0.2px;
   }
 
   .navbar .nav-toolbar-controls button {

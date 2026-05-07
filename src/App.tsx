@@ -8569,9 +8569,8 @@ function App({
             </div>
           </div>
         </div>
+        <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" />
       </header>
-
-      {isHomeView ? <NdmaAuthorityBadge t={t} isUrdu={isUrdu} /> : null}
 
       <main>
         {!activeSection && (
