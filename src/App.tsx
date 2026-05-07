@@ -15,7 +15,7 @@ import { ensureUrduPdfFont, pdfTx, setPdfBodyFont, setPdfBoldFont } from './util
 import { buildUrduAdvisoryAnswerElement, buildUrduRetrofitEstimateElement } from './utils/urduMainAppPdfHtml'
 import ResponsiveQa from './components/ResponsiveQa'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
-import { buildApiTargets } from './services/apiBase'
+import { buildApiTargets, buildApiUrl } from './services/apiBase'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
 import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
@@ -150,24 +150,6 @@ function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): strin
 
 const modelPDFMap: Record<string, string> = {}
 
-async function canLoadPdfCandidate(candidate: string): Promise<boolean> {
-  const src = String(candidate || '').trim()
-  if (!src) return false
-  if (typeof window === 'undefined') return true
-  try {
-    const resolved = new URL(src, window.location.href)
-    const isSameOrigin = resolved.origin === window.location.origin
-    // Cross-origin PDFs are often blocked by CORS for fetch checks even when <embed> can render them.
-    if (!isSameOrigin) return true
-    const head = await fetch(resolved.href, { method: 'HEAD', cache: 'no-store' })
-    if (head.ok) return true
-    const getProbe = await fetch(resolved.href, { method: 'GET', cache: 'no-store' })
-    return getProbe.ok
-  } catch {
-    return false
-  }
-}
-
 const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   pdfCandidates,
   embedKey,
@@ -177,36 +159,11 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   embedKey: string
 }) {
   const [index, setIndex] = useState(0)
-  const [resolvedCandidates, setResolvedCandidates] = useState<string[]>(pdfCandidates)
   useEffect(() => {
     setIndex(0)
-    setResolvedCandidates(pdfCandidates)
   }, [embedKey, pdfCandidates.join('|')])
-
-  useEffect(() => {
-    let cancelled = false
-    const verify = async () => {
-      if (pdfCandidates.length <= 1) {
-        if (!cancelled) setResolvedCandidates(pdfCandidates)
-        return
-      }
-      const valid: string[] = []
-      for (const candidate of pdfCandidates) {
-        // eslint-disable-next-line no-await-in-loop
-        const ok = await canLoadPdfCandidate(candidate)
-        if (ok) valid.push(candidate)
-      }
-      if (cancelled) return
-      setResolvedCandidates(valid.length > 0 ? valid : pdfCandidates)
-    }
-    void verify()
-    return () => {
-      cancelled = true
-    }
-  }, [pdfCandidates.join('|')])
-
-  if (resolvedCandidates.length === 0) return null
-  const src = resolvedCandidates[index]
+  if (pdfCandidates.length === 0) return null
+  const src = pdfCandidates[index]
   if (!src) return <p className="infra-model-hero-missing">Content not available</p>
 
   return (
@@ -1097,7 +1054,7 @@ const buildInfraModelHeroFallbackUrls = (id: string, title?: string): string[] =
 const toS3ProxyMediaUrl = (rawUrl: string): string => {
   const src = String(rawUrl || '').trim()
   if (!src) return ''
-  if (src.startsWith('/api/media/s3/')) return src.split('?')[0].split('#')[0]
+  if (src.startsWith('/api/media/s3/')) return buildApiUrl(src.split('?')[0].split('#')[0])
   if (!/^https?:\/\//i.test(src)) return ''
   try {
     const parsed = new URL(src)
@@ -1111,9 +1068,17 @@ const toS3ProxyMediaUrl = (rawUrl: string): string => {
     if (mediaBucket && pathParts[0]?.toLowerCase() === mediaBucket && pathParts.length > 1) {
       pathParts.shift()
     }
-    const key = pathParts.join('/')
+    const key = pathParts
+      .map((seg) => {
+        try {
+          return decodeURIComponent(seg)
+        } catch {
+          return seg
+        }
+      })
+      .join('/')
     if (!key) return ''
-    return `/api/media/s3/${encodeURI(key)}`
+    return buildApiUrl(`/api/media/s3/${encodeURI(key)}`)
   } catch {
     return ''
   }
