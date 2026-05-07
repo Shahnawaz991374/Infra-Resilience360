@@ -1,5 +1,5 @@
 import './embeddedEarthquakePage.css'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { CmsSectionHeading } from '../components/cms/CmsSectionHeading'
 import { CmsText } from '../components/cms/CmsText'
 import { appendPortalLangAndApiHint } from '../utils/appendPortalLangParam'
@@ -25,10 +25,21 @@ type EmbeddedEarthquakePageProps = {
 export default function EmbeddedEarthquakePage({ title, language = 'en' }: EmbeddedEarthquakePageProps) {
   const iframeSrc = useMemo(() => buildLiveEarthquakeIframeSrc(language), [language])
   const [hasLoaded, setHasLoaded] = useState(false)
+  const fallbackRedirectedRef = useRef(false)
 
   useEffect(() => {
     setHasLoaded(false)
+    fallbackRedirectedRef.current = false
   }, [iframeSrc, language])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (hasLoaded || fallbackRedirectedRef.current) return
+      fallbackRedirectedRef.current = true
+      window.location.assign(iframeSrc)
+    }, 2200)
+    return () => window.clearTimeout(timer)
+  }, [iframeSrc, hasLoaded])
 
   return (
     <div className="embedded-earthquake-page panel section-panel" role="region" aria-label={title}>
@@ -43,7 +54,10 @@ export default function EmbeddedEarthquakePage({ title, language = 'en' }: Embed
           src={iframeSrc}
           title={title}
           referrerPolicy="no-referrer-when-downgrade"
-          onLoad={() => setHasLoaded(true)}
+          onLoad={() => {
+            fallbackRedirectedRef.current = false
+            setHasLoaded(true)
+          }}
           onError={() => setHasLoaded(false)}
         />
       </div>
