@@ -1,4 +1,4 @@
-import { type CSSProperties } from 'react'
+import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 import type { UniversalElementPayload } from '../../admin/universalEditTypes'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
@@ -28,6 +28,67 @@ export type HomeCardTileProps = {
   onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
   variant?: HomeCardVariant
   exploreLabel?: string
+}
+
+const SPOTLIGHT_HOME_MEDIA_BASE =
+  String(import.meta.env.VITE_SPOTLIGHT_CAROUSEL_BASE_URL ?? '').trim().replace(/\/+$/, '') ||
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/spotlight%20carosel%20home'
+
+const SPOTLIGHT_HOME_MEDIA_FILES: Partial<Record<SectionKey, { videos: string[]; images: string[] }>> = {
+  retrofit: {
+    videos: ['Retrofit module video.mp4'],
+    images: ['retrofit module picture.png'],
+  },
+  infraModels: {
+    videos: ['Resilience infra models video.mp4'],
+    images: ['Resilience infra model pic.png'],
+  },
+  designToolkit: {
+    videos: ['Design Toolkit.mp4'],
+    images: ['Design toolkit pic.png'],
+  },
+  smartConstruction: {
+    videos: [],
+    images: ['Smart construction pic.png'],
+  },
+  materialHubs: {
+    videos: [],
+    images: ['Material hubs pic.png'],
+  },
+  pgbc: {
+    videos: [],
+    images: ['Building Codes pic.png'],
+  },
+  bestPractices: {
+    videos: [],
+    images: ['Best Practices.png'],
+  },
+  readiness: {
+    videos: [],
+    images: ['Readiness calculator pic.png'],
+  },
+  learn: {
+    videos: [],
+    images: ['Learn and train pic.png'],
+  },
+  riskMaps: {
+    videos: [],
+    images: ['Live earthquake alerts.png'],
+  },
+  disasterDashboard: {
+    videos: [],
+    images: ['disaster dashboard pic.png'],
+  },
+}
+
+const toS3ObjectUrl = (fileName: string): string => {
+  const f = String(fileName || '').trim()
+  if (!f) return ''
+  const encoded = f
+    .split('/')
+    .map((seg) => encodeURIComponent(seg))
+    .join('/')
+  return `${SPOTLIGHT_HOME_MEDIA_BASE}/${encoded}`
 }
 
 export function HomeCardTile({
@@ -159,6 +220,42 @@ export function HomeCardTile({
     row.customBgImage ? resolveSectionMediaUrl(row.customBgImage)
     : iconIsUrl ? resolveSectionMediaUrl(rawIcon)
     : APP_BRAND_ICON_URL
+  const spotlightHomeMedia = SPOTLIGHT_HOME_MEDIA_FILES[key]
+  const spotlightVideoCandidates = useMemo(() => {
+    const out: string[] = []
+    if (row.customBgImage && /\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
+      out.push(resolveSectionMediaUrl(row.customBgImage))
+    }
+    if (spotlightHomeMedia?.videos) {
+      for (const fileName of spotlightHomeMedia.videos) {
+        const url = toS3ObjectUrl(fileName)
+        if (url && !out.includes(url)) out.push(url)
+      }
+    }
+    return out
+  }, [row.customBgImage, spotlightHomeMedia?.videos])
+  const spotlightImageCandidates = useMemo(() => {
+    const out: string[] = []
+    if (row.customBgImage && !/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
+      out.push(resolveSectionMediaUrl(row.customBgImage))
+    }
+    if (spotlightHomeMedia?.images) {
+      for (const fileName of spotlightHomeMedia.images) {
+        const url = toS3ObjectUrl(fileName)
+        if (url && !out.includes(url)) out.push(url)
+      }
+    }
+    if (spotlightVisualUrl && !out.includes(spotlightVisualUrl)) out.push(spotlightVisualUrl)
+    return out
+  }, [row.customBgImage, spotlightHomeMedia?.images, spotlightVisualUrl])
+  const [videoCandidateIndex, setVideoCandidateIndex] = useState(0)
+  const [imageCandidateIndex, setImageCandidateIndex] = useState(0)
+  useEffect(() => {
+    setVideoCandidateIndex(0)
+    setImageCandidateIndex(0)
+  }, [spotlightVideoCandidates.join('|'), spotlightImageCandidates.join('|')])
+  const activeVideoSrc = spotlightVideoCandidates[videoCandidateIndex]
+  const activeImageSrc = spotlightImageCandidates[imageCandidateIndex]
 
   const copyEl = (
     <span className="home-card-copy" style={copyStyle}>
@@ -238,7 +335,28 @@ export function HomeCardTile({
           </div>
           <div className="home-card-spotlight-col home-card-spotlight-col--visual" aria-hidden="true">
             <div className="home-card-spotlight-orbs">
-              <img src={spotlightVisualUrl} alt="" className="home-card-spotlight-media" loading="lazy" decoding="async" />
+              {activeVideoSrc ?
+                <video
+                  key={activeVideoSrc}
+                  src={activeVideoSrc}
+                  className="home-card-spotlight-media"
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  onError={() => setVideoCandidateIndex((i) => i + 1)}
+                />
+              : activeImageSrc ?
+                <img
+                  src={activeImageSrc}
+                  alt=""
+                  className="home-card-spotlight-media"
+                  loading="lazy"
+                  decoding="async"
+                  onError={() => setImageCandidateIndex((i) => i + 1)}
+                />
+              : null}
             </div>
           </div>
         </>
