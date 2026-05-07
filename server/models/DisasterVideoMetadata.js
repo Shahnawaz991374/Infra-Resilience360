@@ -6,7 +6,7 @@ import mongoose from 'mongoose'
  */
 const disasterVideoMetadataSchema = new mongoose.Schema(
   {
-    disaster: { type: String, required: true, trim: true, lowercase: true, index: true },
+    disaster: { type: String, required: true, trim: true, lowercase: true },
     title: { type: String, default: '' },
     s3Key: { type: String, required: true, trim: true },
     description: { type: String, default: '' },

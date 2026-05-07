@@ -2,6 +2,8 @@
  * MongoDB-backed section manifests + S3 upload/delete for admin CMS.
  */
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { NodeHttpHandler } from '@smithy/node-http-handler'
+import { Agent as HttpsAgent } from 'node:https'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -131,6 +133,17 @@ function getS3ClientAndBucket() {
   if (!bucket || !region || !accessKeyId || !secretAccessKey) {
     return { ok: false, error: 'S3 env incomplete (S3_MEDIA_BUCKET, AWS_REGION, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY)' }
   }
+  const maxSockets = Math.max(64, Number.parseInt(String(process.env.S3_MAX_SOCKETS ?? '320'), 10) || 320)
+  const maxFreeSockets = Math.max(16, Number.parseInt(String(process.env.S3_MAX_FREE_SOCKETS ?? '96'), 10) || 96)
+  const socketAcquisitionWarningTimeout = Math.max(
+    1000,
+    Number.parseInt(String(process.env.S3_SOCKET_ACQUIRE_WARN_MS ?? '20000'), 10) || 20000,
+  )
+  const httpsAgent = new HttpsAgent({
+    keepAlive: true,
+    maxSockets,
+    maxFreeSockets,
+  })
   const client = new S3Client({
     region,
     credentials: {
@@ -138,6 +151,10 @@ function getS3ClientAndBucket() {
       secretAccessKey,
       ...(normalize(process.env.AWS_SESSION_TOKEN) ? { sessionToken: normalize(process.env.AWS_SESSION_TOKEN) } : {}),
     },
+    requestHandler: new NodeHttpHandler({
+      httpsAgent,
+      socketAcquisitionWarningTimeout,
+    }),
   })
   return { ok: true, client, bucket, region }
 }

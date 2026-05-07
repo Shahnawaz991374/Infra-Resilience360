@@ -257,7 +257,6 @@ export async function loadMediaLibraryForPage(page) {
     const rows = await listMediaBySection(page)
     return rows
       .map((r) => {
-        console.log('[API MEDIA URL]', r._id, r.url)
         const item = serializeMediaDoc(r)
         if (item && !safeString(item.url)) {
           console.warn('[API MEDIA missing url]', String(r._id ?? ''), { section: r.section, s3Key: r.s3Key })
