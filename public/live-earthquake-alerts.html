@@ -1523,6 +1523,13 @@
           return String(window.__R360_API_URL__).trim().replace(/\/+$/, '');
         }
         try {
+          const qs = new URLSearchParams(window.location.search);
+          const hinted = String(qs.get('r360_api_base') || '').trim();
+          if (hinted) return hinted.replace(/\/+$/, '');
+        } catch (e) {
+          /* ignore */
+        }
+        try {
           const meta = document.querySelector('meta[name="r360-api-base"]');
           const fromMeta = meta && String(meta.getAttribute('content') || '').trim();
           if (fromMeta) return fromMeta.replace(/\/+$/, '');
