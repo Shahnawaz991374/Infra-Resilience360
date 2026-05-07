@@ -69,6 +69,7 @@ import { CmsText } from './components/cms/CmsText'
 import { PageConfigElementsProvider } from './context/PageConfigElementsContext'
 import { usePageConfigElements } from './hooks/usePageConfigElements'
 import { CMS_PORTAL_IFRAME_IDS, readPortalIframeUrl } from './hooks/useCmsContent'
+import EmbeddedEarthquakePage from './pages/EmbeddedEarthquakePage'
 import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
 import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
 import type { HomepageAdminEditHandle } from './admin/homepage/HomepageAdminEditLayer'
@@ -133,7 +134,6 @@ const MaterialHubsPage = lazy(() =>
 const SmartConstructionPage = lazy(() =>
   import('./pages/portals/SmartConstructionPage').then((m) => ({ default: m.SmartConstructionPage })),
 )
-const EmbeddedEarthquakePage = lazy(() => import('./pages/EmbeddedEarthquakePage'))
 const HomepageAdminEditLayer = lazy(() =>
   import('./admin/homepage/HomepageAdminEditLayer').then((m) => ({ default: m.HomepageAdminEditLayer })),
 )
@@ -8765,6 +8765,9 @@ function App({
                   aria-label="Top bar controls"
                 >
                   <div className="nav-controls nav-toolbar-controls" role="menu">
+                    <button type="button" role="menuitem" onClick={() => navigateToSection('liveEarthquakeMap')}>
+                      {t.riskMap.liveEarthquakeAlerts}
+                    </button>
                     <button type="button" role="menuitem" onClick={() => navigateToSection('settings')}>
                       Settings
                     </button>

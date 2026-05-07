@@ -48,6 +48,22 @@ function isHomeFallbackVideo(url: string): boolean {
   return u.includes('/resilience360/background/home.mp4')
 }
 
+function pickShellPageBackgroundMedia(data: {
+  elements?: Record<string, { media?: Record<string, unknown> }>
+}): { video: string; image: string } {
+  const shell = data?.elements?.['shell.pageBackground']
+  const media = shell?.media
+  if (!media || typeof media !== 'object') return { video: '', image: '' }
+  const bgVideo = String(media.backgroundVideoSrc ?? '').trim()
+  const bgImage = String(media.url ?? media.src ?? '').trim()
+  const hasVideo = /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/i.test(bgVideo) || /\/video(\.|\/|$)/i.test(bgVideo)
+  const hasImage = /\.(png|jpe?g|webp|gif|svg|avif)(\?|#|$)/i.test(bgImage) || /\/image(\.|\/|$)/i.test(bgImage)
+  return {
+    video: hasVideo ? bgVideo : '',
+    image: hasImage ? bgImage : '',
+  }
+}
+
 /**
  * Global full-viewport background from `GET /api/cms` → `backgroundMedia` (Mongo URLs, direct HTTPS).
  * Seeds homepage URLs from `homepage-config` when provided so video starts loading immediately.
@@ -88,18 +104,32 @@ export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: Background
         backgroundMedia?: { video?: unknown; image?: unknown }
         backgroundVideo?: unknown
         backgroundImage?: unknown
+        elements?: Record<string, { media?: Record<string, unknown> }>
       }
       if (!alive) return
+      const shellBackground = pickShellPageBackgroundMedia(pageData)
       const rawV = String(
-        pageData?.backgroundMedia?.video ?? pageData?.backgroundVideo ?? '',
+        shellBackground.video || pageData?.backgroundMedia?.video || pageData?.backgroundVideo || '',
       ).trim()
       const rawI = String(
-        pageData?.backgroundMedia?.image ?? pageData?.backgroundImage ?? '',
+        shellBackground.image || pageData?.backgroundMedia?.image || pageData?.backgroundImage || '',
       ).trim()
       const cmsVideo = rawV ? resolveSectionMediaUrl(rawV) : ''
       const sectionRows = (sectionPayload as { videos?: Array<{ url?: unknown }> })?.videos
-      const sectionVideos = Array.isArray(sectionRows) ?
-          sectionRows
+      const rankedSectionRows = Array.isArray(sectionRows) ?
+          [...sectionRows].sort((a, b) => {
+            const score = (row: { matchedId?: unknown; folder?: unknown; title?: unknown; fileName?: unknown; url?: unknown }) => {
+              const joined = `${String(row.matchedId ?? '')} ${String(row.folder ?? '')} ${String(row.title ?? '')} ${String(row.fileName ?? '')} ${String(row.url ?? '')}`.toLowerCase()
+              if (/\bshell\.pagebackground\b/.test(joined)) return 12
+              if (/\b(background|bg|hero)\b/.test(joined)) return 10
+              if (/\b(section|page)\b/.test(joined)) return 8
+              return 1
+            }
+            return score(b) - score(a)
+          })
+        : []
+      const sectionVideos = rankedSectionRows.length > 0 ?
+          rankedSectionRows
             .map((row) => resolveSectionMediaUrl(String(row?.url ?? '').trim()))
             .filter(Boolean)
         : []

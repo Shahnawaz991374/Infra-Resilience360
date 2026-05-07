@@ -57,7 +57,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg', 'icons/icon-maskable.svg', 'apple-touch-icon.svg'],
+      includeAssets: ['icons/icon.svg', 'icons/icon-maskable.svg', 'icons/app-brand-icon.png', 'apple-touch-icon.svg'],
       manifest: {
         name: 'Resilience360',
         short_name: 'Resilience360',
@@ -70,7 +70,7 @@ export default defineConfig(({ mode }) => ({
         start_url: base,
         icons: [
           {
-            src: 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/shell/icon%20of%20application.png',
+            src: `${base}icons/app-brand-icon.png`,
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',

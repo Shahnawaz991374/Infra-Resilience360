@@ -14,12 +14,11 @@ export const DEFAULT_SHELL_LOGO_URL =
 
 /** Primary app mark / favicon source (S3 universal-cms homepage). */
 export const APP_BRAND_ICON_URL =
-  '/api/media/s3/universal-cms/homepage/shell/icon%20of%20application.png?v=20260507'
+  `${import.meta.env.BASE_URL}icons/app-brand-icon.png`
 
 /** Ordered fallbacks for app icon keys used across older/newer uploads. */
 export const APP_BRAND_ICON_URL_CANDIDATES = [
   APP_BRAND_ICON_URL,
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/shell/icon%20of%20application.png?v=20260507',
 ] as const
 
 const defaults: GlobalShellConfig = {
