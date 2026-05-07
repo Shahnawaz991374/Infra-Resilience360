@@ -30,9 +30,33 @@ export type HomeCardTileProps = {
   exploreLabel?: string
 }
 
-const SPOTLIGHT_HOME_MEDIA_BASE =
-  String(import.meta.env.VITE_SPOTLIGHT_CAROUSEL_BASE_URL ?? '').trim().replace(/\/+$/, '') ||
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/spotlight%20carosel%20home'
+const DEFAULT_SPOTLIGHT_HOME_MEDIA_BASES = [
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/spotlight%20carosel%20home',
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/spotlight%20carousel%20home',
+] as const
+
+const SPOTLIGHT_HOME_MEDIA_BASES = (() => {
+  const configured = String(import.meta.env.VITE_SPOTLIGHT_CAROUSEL_BASE_URL ?? '').trim().replace(/\/+$/, '')
+  const out: string[] = []
+  if (configured) out.push(configured)
+  for (const base of DEFAULT_SPOTLIGHT_HOME_MEDIA_BASES) {
+    if (!out.includes(base)) out.push(base)
+  }
+  return out
+})()
+
+const SPOTLIGHT_PLACEHOLDER_DATA_URL = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Spotlight image placeholder">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#101c3a"/>
+      <stop offset="100%" stop-color="#071026"/>
+    </linearGradient>
+  </defs>
+  <rect width="960" height="540" fill="url(#bg)"/>
+  <text x="480" y="272" text-anchor="middle" fill="#9ec1ff" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="700">R360</text>
+</svg>`,
+)}`
 
 const SPOTLIGHT_HOME_MEDIA_FILES: Partial<Record<SectionKey, { images: string[] }>> = {
   retrofit: {
@@ -73,18 +97,41 @@ const SPOTLIGHT_HOME_MEDIA_FILES: Partial<Record<SectionKey, { images: string[] 
   },
 }
 
+const toTitleCase = (value: string) =>
+  value.replace(/\w\S*/g, (w) => `${w.charAt(0).toUpperCase()}${w.slice(1).toLowerCase()}`)
+
+const fileNameVariants = (fileName: string): string[] => {
+  const raw = String(fileName || '').trim()
+  if (!raw) return []
+  const extMatch = raw.match(/(\.[^.]+)$/)
+  const ext = extMatch?.[1] ?? ''
+  const nameOnly = ext ? raw.slice(0, -ext.length) : raw
+  const candidates = [
+    raw,
+    `${nameOnly.toLowerCase()}${ext}`,
+    `${toTitleCase(nameOnly)}${ext}`,
+    `${nameOnly.replace(/\s+/g, '-')}${ext}`,
+    `${nameOnly.replace(/\s+/g, '_')}${ext}`,
+  ]
+  return [...new Set(candidates.map((v) => v.trim()).filter(Boolean))]
+}
+
 const toS3ObjectUrls = (fileName: string): string[] => {
-  const f = String(fileName || '').trim()
-  if (!f) return []
-  const encoded = f
-    .split('/')
-    .map((seg) => encodeURIComponent(seg))
-    .join('/')
-  const direct = `${SPOTLIGHT_HOME_MEDIA_BASE}/${encoded}`
-  const viaResolver = resolveSectionMediaUrl(direct)
+  const variants = fileNameVariants(fileName)
+  if (variants.length === 0) return []
   const out: string[] = []
-  if (viaResolver) out.push(viaResolver)
-  if (direct && !out.includes(direct)) out.push(direct)
+  for (const base of SPOTLIGHT_HOME_MEDIA_BASES) {
+    for (const variant of variants) {
+      const encoded = variant
+        .split('/')
+        .map((seg) => encodeURIComponent(seg))
+        .join('/')
+      const direct = `${base}/${encoded}`
+      const viaResolver = resolveSectionMediaUrl(direct)
+      if (viaResolver && !out.includes(viaResolver)) out.push(viaResolver)
+      if (direct && !out.includes(direct)) out.push(direct)
+    }
+  }
   return out
 }
 
@@ -233,6 +280,7 @@ export function HomeCardTile({
     }
     if (spotlightVisualUrl && !out.includes(spotlightVisualUrl)) out.push(spotlightVisualUrl)
     if (APP_BRAND_ICON_URL && !out.includes(APP_BRAND_ICON_URL)) out.push(APP_BRAND_ICON_URL)
+    if (!out.includes(SPOTLIGHT_PLACEHOLDER_DATA_URL)) out.push(SPOTLIGHT_PLACEHOLDER_DATA_URL)
     return out
   }, [row.customBgImage, spotlightHomeMedia?.images, spotlightVisualUrl])
   const [imageCandidateIndex, setImageCandidateIndex] = useState(0)
@@ -351,6 +399,8 @@ export function HomeCardTile({
                       target.src = APP_BRAND_ICON_URL
                       return
                     }
+                    target.src = SPOTLIGHT_PLACEHOLDER_DATA_URL
+                    setIsSpotlightImageLoaded(true)
                     target.onerror = null
                   }}
                 />
