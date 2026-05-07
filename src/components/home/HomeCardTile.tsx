@@ -263,11 +263,21 @@ export function HomeCardTile({
   )
 
   const navigateFromCard = () => {
+    const openLiveEarthquake = () => {
+      try {
+        window.dispatchEvent(
+          new CustomEvent<SectionKey>('r360-admin-navigate-section', { detail: 'liveEarthquakeMap' }),
+        )
+      } catch {
+        /* ignore */
+      }
+      navigateToSection('liveEarthquakeMap')
+    }
     if (import.meta.env.DEV) {
       console.log('[HomeCardTile] card navigate', { key, once: true })
     }
-    if (key === 'riskMaps') {
-      navigateToSection('liveEarthquakeMap')
+    if (key === 'riskMaps' || key === 'liveEarthquakeMap') {
+      openLiveEarthquake()
       return
     }
     navigateToSection(key)
