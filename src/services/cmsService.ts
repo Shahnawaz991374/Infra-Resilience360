@@ -23,6 +23,35 @@ const FALLBACK_BG_VIDEO =
 const FALLBACK_BG_IMAGE =
   'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.jpg'
 
+/** Short TTL cache so parallel callers (page-config hook + BackgroundMedia + polling) hit one GET/clone set. */
+const CMS_PAGE_CACHE_TTL_MS = 45_000
+const cmsPageMemoryCache = new Map<string, { data: CmsPageJson; expires: number }>()
+const cmsPageFetchInflight = new Map<string, Promise<CmsPageJson>>()
+
+function cacheKeyForCmsPageQuery(slug: string) {
+  return `page:${String(slug || 'homepage').trim().toLowerCase() || 'homepage'}`
+}
+
+function clonePlainCmsJson(data: CmsPageJson): CmsPageJson {
+  try {
+    return structuredClone(data) as CmsPageJson
+  } catch {
+    return JSON.parse(JSON.stringify(data)) as CmsPageJson
+  }
+}
+
+/** Drop cached GET `/api/cms?page=…` JSON (call when page_config invalidates or CMS updates). */
+export function invalidateCmsPageMemoryCache(page?: string) {
+  const k = String(page ?? '')
+    .trim()
+    .toLowerCase()
+  if (!k) {
+    cmsPageMemoryCache.clear()
+    return
+  }
+  cmsPageMemoryCache.delete(cacheKeyForCmsPageQuery(k))
+}
+
 function ensureBackgroundMediaFallback(data: CmsPageJson | Record<string, unknown> | null | undefined): CmsPageJson {
   const d = data && typeof data === 'object' ? ({ ...data } as CmsPageJson) : ({ page: 'homepage' } as CmsPageJson)
   const raw = d.backgroundMedia as unknown
@@ -155,8 +184,7 @@ export async function fetchCMS(section: string): Promise<CmsPageJson> {
   }
 }
 
-export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
-  const slug = String(page || 'homepage').trim() || 'homepage'
+async function fetchCMSPageFromNetwork(slug: string): Promise<CmsPageJson> {
   const path = `/api/cms?page=${encodeURIComponent(slug)}`
   const res = await fetchCmsFirstOk(path)
   if (!res) {
@@ -175,6 +203,33 @@ export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
     warnThrottled(`cms:page-json:${slug}`, '[CMS] fetchCMSPage: invalid JSON, using empty fallback', slug)
     return cmsPageNetworkFallback(slug)
   }
+}
+
+export async function fetchCMSPage(page: string): Promise<CmsPageJson> {
+  const slug = String(page || 'homepage').trim() || 'homepage'
+  const key = cacheKeyForCmsPageQuery(slug)
+
+  const hit = cmsPageMemoryCache.get(key)
+  if (hit && hit.expires > Date.now()) {
+    return clonePlainCmsJson(hit.data)
+  }
+
+  let inflight = cmsPageFetchInflight.get(key)
+  if (!inflight) {
+    inflight = (async () => {
+      try {
+        const data = await fetchCMSPageFromNetwork(slug)
+        cmsPageMemoryCache.set(key, { data, expires: Date.now() + CMS_PAGE_CACHE_TTL_MS })
+        return data
+      } finally {
+        cmsPageFetchInflight.delete(key)
+      }
+    })()
+    cmsPageFetchInflight.set(key, inflight)
+  }
+
+  const raw = await inflight
+  return clonePlainCmsJson(raw)
 }
 
 /** Same contract as {@link fetchCMSPage} but never throws (network-safe). */

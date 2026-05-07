@@ -22,6 +22,30 @@ function optionalStr(v: unknown): string | undefined {
   return s || undefined
 }
 
+/**
+ * Resolved absolute URLs from Mongo homepage-config for immediate shell `<video>` + poster paint,
+ * before GET `/api/cms?page=homepage` returns (cuts perceived load latency).
+ */
+export function homepageBackgroundSeedMedia(cfg: HomepageConfigPayload): { video: string; poster: string } {
+  const bm = cfg.backgroundMedia
+  const videoRaw =
+    (bm && typeof bm === 'object' && typeof bm.video === 'string' && strTrim(bm.video)) ||
+    strTrim(cfg.backgroundVideo)
+  const imageRaw =
+    (bm && typeof bm === 'object' && typeof bm.image === 'string' && strTrim(bm.image)) ||
+    strTrim(cfg.backgroundImage)
+  const ts = Date.parse(cfg.updatedAt || '') || Date.now()
+  const video = videoRaw ? finalizeRemoteMediaUrl(resolveSectionMediaUrl(videoRaw), ts, cfg.updatedAt) : ''
+  let poster = ''
+  if (imageRaw) {
+    const url = resolveSectionMediaUrl(imageRaw)
+    const sep = url.includes('?') ? '&' : '?'
+    const cv = cfg.updatedAt ? `${sep}cv=${encodeURIComponent(cfg.updatedAt)}` : ''
+    poster = `${url}${cv}`
+  }
+  return { video, poster }
+}
+
 /** Homepage-only background from `HomepageConfig` / `backgroundMedia` (Mongo + direct media URLs). */
 export function homepageConfigBackgroundMedia(
   homepageConfig: HomepageConfigPayload,

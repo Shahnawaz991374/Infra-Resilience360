@@ -66,6 +66,8 @@ export function ShellBackgroundVideo({ src, poster, onReady, onError, unsupporte
     v.addEventListener('canplay', markReady)
     v.addEventListener('loadeddata', markReady)
     v.addEventListener('playing', markReady)
+    v.addEventListener('waiting', tryPlay)
+    v.addEventListener('stalled', tryPlay)
     v.addEventListener('error', onMediaError)
     try {
       v.load()
@@ -94,6 +96,8 @@ export function ShellBackgroundVideo({ src, poster, onReady, onError, unsupporte
       v.removeEventListener('canplay', markReady)
       v.removeEventListener('loadeddata', markReady)
       v.removeEventListener('playing', markReady)
+      v.removeEventListener('waiting', tryPlay)
+      v.removeEventListener('stalled', tryPlay)
       v.removeEventListener('error', onMediaError)
     }
   }, [src])

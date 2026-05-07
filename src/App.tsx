@@ -58,6 +58,7 @@ import { fetchCmsMappingStatus } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import {
   computeHomePresentation,
+  homepageBackgroundSeedMedia,
 } from './utils/homepagePresentation'
 import { BackgroundMedia } from './components/BackgroundMedia'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
@@ -2160,6 +2161,8 @@ function App({
     homeHeroSubtitleDisplay,
     homeShellThemeVars,
   } = homePresentation
+
+  const homepageBgSeed = useMemo(() => homepageBackgroundSeedMedia(homepageConfig), [homepageConfig])
 
   const isApplyRegionView = activeSection === 'applyRegion'
   const isLearnView = activeSection === 'learn'
@@ -8451,7 +8454,11 @@ function App({
   if (cmsSeedStatus === 'loading') {
     return (
       <>
-        <BackgroundMedia pageSlug={pageSlugForCms} disabled={isEmbeddedPortalSection} />
+        <BackgroundMedia
+          pageSlug={pageSlugForCms}
+          disabled={isEmbeddedPortalSection}
+          homepageSeed={pageSlugForCms === 'homepage' ? homepageBgSeed : undefined}
+        />
         <div className="r360-app-stack">
           <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
             <div className="content-layer" style={{ padding: 24, maxWidth: 560, margin: '10vh auto' }}>
@@ -8465,7 +8472,11 @@ function App({
   if (cmsSeedStatus === 'error') {
     return (
       <>
-        <BackgroundMedia pageSlug={pageSlugForCms} disabled={isEmbeddedPortalSection} />
+        <BackgroundMedia
+          pageSlug={pageSlugForCms}
+          disabled={isEmbeddedPortalSection}
+          homepageSeed={pageSlugForCms === 'homepage' ? homepageBgSeed : undefined}
+        />
         <div className="r360-app-stack">
           <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
             <div className="content-layer" style={{ padding: 24, maxWidth: 640, margin: '8vh auto' }}>
@@ -8488,7 +8499,11 @@ function App({
     {!isAdminMode ?
       <PublicPageConfigHydration activeSection={activeSection} uiLanguage={language === 'ur' ? 'ur' : 'en'} />
     : null}
-    <BackgroundMedia pageSlug={pageSlugForCms} disabled={isEmbeddedPortalSection} />
+    <BackgroundMedia
+      pageSlug={pageSlugForCms}
+      disabled={isEmbeddedPortalSection}
+      homepageSeed={pageSlugForCms === 'homepage' ? homepageBgSeed : undefined}
+    />
     <div className="r360-app-stack">
     <div
       className={`page-wrapper ${isHomeView ? 'page-home' : 'page-section'}`}

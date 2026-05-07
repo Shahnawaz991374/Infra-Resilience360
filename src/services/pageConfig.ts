@@ -3,7 +3,7 @@ import type { UniversalElementPayload } from '../admin/universalEditTypes'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 import { sameOriginApiBase } from './cmsApiOrigin'
 import { fetchApi } from './apiBase'
-import { fetchCMSPage } from './cmsService'
+import { fetchCMSPage, invalidateCmsPageMemoryCache } from './cmsService'
 
 const API = sameOriginApiBase()
 
@@ -27,6 +27,7 @@ const pageConfigInflight = new Map<string, Promise<PageConfigRecordPayload>>()
 const PAGE_CONFIG_CACHE_MS = 0
 
 export function invalidatePageConfigFetchCache(page?: string) {
+  invalidateCmsPageMemoryCache(page)
   const key = String(page ?? '')
     .trim()
     .toLowerCase()
