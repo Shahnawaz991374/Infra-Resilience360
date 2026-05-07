@@ -1775,6 +1775,16 @@ button:disabled,
   object-fit: cover;
   z-index: 0;
   filter: saturate(1.08) contrast(1.04);
+  border-radius: 18px;
+  box-shadow: 0 14px 36px rgba(2, 12, 36, 0.34);
+  opacity: 0;
+  transform: scale(1.01);
+  transition: opacity 260ms ease, transform 320ms ease;
+}
+
+.home-card-spotlight-media.is-loaded {
+  opacity: 1;
+  transform: scale(1);
 }
 
 .home-card-spotlight-orbs::before {
