@@ -8566,57 +8566,63 @@ function App({
             </div>
           </div>
           <div className="navbar-end">
-            <div className="nav-toolbar-menu" ref={topbarMenuRef}>
+            <div className="navbar-end-controls-row">
               <button
                 type="button"
-                className={`nav-toolbar-menu-trigger ${isTopbarMenuOpen ? 'is-open' : ''}`}
-                aria-haspopup="menu"
-                aria-expanded={isTopbarMenuOpen}
-                aria-label="Open top bar controls"
-                onClick={() => setIsTopbarMenuOpen((v) => !v)}
+                className="nav-toolbar-home-btn"
+                onClick={() => navigateToSection(null)}
               >
-                <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">☰</span>
-                <span className="nav-toolbar-menu-trigger__text">Menu</span>
+                {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
               </button>
-              <div
-                className={`nav-toolbar-menu-panel ${isTopbarMenuOpen ? 'is-open' : ''}`}
-                role="menu"
-                aria-label="Top bar controls"
-              >
-                <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
-                  <label htmlFor="toolbar-lang-select">
-                    <span className="nav-toolbar-label-text">{t.language}</span>
-                    <select
-                      id="toolbar-lang-select"
-                      value={language}
-                      onChange={(event) => setLanguage(event.target.value as Language)}
-                      aria-label={t.language}
-                    >
-                      <option value="ur">{t.langOptionPkUrdu}</option>
-                      <option value="en">{t.langOptionGbEnglish}</option>
-                    </select>
-                  </label>
-                  <label htmlFor="toolbar-role-select">
-                    <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-                    <select
-                      id="toolbar-role-select"
-                      value={selectedRole}
-                      onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-                      aria-label={t.navbarRole}
-                    >
-                      {roleOptions.map((role) => (
-                        <option key={role} value={role}>
-                          {t.roles[role]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <button type="button" onClick={() => navigateToSection('settings')}>
-                    Settings
-                  </button>
-                  <button type="button" onClick={() => navigateToSection(null)}>
-                    {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
-                  </button>
+              <div className="nav-toolbar-menu" ref={topbarMenuRef}>
+                <button
+                  type="button"
+                  className={`nav-toolbar-menu-trigger ${isTopbarMenuOpen ? 'is-open' : ''}`}
+                  aria-haspopup="menu"
+                  aria-expanded={isTopbarMenuOpen}
+                  aria-label="Open top bar controls"
+                  onClick={() => setIsTopbarMenuOpen((v) => !v)}
+                >
+                  <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">☰</span>
+                  <span className="nav-toolbar-menu-trigger__text">Menu</span>
+                </button>
+                <div
+                  className={`nav-toolbar-menu-panel ${isTopbarMenuOpen ? 'is-open' : ''}`}
+                  role="menu"
+                  aria-label="Top bar controls"
+                >
+                  <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
+                    <label htmlFor="toolbar-lang-select">
+                      <span className="nav-toolbar-label-text">{t.language}</span>
+                      <select
+                        id="toolbar-lang-select"
+                        value={language}
+                        onChange={(event) => setLanguage(event.target.value as Language)}
+                        aria-label={t.language}
+                      >
+                        <option value="ur">{t.langOptionPkUrdu}</option>
+                        <option value="en">{t.langOptionGbEnglish}</option>
+                      </select>
+                    </label>
+                    <label htmlFor="toolbar-role-select">
+                      <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+                      <select
+                        id="toolbar-role-select"
+                        value={selectedRole}
+                        onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
+                        aria-label={t.navbarRole}
+                      >
+                        {roleOptions.map((role) => (
+                          <option key={role} value={role}>
+                            {t.roles[role]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <button type="button" onClick={() => navigateToSection('settings')}>
+                      Settings
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
