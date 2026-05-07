@@ -14,7 +14,7 @@ export const DEFAULT_SHELL_LOGO_URL =
 
 /** Primary app mark / favicon source (S3 universal-cms homepage). */
 export const APP_BRAND_ICON_URL =
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/Icon%20of%20application.png'
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/icon-of-application.png'
 
 const defaults: GlobalShellConfig = {
   logoUrl: DEFAULT_SHELL_LOGO_URL,

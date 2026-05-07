@@ -135,6 +135,8 @@ export function HomePageCarouselBody({
   }
 
   const onCardClickCapture = (e: MouseEvent) => {
+    const target = e.target as HTMLElement | null
+    if (target?.closest('.home-card-spotlight-cta-btn')) return
     if (suppressSwipeReleaseClickRef.current) {
       e.preventDefault()
       e.stopPropagation()

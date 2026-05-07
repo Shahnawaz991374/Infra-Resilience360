@@ -179,6 +179,17 @@ export function HomeCardTile({
     </span>
   )
 
+  const navigateFromCard = () => {
+    if (import.meta.env.DEV) {
+      console.log('[HomeCardTile] card navigate', { key, once: true })
+    }
+    if (key === 'riskMaps') {
+      navigateToSection('liveEarthquakeMap')
+      return
+    }
+    navigateToSection(key)
+  }
+
   return (
     <button
       type="button"
@@ -195,14 +206,7 @@ export function HomeCardTile({
           return
         }
         e.stopPropagation()
-        if (import.meta.env.DEV) {
-          console.log('[HomeCardTile] card navigate', { key, once: true })
-        }
-        if (key === 'riskMaps') {
-          navigateToSection('liveEarthquakeMap')
-          return
-        }
-        navigateToSection(key)
+        navigateFromCard()
       }}
     >
       {variant === 'spotlight' ?
@@ -213,7 +217,17 @@ export function HomeCardTile({
             <p className="home-card-spotlight-desc" dir={isUrdu ? 'rtl' : 'ltr'}>
               {subtitle}
             </p>
-            <span className="home-card-spotlight-cta">{exploreLabel} →</span>
+            <button
+              type="button"
+              className="home-card-spotlight-cta home-card-spotlight-cta-btn"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                navigateFromCard()
+              }}
+            >
+              {exploreLabel} →
+            </button>
           </div>
           <div className="home-card-spotlight-col home-card-spotlight-col--visual" aria-hidden="true">
             <div className="home-card-spotlight-orbs" />

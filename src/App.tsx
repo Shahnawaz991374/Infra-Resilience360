@@ -2074,7 +2074,24 @@ function App({
 
   const isUrdu = language === 'ur'
 
-  const appBrandIconSrc = useMemo(() => resolveSectionMediaUrl(APP_BRAND_ICON_URL), [])
+  const appBrandIconSrc = useMemo(() => APP_BRAND_ICON_URL, [])
+
+  useEffect(() => {
+    const id = 'r360-app-brand-icon-preload'
+    const existing = document.getElementById(id)
+    if (existing) return
+    try {
+      const link = document.createElement('link')
+      link.id = id
+      link.rel = 'preload'
+      link.as = 'image'
+      link.href = appBrandIconSrc
+      document.head.appendChild(link)
+      return () => link.remove()
+    } catch {
+      return undefined
+    }
+  }, [appBrandIconSrc])
 
   const retrofitCmsSectionStyle = useMemo((): CSSProperties | undefined => {
     const g = retrofitAdminEdit ? retrofitDraftGlobal : retrofitCmsGlobalStyles

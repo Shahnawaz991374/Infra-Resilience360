@@ -9,7 +9,6 @@ import { HomePageHomeBody } from './HomePageHomeBody'
 import { NdmaAuthorityBadge } from './NdmaAuthorityBadge'
 import { BackgroundMedia } from '../BackgroundMedia'
 import { DEFAULT_SHELL_LOGO_URL, APP_BRAND_ICON_URL } from '../../services/globalShellConfig'
-import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
 
 export type HomePageViewProps = {
   language: Language
@@ -67,7 +66,7 @@ export function HomePageView({
   logoUrl,
 }: HomePageViewProps) {
   const adminEdit = Boolean(editMode ?? isEditMode)
-  const appBrandIconSrc = useMemo(() => resolveSectionMediaUrl(APP_BRAND_ICON_URL), [])
+  const appBrandIconSrc = useMemo(() => APP_BRAND_ICON_URL, [])
   const shellOnClick =
     adminEdit && onAdminBackgroundClick ?
       (e: MouseEvent<HTMLDivElement>) => {
