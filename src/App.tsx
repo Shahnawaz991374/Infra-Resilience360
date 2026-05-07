@@ -61,6 +61,7 @@ import {
 } from './utils/homepagePresentation'
 import { BackgroundMedia } from './components/BackgroundMedia'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
+import { HomePageCarouselBody } from './components/home/HomePageCarouselBody'
 import { NdmaAuthorityBadge } from './components/home/NdmaAuthorityBadge'
 import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
 import { CmsText } from './components/cms/CmsText'
@@ -75,6 +76,16 @@ import { sectionKeyToPageSlug } from './admin/sectionPageSlug'
 import { SHELL_PAGE_BACKGROUND_ID } from './constants/cmsShell'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
+
+const HOME_LAYOUT_LS_KEY = 'r360-home-layout'
+
+function readHomeLayoutMode(): 'grid' | 'carousel' {
+  try {
+    return localStorage.getItem(HOME_LAYOUT_LS_KEY) === 'carousel' ? 'carousel' : 'grid'
+  } catch {
+    return 'grid'
+  }
+}
 import { useRetrofitCms } from './hooks/useRetrofitCms'
 import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
@@ -1582,6 +1593,7 @@ function App({
   const [isLightweight, setIsLightweight] = useState<boolean>(
     () => localStorage.getItem('r360-lightweight') === 'true',
   )
+  const [homeLayoutMode, setHomeLayoutMode] = useState<'grid' | 'carousel'>(() => readHomeLayoutMode())
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() => 'Admin (Full Access)')
   const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false)
   const topbarMenuRef = useRef<HTMLDivElement | null>(null)
@@ -2161,6 +2173,8 @@ function App({
     : isBestPracticesView || isLearnView ? 'bestPractices'
     : isReadinessView ? 'readiness'
     : 'default'
+  const useCarouselHomeLayout =
+    isHomeView && homeLayoutMode === 'carousel' && !(isAdminMode && isEditMode)
   const isInfraFullyMapped = cmsMappingStatus.sections?.['infra-models']?.isFullyMapped === true
   const isBestPracticesFullyMapped = cmsMappingStatus.sections?.['best-practices']?.isFullyMapped === true
   const isEmbeddedPortalSection =
@@ -8409,6 +8423,25 @@ function App({
             }}
           />
         </label>
+        <label className="switch-row">
+          {t.settings.homeLayoutCarouselToggle}
+          <input
+            type="checkbox"
+            checked={homeLayoutMode === 'carousel'}
+            onChange={(event) => {
+              const next = event.target.checked ? 'carousel' : 'grid'
+              setHomeLayoutMode(next)
+              try {
+                localStorage.setItem(HOME_LAYOUT_LS_KEY, next)
+              } catch {
+                /* ignore */
+              }
+            }}
+          />
+        </label>
+        <p className="section-lead" style={{ marginTop: 8, opacity: 0.88, fontSize: '0.95rem' }}>
+          {t.settings.homeLayoutCarouselHelp}
+        </p>
         <CmsText id="block.backendMode" fallback={t.settings.backendMode} />
         <CmsText id="block.kioskMode" fallback={t.settings.kioskMode} />
       </div>
@@ -8631,8 +8664,25 @@ function App({
       </header>
 
       <main>
-        {!activeSection && (
-          <HomePageHomeBody
+        {!activeSection &&
+          (useCarouselHomeLayout ?
+            <HomePageCarouselBody
+              t={t}
+              language={language}
+              homeCardRows={homeCardRows}
+              navigateToSection={navigateToSection}
+              editMode={isAdminMode && isEditMode}
+              onAdminCardClick={
+                isAdminMode && isEditMode ?
+                  (key, row, anchor) => homepageAdminEditRef.current?.openCard(key, row, anchor)
+                : undefined
+              }
+              onAdminFooterClick={
+                isAdminMode && isEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
+              }
+              footerCms={homepageConfig.footer}
+            />
+          : <HomePageHomeBody
             t={t}
             language={language}
             homeCardRows={homeCardRows}
@@ -8647,8 +8697,7 @@ function App({
               isAdminMode && isEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
             }
             footerCms={homepageConfig.footer}
-          />
-        )}
+          />)}
         {renderSection()}
       </main>
     </div>

@@ -25,6 +25,12 @@ const en = {
   navbarRole: 'Role',
   offline: 'Offline mode',
   lightweight: 'Lightweight mode',
+  homeCarouselExplore: 'Explore Now',
+  homeCarouselPrev: 'Previous slide',
+  homeCarouselNext: 'Next slide',
+  homeCarouselAria: 'Home sections carousel',
+  homeCarouselViewportAria: 'Swipe or drag horizontally to change section',
+  homeCarouselDotsAria: 'Carousel position',
   home: 'Home',
   heroTitle: 'Infra Resilience360°',
   heroSubtitle: 'Infrastructure Safety & Disaster Engineering Toolkit',
@@ -85,6 +91,9 @@ const en = {
   settings: {
     backendMode: 'Backend Mode: Firebase / Node or Django REST API compatible interface.',
     kioskMode: 'Kiosk Mode: Solar-ready simplified layout for rural centers and field offices.',
+    homeLayoutCarouselToggle: 'Spotlight carousel home',
+    homeLayoutCarouselHelp:
+      'When enabled, the home page shows one featured section at a time. Swipe on touch devices or drag with the mouse; use the arrows or dots to move between sections.',
   },
   portals: {
     openPgbc: 'Open PGBC in new tab',
@@ -883,6 +892,12 @@ const ur: AppLocaleStrings = {
   navbarRole: 'کردار',
   offline: 'آف لائن موڈ',
   lightweight: 'ہلکا موڈ',
+  homeCarouselExplore: 'ابھی دریافت کریں',
+  homeCarouselPrev: 'پچھلا سلائیڈ',
+  homeCarouselNext: 'اگلا سلائیڈ',
+  homeCarouselAria: 'مرکزی صفحہ کاروسیل',
+  homeCarouselViewportAria: 'سیکشن بدلنے کے لیے افقی سوائپ یا گھسیٹیں',
+  homeCarouselDotsAria: 'کارousel کی پوزیشن',
   home: 'مرکزی صفحہ',
   heroTitle: '\u2066360°\u2069 بنیادی ڈھانچے کی مضبوطی اور پائیداری',
   heroSubtitle: 'بنیادی ڈھانچے کی حفاظت اور آفات سے متعلق انجینئرنگ کے اوزار',
@@ -941,6 +956,9 @@ const ur: AppLocaleStrings = {
       'سرور موڈ: Firebase / Node یا Django REST API سے مطابقت رکھنے والا انٹرفیس۔',
     kioskMode:
       'کِیوسک موڈ: دیہی مراکز اور فیلڈ دفاتر کے لیے سولر سے چلنے والا سادہ اَنداز۔',
+    homeLayoutCarouselToggle: 'مرکزی صفحہ اسپاٹ لائٹ کارousel',
+    homeLayoutCarouselHelp:
+      'فعال ہونے پر ایک وقت میں ایک نمایاں سیکشن دکھایا جاتا ہے۔ ٹچ پر سوائپ کریں یا ماؤس سے گھسیٹیں؛ تیر یا نقطوں سے سیکشن بدلیں۔',
   },
   portals: {
     openPgbc: 'عمارت سازی کوڈ (PGBC) نئی ونڈو میں کھولیں',
