@@ -185,7 +185,7 @@ export function HomePageCarouselBody({
           >
             {activeRow ?
               <div className="home-carousel-slide-clip">
-                <div className="home-carousel-slide" style={slideStyle}>
+                <div key={clampedIndex} className="home-carousel-slide" style={slideStyle}>
                   <HomeCardTile
                     row={activeRow}
                     cardIndex={clampedIndex}

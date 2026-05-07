@@ -8858,7 +8858,6 @@ function App({
                   onClick={() => setIsTopbarMenuOpen((v) => !v)}
                 >
                   <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">☰</span>
-                  <span className="nav-toolbar-menu-trigger__text">Menu</span>
                 </button>
                 <div
                   className={`nav-toolbar-menu-panel ${isTopbarMenuOpen ? 'is-open' : ''}`}

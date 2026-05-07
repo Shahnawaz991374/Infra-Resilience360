@@ -444,7 +444,8 @@ body,
 
 .nav-main-controls {
   display: grid;
-  grid-template-columns: auto auto;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "home menu";
   align-items: center;
   gap: 8px;
 }
@@ -469,13 +470,14 @@ body,
 }
 
 .nav-toolbar-home-btn {
-  min-height: 38px;
-  padding: 8px 14px;
+  grid-area: home;
+  min-height: 34px;
+  padding: 6px 10px;
   border-radius: 12px;
   border: 1px solid rgba(209, 233, 115, 0.5);
   background: linear-gradient(135deg, rgba(26, 59, 114, 0.9), rgba(12, 37, 77, 0.92));
   color: #eff6ff;
-  font-size: 0.88rem;
+  font-size: 0.8rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   line-height: 1;
@@ -484,6 +486,7 @@ body,
 }
 
 .nav-toolbar-menu {
+  grid-area: menu;
   position: relative;
   display: flex;
   align-items: center;
@@ -493,9 +496,11 @@ body,
 .nav-toolbar-menu-trigger {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-height: 38px;
-  padding: 8px 12px;
+  justify-content: center;
+  min-height: 34px;
+  min-width: 34px;
+  width: 34px;
+  padding: 6px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: linear-gradient(135deg, rgba(36, 79, 150, 0.88), rgba(20, 45, 90, 0.88));
@@ -506,13 +511,12 @@ body,
 }
 
 .nav-toolbar-menu-trigger__icon {
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1;
 }
 
 .nav-toolbar-menu-trigger__text {
-  font-size: 0.84rem;
-  line-height: 1;
+  display: none;
 }
 
 .nav-toolbar-menu-trigger.is-open {
@@ -1492,7 +1496,7 @@ button:disabled,
   flex: 1;
   min-width: 0;
   outline: none;
-  touch-action: pan-x pinch-zoom;
+  touch-action: pan-y pinch-zoom;
   cursor: grab;
 }
 
@@ -1746,29 +1750,7 @@ button:disabled,
   }
 
   .home-carousel-arrow {
-    position: absolute;
-    top: 50%;
-    z-index: 4;
-    width: 34px;
-    height: 34px;
-    font-size: 1rem;
-    transform: translateY(-50%);
-    background: rgba(4, 10, 28, 0.52);
-    border-color: rgba(186, 230, 253, 0.32);
-    backdrop-filter: blur(3px);
-    -webkit-backdrop-filter: blur(3px);
-  }
-
-  .home-carousel-arrow.home-carousel-arrow--prev {
-    left: 8px;
-  }
-
-  .home-carousel-arrow.home-carousel-arrow--next {
-    right: 8px;
-  }
-
-  .home-carousel-arrow:hover:not(:disabled) {
-    transform: translateY(-50%) scale(1.04);
+    display: none;
   }
 
   .home-carousel-viewport {
@@ -1848,20 +1830,6 @@ button:disabled,
 }
 
 @media (max-width: 460px) {
-  .home-carousel-arrow {
-    width: 30px;
-    height: 30px;
-    font-size: 0.92rem;
-  }
-
-  .home-carousel-arrow.home-carousel-arrow--prev {
-    left: 6px;
-  }
-
-  .home-carousel-arrow.home-carousel-arrow--next {
-    right: 6px;
-  }
-
   .home-card.home-card--spotlight {
     padding: 12px 12px 14px;
   }
@@ -5896,8 +5864,11 @@ progress {
   .nav-main-controls {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "menu menu"
+      "home home";
+    gap: 8px;
   }
 
   .nav-main-controls label {
@@ -5906,22 +5877,26 @@ progress {
 
   .nav-main-controls .nav-toolbar-home-btn,
   .nav-main-controls .nav-toolbar-menu {
-    grid-column: span 1;
+    grid-column: auto;
   }
 
   .nav-toolbar-home-btn {
     width: 100%;
-    min-height: 44px;
+    min-height: 40px;
     justify-self: stretch;
     text-align: center;
+    font-size: clamp(0.74rem, 1.8vw, 0.86rem);
   }
 
   .nav-toolbar-menu {
-    width: 100%;
+    width: auto;
+    justify-self: end;
   }
 
   .nav-toolbar-menu-trigger {
-    width: 100%;
+    width: 34px;
+    min-width: 34px;
+    min-height: 34px;
     justify-content: center;
   }
 
@@ -6029,24 +6004,30 @@ progress {
   }
 
   .nav-main-controls {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "menu menu"
+      "home home";
     gap: 8px;
   }
 
   .nav-toolbar-home-btn {
     width: 100%;
-    min-height: 44px;
+    min-height: 40px;
     justify-self: stretch;
     text-align: center;
-    font-size: clamp(0.78rem, 2.4vw, 0.9rem);
+    font-size: clamp(0.74rem, 2.2vw, 0.86rem);
   }
 
   .nav-toolbar-menu {
-    width: 100%;
+    width: auto;
+    justify-self: end;
   }
 
   .nav-toolbar-menu-trigger {
-    width: 100%;
+    width: 34px;
+    min-width: 34px;
+    min-height: 34px;
     justify-content: center;
   }
 
