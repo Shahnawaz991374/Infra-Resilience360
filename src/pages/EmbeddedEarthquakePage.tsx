@@ -65,13 +65,10 @@ type EmbeddedEarthquakePageProps = {
 
 export default function EmbeddedEarthquakePage({ title, language = 'en' }: EmbeddedEarthquakePageProps) {
   const cms = useCmsContent('liveEarthquakeMap', { language: language === 'ur' ? 'ur' : 'en' })
+  const cmsIframeUrl = cms.iframeUrl(CMS_PORTAL_IFRAME_IDS.liveEarthquakeEmbed, LIVE_EARTHQUAKE_EMBED_SRC)
   const iframeCandidates = useMemo(
-    () =>
-      buildLiveEarthquakeIframeCandidates(
-        cms.iframeUrl(CMS_PORTAL_IFRAME_IDS.liveEarthquakeEmbed, LIVE_EARTHQUAKE_EMBED_SRC),
-        language,
-      ),
-    [cms, language],
+    () => buildLiveEarthquakeIframeCandidates(cmsIframeUrl, language),
+    [cmsIframeUrl, language],
   )
   const [candidateIndex, setCandidateIndex] = useState(0)
   const [hasLoaded, setHasLoaded] = useState(false)
@@ -83,7 +80,6 @@ export default function EmbeddedEarthquakePage({ title, language = 'en' }: Embed
   }, [iframeCandidates])
 
   useEffect(() => {
-    setHasLoaded(false)
     if (hasLoaded) return
     if (candidateIndex + 1 >= iframeCandidates.length) return
     const timeoutId = window.setTimeout(() => {
@@ -91,6 +87,10 @@ export default function EmbeddedEarthquakePage({ title, language = 'en' }: Embed
     }, 7000)
     return () => window.clearTimeout(timeoutId)
   }, [candidateIndex, iframeCandidates, hasLoaded])
+
+  useEffect(() => {
+    setHasLoaded(false)
+  }, [iframeSrc])
 
   return (
     <div className="embedded-earthquake-page panel section-panel" role="region" aria-label={title}>
