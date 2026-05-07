@@ -8577,8 +8577,6 @@ function App({
         <p className="section-lead" style={{ marginTop: 8, opacity: 0.88, fontSize: '0.95rem' }}>
           {t.settings.homeLayoutCarouselHelp}
         </p>
-        <CmsText id="block.backendMode" fallback={t.settings.backendMode} />
-        <CmsText id="block.kioskMode" fallback={t.settings.kioskMode} />
       </div>
     )
   }

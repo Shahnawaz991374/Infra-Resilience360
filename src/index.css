@@ -854,17 +854,13 @@ body,
   width: 44px;
   height: 44px;
   box-sizing: border-box;
-  border-radius: 11px;
-  object-fit: contain;
+  border-radius: 50%;
+  object-fit: cover;
   object-position: center;
-  padding: 3px;
-  background: radial-gradient(circle at 30% 20%, rgba(255, 255, 255, 0.96), rgba(220, 231, 255, 0.9));
   display: block;
   flex-shrink: 0;
-  border: 2px solid rgba(255, 255, 255, 0.52);
-  box-shadow:
-    0 4px 14px rgba(0, 0, 0, 0.32),
-    inset 0 0 0 1px rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
 }
 
 .app-brand-mark__wordmark {
