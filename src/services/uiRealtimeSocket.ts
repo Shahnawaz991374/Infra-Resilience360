@@ -10,19 +10,53 @@ export type UiUpdatedPayload = {
 }
 
 let socket: Socket | null = null
+let disableRealtimeUntil = 0
+let connectErrorCount = 0
+let warnedRealtimeDisabled = false
+
+const REALTIME_DISABLE_MS = 5 * 60 * 1000
+const REALTIME_MAX_CONNECT_ERRORS = 4
+const RECONNECT_ATTEMPTS_BEFORE_DISABLE = 5
+
+function shouldDisableRealtime(): boolean {
+  return disableRealtimeUntil > Date.now()
+}
+
+function markRealtimeDisabled(reason: string) {
+  disableRealtimeUntil = Date.now() + REALTIME_DISABLE_MS
+  connectErrorCount = 0
+  if (!warnedRealtimeDisabled) {
+    warnedRealtimeDisabled = true
+    console.warn(`[realtime] socket disabled temporarily (${reason}); using polling fallback`)
+  }
+  if (socket) {
+    try {
+      socket.removeAllListeners()
+      socket.disconnect()
+    } catch {
+      /* ignore */
+    }
+    socket = null
+  }
+}
 
 function getSocket(): Socket {
+  if (shouldDisableRealtime()) {
+    throw new Error('realtime_temporarily_disabled')
+  }
   if (!socket) {
     socket = io(String(RESOLVED_API_ORIGIN || API_BASE || window.location.origin).replace(/\/+$/, ''), {
       path: '/socket.io',
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       withCredentials: true,
       reconnection: true,
-      reconnectionAttempts: Infinity,
+      reconnectionAttempts: RECONNECT_ATTEMPTS_BEFORE_DISABLE,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 10000,
     })
     socket.on('connect', () => {
+      connectErrorCount = 0
+      warnedRealtimeDisabled = false
       console.info('[realtime] socket connected', socket?.id)
     })
     socket.on('disconnect', (reason: string) => {
@@ -35,14 +69,28 @@ function getSocket(): Socket {
       console.info('[realtime] socket reconnected', attempt)
     })
     socket.on('connect_error', (error: Error) => {
-      console.error('[realtime] socket connect error', error?.message || error)
+      connectErrorCount += 1
+      const msg = String(error?.message || error || '')
+      if (connectErrorCount >= REALTIME_MAX_CONNECT_ERRORS) {
+        markRealtimeDisabled(msg || 'connect_error')
+        return
+      }
+      console.warn('[realtime] socket connect error', msg)
+    })
+    socket.io.on('reconnect_failed', () => {
+      markRealtimeDisabled('reconnect_failed')
     })
   }
   return socket
 }
 
 export function subscribeUiUpdated(handler: (payload: UiUpdatedPayload) => void): () => void {
-  const s = getSocket()
+  let s: Socket
+  try {
+    s = getSocket()
+  } catch {
+    return () => {}
+  }
   const wrapped = (payload: UiUpdatedPayload) => {
     handler(payload ?? {})
   }

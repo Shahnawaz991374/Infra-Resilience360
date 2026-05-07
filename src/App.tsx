@@ -8765,9 +8765,6 @@ function App({
                   aria-label="Top bar controls"
                 >
                   <div className="nav-controls nav-toolbar-controls" role="menu">
-                    <button type="button" role="menuitem" onClick={() => navigateToSection('liveEarthquakeMap')}>
-                      {t.riskMap.liveEarthquakeAlerts}
-                    </button>
                     <button type="button" role="menuitem" onClick={() => navigateToSection('settings')}>
                       Settings
                     </button>
