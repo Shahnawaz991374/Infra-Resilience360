@@ -444,7 +444,7 @@ body,
 
 .nav-main-controls {
   display: grid;
-  grid-template-columns: minmax(124px, 170px) minmax(148px, 215px) auto auto;
+  grid-template-columns: auto auto;
   align-items: center;
   gap: 8px;
 }
@@ -557,7 +557,16 @@ body,
 }
 
 .navbar .nav-toolbar-menu-panel .nav-toolbar-controls label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
   width: 100%;
+}
+
+.navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
+  max-width: 100%;
+  color: rgba(225, 239, 255, 0.9);
 }
 
 .navbar .nav-toolbar-menu-panel .nav-toolbar-controls button,

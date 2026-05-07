@@ -15,6 +15,10 @@ function normalizeLiveEarthquakeIframeSrc(raw: string, language: Language): stri
 
   // Fix malformed CMS entries like "...live-earthquake-alerts.html?html?embed=1".
   src = src.replace(/\.html\?html\?/gi, '.html?')
+  // Fix malformed CMS entries like "...live-earthquake-alerts?html?embed=1".
+  src = src.replace(/live-earthquake-alerts\?html\?/gi, 'live-earthquake-alerts.html?')
+  // Ensure ".html" exists for "live-earthquake-alerts" page links coming from CMS.
+  src = src.replace(/live-earthquake-alerts(?!\.html)(?=[?#]|$)/gi, 'live-earthquake-alerts.html')
 
   // Ensure embedded mode is always enabled for in-app iframe layout.
   if (/live-earthquake-alerts\.html/i.test(src) && !/[?&]embed=/.test(src)) {

@@ -5216,7 +5216,6 @@ function App({
           cache: 'no-store',
           headers: {
             'Cache-Control': 'no-cache',
-            ,
           },
         })
 
@@ -8785,34 +8784,7 @@ function App({
             </div>
           </div>
           <div className="navbar-end">
-            <div className="nav-controls nav-main-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
-              <label htmlFor="toolbar-lang-select-main">
-                <span className="nav-toolbar-label-text">{t.language}</span>
-                <select
-                  id="toolbar-lang-select-main"
-                  value={language}
-                  onChange={(event) => setLanguage(event.target.value as Language)}
-                  aria-label={t.language}
-                >
-                  <option value="ur">{t.langOptionPkUrdu}</option>
-                  <option value="en">{t.langOptionGbEnglish}</option>
-                </select>
-              </label>
-              <label htmlFor="toolbar-role-select-main">
-                <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-                <select
-                  id="toolbar-role-select-main"
-                  value={selectedRole}
-                  onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-                  aria-label={t.navbarRole}
-                >
-                  {roleOptions.map((role) => (
-                    <option key={role} value={role}>
-                      {t.roles[role]}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="nav-controls nav-main-controls" role="toolbar" aria-label={t.home}>
               <button
                 type="button"
                 className="nav-toolbar-home-btn"
@@ -8838,6 +8810,33 @@ function App({
                   aria-label="Top bar controls"
                 >
                   <div className="nav-controls nav-toolbar-controls" role="menu">
+                    <label htmlFor="toolbar-lang-select-main">
+                      <span className="nav-toolbar-label-text">{t.language}</span>
+                      <select
+                        id="toolbar-lang-select-main"
+                        value={language}
+                        onChange={(event) => setLanguage(event.target.value as Language)}
+                        aria-label={t.language}
+                      >
+                        <option value="ur">{t.langOptionPkUrdu}</option>
+                        <option value="en">{t.langOptionGbEnglish}</option>
+                      </select>
+                    </label>
+                    <label htmlFor="toolbar-role-select-main">
+                      <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+                      <select
+                        id="toolbar-role-select-main"
+                        value={selectedRole}
+                        onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
+                        aria-label={t.navbarRole}
+                      >
+                        {roleOptions.map((role) => (
+                          <option key={role} value={role}>
+                            {t.roles[role]}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
                     <button
                       type="button"
                       role="menuitem"
