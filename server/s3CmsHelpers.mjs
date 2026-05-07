@@ -1,4 +1,6 @@
 import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import { NodeHttpHandler } from '@smithy/node-http-handler'
+import { Agent as HttpsAgent } from 'node:https'
 
 const normalize = (v) => String(v ?? '').trim().replace(/^['"]|['"]$/g, '')
 const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com'
@@ -66,9 +68,24 @@ export function getS3Client() {
       secretAccessKey: cfg.secretAccessKey,
       ...(normalize(process.env.AWS_SESSION_TOKEN) ? { sessionToken: normalize(process.env.AWS_SESSION_TOKEN) } : {}),
     }
+    const maxSockets = Math.max(64, Number.parseInt(String(process.env.S3_MAX_SOCKETS ?? '320'), 10) || 320)
+    const maxFreeSockets = Math.max(16, Number.parseInt(String(process.env.S3_MAX_FREE_SOCKETS ?? '96'), 10) || 96)
+    const socketAcquisitionWarningTimeout = Math.max(
+      1000,
+      Number.parseInt(String(process.env.S3_SOCKET_ACQUIRE_WARN_MS ?? '20000'), 10) || 20000,
+    )
+    const httpsAgent = new HttpsAgent({
+      keepAlive: true,
+      maxSockets,
+      maxFreeSockets,
+    })
     s3Client = new S3Client({
       region,
       credentials,
+      requestHandler: new NodeHttpHandler({
+        httpsAgent,
+        socketAcquisitionWarningTimeout,
+      }),
     })
   }
   return s3Client

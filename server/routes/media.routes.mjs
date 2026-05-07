@@ -1,5 +1,5 @@
 import { respondPublicDisasterMediaPresign } from '../controllers/cms.controller.mjs'
-import { listAllObjectKeysUnderPrefix, streamS3ObjectToResponse } from '../s3CmsHelpers.mjs'
+import { listAllObjectKeysUnderPrefix, normalizeS3ObjectKey, streamS3ObjectToResponse } from '../s3CmsHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -9,7 +9,12 @@ function decodeS3PathPathParam(rawPath) {
   const pathOnly = raw.split('?')[0].replace(/^\/+/, '')
   if (!pathOnly) return ''
   try {
-    return decodeURIComponent(pathOnly)
+    const once = decodeURIComponent(pathOnly)
+    try {
+      return decodeURIComponent(once)
+    } catch {
+      return once
+    }
   } catch {
     return pathOnly
   }
@@ -24,6 +29,7 @@ function mediaKeyCandidates(rawKey) {
   }
   const key = safeString(rawKey).replace(/^\/+/, '')
   add(key)
+  add(normalizeS3ObjectKey(key))
 
   // Legacy typo in some stored paths
   if (/\/auio\.m4a(?:[?#]|$)/i.test(key)) add(key.replace(/\/auio\.m4a(?=([?#].*)?$)/i, '/audio.m4a'))
@@ -43,6 +49,11 @@ function mediaKeyCandidates(rawKey) {
   if (key.includes('/loadshedding/')) add(key.replace('/loadshedding/', '/load-shedding/'))
 
   return out
+}
+
+function isDisasterDashboardKey(rawKey) {
+  const key = safeString(rawKey).toLowerCase()
+  return key.includes('/disaster-dashboard/') || key.startsWith('disasterdashboard/')
 }
 
 function hazardAssetMetaFromKey(rawKey) {
@@ -193,7 +204,7 @@ export function registerMediaRoutes(app) {
       last = out
       if (out.status !== 404) break
     }
-    if (last.status === 404) {
+    if (last.status === 404 && isDisasterDashboardKey(key)) {
       const discovered = await discoverHazardAssetFallbackKeys(key)
       for (const candidate of discovered) {
         // eslint-disable-next-line no-await-in-loop
@@ -203,7 +214,7 @@ export function registerMediaRoutes(app) {
         if (out.status !== 404) break
       }
     }
-    if (last.status === 404) {
+    if (last.status === 404 && isDisasterDashboardKey(key)) {
       const discoveredGeneric = await discoverGenericCaseFallbackKeys(key)
       for (const candidate of discoveredGeneric) {
         // eslint-disable-next-line no-await-in-loop
