@@ -35,14 +35,6 @@ export default function EmbeddedEarthquakePage({ title, language = 'en' }: Embed
     setRetryNonce(0)
   }, [iframeBaseSrc, language])
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      if (hasLoaded) return
-      setRetryNonce((current) => (current < 2 ? current + 1 : current))
-    }, 2200)
-    return () => window.clearTimeout(timer)
-  }, [iframeSrc, hasLoaded])
-
   return (
     <div className="embedded-earthquake-page panel section-panel" role="region" aria-label={title}>
       <div className="embedded-earthquake-page__bar">
