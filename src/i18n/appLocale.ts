@@ -19,7 +19,7 @@ export type LocaleStringTree<T> = T extends string
 const en = {
   langOptionGbEnglish: 'GB English',
   langOptionPkUrdu: 'PK Urdu',
-  appTitle: 'Resilience360 – Infrastructure Safety & Disaster Engineering Toolkit',
+  appTitle: 'Infra Resilience360 – Infrastructure Safety & Disaster Engineering Toolkit',
   logoText: 'R360',
   language: 'Language',
   navbarRole: 'Role',

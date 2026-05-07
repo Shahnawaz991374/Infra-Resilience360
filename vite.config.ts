@@ -59,8 +59,8 @@ export default defineConfig(({ mode }) => ({
       registerType: 'autoUpdate',
       includeAssets: ['icons/icon.svg', 'icons/icon-maskable.svg', 'icons/app-brand-icon.png', 'apple-touch-icon.svg'],
       manifest: {
-        name: 'Resilience360',
-        short_name: 'Resilience360',
+        name: 'Infra Resilience360',
+        short_name: 'InfraR360',
         description: 'Infrastructure Safety & Disaster Engineering Toolkit',
         theme_color: '#1c6ea4',
         background_color: '#f4f7fb',
