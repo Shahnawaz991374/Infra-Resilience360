@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
 import { useDisasterDashboardStrings } from '../../i18n/disasterDashboardStrings';
 import {
+  ensureFreshDisasterSignedVideoPlayback,
   getGuidanceAudioCandidates,
   getGuidanceVideoCandidates,
   invalidateDisasterSignedVideoCache,
@@ -52,6 +53,7 @@ type DisasterGuidanceMediaProps = {
 };
 
 const MAX_S3_RELOAD_ATTEMPTS = 2;
+const SIGNED_REFRESH_LOOP_MS = 45_000;
 
 export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuidanceMediaProps) {
   const { guidanceUi: ui } = useDisasterDashboardStrings();
@@ -62,6 +64,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   const [apiMediaGen, setApiMediaGen] = useState(0);
   const [videoCandidateIndex, setVideoCandidateIndex] = useState(0);
   const s3ReloadAttemptsRef = useRef(0);
+  const resumeAfterRefreshAtRef = useRef<number | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
 
   const videoPathKey = String(disasterId ?? '').trim().toLowerCase();
@@ -97,6 +100,7 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
       setShowVideoPlayer(false)
       setVideoCandidateIndex(0)
       s3ReloadAttemptsRef.current = 0
+      resumeAfterRefreshAtRef.current = null
       setGuidanceVideoBust(Date.now())
       setApiMediaGen((n) => n + 1)
     })()
@@ -133,6 +137,21 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
     }
   }, [videoSrc, videoPathKey])
 
+  useEffect(() => {
+    if (!showVideoPlayer || !isAwsSigV4PresignedGetUrl(videoSrc)) return
+    let disposed = false
+    const timer = window.setInterval(() => {
+      void ensureFreshDisasterSignedVideoPlayback(videoPathKey).then(() => {
+        if (disposed) return
+        setApiMediaGen((n) => n + 1)
+      })
+    }, SIGNED_REFRESH_LOOP_MS)
+    return () => {
+      disposed = true
+      window.clearInterval(timer)
+    }
+  }, [showVideoPlayer, videoSrc, videoPathKey])
+
   const handleGuidanceVideoError = () => {
     const el = videoRef.current
     const cur = el?.currentSrc || videoSrc
@@ -161,8 +180,12 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
     }
 
     s3ReloadAttemptsRef.current += 1;
+    const resumeAtSeconds = Number.isFinite(el?.currentTime ?? NaN) ? Number(el?.currentTime ?? 0) : 0
+    resumeAfterRefreshAtRef.current = resumeAtSeconds > 0 ? resumeAtSeconds : null
     invalidateDisasterSignedVideoCache(videoPathKey);
-    void loadDisasterSignedVideoPlayback(videoPathKey).then(() => setApiMediaGen((n) => n + 1));
+    void loadDisasterSignedVideoPlayback(videoPathKey).then(() => {
+      setApiMediaGen((n) => n + 1)
+    });
     setVideoCandidateIndex(0);
     setGuidanceVideoBust(Date.now());
   };
@@ -203,6 +226,18 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
             style={{ width: '100%', height: '100%', objectFit: 'cover' }}
             onLoadedMetadata={() => {
               const el = videoRef.current
+              const resumeAt = resumeAfterRefreshAtRef.current
+              if (el && Number.isFinite(resumeAt ?? NaN) && Number(resumeAt) > 0) {
+                try {
+                  el.currentTime = Number(resumeAt)
+                  void el.play().catch(() => {
+                    /* autoplay may be blocked by browser policy */
+                  })
+                } catch {
+                  /* ignore seek/play failure */
+                }
+              }
+              resumeAfterRefreshAtRef.current = null
               logDisasterVideoPlayback('loadedmetadata', {
                 duration: el?.duration,
                 videoWidth: el?.videoWidth,

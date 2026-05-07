@@ -210,12 +210,45 @@ type SignedDisasterPlayback = {
   title: string
   description: string
   fetchedAt: number
+  expiresAt: number
 }
 
 const signedDisasterPlaybackByKey: Record<string, SignedDisasterPlayback> = {}
 const signedPlaybackNegativeAt: Record<string, number> = {}
 const SIGNED_PLAYBACK_TTL_MS = 8 * 60 * 1000
 const SIGNED_PLAYBACK_NEGATIVE_MS = 45 * 1000
+const SIGNED_PLAYBACK_REFRESH_GUARD_MS = 75 * 1000
+
+function parseSignedUrlExpiryMs(url: string, fetchedAt: number): number {
+  const fallback = fetchedAt + SIGNED_PLAYBACK_TTL_MS
+  try {
+    const parsed = new URL(url)
+    const amzDateRaw = parsed.searchParams.get('X-Amz-Date') ?? parsed.searchParams.get('x-amz-date') ?? ''
+    const amzExpiresRaw = parsed.searchParams.get('X-Amz-Expires') ?? parsed.searchParams.get('x-amz-expires') ?? ''
+    const amzExpiresSeconds = Number(amzExpiresRaw)
+    if (!amzDateRaw || !Number.isFinite(amzExpiresSeconds) || amzExpiresSeconds <= 0) return fallback
+    const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(amzDateRaw.trim())
+    if (!m) return fallback
+    const signedAt = Date.UTC(
+      Number(m[1]),
+      Number(m[2]) - 1,
+      Number(m[3]),
+      Number(m[4]),
+      Number(m[5]),
+      Number(m[6]),
+    )
+    if (!Number.isFinite(signedAt)) return fallback
+    return signedAt + Math.floor(amzExpiresSeconds * 1000)
+  } catch {
+    return fallback
+  }
+}
+
+function isSignedPlaybackFresh(row: SignedDisasterPlayback | undefined, now: number, minRemainingMs = 0): boolean {
+  if (!row?.videoUrl) return false
+  if (now - row.fetchedAt >= SIGNED_PLAYBACK_TTL_MS) return false
+  return now + Math.max(0, minRemainingMs) < row.expiresAt
+}
 
 function clearSignedDisasterPlaybackCaches(): void {
   for (const k of Object.keys(signedDisasterPlaybackByKey)) delete signedDisasterPlaybackByKey[k]
@@ -250,7 +283,7 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
   const cacheKeys = [key, ...slugs]
   for (const k of cacheKeys) {
     const row = signedDisasterPlaybackByKey[k]
-    if (row?.videoUrl && now - row.fetchedAt < SIGNED_PLAYBACK_TTL_MS) {
+    if (isSignedPlaybackFresh(row, now, SIGNED_PLAYBACK_REFRESH_GUARD_MS)) {
       signedDisasterPlaybackByKey[key] = row
       return
     }
@@ -315,6 +348,7 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
       title: typeof data.title === 'string' ? data.title : '',
       description: typeof data.description === 'string' ? data.description : '',
       fetchedAt: now,
+      expiresAt: parseSignedUrlExpiryMs(videoUrl, now),
     }
     signedDisasterPlaybackByKey[slug] = row
     signedDisasterPlaybackByKey[key] = row
@@ -517,11 +551,26 @@ function activeSignedVideoUrlForKey(disasterKey: string): string | undefined {
   const now = Date.now()
   for (const slug of [key, ...folderSlugCandidates(key)]) {
     const row = signedDisasterPlaybackByKey[slug]
-    if (row?.videoUrl && now - row.fetchedAt < SIGNED_PLAYBACK_TTL_MS) {
+    if (isSignedPlaybackFresh(row, now)) {
       return String(row.videoUrl).trim()
     }
   }
   return undefined
+}
+
+export async function ensureFreshDisasterSignedVideoPlayback(
+  disasterRawKey: string,
+  minRemainingMs = SIGNED_PLAYBACK_REFRESH_GUARD_MS,
+): Promise<void> {
+  const key = normalizeDisasterVideoKey(disasterRawKey)
+  const now = Date.now()
+  const slugs = folderSlugCandidates(key)
+  for (const slug of [key, ...slugs]) {
+    if (isSignedPlaybackFresh(signedDisasterPlaybackByKey[slug], now, minRemainingMs)) {
+      return
+    }
+  }
+  await loadDisasterSignedVideoPlayback(key)
 }
 
 /** True when the URL is (or contains) an AWS SigV4 presigned GET — must not be altered (no extra query params). */
