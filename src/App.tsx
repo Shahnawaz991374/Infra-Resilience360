@@ -150,6 +150,24 @@ function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): strin
 
 const modelPDFMap: Record<string, string> = {}
 
+async function canLoadPdfCandidate(candidate: string): Promise<boolean> {
+  const src = String(candidate || '').trim()
+  if (!src) return false
+  if (typeof window === 'undefined') return true
+  try {
+    const resolved = new URL(src, window.location.href)
+    const isSameOrigin = resolved.origin === window.location.origin
+    // Cross-origin PDFs are often blocked by CORS for fetch checks even when <embed> can render them.
+    if (!isSameOrigin) return true
+    const head = await fetch(resolved.href, { method: 'HEAD', cache: 'no-store' })
+    if (head.ok) return true
+    const getProbe = await fetch(resolved.href, { method: 'GET', cache: 'no-store' })
+    return getProbe.ok
+  } catch {
+    return false
+  }
+}
+
 const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   pdfCandidates,
   embedKey,
@@ -159,12 +177,36 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   embedKey: string
 }) {
   const [index, setIndex] = useState(0)
+  const [resolvedCandidates, setResolvedCandidates] = useState<string[]>(pdfCandidates)
   useEffect(() => {
     setIndex(0)
+    setResolvedCandidates(pdfCandidates)
   }, [embedKey, pdfCandidates.join('|')])
 
-  if (pdfCandidates.length === 0) return null
-  const src = pdfCandidates[index]
+  useEffect(() => {
+    let cancelled = false
+    const verify = async () => {
+      if (pdfCandidates.length <= 1) {
+        if (!cancelled) setResolvedCandidates(pdfCandidates)
+        return
+      }
+      const valid: string[] = []
+      for (const candidate of pdfCandidates) {
+        // eslint-disable-next-line no-await-in-loop
+        const ok = await canLoadPdfCandidate(candidate)
+        if (ok) valid.push(candidate)
+      }
+      if (cancelled) return
+      setResolvedCandidates(valid.length > 0 ? valid : pdfCandidates)
+    }
+    void verify()
+    return () => {
+      cancelled = true
+    }
+  }, [pdfCandidates.join('|')])
+
+  if (resolvedCandidates.length === 0) return null
+  const src = resolvedCandidates[index]
   if (!src) return <p className="infra-model-hero-missing">Content not available</p>
 
   return (
@@ -1062,7 +1104,14 @@ const toS3ProxyMediaUrl = (rawUrl: string): string => {
     const host = parsed.hostname.toLowerCase()
     const isS3Host = /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i.test(host)
     if (!isS3Host) return ''
-    const key = parsed.pathname.replace(/^\/+/, '')
+    const pathParts = parsed.pathname.replace(/^\/+/, '').split('/').filter(Boolean)
+    if (pathParts.length === 0) return ''
+    const mediaBucket = String(import.meta.env.VITE_S3_MEDIA_BUCKET ?? '').trim().toLowerCase()
+    // Path-style S3 URLs include "/<bucket>/<key...>"; strip bucket if present.
+    if (mediaBucket && pathParts[0]?.toLowerCase() === mediaBucket && pathParts.length > 1) {
+      pathParts.shift()
+    }
+    const key = pathParts.join('/')
     if (!key) return ''
     return `/api/media/s3/${encodeURI(key)}`
   } catch {
@@ -1144,8 +1193,15 @@ const buildInfraModelPdfFallbackUrls = (id: string, title?: string): string[] =>
         ]
 
     const knownNames = INFRA_MODEL_PDF_FILE_ALIASES[folderSlug] ?? []
+    const titleRaw = String(title || '').trim()
+    const titleSlug = toInfraModelSlug(titleRaw)
     const candidateNames = [
       ...knownNames,
+      titleRaw ? `${titleRaw}.pdf` : '',
+      titleSlug ? `${titleSlug}.pdf` : '',
+      'board.pdf',
+      `${folderSlug}-board.pdf`,
+      `board-${folderSlug}.pdf`,
       'model.pdf',
       `${folderSlug}.pdf`,
       'image.pdf',
