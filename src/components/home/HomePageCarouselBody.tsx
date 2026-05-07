@@ -15,6 +15,7 @@ import { HomeBottomStrip } from './HomeBottomStrip'
 import { HomeCardTile } from './HomeCardTile'
 
 const SWIPE_PX = 56
+const SWIPE_CLICK_SUPPRESS_MS = 160
 
 export type HomePageCarouselBodyProps = {
   t: AppLocaleStrings
@@ -43,7 +44,7 @@ export function HomePageCarouselBody({
   const draggingRef = useRef(false)
   const startXRef = useRef(0)
   const dragDxRef = useRef(0)
-  const suppressNavClickRef = useRef(false)
+  const lastSwipeAtRef = useRef(0)
   const viewportRef = useRef<HTMLDivElement | null>(null)
 
   const n = homeCardRows.length
@@ -73,7 +74,7 @@ export function HomePageCarouselBody({
     dragDxRef.current = 0
     setDragDx(0)
     if (Math.abs(dx) >= SWIPE_PX) {
-      suppressNavClickRef.current = true
+      lastSwipeAtRef.current = Date.now()
       if (dx < 0) go(1)
       else go(-1)
     }
@@ -121,10 +122,9 @@ export function HomePageCarouselBody({
   }
 
   const onCardClickCapture = (e: MouseEvent) => {
-    if (suppressNavClickRef.current) {
+    if (Date.now() - lastSwipeAtRef.current <= SWIPE_CLICK_SUPPRESS_MS) {
       e.preventDefault()
       e.stopPropagation()
-      suppressNavClickRef.current = false
     }
   }
 
