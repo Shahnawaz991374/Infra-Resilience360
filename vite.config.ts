@@ -111,6 +111,8 @@ export default defineConfig(({ mode }) => ({
           /\/retrofit-calculator(?:\/|$)/,
           /\/smart-construction(?:\/|$)/,
           /\/pgbc(?:\/|$)/,
+          // Static embedded page; must never be rewritten to SPA index fallback.
+          /\/live-earthquake-alerts(?:\.html)?(?:\/|$)/,
           // Standalone portal bundle (iframe); do not serve main SPA fallback here
           /\/disaster-dashboard(?:\/|$)/,
           /\/content(?:\/|$)/,
