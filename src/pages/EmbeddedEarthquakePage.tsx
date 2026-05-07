@@ -38,10 +38,23 @@ function buildLiveEarthquakeIframeCandidates(raw: string, language: Language): s
   const localRelative = `${normalizedBase}live-earthquake-alerts.html?embed=1`
   const localAbsolute =
     typeof window !== 'undefined' ? new URL(localRelative, window.location.origin).toString() : localRelative
-  const cmsCandidate = normalizeLiveEarthquakeIframeSrc(raw, language)
   const localRelativeCandidate = normalizeLiveEarthquakeIframeSrc(localRelative, language)
   const localAbsoluteCandidate = normalizeLiveEarthquakeIframeSrc(localAbsolute, language)
-  return [...new Set([cmsCandidate, localRelativeCandidate, localAbsoluteCandidate].filter(Boolean))]
+  const cmsCandidate = normalizeLiveEarthquakeIframeSrc(raw, language)
+  const canUseCmsCandidate = (() => {
+    if (!cmsCandidate) return false
+    // Keep this embed deterministic: prefer local same-origin document and only accept
+    // CMS override when it still targets the same live-earthquake page.
+    if (!/live-earthquake-alerts\.html/i.test(cmsCandidate)) return false
+    if (typeof window === 'undefined') return true
+    try {
+      const parsed = new URL(cmsCandidate, window.location.origin)
+      return parsed.origin === window.location.origin
+    } catch {
+      return false
+    }
+  })()
+  return [...new Set([localRelativeCandidate, localAbsoluteCandidate, canUseCmsCandidate ? cmsCandidate : ''].filter(Boolean))]
 }
 
 type EmbeddedEarthquakePageProps = {
