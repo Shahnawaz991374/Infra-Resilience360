@@ -1202,6 +1202,11 @@
         flex-shrink: 0;
       }
 
+      /* In iframe mode, prevent accidental "Back" taps from navigating away. */
+      html.eq-embed #backBtn {
+        display: none !important;
+      }
+
       html.eq-embed .footer {
         flex-shrink: 0;
       }
@@ -3673,6 +3678,7 @@
         };
 
         bind(backBtn, 'click', () => {
+          if (document.documentElement.classList.contains('eq-embed')) return;
           if (window.history.length > 1) {
             window.history.back();
             return;
