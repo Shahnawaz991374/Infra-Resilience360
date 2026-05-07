@@ -311,7 +311,7 @@ export function HomeCardTile({
           : undefined
         }
       >
-        {subtitle}
+        {variant === 'spotlight' ? '' : subtitle}
       </small>
     </span>
   )
