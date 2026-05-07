@@ -1049,7 +1049,40 @@ const buildInfraModelHeroFallbackUrls = (id: string, title?: string): string[] =
     }
   }
 
-  return urls.filter((u, i, arr) => arr.indexOf(u) === i)
+  return withS3ProxyCandidates(urls)
+}
+
+const toS3ProxyMediaUrl = (rawUrl: string): string => {
+  const src = String(rawUrl || '').trim()
+  if (!src) return ''
+  if (src.startsWith('/api/media/s3/')) return src.split('?')[0].split('#')[0]
+  if (!/^https?:\/\//i.test(src)) return ''
+  try {
+    const parsed = new URL(src)
+    const host = parsed.hostname.toLowerCase()
+    const isS3Host = /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i.test(host)
+    if (!isS3Host) return ''
+    const key = parsed.pathname.replace(/^\/+/, '')
+    if (!key) return ''
+    return `/api/media/s3/${encodeURI(key)}`
+  } catch {
+    return ''
+  }
+}
+
+const withS3ProxyCandidates = (urls: string[]): string[] => {
+  const out: string[] = []
+  const add = (value: string) => {
+    const v = String(value || '').trim()
+    if (!v || out.includes(v)) return
+    out.push(v)
+  }
+  for (const url of urls) {
+    const proxy = toS3ProxyMediaUrl(url)
+    if (proxy) add(proxy)
+    add(url)
+  }
+  return out
 }
 
 const buildInfraImageCandidatesFromPdfUrl = (pdfUrl: string): string[] => {
@@ -1081,7 +1114,7 @@ const buildInfraImageCandidatesFromPdfUrl = (pdfUrl: string): string[] => {
     if (fileBaseRaw) out.push(`${dir}/${fileBaseRaw}.${ext}`)
     if (fileBaseSlug && fileBaseSlug !== fileBaseRaw) out.push(`${dir}/${fileBaseSlug}.${ext}`)
   }
-  return out.filter((u, i, arr) => arr.indexOf(u) === i)
+  return withS3ProxyCandidates(out)
 }
 
 const buildInfraModelPdfFallbackUrls = (id: string, title?: string): string[] => {
@@ -1125,7 +1158,7 @@ const buildInfraModelPdfFallbackUrls = (id: string, title?: string): string[] =>
     }
   }
 
-  return urls.filter((u, i, arr) => arr.indexOf(u) === i)
+  return withS3ProxyCandidates(urls)
 }
 
 const titleFromModelKey = (key: string): string =>
