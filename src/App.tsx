@@ -5721,7 +5721,7 @@ function App({
               <button
                 type="button"
                 className="global-earthquake-launch-btn"
-                onClick={() => navigateToSection('liveEarthquakeMap')}
+                onClick={() => navigateToSection('liveEarthquakeMap', { bypassEditLock: true })}
               >
                 {t.riskMap.viewLiveAlerts}
               </button>
