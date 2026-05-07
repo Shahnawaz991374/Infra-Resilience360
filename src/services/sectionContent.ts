@@ -401,7 +401,7 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
         cache: 'no-store',
         headers: {
           'Cache-Control': 'no-cache',
-          Pragma: 'no-cache',
+          ,
         },
       })
       if (!res.ok) continue

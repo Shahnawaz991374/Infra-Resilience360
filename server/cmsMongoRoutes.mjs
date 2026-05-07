@@ -566,7 +566,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       console.error('[cms] MongoDB not available — returning empty manifest:', st)
       const resolvedSection = sanitizeSection(sectionOverride ?? req.params.section)
       res.setHeader('Cache-Control', 'no-store')
-      res.setHeader('Pragma', 'no-cache')
+      
       if (resolvedSection === 'disasterdashboard') {
         console.warn('[cms] GET disaster-dashboard: Mongo disconnected — returning default hazard pages + status ok')
         const fallbackDocs = leanDefaultAllPagesForOverlay()
@@ -599,7 +599,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       const manifest =
         docs.length > 0 ? buildManifestFromDocs(section, docs) : ((await buildHybridSectionPayload(section)) || buildManifestFromDocs(section, docs))
       res.setHeader('Cache-Control', 'no-store')
-      res.setHeader('Pragma', 'no-cache')
+      
       if (section === 'disasterdashboard') {
         if (!docs.length) {
           console.info('[cms] GET disaster-dashboard: no Content rows for section — safe manifest with empty groupedByFolder')
@@ -614,7 +614,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       if (section === 'disasterdashboard') {
         console.error('[cms] GET disaster-dashboard: manifest query failed — returning 200 safe JSON (no 500)')
         res.setHeader('Cache-Control', 'no-store')
-        res.setHeader('Pragma', 'no-cache')
+        
         const fallbackDocs = leanDefaultAllPagesForOverlay()
         res.status(200).json(
           buildDisasterDashboardHttpBody(
@@ -647,7 +647,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
     if (!isMongoConnected()) {
       res.setHeader('Cache-Control', 'no-store')
-      res.setHeader('Pragma', 'no-cache')
+      
       res.status(200).json({
         section: 'disasterdashboard',
         pageId,
@@ -663,7 +663,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       const doc = await DisasterDashboardPage.findOne({ section: 'disasterdashboard', pageId }).lean().exec()
       if (!doc) {
         res.setHeader('Cache-Control', 'no-store')
-        res.setHeader('Pragma', 'no-cache')
+        
         res.status(200).json({
           section: 'disasterdashboard',
           pageId,
@@ -676,7 +676,7 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
         return
       }
       res.setHeader('Cache-Control', 'no-store')
-      res.setHeader('Pragma', 'no-cache')
+      
       const hid = String(doc.hazardId ?? '').trim().toLowerCase()
       const baseContent = doc.content && typeof doc.content === 'object' ? { ...doc.content } : {}
       const enrichedBase = enrichDisasterDashboardContentWithBackgroundMedia(hid, baseContent)

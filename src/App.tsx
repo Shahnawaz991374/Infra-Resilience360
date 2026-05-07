@@ -5216,7 +5216,7 @@ function App({
           cache: 'no-store',
           headers: {
             'Cache-Control': 'no-cache',
-            Pragma: 'no-cache',
+            ,
           },
         })
 

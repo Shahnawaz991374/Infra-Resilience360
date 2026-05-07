@@ -284,7 +284,7 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     try {
       const payload = await readSectionPayload(section)
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
-      res.setHeader('Pragma', 'no-cache')
+      
       res.json(payload)
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to load content manifest.'
@@ -314,7 +314,7 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
     try {
       await fs.access(absolute)
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate')
-      res.setHeader('Pragma', 'no-cache')
+      
       res.sendFile(absolute)
     } catch {
       res.status(404).send('Not found')
