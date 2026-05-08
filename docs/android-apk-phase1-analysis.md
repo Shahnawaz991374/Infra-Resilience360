@@ -1,108 +1,156 @@
-# Phase 1 - APK Size Analysis Report
+# Android APK Phase 1 Analysis
 
-Date: 2026-05-08
-Repo: `D:/R360/Resilience360`
+Date: 2026-05-08  
+Repository: `F:/Resilience360`
 
-## Objective
+## Scope
 
-Identify what is making the Android APK very large (~570MB+), without deleting or moving any assets yet.
+Full audit of APK bloat contributors across:
 
-## How APK size is currently formed
+- web source and static trees (`src`, `public`, portal folders)
+- Android packaged web assets (`android/app/src/main/assets/public`)
+- generated build outputs (`dist`, Android outputs)
+- duplicate heavy media across parallel folders
+- Capacitor + Vite packaging behavior
 
-- Capacitor uses `webDir: dist` in `capacitor.config.ts`.
-- Android package includes `android/app/src/main/assets/public` after `npx cap copy`.
-- Vite copies the full `public/` directory into `dist/`.
-- Result: any heavy content in `public/` is directly packaged into APK.
+This phase is **audit-only**. No deletion/migration actions are included here.
 
-## Measured heavy contributors (filesystem scan)
+## Executive Summary
 
-### Top heavy directories (approx)
+The APK bloat is primarily caused by shipping heavyweight static content from `public/` into the Capacitor web bundle. Large PDFs and repeated 5-6 MB guidance images dominate size. The app architecture currently bundles full portal static assets locally for mobile, which is the main reason APK size can exceed hundreds of MB in non-optimized flows.
 
-- `public/` ~410.66 MB
-- `public/material-hubs` ~184.25 MB
-- `public/pgbc` ~87.29 MB
-- `public/disaster-dashboard` ~58.28 MB
-- `public/assets` ~62.26 MB
-- `src/assets` ~18.47 MB
+Top finding: media is duplicated across multiple parallel folders (public + portal source trees + portal dist trees), multiplying storage and packaging cost.
 
-### Additional large source/work folders (repo weight; may not all ship in APK directly)
+## How Android Packaging Works Today
 
-- `Material Hub Digital Portal` ~233.42 MB
-- `Disaster Dashboard UX Flow` ~114.66 MB
-- `GlobalBuildingAtlas-main` ~31.12 MB
+1. Vite copies `public/` into `dist/`.
+2. Capacitor copies `dist/` into `android/app/src/main/assets/public`.
+3. APK packages everything inside that Android assets directory.
 
-### Largest files observed (sample)
+Therefore, any large static file in `public/` is effectively an APK payload.
 
-- `public/pgbc/All Codes/Building Code of Pakistan 2007/Building Code of Pakistan 2007.pdf` ~23.26 MB
-- `public/pgbc/All Codes/BCP-Energy-Provisions-2011/BCP-Energy-Provisions-2011.pdf` ~15.17 MB
-- `public/pgbc/All Codes/Building Code of Pakistan 2021/Building Code of Pakistan 2021.pdf` ~13.14 MB
-- `public/pgbc/All Codes/ecbc23/ecbc23.pdf` ~9.15 MB
-- Many duplicated ~5-6 MB guidance images across:
-  - `public/material-hubs/...`
-  - `Material Hub Digital Portal/...`
-  - `public/disaster-dashboard/assets/...`
-  - `Disaster Dashboard UX Flow/public/...`
+## Measured Size Contributors
 
-## Root causes of oversized APK
+## Top-level repository weight (excluding `.git` and `node_modules`)
 
-1. **Heavy `public/` payload is bundled into APK**
-   - Primary contributor.
-2. **Portal assets duplicated across multiple directories**
-   - Same image/content repeated in both source portal folders and packaged public folders.
-3. **Large PDF corpora in `public/pgbc`**
-   - Valuable content, but expensive to bundle offline in APK.
-4. **Large static guidance images for dashboards/hubs**
-   - Many MB-class images under packaged public paths.
+- `public`: **430,612,280 B (~410.7 MB)**
+- `Disaster Dashboard UX Flow`: **360,199,037 B (~343.5 MB)**
+- `Material Hub Digital Portal`: **244,743,140 B (~233.4 MB)**
+- `GBCP Portal`: **175,511,445 B (~167.4 MB)**
+- `android`: **153,985,675 B (~146.9 MB)**
+- `dist`: **27,744,203 B (~26.5 MB)** (current local state)
 
-## What should remain local in APK
+## Key public subdirectories
 
-- App shell essentials:
-  - icons
-  - minimal branding assets
-  - lightweight startup UI resources
-  - critical offline-safe fallback assets (small only)
-- Minimal route bootstrap assets and small placeholders.
+- `public/material-hubs`: **193,197,569 B (~184.3 MB)**
+- `public/pgbc`: **91,532,943 B (~87.3 MB)**
+- `public/disaster-dashboard`: **61,109,878 B (~58.3 MB)**
+- `public/assets/for-disaster-dashboard`: **57,671,986 B (~55.0 MB)**
 
-## What should move to S3/CDN (Phase 2 target)
+## Current packaged Android web assets
 
-- Large PDFs under `public/pgbc/All Codes/...`
-- Large portal media under:
-  - `public/material-hubs/...`
-  - `public/disaster-dashboard/...`
-  - `public/assets/for-disaster-dashboard/...`
-- Heavy module media and guidance images.
-- Any large static downloadable resources.
+- `android/app/src/main/assets/public`: **27,744,203 B (~26.5 MB)** in current local optimized state
 
-## What should be lazy loaded (Phase 3 target)
+Note: this packaged size can balloon dramatically when full `public/*` portal assets are copied without pruning/migration.
 
-- Large portal modules/pages and associated datasets/media.
-- Map-heavy resources and large static data files.
-- Admin-only surfaces and non-essential runtime features on initial app load.
+## Largest Files Observed
 
-## Duplicates and cleanup candidates (no deletion in Phase 1)
+### Large PDFs
 
-- Material Hubs guidance images repeated in:
-  - `public/material-hubs/...`
-  - `Material Hub Digital Portal/public/...`
-  - `Material Hub Digital Portal/Guidance images/...`
-- Disaster Dashboard guidance images repeated in:
-  - `public/disaster-dashboard/assets/...`
-  - `public/assets/for-disaster-dashboard/...`
-  - `Disaster Dashboard UX Flow/public/assets/...`
-  - `Disaster Dashboard UX Flow/view guidance/...`
+- `public/pgbc/All Codes/Building Code of Pakistan 2007/...pdf` ~23.3 MB
+- `public/pgbc/All Codes/BCP-Energy-Provisions-2011/...pdf` ~15.2 MB
+- `public/pgbc/All Codes/Building Code of Pakistan 2021/...pdf` ~13.1 MB
+- `public/pgbc/All Codes/ecbc23/ecbc23.pdf` ~9.2 MB
 
-These should be normalized to a single cloud source with URL-based loading.
+### Large guidance images (many in 5-6 MB range)
 
-## Android packaging risk summary
+Repeated across multiple trees:
 
-- Current architecture packages heavy web static content into APK by default.
-- Even if service worker excludes some paths from precache, APK still includes those files if they exist in `dist`.
-- APK-size reduction requires moving heavy static media out of packaged `public/` path and loading via cloud URLs at runtime.
+- disaster images: flood, smog, storm cyclone, heatwave, earthquake, loadshedding
+- material hub guidance: CGI sheet roofing, steel girder placement, bamboo installation, EPS panel fitting, pallet handling, etc.
 
-## Phase 1 outcome
+## Duplicate Asset Findings
 
-- Analysis completed.
-- No functional code changes made.
-- No asset deletions performed.
-- Ready to execute Phase 2 (S3/CDN migration and URL refactor).
+### Disaster Dashboard duplication pattern
+
+Same large files repeated across up to **5 locations**:
+
+- `public/assets/for-disaster-dashboard/...`
+- `public/disaster-dashboard/assets/for disaster dashboard/...`
+- `Disaster Dashboard UX Flow/public/assets/for disaster dashboard/...`
+- `Disaster Dashboard UX Flow/dist/assets/for disaster dashboard/...`
+- `Disaster Dashboard UX Flow/view guidance/...`
+
+### Material Hubs duplication pattern
+
+Same assets repeated across **3-4 locations**:
+
+- `public/material-hubs/assets/guidance/...`
+- `public/material-hubs/guidance-images/...`
+- `Material Hub Digital Portal/public/assets/guidance/...`
+- `Material Hub Digital Portal/public/guidance-images/...`
+
+### PGBC duplication pattern
+
+Same large PDFs repeated at least twice:
+
+- `public/pgbc/All Codes/...`
+- `GBCP Portal/All Codes/...`
+
+## What Should Stay Local (APK)
+
+Keep in APK only small critical runtime assets:
+
+- app shell icons and logo assets
+- essential startup CSS/JS bundles
+- small placeholders/fallback thumbnails
+- minimal offline bootstrap assets
+- compact map style/config files only (no huge downloadable datasets)
+
+## What Should Move to S3/CDN
+
+- PGBC large PDF corpus (`public/pgbc/All Codes/*`)
+- Material Hubs guidance images and downloadable docs
+- Disaster Dashboard heavy images/audio/video assets
+- any per-module static media over ~1 MB
+- duplicated portal static resources that can be fetched on demand
+
+## Lazy-Load Opportunities
+
+- portal media manifests and module media maps
+- heavy PDF viewers and large content modules
+- map-heavy optional panels and advanced datasets
+- admin-only media management surfaces
+
+## Frontend Bundle Observations
+
+- Large JS chunks are present (notably pdf/office stacks).
+- Hidden production sourcemaps are generated by default in `vite.config.ts` (`sourcemap: 'hidden'`), increasing dist footprint.
+- PWA precache already excludes some heavy portal trees, which helps runtime update speed, but **does not stop APK packaging** when files exist in `dist`.
+
+## Android + Capacitor Observations
+
+- Capacitor packaging behavior is correct but size-sensitive: whatever lands in `dist` lands in APK.
+- Android release shrink/minify helps native/resource side, but cannot offset huge bundled web media if local static assets remain.
+- ABI split reduces final delivered APK size per architecture; still secondary compared to static media footprint.
+
+## Primary Optimization Opportunities (next phases)
+
+1. Centralize media URL resolution to S3/CDN for portal media.
+2. Remove duplicate local copies after runtime verification.
+3. Keep only lightweight portal bootstraps locally; stream heavy assets remotely.
+4. Disable source maps in mobile-targeted production builds.
+5. Enforce a packaging guardrail (size budget + CI check) to block large local media regressions.
+
+## Risk Notes
+
+- Migration must preserve all existing module URLs, fallback behavior, and CORS compatibility.
+- Any static removal must happen only after verified S3 availability + app-side fallback path.
+- Mobile WebView portal loading must preserve language/API query hint behavior.
+
+## Phase 1 Outcome
+
+- Audit completed with quantified top contributors and duplicate hotspots.
+- No destructive asset changes performed in this phase.
+- Ready for controlled Phase 2 migration (S3/CDN media externalization).
 
