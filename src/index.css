@@ -406,8 +406,9 @@ body,
 
 .navbar-top-strip__menu {
   margin-inline-start: auto;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
+  align-self: center;
 }
 
 .ndma-logo.ndma-logo--top-strip {
@@ -555,24 +556,25 @@ body,
     0 12px 20px rgba(2, 10, 26, 0.4);
 }
 
-/* Unified glass card: Language + Role + New Interface — single vertical stack in flyout */
-.nav-toolbar-unified-card {
+/* Unified glass card: full-width popover panel; vertical stack (Language → Role → CTA) */
+.nav-toolbar-unified-card.r360-topbar-popover {
   position: absolute;
   top: calc(100% + 8px);
   inset-inline-end: 0;
-  left: auto;
-  right: 0;
-  width: min(calc(100vw - 20px), 380px);
-  max-width: min(96vw, 380px);
-  border-radius: 14px;
+  inset-inline-start: auto;
+  display: block;
+  width: min(380px, calc(100vw - 24px));
+  min-width: min(280px, calc(100vw - 24px));
+  max-width: min(400px, calc(100vw - 16px));
+  border-radius: 16px;
   border: 1px solid rgba(190, 220, 255, 0.42);
-  background: linear-gradient(155deg, rgba(14, 38, 82, 0.78), rgba(7, 24, 56, 0.88));
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: linear-gradient(155deg, rgba(14, 38, 82, 0.88), rgba(7, 24, 56, 0.92));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   box-shadow:
-    0 14px 32px rgba(1, 8, 22, 0.38),
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
-  padding: clamp(9px, 1.2vw, 12px) clamp(10px, 1.4vw, 14px);
+    0 18px 40px rgba(1, 8, 22, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.07) inset;
+  padding: 14px 16px;
   z-index: 200;
   box-sizing: border-box;
   opacity: 0;
@@ -583,65 +585,94 @@ body,
     opacity 0.2s ease,
     transform 0.2s ease,
     visibility 0.2s;
+  isolation: isolate;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
 }
 
-.nav-toolbar-shell.is-open .nav-toolbar-unified-card {
+.nav-toolbar-shell.is-open .nav-toolbar-unified-card.r360-topbar-popover {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
   visibility: visible;
 }
 
-.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
-  width: 100%;
-  max-width: 100%;
-  min-width: 0;
-  align-items: stretch;
-  box-sizing: border-box;
-}
-
-.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field {
+.navbar .nav-toolbar-unified-card .r360-topbar-panel-body.nav-toolbar-unified-controls {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 6px;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls label.nav-toolbar-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   width: 100%;
   min-width: 0;
   margin: 0;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
+  display: flex;
+  flex-direction: column;
+  justify-content: stretch;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  writing-mode: horizontal-tb;
 }
 
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-label-text {
   display: block;
-  color: rgba(235, 245, 255, 0.94);
-  font-size: clamp(0.72rem, 1.1vw, 0.82rem);
+  color: rgba(235, 245, 255, 0.96);
+  font-size: clamp(0.75rem, 1.15vw, 0.85rem);
   font-weight: 650;
-  line-height: 1.25;
-  letter-spacing: 0.04em;
+  line-height: 1.35;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   white-space: normal;
   overflow-wrap: anywhere;
   word-break: normal;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+}
+
+[dir='ltr'] .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-label-text {
+  direction: ltr;
+  text-align: left;
 }
 
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select {
+  display: block;
   width: 100%;
   min-width: 0;
-  min-height: 40px;
+  max-width: none;
+  min-height: 44px;
   height: auto;
-  padding: 8px 11px;
-  padding-inline-end: 2.35rem;
-  border-radius: 10px;
+  padding: 10px 12px;
+  padding-inline-end: 2.5rem;
+  border-radius: 12px;
   line-height: 1.35;
-  font-size: clamp(0.8rem, 1.15vw, 0.92rem);
+  font-size: clamp(0.84rem, 1.2vw, 0.95rem);
   box-sizing: border-box;
   appearance: auto;
-  border: 1px solid rgba(175, 210, 255, 0.42);
-  background: linear-gradient(180deg, rgba(12, 38, 79, 0.94), rgba(9, 28, 62, 0.92));
+  -webkit-appearance: menulist;
+  border: 1px solid rgba(175, 210, 255, 0.45);
+  background: linear-gradient(180deg, rgba(12, 38, 79, 0.96), rgba(9, 28, 62, 0.94));
   color: #f2f8ff;
   cursor: pointer;
+  writing-mode: horizontal-tb;
   transition:
     border-color 0.18s ease,
     box-shadow 0.18s ease,
@@ -653,17 +684,13 @@ body,
   box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.22);
 }
 
-.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
-  justify-content: stretch;
-}
-
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
   margin: 0;
-  min-height: 40px;
-  padding: 8px 14px;
-  border-radius: 11px;
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 12px;
   line-height: 1.35;
-  font-size: clamp(0.78rem, 1.1vw, 0.88rem);
+  font-size: clamp(0.82rem, 1.15vw, 0.92rem);
   font-weight: 650;
   width: 100%;
   white-space: normal;
@@ -673,6 +700,7 @@ body,
   color: #eef6ff;
   cursor: pointer;
   box-sizing: border-box;
+  writing-mode: horizontal-tb;
   transition:
     transform 0.14s ease,
     box-shadow 0.18s ease,
@@ -1205,19 +1233,20 @@ body,
 [dir='rtl'] .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
   direction: rtl;
   font-size: clamp(0.8rem, 1.15vw, 0.92rem);
+  max-width: none;
 }
 
 @media (min-width: 1101px) {
-  .nav-toolbar-unified-card {
-    border-radius: 16px;
-    padding: 12px 16px;
+  .nav-toolbar-unified-card.r360-topbar-popover {
+    border-radius: 18px;
+    padding: 16px 18px;
     box-shadow:
-      0 20px 44px rgba(1, 8, 22, 0.44),
-      0 0 0 1px rgba(255, 255, 255, 0.07) inset;
+      0 22px 48px rgba(1, 8, 22, 0.48),
+      0 0 0 1px rgba(255, 255, 255, 0.08) inset;
   }
 
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
-    gap: 14px;
+  .navbar .nav-toolbar-unified-card .r360-topbar-panel-body.nav-toolbar-unified-controls {
+    gap: 16px;
   }
 }
 
@@ -6766,10 +6795,11 @@ progress {
 }
 
 @media (max-width: 720px) {
-  .nav-toolbar-unified-card {
-    width: min(96vw, 380px);
-    max-width: 96vw;
-    padding: 12px;
+  .nav-toolbar-unified-card.r360-topbar-popover {
+    width: min(calc(100vw - 20px), 380px);
+    min-width: min(260px, calc(100vw - 20px));
+    max-width: calc(100vw - 16px);
+    padding: 14px;
   }
 
   .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select,

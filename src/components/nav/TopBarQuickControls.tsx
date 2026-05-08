@@ -47,11 +47,11 @@ export function TopBarQuickControls({
       </button>
       <div
         id="r360-topbar-quick-controls"
-        className="nav-toolbar-unified-card"
+        className="nav-toolbar-unified-card r360-topbar-popover"
         role="toolbar"
         aria-label="Top bar controls"
       >
-        <div className="nav-controls nav-toolbar-unified-controls">
+        <div className="r360-topbar-panel-body nav-toolbar-unified-controls">
           <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-main">
             <span className="nav-toolbar-label-text">{t.language}</span>
             <select
