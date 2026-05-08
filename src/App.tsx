@@ -23,28 +23,22 @@ import {
   resolvePortalSourceRuntime,
   toPortalBaseWithSlash,
 } from './services/portalDelivery'
-import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
-import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
+import type { VisionAnalysisResult } from './services/vision'
+import type { MlRetrofitEstimate } from './services/mlRetrofit'
 import {
-  generateConstructionGuidance,
-  generateGuidanceStepImages,
   type ConstructionGuidanceResult,
   type GuidanceStepImage,
 } from './services/constructionGuidance'
-import { fetchResilienceInfraModels, type InfraModel } from './services/infraModels'
+import type { InfraModel } from './services/infraModels'
 import {
   fetchSharedGeneratedInfraModels,
   saveSharedGeneratedInfraModels,
 } from './services/infraModelsShared'
 import {
-  generateInfraModelResearchImages,
-  generateStructuralDesignReport,
-  researchInfraModel,
   type InfraResearchImage,
   type InfraResearchResult,
   type StructuralDesignReport,
 } from './services/infraResearch'
-import { askLocalAdvisory } from './services/advisory'
 import {
   districtRiskLookupByName,
   findDistrictRiskProfile,
@@ -75,7 +69,6 @@ import { CmsText } from './components/cms/CmsText'
 import { PageConfigElementsProvider } from './context/PageConfigElementsContext'
 import { usePageConfigElements } from './hooks/usePageConfigElements'
 import { CMS_PORTAL_IFRAME_IDS, readPortalIframeUrl } from './hooks/useCmsContent'
-import EmbeddedEarthquakePage from './pages/EmbeddedEarthquakePage'
 import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
 import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
 import type { HomepageAdminEditHandle } from './admin/homepage/HomepageAdminEditLayer'
@@ -123,6 +116,7 @@ import {
 
 const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
+const EmbeddedEarthquakePage = lazy(() => import('./pages/EmbeddedEarthquakePage'))
 
 const RiskMap = lazy(() => import('./components/RiskMap'))
 const BuildingCodesPage = lazy(() =>
@@ -146,6 +140,21 @@ const HomepageAdminEditLayer = lazy(() =>
 const RetrofitCmsAdminLayer = lazy(() =>
   import('./components/retrofitCms/RetrofitCmsAdminLayer').then((m) => ({ default: m.RetrofitCmsAdminLayer })),
 )
+
+let visionServicePromise: Promise<typeof import('./services/vision')> | null = null
+let mlRetrofitServicePromise: Promise<typeof import('./services/mlRetrofit')> | null = null
+let constructionGuidanceServicePromise: Promise<typeof import('./services/constructionGuidance')> | null = null
+let infraModelsServicePromise: Promise<typeof import('./services/infraModels')> | null = null
+let infraResearchServicePromise: Promise<typeof import('./services/infraResearch')> | null = null
+let advisoryServicePromise: Promise<typeof import('./services/advisory')> | null = null
+
+const loadVisionService = () => (visionServicePromise ??= import('./services/vision'))
+const loadMlRetrofitService = () => (mlRetrofitServicePromise ??= import('./services/mlRetrofit'))
+const loadConstructionGuidanceService = () =>
+  (constructionGuidanceServicePromise ??= import('./services/constructionGuidance'))
+const loadInfraModelsService = () => (infraModelsServicePromise ??= import('./services/infraModels'))
+const loadInfraResearchService = () => (infraResearchServicePromise ??= import('./services/infraResearch'))
+const loadAdvisoryService = () => (advisoryServicePromise ??= import('./services/advisory'))
 
 function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): string {
   const value = String(raw ?? '').trim()
@@ -3578,6 +3587,7 @@ function App({
     setIsGeneratingGuidance(true)
 
     try {
+      const { generateConstructionGuidance, generateGuidanceStepImages } = await loadConstructionGuidanceService()
       const selectedBestPracticeName = bestPracticeNameOverride ?? applyBestPracticeTitle
 
       const guidance = await generateConstructionGuidance({
@@ -3625,6 +3635,7 @@ function App({
     setIsPreparingWordReport(true)
 
     try {
+      const { generateGuidanceStepImages } = await loadConstructionGuidanceService()
       const reportLanguage = isUrdu ? 'urdu' : 'english'
       let reportImages = guidanceStepImages
       const isEnglishReport = reportLanguage === 'english'
@@ -3904,6 +3915,7 @@ function App({
     setIsLoadingInfraModels(true)
 
     try {
+      const { fetchResilienceInfraModels } = await loadInfraModelsService()
       const existingSignatures = new Set(infraModels.map((model) => getInfraModelSignature(model)))
       const existingIds = new Set(infraModels.map((model) => model.id))
       const uniqueNewModels: InfraModel[] = []
@@ -3981,6 +3993,7 @@ function App({
     setIsResearchingInfra(true)
 
     try {
+      const { generateInfraModelResearchImages, researchInfraModel } = await loadInfraResearchService()
       const research = await researchInfraModel({
         modelName,
         province: selectedProvince,
@@ -4022,6 +4035,7 @@ function App({
     setIsGeneratingStructuralDesign(true)
 
     try {
+      const { generateStructuralDesignReport } = await loadInfraResearchService()
       const report = await generateStructuralDesignReport({
         modelName: infraResearchResult.modelName,
         location: normalizedLocation,
@@ -4349,6 +4363,7 @@ function App({
         const previewUrl = retrofitImageSeriesPreviewUrls[index] ?? URL.createObjectURL(file)
 
         try {
+          const { analyzeBuildingWithVision } = await loadVisionService()
           const analysis = await analyzeBuildingWithVision({
             image: file,
             structureType,
@@ -4553,6 +4568,7 @@ function App({
       let ml: MlRetrofitEstimate | null = null
 
       try {
+        const { getMlRetrofitEstimate } = await loadMlRetrofitService()
         ml = await getMlRetrofitEstimate({
           structureType,
           province: locationProvince,
@@ -4673,6 +4689,7 @@ function App({
       const provinceProfile = effectiveProvinceRisk[locationProvince] ?? effectiveProvinceRisk.Punjab
       const riskProfile = `EQ:${provinceProfile.earthquake}, Flood:${provinceProfile.flood}, Landslide:${provinceProfile.landslide}`
       const guidanceResults: RetrofitGuidanceResult[] = []
+      const { analyzeBuildingWithVision } = await loadVisionService()
 
       for (let index = 0; index < retrofitImageSeriesFiles.length; index += 1) {
         const file = retrofitImageSeriesFiles[index]
@@ -4903,6 +4920,7 @@ function App({
     setAdvisoryQuestion('')
 
     try {
+      const { askLocalAdvisory } = await loadAdvisoryService()
       const result = await askLocalAdvisory({
         question,
         province: selectedProvince,
@@ -5218,6 +5236,7 @@ function App({
     setStructureReviewError(null)
 
     try {
+      const { analyzeBuildingWithVision } = await loadVisionService()
       const profileText = selectedDistrictProfile
         ? `earthquake=${selectedDistrictProfile.earthquake}, flood=${selectedDistrictProfile.flood}, infra=${selectedDistrictProfile.infraRisk}`
         : `earthquake=${effectiveProvinceRisk[selectedProvince]?.earthquake ?? '—'}, flood=${effectiveProvinceRisk[selectedProvince]?.flood ?? '—'}, infra=${effectiveProvinceRisk[selectedProvince]?.infraRisk ?? '—'}`
