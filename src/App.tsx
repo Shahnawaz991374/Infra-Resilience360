@@ -64,6 +64,7 @@ import { BackgroundMedia } from './components/BackgroundMedia'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
 import { HomePageCarouselBody } from './components/home/HomePageCarouselBody'
 import { NdmaAuthorityBadge } from './components/home/NdmaAuthorityBadge'
+import { TopBarQuickControls } from './components/nav/TopBarQuickControls'
 import { CmsSectionHeading } from './components/cms/CmsSectionHeading'
 import { CmsText } from './components/cms/CmsText'
 import { PageConfigElementsProvider } from './context/PageConfigElementsContext'
@@ -2313,6 +2314,16 @@ function App({
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [isTopbarMenuOpen])
+
+  useEffect(() => {
+    const mq = window.matchMedia('(min-width: 768px)')
+    const syncMenu = () => {
+      if (mq.matches) setIsTopbarMenuOpen(false)
+    }
+    syncMenu()
+    mq.addEventListener('change', syncMenu)
+    return () => mq.removeEventListener('change', syncMenu)
+  }, [])
 
   useEffect(() => {
     reportUiLanguage?.(language === 'ur' ? 'ur' : 'en')
@@ -8783,69 +8794,25 @@ function App({
             />
           </div>
           <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
-          <div className="navbar-top-strip__menu nav-toolbar-menu" ref={topbarMenuRef}>
-            <button
-              type="button"
-              className={`nav-toolbar-menu-trigger ${isTopbarMenuOpen ? 'is-open' : ''}`}
-              aria-haspopup="menu"
-              aria-expanded={isTopbarMenuOpen}
-              aria-label="Open top bar controls"
-              onClick={() => setIsTopbarMenuOpen((v) => !v)}
-            >
-              <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">☰</span>
-            </button>
-            <div
-              className={`nav-toolbar-menu-panel ${isTopbarMenuOpen ? 'is-open' : ''}`}
-              role="menu"
-              aria-label="Top bar controls"
-            >
-              <div className="nav-controls nav-toolbar-controls" role="menu">
-                <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-main">
-                  <span className="nav-toolbar-label-text">{t.language}</span>
-                  <select
-                    id="toolbar-lang-select-main"
-                    value={language}
-                    onChange={(event) => setLanguage(event.target.value as Language)}
-                    aria-label={t.language}
-                  >
-                    <option value="ur">{t.langOptionPkUrdu}</option>
-                    <option value="en">{t.langOptionGbEnglish}</option>
-                  </select>
-                </label>
-                <label className="nav-toolbar-field" htmlFor="toolbar-role-select-main">
-                  <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-                  <select
-                    id="toolbar-role-select-main"
-                    value={selectedRole}
-                    onChange={(event) => setSelectedRole(event.target.value as (typeof roleOptions)[number])}
-                    aria-label={t.navbarRole}
-                  >
-                    {roleOptions.map((role) => (
-                      <option key={role} value={role}>
-                        {t.roles[role]}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="nav-toolbar-action"
-                  onClick={() => {
-                    setHomeLayoutMode('carousel')
-                    try {
-                      localStorage.setItem(HOME_LAYOUT_LS_KEY, 'carousel')
-                    } catch {
-                      /* ignore */
-                    }
-                    navigateToSection(null)
-                  }}
-                >
-                  {t.settings.homeLayoutCarouselToggle}
-                </button>
-              </div>
-            </div>
-          </div>
+          <TopBarQuickControls
+            shellRef={topbarMenuRef}
+            t={t}
+            language={language}
+            setLanguage={setLanguage}
+            selectedRole={selectedRole}
+            setSelectedRole={setSelectedRole}
+            isMenuOpen={isTopbarMenuOpen}
+            onToggleMenu={() => setIsTopbarMenuOpen((v) => !v)}
+            onNewInterface={() => {
+              setHomeLayoutMode('carousel')
+              try {
+                localStorage.setItem(HOME_LAYOUT_LS_KEY, 'carousel')
+              } catch {
+                /* ignore */
+              }
+              navigateToSection(null)
+            }}
+          />
         </div>
         <div className="navbar-top navbar-main">
           <div className="navbar-start">

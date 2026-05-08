@@ -386,9 +386,11 @@ body,
 
 .navbar-top-strip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  row-gap: 10px;
   margin-bottom: 10px;
   padding: 2px 2px 8px;
   border-bottom: 1px solid rgba(165, 205, 255, 0.22);
@@ -402,7 +404,8 @@ body,
 
 .navbar-top-strip__menu {
   margin-inline-start: auto;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .ndma-logo.ndma-logo--top-strip {
@@ -493,9 +496,10 @@ body,
 .nav-toolbar-menu {
   grid-area: menu;
   position: relative;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 10px;
   overflow: visible;
 }
 
@@ -514,6 +518,21 @@ body,
   font-weight: 700;
   letter-spacing: 0.02em;
   box-shadow: 0 10px 18px rgba(2, 10, 26, 0.35);
+  flex: 0 0 auto;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease;
+}
+
+.nav-toolbar-menu-trigger:hover {
+  transform: scale(1.04);
+  border-color: rgba(207, 228, 255, 0.55);
+}
+
+.nav-toolbar-menu-trigger:focus-visible {
+  outline: 2px solid rgba(147, 197, 253, 0.9);
+  outline-offset: 2px;
 }
 
 .nav-toolbar-menu-trigger__icon {
@@ -532,93 +551,208 @@ body,
     0 12px 20px rgba(2, 10, 26, 0.4);
 }
 
-.nav-toolbar-menu-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: 360px;
-  min-width: 280px;
-  max-width: 96vw;
+/* Unified glass card: Language + Role + New Interface (inline ≥768px; flyout <768px) */
+.nav-toolbar-unified-card {
+  position: relative;
   border-radius: 14px;
-  border: 1px solid rgba(190, 220, 255, 0.4);
-  background: linear-gradient(160deg, rgba(7, 25, 57, 0.96), rgba(10, 37, 80, 0.94));
+  border: 1px solid rgba(190, 220, 255, 0.42);
+  background: linear-gradient(155deg, rgba(14, 38, 82, 0.78), rgba(7, 24, 56, 0.88));
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   box-shadow:
-    0 20px 40px rgba(1, 7, 20, 0.42),
-    0 0 0 1px rgba(255, 255, 255, 0.05) inset;
-  padding: 14px;
+    0 14px 32px rgba(1, 8, 22, 0.38),
+    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  padding: clamp(9px, 1.2vw, 12px) clamp(10px, 1.4vw, 14px);
   z-index: 120;
-  opacity: 0;
-  transform: translateY(-6px) scale(0.985);
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  box-sizing: border-box;
+  max-width: min(96vw, 52rem);
 }
 
-.nav-toolbar-menu-panel.is-open {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: auto;
-}
-
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+  gap: clamp(8px, 1.5vw, 14px);
   width: 100%;
   max-width: 100%;
-}
-
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls label,
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-field {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 7px;
-  width: 100%;
   min-width: 0;
-}
-
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
-  display: block;
-  max-width: 100%;
-  color: rgba(235, 245, 255, 0.96);
-  font-size: 0.84rem;
-  font-weight: 650;
-  line-height: 1.3;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  overflow: visible;
-  text-overflow: clip;
-  word-break: normal;
-  overflow-wrap: normal;
-}
-
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls button,
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls select {
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
-  height: auto;
-  padding: 9px 12px;
-  border-radius: 10px;
-  line-height: 1.3;
-  font-size: 0.9rem;
+  align-items: end;
   box-sizing: border-box;
 }
 
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls select {
-  appearance: auto;
-  padding-inline-end: 2.3rem;
-  background: linear-gradient(180deg, rgba(12, 38, 79, 0.92), rgba(11, 32, 67, 0.9));
-  color: #f2f8ff;
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  margin: 0;
 }
 
-.navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-action {
-  margin-top: 2px;
-  background: linear-gradient(135deg, rgba(36, 83, 167, 0.94), rgba(20, 52, 111, 0.94));
-  border: 1px solid rgba(198, 224, 255, 0.4);
-  color: #eef6ff;
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-label-text {
+  display: block;
+  color: rgba(235, 245, 255, 0.94);
+  font-size: clamp(0.72rem, 1.1vw, 0.82rem);
   font-weight: 650;
-  white-space: normal;
+  line-height: 1.25;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select {
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  height: auto;
+  padding: 8px 11px;
+  padding-inline-end: 2.35rem;
+  border-radius: 10px;
+  line-height: 1.35;
+  font-size: clamp(0.8rem, 1.15vw, 0.92rem);
+  box-sizing: border-box;
+  appearance: auto;
+  border: 1px solid rgba(175, 210, 255, 0.42);
+  background: linear-gradient(180deg, rgba(12, 38, 79, 0.94), rgba(9, 28, 62, 0.92));
+  color: #f2f8ff;
+  cursor: pointer;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease;
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select:hover {
+  border-color: rgba(198, 224, 255, 0.65);
+  box-shadow: 0 0 0 1px rgba(147, 197, 253, 0.22);
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
+  justify-content: flex-end;
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
+  margin: 0;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 11px;
+  line-height: 1.3;
+  font-size: clamp(0.78rem, 1.1vw, 0.88rem);
+  font-weight: 650;
+  white-space: nowrap;
+  border: 1px solid rgba(198, 224, 255, 0.48);
+  background: linear-gradient(135deg, rgba(42, 94, 184, 0.95), rgba(22, 58, 124, 0.96));
+  color: #eef6ff;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition:
+    transform 0.14s ease,
+    box-shadow 0.18s ease,
+    border-color 0.18s ease;
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action:hover {
+  transform: translateY(-1px);
+  border-color: rgba(216, 232, 255, 0.72);
+  box-shadow: 0 12px 22px rgba(2, 12, 36, 0.42);
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action:active {
+  transform: translateY(0);
+}
+
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select:focus-visible,
+.navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action:focus-visible {
+  outline: 2px solid rgba(147, 197, 253, 0.92);
+  outline-offset: 2px;
+}
+
+@media (max-width: 767px) {
+  .nav-toolbar-unified-card {
+    position: absolute;
+    top: calc(100% + 8px);
+    inset-inline-end: 0;
+    left: auto;
+    right: 0;
+    width: min(calc(100vw - 20px), 400px);
+    max-width: min(96vw, 400px);
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+    pointer-events: none;
+    visibility: hidden;
+    transition:
+      opacity 0.2s ease,
+      transform 0.2s ease,
+      visibility 0.2s;
+  }
+
+  .nav-toolbar-shell.is-open .nav-toolbar-unified-card {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+    visibility: visible;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-label-text {
+    white-space: normal;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
+    justify-content: stretch;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (min-width: 768px) {
+  .nav-toolbar-menu-trigger {
+    display: none !important;
+  }
+
+  .nav-toolbar-unified-card {
+    position: relative;
+    top: auto;
+    inset-inline-end: auto;
+    left: auto;
+    right: auto;
+    width: auto;
+    flex: 0 1 auto;
+    min-width: min(100%, 260px);
+    opacity: 1 !important;
+    transform: none !important;
+    pointer-events: auto !important;
+    visibility: visible !important;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 12px;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
+    grid-column: 1 / -1;
+    justify-content: stretch;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
+    width: 100%;
+    white-space: normal;
+    text-align: center;
+  }
 }
 
 .navbar h1 {
@@ -1109,57 +1243,41 @@ body,
   line-height: 1.25;
 }
 
-/*
- * Hamburger menu panel must stay one vertical “card”. Desktop toolbar rules above
- * use a 3-column grid for RTL — same specificity as the panel rule but ordered
- * later, which was collapsing the dropdown into ultra-narrow columns on large screens.
- */
-[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls,
-[dir='ltr'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
-  display: grid;
-  grid-template-columns: 1fr;
-  width: 100%;
-  max-width: none;
-  min-width: 0;
-  align-items: stretch;
+/* Unified top card: isolate from global 3-col RTL toolbar rules */
+[dir='rtl'] .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls,
+[dir='ltr'] .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
+  direction: inherit;
 }
 
-[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
-  font-size: 0.84rem;
-  line-height: 1.35;
+[dir='rtl'] .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-label-text {
+  direction: rtl;
+  writing-mode: horizontal-tb;
+  text-align: right;
   white-space: normal;
   overflow: visible;
   text-overflow: clip;
-  max-width: 100%;
-  direction: rtl;
-  writing-mode: horizontal-tb;
+  font-size: clamp(0.72rem, 1.1vw, 0.82rem);
+  line-height: 1.35;
+  letter-spacing: 0.02em;
 }
 
-[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls select,
-[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls button {
-  font-size: 0.9rem;
-  min-height: 42px;
+[dir='rtl'] .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select,
+[dir='rtl'] .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
+  direction: rtl;
+  font-size: clamp(0.8rem, 1.15vw, 0.92rem);
 }
 
 @media (min-width: 1101px) {
-  .nav-toolbar-menu-panel {
-    width: min(400px, 92vw);
-    min-width: 300px;
-    max-width: min(96vw, 420px);
-    padding: 16px;
+  .nav-toolbar-unified-card {
     border-radius: 16px;
+    padding: 12px 16px;
     box-shadow:
-      0 24px 48px rgba(1, 7, 20, 0.48),
-      0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+      0 20px 44px rgba(1, 8, 22, 0.44),
+      0 0 0 1px rgba(255, 255, 255, 0.07) inset;
   }
 
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
     gap: 14px;
-  }
-
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
-    font-size: 0.88rem;
-    letter-spacing: 0.02em;
   }
 }
 
@@ -6005,14 +6123,6 @@ progress {
     justify-content: center;
   }
 
-  .nav-toolbar-menu-panel {
-    left: auto;
-    right: 0;
-    width: 360px;
-    min-width: 296px;
-    max-width: 94vw;
-  }
-
   .brand,
   .app-main-brand {
     width: 100%;
@@ -6148,14 +6258,6 @@ progress {
     min-width: 34px;
     min-height: 34px;
     justify-content: center;
-  }
-
-  .nav-toolbar-menu-panel {
-    left: auto;
-    right: 0;
-    width: 350px;
-    min-width: 290px;
-    max-width: 95vw;
   }
 
   .brand,
@@ -6686,22 +6788,6 @@ progress {
     font-size: 18px;
   }
 
-  .nav-toolbar-menu-panel {
-    right: 0;
-    width: 336px;
-    min-width: 272px;
-    max-width: 96vw;
-    padding: 12px;
-  }
-
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
-    gap: 10px;
-  }
-
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
-    font-size: clamp(0.8rem, 3.4vw, 0.95rem);
-  }
-
   .hero-title {
     font-size: clamp(1.08rem, 4.8vw, 1.28rem) !important;
   }
@@ -6740,50 +6826,16 @@ progress {
 }
 
 @media (max-width: 720px) {
-  .nav-toolbar-menu-panel {
-    right: 0;
-    left: auto;
-    width: min(96vw, 380px) !important;
-    min-width: min(92vw, 320px) !important;
-    max-width: 96vw !important;
-    padding: 12px !important;
+  .nav-toolbar-unified-card {
+    width: min(96vw, 380px);
+    max-width: 96vw;
+    padding: 12px;
   }
 
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
-    width: 100% !important;
-    max-width: 100% !important;
-    grid-template-columns: 1fr !important;
-    gap: 10px !important;
-  }
-
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls label,
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-field {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: stretch !important;
-    width: 100% !important;
-    max-width: 100% !important;
-  }
-
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
-    width: 100% !important;
-    max-width: 100% !important;
-    white-space: nowrap !important;
-    word-break: normal !important;
-    overflow-wrap: normal !important;
-    text-overflow: clip !important;
-    overflow: visible !important;
-    line-height: 1.3 !important;
-    font-size: clamp(0.82rem, 3.2vw, 0.96rem) !important;
-  }
-
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls select,
-  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls button {
-    width: 100% !important;
-    min-width: 0 !important;
-    min-height: 44px !important;
-    font-size: clamp(0.86rem, 3.2vw, 1rem) !important;
-    line-height: 1.3 !important;
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select,
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
+    min-height: 44px;
+    font-size: clamp(0.86rem, 3.2vw, 1rem);
   }
 }
 

@@ -1,0 +1,91 @@
+import type { RefObject } from 'react'
+import type { AppLocaleStrings } from '../../i18n/appLocale'
+import type { Language } from '../../types/sectionKeys'
+import { roleOptions } from '../../constants/homepageGrid'
+
+export type ToolbarRole = (typeof roleOptions)[number]
+
+export type TopBarQuickControlsProps = {
+  shellRef: RefObject<HTMLDivElement | null>
+  t: AppLocaleStrings
+  language: Language
+  setLanguage: (value: Language) => void
+  selectedRole: ToolbarRole
+  setSelectedRole: (value: ToolbarRole) => void
+  isMenuOpen: boolean
+  onToggleMenu: () => void
+  onNewInterface: () => void
+}
+
+export function TopBarQuickControls({
+  shellRef,
+  t,
+  language,
+  setLanguage,
+  selectedRole,
+  setSelectedRole,
+  isMenuOpen,
+  onToggleMenu,
+  onNewInterface,
+}: TopBarQuickControlsProps) {
+  return (
+    <div
+      ref={shellRef}
+      className={`navbar-top-strip__menu nav-toolbar-menu nav-toolbar-shell ${isMenuOpen ? 'is-open' : ''}`}
+    >
+      <button
+        type="button"
+        className={`nav-toolbar-menu-trigger ${isMenuOpen ? 'is-open' : ''}`}
+        aria-expanded={isMenuOpen}
+        aria-controls="r360-topbar-quick-controls"
+        aria-label="Open top bar controls"
+        onClick={onToggleMenu}
+      >
+        <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">
+          ☰
+        </span>
+      </button>
+      <div
+        id="r360-topbar-quick-controls"
+        className="nav-toolbar-unified-card"
+        role="toolbar"
+        aria-label="Top bar controls"
+      >
+        <div className="nav-controls nav-toolbar-unified-controls">
+          <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-main">
+            <span className="nav-toolbar-label-text">{t.language}</span>
+            <select
+              id="toolbar-lang-select-main"
+              value={language}
+              onChange={(event) => setLanguage(event.target.value as Language)}
+              aria-label={t.language}
+            >
+              <option value="ur">{t.langOptionPkUrdu}</option>
+              <option value="en">{t.langOptionGbEnglish}</option>
+            </select>
+          </label>
+          <label className="nav-toolbar-field" htmlFor="toolbar-role-select-main">
+            <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+            <select
+              id="toolbar-role-select-main"
+              value={selectedRole}
+              onChange={(event) => setSelectedRole(event.target.value as ToolbarRole)}
+              aria-label={t.navbarRole}
+            >
+              {roleOptions.map((role) => (
+                <option key={role} value={role}>
+                  {t.roles[role]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div className="nav-toolbar-field nav-toolbar-field--action">
+            <button type="button" className="nav-toolbar-action" onClick={onNewInterface}>
+              {t.settings.homeLayoutCarouselToggle}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
