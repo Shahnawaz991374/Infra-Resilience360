@@ -392,6 +392,7 @@ body,
   margin-bottom: 10px;
   padding: 2px 2px 8px;
   border-bottom: 1px solid rgba(165, 205, 255, 0.22);
+  overflow: visible;
 }
 
 .navbar-top-strip__logo-wrap {
@@ -495,6 +496,7 @@ body,
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  overflow: visible;
 }
 
 .nav-toolbar-menu-trigger {
@@ -1105,6 +1107,60 @@ body,
   min-height: clamp(1.5rem, 4vw, 1.85rem);
   font-size: clamp(0.58rem, 1.4vw, 0.78rem);
   line-height: 1.25;
+}
+
+/*
+ * Hamburger menu panel must stay one vertical “card”. Desktop toolbar rules above
+ * use a 3-column grid for RTL — same specificity as the panel rule but ordered
+ * later, which was collapsing the dropdown into ultra-narrow columns on large screens.
+ */
+[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls,
+[dir='ltr'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
+  display: grid;
+  grid-template-columns: 1fr;
+  width: 100%;
+  max-width: none;
+  min-width: 0;
+  align-items: stretch;
+}
+
+[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
+  font-size: 0.84rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  max-width: 100%;
+  direction: rtl;
+  writing-mode: horizontal-tb;
+}
+
+[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls select,
+[dir='rtl'] .navbar .nav-toolbar-menu-panel .nav-toolbar-controls button {
+  font-size: 0.9rem;
+  min-height: 42px;
+}
+
+@media (min-width: 1101px) {
+  .nav-toolbar-menu-panel {
+    width: min(400px, 92vw);
+    min-width: 300px;
+    max-width: min(96vw, 420px);
+    padding: 16px;
+    border-radius: 16px;
+    box-shadow:
+      0 24px 48px rgba(1, 7, 20, 0.48),
+      0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+  }
+
+  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls {
+    gap: 14px;
+  }
+
+  .navbar .nav-toolbar-menu-panel .nav-toolbar-controls .nav-toolbar-label-text {
+    font-size: 0.88rem;
+    letter-spacing: 0.02em;
+  }
 }
 
 /* Labels inside colored sections */
