@@ -387,14 +387,12 @@ body,
 .navbar-top-strip {
   position: relative;
   z-index: 3;
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  row-gap: 10px;
+  column-gap: clamp(8px, 2vw, 14px);
   margin-bottom: 10px;
-  padding: 2px 2px 8px;
+  padding: 6px 2px 10px;
   border-bottom: 1px solid rgba(165, 205, 255, 0.22);
   overflow: visible;
 }
@@ -402,11 +400,13 @@ body,
 .navbar-top-strip__logo-wrap {
   display: inline-flex;
   align-items: center;
+  justify-self: start;
 }
 
 .navbar-top-strip__menu {
-  margin-inline-start: auto;
-  flex: 0 0 auto;
+  justify-self: end;
+  flex: unset;
+  margin-inline-start: 0;
   min-width: 0;
   align-self: center;
 }
@@ -761,7 +761,13 @@ body,
 .ndma-authority-badge-container--topbar {
   margin: 0;
   padding: 0;
-  justify-content: flex-end;
+  display: flex;
+  justify-content: center;
+  justify-self: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .ndma-authority-badge {
@@ -798,10 +804,11 @@ body,
 .ndma-authority-badge-container--topbar .ndma-authority-badge {
   width: fit-content;
   max-width: min(74vw, 30rem);
+  margin: 0 auto;
   padding: 6px clamp(10px, 1.6vw, 14px);
   font-size: clamp(10px, 1.02vw, 12px);
   line-height: 1.28;
-  text-align: right;
+  text-align: center;
 }
 
 .ndma-authority-badge--tone-home {
@@ -6035,11 +6042,10 @@ progress {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Keep thin strip horizontal */
+  /* Top strip: one row; grid from base rules */
   .navbar-top-strip {
-    flex-direction: row;
     align-items: center;
-    gap: 8px;
+    column-gap: 8px;
     margin-bottom: 8px;
   }
 
@@ -6341,7 +6347,7 @@ progress {
   }
 
   .ndma-authority-badge-container--topbar {
-    margin-top: 4px;
+    margin-top: 0;
   }
 
   .ndma-authority-badge-container--topbar .ndma-authority-badge {
