@@ -385,6 +385,8 @@ body,
 }
 
 .navbar-top-strip {
+  position: relative;
+  z-index: 3;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -416,6 +418,8 @@ body,
 
 /* Main header row: brand left, controls right (stacks on narrow viewports) */
 .navbar-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: row;
   flex-wrap: nowrap;
@@ -551,15 +555,15 @@ body,
     0 12px 20px rgba(2, 10, 26, 0.4);
 }
 
-/* Unified glass card: Language + Role + New Interface — one toggle opens flyout (all breakpoints) */
+/* Unified glass card: Language + Role + New Interface — single vertical stack in flyout */
 .nav-toolbar-unified-card {
   position: absolute;
   top: calc(100% + 8px);
   inset-inline-end: 0;
   left: auto;
   right: 0;
-  width: min(calc(100vw - 20px), 400px);
-  max-width: min(96vw, 400px);
+  width: min(calc(100vw - 20px), 380px);
+  max-width: min(96vw, 380px);
   border-radius: 14px;
   border: 1px solid rgba(190, 220, 255, 0.42);
   background: linear-gradient(155deg, rgba(14, 38, 82, 0.78), rgba(7, 24, 56, 0.88));
@@ -569,7 +573,7 @@ body,
     0 14px 32px rgba(1, 8, 22, 0.38),
     0 0 0 1px rgba(255, 255, 255, 0.06) inset;
   padding: clamp(9px, 1.2vw, 12px) clamp(10px, 1.4vw, 14px);
-  z-index: 120;
+  z-index: 200;
   box-sizing: border-box;
   opacity: 0;
   transform: translateY(-8px) scale(0.98);
@@ -617,9 +621,9 @@ body,
   line-height: 1.25;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls select {
@@ -650,7 +654,7 @@ body,
 }
 
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
-  justify-content: flex-end;
+  justify-content: stretch;
 }
 
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
@@ -658,10 +662,12 @@ body,
   min-height: 40px;
   padding: 8px 14px;
   border-radius: 11px;
-  line-height: 1.3;
+  line-height: 1.35;
   font-size: clamp(0.78rem, 1.1vw, 0.88rem);
   font-weight: 650;
-  white-space: nowrap;
+  width: 100%;
+  white-space: normal;
+  text-align: center;
   border: 1px solid rgba(198, 224, 255, 0.48);
   background: linear-gradient(135deg, rgba(42, 94, 184, 0.95), rgba(22, 58, 124, 0.96));
   color: #eef6ff;
@@ -687,64 +693,6 @@ body,
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action:focus-visible {
   outline: 2px solid rgba(147, 197, 253, 0.92);
   outline-offset: 2px;
-}
-
-@media (max-width: 767px) {
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-label-text {
-    white-space: normal;
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
-    justify-content: stretch;
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
-    width: 100%;
-    white-space: normal;
-    text-align: center;
-  }
-}
-
-@media (min-width: 768px) {
-  .nav-toolbar-unified-card {
-    width: min(calc(100vw - 32px), 720px);
-    max-width: min(94vw, 720px);
-    min-width: min(100%, 520px);
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
-    gap: clamp(8px, 1.5vw, 14px);
-    align-items: end;
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
-    justify-content: flex-end;
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
-    width: auto;
-    white-space: nowrap;
-    text-align: center;
-  }
-}
-
-@media (min-width: 768px) and (max-width: 1023px) {
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
-    grid-template-columns: 1fr 1fr;
-    gap: 10px 12px;
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
-    grid-column: 1 / -1;
-    justify-content: stretch;
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
-    width: 100%;
-    white-space: normal;
-    text-align: center;
-  }
 }
 
 .navbar h1 {
