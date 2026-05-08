@@ -8,6 +8,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const configuredBase = process.env.VITE_BASE_PATH ?? '/'
 const base = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
+const isCapacitorBuild = process.env.VITE_CAPACITOR === '1'
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -17,7 +18,8 @@ export default defineConfig(({ mode }) => ({
     target: 'es2022',
     cssCodeSplit: true,
     cssMinify: mode === 'production',
-    sourcemap: mode === 'production' ? 'hidden' : true,
+    // Keep source maps for web deploy diagnostics, but skip them for Capacitor builds to reduce APK asset size.
+    sourcemap: mode === 'production' ? (isCapacitorBuild ? false : 'hidden') : true,
     minify: 'esbuild',
     rollupOptions: {
       input: {

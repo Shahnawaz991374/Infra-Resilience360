@@ -9,6 +9,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0.0"
+        // App runtime languages are English + Urdu; trimming other Android lib locales saves APK size.
+        resConfigs "en", "ur"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -50,6 +52,19 @@ android {
             reset()
             include "arm64-v8a", "armeabi-v7a"
             universalApk false
+        }
+    }
+
+    packagingOptions {
+        resources {
+            excludes += [
+                    'META-INF/LICENSE*',
+                    'META-INF/NOTICE*',
+                    'META-INF/DEPENDENCIES',
+                    'META-INF/AL2.0',
+                    'META-INF/LGPL2.1',
+                    'META-INF/*.kotlin_module'
+            ]
         }
     }
 }
