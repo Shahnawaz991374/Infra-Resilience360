@@ -563,9 +563,9 @@ body,
   inset-inline-end: 0;
   inset-inline-start: auto;
   display: block;
-  width: min(380px, calc(100vw - 24px));
-  min-width: min(280px, calc(100vw - 24px));
-  max-width: min(400px, calc(100vw - 16px));
+  width: min(720px, calc(100vw - 24px));
+  min-width: min(520px, calc(100vw - 24px));
+  max-width: min(760px, calc(100vw - 16px));
   border-radius: 16px;
   border: 1px solid rgba(190, 220, 255, 0.42);
   background: linear-gradient(155deg, rgba(14, 38, 82, 0.88), rgba(7, 24, 56, 0.92));
@@ -599,10 +599,11 @@ body,
 
 .navbar .nav-toolbar-unified-card .r360-topbar-panel-body.nav-toolbar-unified-controls {
   display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: flex-end;
   justify-content: flex-start;
-  gap: 14px;
+  gap: 12px 14px;
   width: 100%;
   max-width: 100%;
   min-width: 0;
@@ -616,8 +617,9 @@ body,
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
-  width: 100%;
+  flex: 1 1 0;
   min-width: 0;
+  width: auto;
   margin: 0;
   writing-mode: horizontal-tb;
   text-orientation: mixed;
@@ -626,8 +628,9 @@ body,
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
   display: flex;
   flex-direction: column;
-  justify-content: stretch;
-  width: 100%;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  width: auto;
   min-width: 0;
   margin: 0;
   writing-mode: horizontal-tb;
@@ -692,8 +695,8 @@ body,
   line-height: 1.35;
   font-size: clamp(0.82rem, 1.15vw, 0.92rem);
   font-weight: 650;
-  width: 100%;
-  white-space: normal;
+  width: auto;
+  white-space: nowrap;
   text-align: center;
   border: 1px solid rgba(198, 224, 255, 0.48);
   background: linear-gradient(135deg, rgba(42, 94, 184, 0.95), rgba(22, 58, 124, 0.96));
@@ -6796,8 +6799,8 @@ progress {
 
 @media (max-width: 720px) {
   .nav-toolbar-unified-card.r360-topbar-popover {
-    width: min(calc(100vw - 20px), 380px);
-    min-width: min(260px, calc(100vw - 20px));
+    width: calc(100vw - 20px);
+    min-width: min(280px, calc(100vw - 20px));
     max-width: calc(100vw - 16px);
     padding: 14px;
   }
