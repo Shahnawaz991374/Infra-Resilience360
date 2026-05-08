@@ -551,9 +551,15 @@ body,
     0 12px 20px rgba(2, 10, 26, 0.4);
 }
 
-/* Unified glass card: Language + Role + New Interface (inline ≥768px; flyout <768px) */
+/* Unified glass card: Language + Role + New Interface — one toggle opens flyout (all breakpoints) */
 .nav-toolbar-unified-card {
-  position: relative;
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-end: 0;
+  left: auto;
+  right: 0;
+  width: min(calc(100vw - 20px), 400px);
+  max-width: min(96vw, 400px);
   border-radius: 14px;
   border: 1px solid rgba(190, 220, 255, 0.42);
   background: linear-gradient(155deg, rgba(14, 38, 82, 0.78), rgba(7, 24, 56, 0.88));
@@ -565,17 +571,31 @@ body,
   padding: clamp(9px, 1.2vw, 12px) clamp(10px, 1.4vw, 14px);
   z-index: 120;
   box-sizing: border-box;
-  max-width: min(96vw, 52rem);
+  opacity: 0;
+  transform: translateY(-8px) scale(0.98);
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease,
+    visibility 0.2s;
+}
+
+.nav-toolbar-shell.is-open .nav-toolbar-unified-card {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+  visibility: visible;
 }
 
 .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
-  gap: clamp(8px, 1.5vw, 14px);
+  grid-template-columns: 1fr;
+  gap: 12px;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  align-items: end;
+  align-items: stretch;
   box-sizing: border-box;
 }
 
@@ -670,37 +690,6 @@ body,
 }
 
 @media (max-width: 767px) {
-  .nav-toolbar-unified-card {
-    position: absolute;
-    top: calc(100% + 8px);
-    inset-inline-end: 0;
-    left: auto;
-    right: 0;
-    width: min(calc(100vw - 20px), 400px);
-    max-width: min(96vw, 400px);
-    opacity: 0;
-    transform: translateY(-8px) scale(0.98);
-    pointer-events: none;
-    visibility: hidden;
-    transition:
-      opacity 0.2s ease,
-      transform 0.2s ease,
-      visibility 0.2s;
-  }
-
-  .nav-toolbar-shell.is-open .nav-toolbar-unified-card {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-    pointer-events: auto;
-    visibility: visible;
-  }
-
-  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
-    grid-template-columns: 1fr;
-    align-items: stretch;
-    gap: 12px;
-  }
-
   .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-label-text {
     white-space: normal;
   }
@@ -717,23 +706,26 @@ body,
 }
 
 @media (min-width: 768px) {
-  .nav-toolbar-menu-trigger {
-    display: none !important;
+  .nav-toolbar-unified-card {
+    width: min(calc(100vw - 32px), 720px);
+    max-width: min(94vw, 720px);
+    min-width: min(100%, 520px);
   }
 
-  .nav-toolbar-unified-card {
-    position: relative;
-    top: auto;
-    inset-inline-end: auto;
-    left: auto;
-    right: auto;
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto;
+    gap: clamp(8px, 1.5vw, 14px);
+    align-items: end;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-field--action {
+    justify-content: flex-end;
+  }
+
+  .navbar .nav-toolbar-unified-card .nav-toolbar-unified-controls .nav-toolbar-action {
     width: auto;
-    flex: 0 1 auto;
-    min-width: min(100%, 260px);
-    opacity: 1 !important;
-    transform: none !important;
-    pointer-events: auto !important;
-    visibility: visible !important;
+    white-space: nowrap;
+    text-align: center;
   }
 }
 

@@ -2316,16 +2316,6 @@ function App({
   }, [isTopbarMenuOpen])
 
   useEffect(() => {
-    const mq = window.matchMedia('(min-width: 768px)')
-    const syncMenu = () => {
-      if (mq.matches) setIsTopbarMenuOpen(false)
-    }
-    syncMenu()
-    mq.addEventListener('change', syncMenu)
-    return () => mq.removeEventListener('change', syncMenu)
-  }, [])
-
-  useEffect(() => {
     reportUiLanguage?.(language === 'ur' ? 'ur' : 'en')
   }, [language, reportUiLanguage])
 

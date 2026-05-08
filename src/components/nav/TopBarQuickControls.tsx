@@ -38,7 +38,7 @@ export function TopBarQuickControls({
         className={`nav-toolbar-menu-trigger ${isMenuOpen ? 'is-open' : ''}`}
         aria-expanded={isMenuOpen}
         aria-controls="r360-topbar-quick-controls"
-        aria-label="Open top bar controls"
+        aria-label={isMenuOpen ? 'Close top bar controls' : 'Open top bar controls'}
         onClick={onToggleMenu}
       >
         <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">
