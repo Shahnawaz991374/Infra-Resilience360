@@ -44,6 +44,7 @@ import { registerCmsRoutes, registerEarlyPublicCmsRoutes } from './routes/cms.ro
 import { registerAdminRoutes } from './routes/admin.routes.mjs'
 import { registerMediaRoutes } from './routes/media.routes.mjs'
 import { registerInstantProbeRoutes } from './routes/probes.routes.mjs'
+import { registerAuthRoutes } from './routes/auth.routes.mjs'
 import {
   runCmsMediaLibraryAutoSync,
   syncDisasterDashboardGuidanceMediaFromS3,
@@ -51,9 +52,11 @@ import {
 } from './services/sync.service.mjs'
 import { assertAdminApiKey } from './adminApiKey.mjs'
 import {
+  buildPublicS3MediaUrl,
   deleteS3ObjectByPublicUrl,
   isS3CmsConfigured,
   logAwsStartupConfig,
+  normalizeS3ObjectKey,
   uploadBufferToS3,
 } from './s3CmsHelpers.mjs'
 import { emitUiUpdated, initRealtimeHub } from './realtimeHub.mjs'
@@ -379,6 +382,9 @@ registerInstantProbeRoutes(app)
 /** Browser CORS: production Vercel + local dev; extend with `CORS_ORIGINS` / `CORS_ORIGIN` or `CORS_ALLOW_ALL_ORIGINS=1`. */
 const CORS_PRIMARY_ORIGINS = [
   'https://resilience360.vercel.app',
+  'https://net-360-preparation.vercel.app',
+  'https://www.net360preparation.com',
+  'https://net360preparation.com',
   'http://localhost:5173',
   'https://api.sustainablesolution360.com',
   'http://localhost:3000',
@@ -512,6 +518,8 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 }
 
 app.use(express.json({ limit: '2mb' }))
+
+registerAuthRoutes(app)
 
 /** Public CMS/media routes must be registered before `/api` fallback handlers. */
 registerMediaRoutes(app)
@@ -1503,6 +1511,13 @@ const buildCommunityIssueImageUrl = (req, imageName) => {
   const host = req.get('host')
   if (!host) return `/uploads/community-issues/${encodeURIComponent(imageName)}`
   return `${proto}://${host}/uploads/community-issues/${encodeURIComponent(imageName)}`
+}
+
+/** Prefer persisted HTTPS `storedImageUrl` (S3) over same-origin uploads path. */
+const resolveCommunityIssueImageUrl = (req, issue) => {
+  const direct = String(issue?.storedImageUrl ?? issue?.photoUrl ?? '').trim()
+  if (/^https?:\/\//i.test(direct)) return direct
+  return buildCommunityIssueImageUrl(req, issue?.imageName)
 }
 
 const ensureGreenBuildingCodesStorage = async () => {
@@ -4056,7 +4071,19 @@ app.post('/api/community/issues', upload.single('image'), async (req, res) => {
     const imageName = `${issueId}.${extension}`
 
     await ensureCommunityIssuesStorage()
-    await fs.writeFile(path.join(communityIssueImagesDir, imageName), req.file.buffer)
+
+    let storedImageUrl = ''
+    const s3Key = normalizeS3ObjectKey(`community-issues/${imageName}`)
+    if (isS3CmsConfigured()) {
+      await uploadBufferToS3({
+        key: s3Key,
+        buffer: req.file.buffer,
+        contentType: req.file.mimetype || `image/${extension}`,
+      })
+      storedImageUrl = buildPublicS3MediaUrl(s3Key)
+    } else {
+      await fs.writeFile(path.join(communityIssueImagesDir, imageName), req.file.buffer)
+    }
 
     const issue = {
       id: issueId,
@@ -4065,6 +4092,7 @@ app.post('/api/community/issues', upload.single('image'), async (req, res) => {
       notes: String(req.body.notes ?? '').trim() || 'No additional notes provided.',
       photoName: req.file.originalname || imageName,
       imageName,
+      ...(storedImageUrl ? { storedImageUrl } : {}),
       status: 'Submitted',
       lat: req.body.lat !== undefined && String(req.body.lat).trim() !== '' ? Number(req.body.lat) : null,
       lng: req.body.lng !== undefined && String(req.body.lng).trim() !== '' ? Number(req.body.lng) : null,
@@ -4078,7 +4106,7 @@ app.post('/api/community/issues', upload.single('image'), async (req, res) => {
 
     res.json({
       ...issue,
-      imageUrl: buildCommunityIssueImageUrl(req, issue.imageName),
+      imageUrl: resolveCommunityIssueImageUrl(req, issue),
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to submit community issue.'
@@ -4097,7 +4125,7 @@ app.get('/api/community/issues', async (req, res) => {
     res.json(
       filtered.map((issue) => ({
         ...issue,
-        imageUrl: buildCommunityIssueImageUrl(req, issue.imageName),
+        imageUrl: resolveCommunityIssueImageUrl(req, issue),
       })),
     )
   } catch (error) {
@@ -4138,7 +4166,7 @@ app.patch('/api/community/issues/:id/status', async (req, res) => {
 
     res.json({
       ...issues[index],
-      imageUrl: buildCommunityIssueImageUrl(req, issues[index].imageName),
+      imageUrl: resolveCommunityIssueImageUrl(req, issues[index]),
     })
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Failed to update community issue status.'

@@ -1,4 +1,11 @@
-import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import {
+  CopyObjectCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { Agent as HttpsAgent } from 'node:https'
 
@@ -306,6 +313,47 @@ export async function uploadBufferToS3({ key, buffer, contentType }) {
     console.error('[s3-upload] structured sync upsert failed:', e?.message || e)
   }
   return url
+}
+
+/**
+ * Encode S3 CopySource bucket/key for CopyObject (`bucket/key`, each key segment escaped).
+ */
+function encodeS3CopySource(bucket, key) {
+  const b = normalize(bucket)
+  const k = normalizeS3ObjectKey(String(key ?? '').trim())
+  if (!b || !k) {
+    throw new Error('encodeS3CopySource: bucket and key are required.')
+  }
+  const encodedPath = k
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/')
+  return `${b}/${encodedPath}`
+}
+
+/**
+ * Server-side rename: copy canonical key → delete original (staging promote).
+ */
+export async function copyS3ObjectWithinBucket(fromKey, toKey) {
+  const cfg = getS3CmsConfig()
+  if (!isS3CmsConfigured()) {
+    throw new Error('S3 is not configured')
+  }
+  const src = normalizeS3ObjectKey(fromKey)
+  const dst = normalizeS3ObjectKey(toKey)
+  if (!src || !dst || src === dst) {
+    throw new Error('copyS3ObjectWithinBucket: invalid keys.')
+  }
+  const client = getS3Client()
+  await client.send(
+    new CopyObjectCommand({
+      Bucket: cfg.bucket,
+      CopySource: encodeS3CopySource(cfg.bucket, src),
+      Key: dst,
+      MetadataDirective: 'COPY',
+    }),
+  )
 }
 
 export async function deleteS3ObjectByKey(key) {

@@ -7688,3 +7688,275 @@ embed {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
 }
 
+/* -------------------------------------------------------------------------- */
+/* NET360 /profile — account shell (promo media from env / S3)                  */
+/* -------------------------------------------------------------------------- */
+
+#root .net360-profile-head {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 12px clamp(12px, 3vw, 20px);
+  box-sizing: border-box;
+}
+
+#root .net360-profile-shell {
+  max-width: 1100px;
+  margin: 0 auto clamp(48px, 8vw, 72px);
+  padding: 0 clamp(12px, 3vw, 24px);
+  box-sizing: border-box;
+  display: grid;
+  gap: clamp(20px, 4vw, 32px);
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  #root .net360-profile-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+#root .net360-profile-card {
+  border-radius: 16px;
+  padding: clamp(18px, 3vw, 28px);
+  background: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(0, 35, 60, 0.12);
+  box-shadow:
+    0 12px 40px rgba(0, 20, 40, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.04);
+  backdrop-filter: blur(8px);
+  box-sizing: border-box;
+}
+
+#root[data-theme='dark'] .net360-profile-card,
+#root .dark-theme .net360-profile-card {
+  background: rgba(18, 24, 32, 0.92);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+#root .net360-profile-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+#root .net360-profile-mini-logo {
+  flex-shrink: 0;
+  border-radius: 10px;
+  object-fit: cover;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+#root .net360-profile-h1 {
+  margin: 0;
+  font-size: clamp(1.35rem, 2.5vw, 1.6rem);
+  line-height: 1.25;
+}
+
+#root .net360-profile-sub {
+  margin: 6px 0 0;
+  opacity: 0.85;
+  font-size: 0.95rem;
+}
+
+#root .net360-profile-tabbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+#root .net360-chip {
+  border-radius: 999px;
+  border: 1px solid rgba(0, 50, 80, 0.2);
+  background: transparent;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease;
+}
+
+#root .net360-chip.active {
+  background: #0b5f8f;
+  color: #fff;
+  border-color: #0b5f8f;
+}
+
+#root .net360-form {
+  display: grid;
+  gap: 14px;
+}
+
+#root .net360-field span {
+  display: block;
+  font-size: 0.88rem;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+#root .net360-field input {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(0, 40, 60, 0.2);
+  font-size: 1rem;
+  box-sizing: border-box;
+}
+
+#root[data-theme='dark'] .net360-field input,
+#root .dark-theme .net360-field input {
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.15);
+  color: inherit;
+}
+
+#root .net360-primary-btn,
+#root .net360-secondary-btn {
+  border-radius: 10px;
+  padding: 11px 16px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  justify-self: start;
+}
+
+#root .net360-primary-btn {
+  background: #0b79b4;
+  color: #fff;
+}
+
+#root .net360-secondary-btn {
+  background: transparent;
+  color: inherit;
+  border: 1px solid rgba(0, 55, 80, 0.25);
+}
+
+#root .net360-primary-btn:disabled,
+#root .net360-secondary-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+#root .net360-info {
+  font-size: 0.92rem;
+  color: #0f6b43;
+}
+
+#root .net360-error {
+  font-size: 0.92rem;
+  color: #b00020;
+  margin: 0;
+}
+
+#root .net360-hint {
+  font-size: 0.86rem;
+  opacity: 0.75;
+  line-height: 1.45;
+}
+
+#root .net360-muted {
+  margin-top: 16px;
+  font-size: 0.86rem;
+  opacity: 0.8;
+}
+
+#root .net360-linkish {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+}
+
+#root .net360-profile-aside h2 {
+  margin: 0 0 10px;
+  font-size: 1.08rem;
+}
+
+#root .net360-profile-aside h3 {
+  margin: 20px 0 10px;
+  font-size: 0.98rem;
+}
+
+#root .net360-guide-video-frame {
+  aspect-ratio: 16 / 9;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #0a1623;
+}
+
+#root .net360-guide-video {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#root .net360-ad-slot {
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.04);
+  border: 1px solid rgba(0, 35, 60, 0.1);
+  min-height: 120px;
+}
+
+#root .net360-ad-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  vertical-align: bottom;
+}
+
+#root .net360-welcome-body {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+
+#root .net360-app-icon-rounded {
+  border-radius: 22px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+#root .net360-email-strong {
+  font-weight: 700;
+  margin: 0;
+}
+
+#root .net360-display-name {
+  opacity: 0.85;
+  margin: -4px 0 4px;
+}
+
+#root .nav-toolbar-profile-btn {
+  margin-inline-start: 8px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  color: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  font-size: 0.92rem;
+  transition:
+    background 0.18s ease,
+    border-color 0.18s ease;
+}
+
+#root .nav-toolbar-profile-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+#root.home-shell .nav-toolbar-profile-btn {
+  border-color: rgba(15, 50, 80, 0.18);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+#root.home-shell .nav-toolbar-profile-btn:hover {
+  background: rgba(255, 255, 255, 1);
+}
+

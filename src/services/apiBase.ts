@@ -7,6 +7,20 @@ const LOCAL_DIRECT = 'http://localhost:10000'
 
 const envApiBase = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
 
+/** When the SPA is hosted on NET360 domains but VITE_API_BASE_URL was not baked, call the API on the main site origin. */
+function net360CompanionApiOrigin(): string {
+  if (typeof window === 'undefined') return ''
+  const h = window.location.hostname.toLowerCase()
+  if (
+    h === 'net-360-preparation.vercel.app' ||
+    h === 'net360preparation.com' ||
+    h === 'www.net360preparation.com'
+  ) {
+    return 'https://net360preparation.com'
+  }
+  return ''
+}
+
 function isNativeRuntime(): boolean {
   if (typeof window === 'undefined') return false
   try {
@@ -22,7 +36,9 @@ function isNativeRuntime(): boolean {
  */
 export const API_BASE =
   typeof window !== 'undefined'
-    ? envApiBase || (isNativeRuntime() ? '' : stripTrailingSlash(String(window.location?.origin ?? '').trim()))
+    ? envApiBase ||
+        stripTrailingSlash(net360CompanionApiOrigin()) ||
+        (isNativeRuntime() ? '' : stripTrailingSlash(String(window.location?.origin ?? '').trim()))
     : envApiBase
 
 let apiBackendLogged = false
