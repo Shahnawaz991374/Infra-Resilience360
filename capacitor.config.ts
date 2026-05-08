@@ -14,6 +14,7 @@ const config: CapacitorConfig = {
       'https://*.s3.amazonaws.com',
       'https://pak-population-data.s3.amazonaws.com',
       'https://*.vercel.app',
+      'https://api.sustainablesolution360.com',
       'https://api.resilience360.com',
       'https://ndma.gov.pk',
       'https://earthquake.usgs.gov',

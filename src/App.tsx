@@ -17,6 +17,12 @@ import ResponsiveQa from './components/ResponsiveQa'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
 import { buildApiTargets, buildApiUrl } from './services/apiBase'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
+import {
+  buildDisasterDashboardCandidatesRuntime,
+  normalizeBaseUrl,
+  resolvePortalSourceRuntime,
+  toPortalBaseWithSlash,
+} from './services/portalDelivery'
 import { analyzeBuildingWithVision, type VisionAnalysisResult } from './services/vision'
 import { getMlRetrofitEstimate, type MlRetrofitEstimate } from './services/mlRetrofit'
 import {
@@ -2097,6 +2103,11 @@ function App({
     )
   }, [retrofitAdminEdit, cmsMergedRetrofit, language, retrofitDraftEn, retrofitDraftUr, retrofitLocaleBase])
 
+  const isCapacitorBuild = String(import.meta.env.VITE_CAPACITOR ?? '').trim() === '1'
+  const mobilePortalBaseUrl = normalizeBaseUrl(
+    String(import.meta.env.VITE_PORTAL_BASE_URL ?? 'https://resilience360.vercel.app'),
+  )
+
   useEffect(() => {
     let alive = true
     const withTimeout = <T,>(promise: Promise<T>, timeoutMs: number, label: string): Promise<T> =>
@@ -2119,11 +2130,24 @@ function App({
       setCmsSeedErrorMessage(null)
       try {
         const portalFallback = {
-          pgbcSrc: '/pgbc/index.html',
-          materialHubsSrc: '/material-hubs/index.html',
-          retrofitCalculatorSrc: '/retrofit-calculator/index.html',
-          smartConstructionSrc: '/smart-construction/index.html',
-          disasterDashboardCandidates: [],
+          pgbcSrc:
+            isCapacitorBuild ?
+              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}pgbc/index.html`
+            : '/pgbc/index.html',
+          materialHubsSrc:
+            isCapacitorBuild ?
+              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}material-hubs/index.html`
+            : '/material-hubs/index.html',
+          retrofitCalculatorSrc:
+            isCapacitorBuild ?
+              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}retrofit-calculator/index.html`
+            : '/retrofit-calculator/index.html',
+          smartConstructionSrc:
+            isCapacitorBuild ?
+              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}smart-construction/index.html`
+            : '/smart-construction/index.html',
+          disasterDashboardCandidates:
+            isCapacitorBuild ? [`${toPortalBaseWithSlash(mobilePortalBaseUrl)}disaster-dashboard/index.html`] : [],
           visibility: {
             pgbc: true,
             materialHubs: true,
@@ -2220,7 +2244,7 @@ function App({
       alive = false
       window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
     }
-  }, [])
+  }, [isCapacitorBuild, mobilePortalBaseUrl])
 
   const isUrdu = language === 'ur'
 
@@ -2732,13 +2756,15 @@ function App({
     )
   }, [activeInfraMediaItem, infraPlaybackTimestamp, sectionContentBySection.infraModels?.updatedAt])
   const disasterDashboardPortalCandidates = useMemo(() => {
-    const packaged = buildDisasterDashboardPortalCandidates()
     const raw = cmsPortalOverrides?.disasterDashboardCandidates ?? []
     const fromCms = filterValidPortalSourceList(raw)
-    // Same-origin bundle first: CMS may list legacy absolute URLs that 404 off the deploy host.
-    const merged = [...new Set([...packaged, ...fromCms])]
-    return merged.length > 0 ? merged : packaged
-  }, [cmsPortalOverrides?.disasterDashboardCandidates])
+    return buildDisasterDashboardCandidatesRuntime({
+      fromCms,
+      isCapacitorBuild,
+      mobilePortalBaseUrl,
+      buildPackagedCandidates: buildDisasterDashboardPortalCandidates,
+    })
+  }, [cmsPortalOverrides?.disasterDashboardCandidates, isCapacitorBuild, mobilePortalBaseUrl])
   const activeDisasterDashboardPortalSrc =
     disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
     disasterDashboardPortalCandidates[0] ??
@@ -2748,6 +2774,19 @@ function App({
     const base = import.meta.env.BASE_URL
     return base.endsWith('/') ? base : `${base}/`
   }, [])
+  const resolvePortalSource = useCallback(
+    (cmsSource: string | undefined, localPath: string) => {
+      return resolvePortalSourceRuntime({
+        cmsSource,
+        localPath,
+        isCapacitorBuild,
+        normalizedAppBase,
+        mobilePortalBaseUrl,
+        normalizePortalIframeSrc,
+      })
+    },
+    [isCapacitorBuild, normalizedAppBase, mobilePortalBaseUrl],
+  )
 
   /** Passed into embedded portal iframes so static bundles can reach the AWS API from Vercel. */
   const portalIframeApiHint = String(apiBaseFromEnv ?? '').trim().replace(/\/+$/, '')
@@ -2755,46 +2794,38 @@ function App({
   const pgbcPortalSrcBase = useMemo(
     () =>
       appendPortalLangAndApiHint(
-        cmsPortalOverrides?.pgbcSrc ?
-          normalizePortalIframeSrc(cmsPortalOverrides.pgbcSrc, normalizedAppBase)
-        : `${normalizedAppBase}pgbc/index.html`,
+        resolvePortalSource(cmsPortalOverrides?.pgbcSrc, 'pgbc/index.html'),
         language,
         portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.pgbcSrc, portalIframeApiHint],
+    [resolvePortalSource, language, cmsPortalOverrides?.pgbcSrc, portalIframeApiHint],
   )
   const materialHubsPortalSrcBase = useMemo(
     () =>
       appendPortalLangAndApiHint(
-        cmsPortalOverrides?.materialHubsSrc ?
-          normalizePortalIframeSrc(cmsPortalOverrides.materialHubsSrc, normalizedAppBase)
-        : `${normalizedAppBase}material-hubs/index.html`,
+        resolvePortalSource(cmsPortalOverrides?.materialHubsSrc, 'material-hubs/index.html'),
         language,
         portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.materialHubsSrc, portalIframeApiHint],
+    [resolvePortalSource, language, cmsPortalOverrides?.materialHubsSrc, portalIframeApiHint],
   )
   const retrofitCalculatorPortalSrcBase = useMemo(
     () =>
       appendPortalLangAndApiHint(
-        cmsPortalOverrides?.retrofitCalculatorSrc ?
-          normalizePortalIframeSrc(cmsPortalOverrides.retrofitCalculatorSrc, normalizedAppBase)
-        : `${normalizedAppBase}retrofit-calculator/index.html`,
+        resolvePortalSource(cmsPortalOverrides?.retrofitCalculatorSrc, 'retrofit-calculator/index.html'),
         language,
         portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.retrofitCalculatorSrc, portalIframeApiHint],
+    [resolvePortalSource, language, cmsPortalOverrides?.retrofitCalculatorSrc, portalIframeApiHint],
   )
   const smartConstructionPortalSrcBase = useMemo(
     () =>
       appendPortalLangAndApiHint(
-        cmsPortalOverrides?.smartConstructionSrc ?
-          normalizePortalIframeSrc(cmsPortalOverrides.smartConstructionSrc, normalizedAppBase)
-        : `${normalizedAppBase}smart-construction/index.html`,
+        resolvePortalSource(cmsPortalOverrides?.smartConstructionSrc, 'smart-construction/index.html'),
         language,
         portalIframeApiHint,
       ),
-    [normalizedAppBase, language, cmsPortalOverrides?.smartConstructionSrc, portalIframeApiHint],
+    [resolvePortalSource, language, cmsPortalOverrides?.smartConstructionSrc, portalIframeApiHint],
   )
   const disasterDashboardIframeSrcBase = useMemo(
     () => appendPortalLangAndApiHint(activeDisasterDashboardPortalSrc, language, portalIframeApiHint),
