@@ -385,6 +385,8 @@ const CORS_PRIMARY_ORIGINS = [
   'https://net-360-preparation.vercel.app',
   'https://www.net360preparation.com',
   'https://net360preparation.com',
+  /** API host (SPA may be opened here during debugging; safe to allow) */
+  'https://api.net360preparation.com',
   'http://localhost:5173',
   'https://api.sustainablesolution360.com',
   'http://localhost:3000',

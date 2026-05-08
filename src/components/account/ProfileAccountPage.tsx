@@ -71,8 +71,8 @@ export function ProfileAccountPage({ t, globalLogoUrl, onNavigateHome }: Profile
         const msg =
           e instanceof Error ? e.message : 'Authentication failed.'
         setError(
-          `${msg}. If this persists: confirm the EC2/nginx API is reachable at ${apiLoginUrlDisplay}, ` +
-            `JWT_SECRET + MONGODB_URI are set server-side, and Vercel has VITE_API_BASE_URL=https://your-api-domain (same HTTPS origin shown here).`,
+          `${msg}. If this persists: confirm the API at ${apiLoginUrlDisplay} (NET360: use https://api.net360preparation.com, not apex), ` +
+            `JWT_SECRET + MONGODB_URI are set server-side with /net360 in the URI, Atlas allows the EC2 IP, and rebuild with VITE_API_BASE_URL if needed.`,
         )
       } finally {
         setBusy(false)
