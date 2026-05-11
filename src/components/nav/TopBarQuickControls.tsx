@@ -1,17 +1,12 @@
 import type { RefObject } from 'react'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language } from '../../types/sectionKeys'
-import { roleOptions } from '../../constants/homepageGrid'
-
-export type ToolbarRole = (typeof roleOptions)[number]
 
 export type TopBarQuickControlsProps = {
   shellRef: RefObject<HTMLDivElement | null>
   t: AppLocaleStrings
   language: Language
   setLanguage: (value: Language) => void
-  selectedRole: ToolbarRole
-  setSelectedRole: (value: ToolbarRole) => void
   isMenuOpen: boolean
   onToggleMenu: () => void
   onNewInterface: () => void
@@ -22,8 +17,6 @@ export function TopBarQuickControls({
   t,
   language,
   setLanguage,
-  selectedRole,
-  setSelectedRole,
   isMenuOpen,
   onToggleMenu,
   onNewInterface,
@@ -62,21 +55,6 @@ export function TopBarQuickControls({
             >
               <option value="ur">{t.langOptionPkUrdu}</option>
               <option value="en">{t.langOptionGbEnglish}</option>
-            </select>
-          </label>
-          <label className="nav-toolbar-field" htmlFor="toolbar-role-select-main">
-            <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-            <select
-              id="toolbar-role-select-main"
-              value={selectedRole}
-              onChange={(event) => setSelectedRole(event.target.value as ToolbarRole)}
-              aria-label={t.navbarRole}
-            >
-              {roleOptions.map((role) => (
-                <option key={role} value={role}>
-                  {t.roles[role]}
-                </option>
-              ))}
             </select>
           </label>
           <div className="nav-toolbar-field nav-toolbar-field--action">

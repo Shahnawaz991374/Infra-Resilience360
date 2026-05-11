@@ -46,29 +46,29 @@ export type HomePageViewProps = {
  * Full home shell used by the Homepage WYSIWYG admin entry only (matches user home layout).
  */
 export function HomePageView({
-  language,
-  setLanguage,
-  selectedRole,
-  setSelectedRole,
-  roleOptions,
-  isUrdu,
-  t,
-  homeShellThemeVars,
-  homeHeroTitleDisplay,
-  homeHeroSubtitleDisplay,
-  homeHeroColorStyle,
-  homeCardRows,
-  footerCms,
-  isLightweight,
-  navigateToSection,
-  editMode,
-  isEditMode,
-  onAdminHeroClick,
-  onAdminFooterClick,
-  onAdminBackgroundClick,
-  onAdminCardClick,
-  logoUrl,
+  ...props
 }: HomePageViewProps) {
+  const {
+    language,
+    setLanguage,
+    isUrdu,
+    t,
+    homeShellThemeVars,
+    homeHeroTitleDisplay,
+    homeHeroSubtitleDisplay,
+    homeHeroColorStyle,
+    homeCardRows,
+    footerCms,
+    isLightweight,
+    navigateToSection,
+    editMode,
+    isEditMode,
+    onAdminHeroClick,
+    onAdminFooterClick,
+    onAdminBackgroundClick,
+    onAdminCardClick,
+    logoUrl,
+  } = props
   const adminEdit = Boolean(editMode ?? isEditMode)
   const [appBrandIconIndex, setAppBrandIconIndex] = useState(0)
   const appBrandIconSrc = APP_BRAND_ICON_URL_CANDIDATES[appBrandIconIndex] ?? APP_BRAND_ICON_URL
@@ -156,7 +156,7 @@ export function HomePageView({
             </div>
           </div>
           <div className="navbar-end">
-            <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}>
+            <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.home}`}>
               <label htmlFor="toolbar-lang-select">
                 <span className="nav-toolbar-label-text">{t.language}</span>
                 <select
@@ -167,21 +167,6 @@ export function HomePageView({
                 >
                   <option value="ur">{t.langOptionPkUrdu}</option>
                   <option value="en">{t.langOptionGbEnglish}</option>
-                </select>
-              </label>
-              <label htmlFor="toolbar-role-select">
-                <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-                <select
-                  id="toolbar-role-select"
-                  value={selectedRole}
-                  onChange={(event) => setSelectedRole(event.target.value as RoleOption)}
-                  aria-label={t.navbarRole}
-                >
-                  {roleOptions.map((role) => (
-                    <option key={role} value={role}>
-                      {t.roles[role as keyof typeof t.roles]}
-                    </option>
-                  ))}
                 </select>
               </label>
               <button type="button" onClick={() => navigateToSection(null)}>
