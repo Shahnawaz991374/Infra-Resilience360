@@ -17,4 +17,3 @@ export type SectionKey =
   | 'smartConstruction'
   | 'learn'
   | 'settings'
-  | 'profile'

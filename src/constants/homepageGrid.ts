@@ -66,10 +66,7 @@ export const homeCardMeta: Record<SectionKey, { icon: string; tone: string }> = 
   smartConstruction: { icon: '📐', tone: 'tone-h' },
   learn: { icon: '📚', tone: 'tone-h' },
   settings: { icon: '⚙️', tone: 'tone-e' },
-  /** Not shown on the home grid; key exists for routing / nav only. */
-  profile: { icon: '👤', tone: 'tone-e' },
 }
 
-/** True for homepage tiles and in-app sections, excluding `/profile` (account shell). */
-export const isHomeSectionKey = (s: string): s is Exclude<SectionKey, 'profile'> =>
-  s !== 'profile' && Object.prototype.hasOwnProperty.call(homeCardMeta, s)
+export const isHomeSectionKey = (s: string): s is SectionKey =>
+  Object.prototype.hasOwnProperty.call(homeCardMeta, s)

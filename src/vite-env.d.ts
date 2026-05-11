@@ -9,11 +9,6 @@ interface ImportMetaEnv {
   /** When "1" or "true", production builds default the API origin to the Capacitor HTTPS host (see `src/config/api.ts`). */
   readonly VITE_CAPACITOR?: string
   readonly VITE_ADMIN_API_KEY?: string
-  /** Profile page (/profile): onboarding video and announcement image (S3/CloudFront HTTPS URLs). */
-  readonly VITE_PROFILE_GUIDE_VIDEO_URL?: string
-  readonly VITE_PROFILE_AD_IMAGE_URL?: string
-  /** Optional wa.me / WhatsApp deeplink shown on Profile. */
-  readonly VITE_WHATSAPP_ADMIN_URL?: string
   readonly [key: string]: string | undefined
 }
 

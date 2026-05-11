@@ -10,13 +10,9 @@ import { fileURLToPath } from 'node:url'
 import {
   buildPublicS3HttpUrl,
   buildS3Url,
-  copyS3ObjectWithinBucket,
-  deleteS3ObjectByKey,
   extractS3KeyFromPublicUrl,
-  isS3CmsConfigured,
   normalizeS3ObjectKey,
 } from './s3CmsHelpers.mjs'
-import { createCmsStagingMulterS3, isStagedMulterS3File } from './config/s3.js'
 import { buildPublicS3Url } from './utils/buildPublicS3Url.mjs'
 import multer from 'multer'
 import { Content } from './models/Content.js'
@@ -571,26 +567,10 @@ const sanitizePageId = (raw) => {
 }
 
 export function registerCmsMongoRoutes(app, { requireAdminSession }) {
-  const enableStreamUpload = ['1', 'true', 'yes'].includes(
-    String(process.env.R360_CMS_UPLOAD_STREAM ?? '1').trim().toLowerCase(),
-  )
-  const maxUploadMb =
-    Number.parseInt(String(process.env.CMS_UPLOAD_MAX_MB ?? '300'), 10) || 300
-  const upload =
-    enableStreamUpload && isS3CmsConfigured() ?
-      createCmsStagingMulterS3({ fileSizeMb: maxUploadMb })
-    : multer({
-        storage: multer.memoryStorage(),
-        limits: { fileSize: 280 * 1024 * 1024 },
-      })
-
-  const safeDeleteStagingKey = (reason, key) => {
-    const k = String(key ?? '').trim()
-    if (!k) return Promise.resolve()
-    return deleteS3ObjectByKey(k).catch((e) =>
-      console.warn('[cms]', reason, '- staging rollback delete failed:', e?.message || e),
-    )
-  }
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 280 * 1024 * 1024 },
+  })
 
   const sendSectionManifest = async (req, res, sectionOverride) => {
     const section = sanitizeSection(sectionOverride ?? req.params.section)
@@ -809,32 +789,18 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     const session = requireAdminSession(req, res)
     if (!session) return
 
-    const stagingKey = isStagedMulterS3File(req.file) ? normalizeS3ObjectKey(req.file.key) : ''
-    const hasBufferedBody = Buffer.isBuffer(req.file?.buffer) && req.file.buffer.length > 0
-
-    if (!req.file || (!hasBufferedBody && !stagingKey)) {
-      res.status(400).json({ error: 'file is required.' })
-      return
-    }
-
-    const rollbackObjectKeys = async (keys) => {
-      const unique = [...new Set(keys.map((x) => String(x ?? '').trim()).filter(Boolean))]
-      for (const k of unique) {
-        // eslint-disable-next-line no-await-in-loop
-        await safeDeleteStagingKey('upload-rollback', k)
-      }
-    }
-
     const section = sanitizeSection(req.body?.section ?? req.body?.sectionName)
     if (!section) {
-      await rollbackObjectKeys([stagingKey])
       res.status(400).json({ error: 'Invalid section.' })
+      return
+    }
+    if (!req.file || !req.file.buffer) {
+      res.status(400).json({ error: 'file is required.' })
       return
     }
 
     const ext = pathExt(req.file.originalname || '')
     if (!ALLOWED_EXT.has(ext)) {
-      await rollbackObjectKeys([stagingKey])
       res.status(400).json({ error: `File type not allowed: ${ext || 'unknown'}` })
       return
     }
@@ -843,7 +809,6 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     let type = String(req.body?.type ?? '').trim().toLowerCase()
     if (!type) type = inferTypeFromMime(req.file.mimetype, req.file.originalname)
     if (!['video', 'image', 'pdf', 'audio'].includes(type)) {
-      await rollbackObjectKeys([stagingKey])
       res.status(400).json({ error: 'type must be video, image, pdf, or audio.' })
       return
     }
@@ -856,12 +821,10 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       : section
     if (Object.prototype.hasOwnProperty.call(CMS_KNOWN_IDS, knownSection)) {
       if (!externalKey) {
-        await rollbackObjectKeys([stagingKey])
         res.status(400).json({ error: `targetId/matchedId is required for section ${knownSection}.` })
         return
       }
       if (!isKnownMatchedId(knownSection, externalKey)) {
-        await rollbackObjectKeys([stagingKey])
         res.status(400).json({ error: `Invalid targetId "${externalKey}" for section ${knownSection}.` })
         return
       }
@@ -869,7 +832,6 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
 
     const s3 = getS3ClientAndBucket()
     if (!s3.ok) {
-      await rollbackObjectKeys([stagingKey])
       res.status(503).json({ error: s3.error })
       return
     }
@@ -901,32 +863,26 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       : `universal-cms/${pageKey}/${subsection}/${Date.now()}-${safeOriginal}`
     const s3Key = normalizeS3ObjectKey(rawKey)
     if (!s3Key) {
-      await rollbackObjectKeys([stagingKey])
       res.status(400).json({ error: 's3Key is required for upload.' })
       return
     }
 
     try {
-      if (hasBufferedBody) {
-        await s3.client.send(
-          new PutObjectCommand({
-            Bucket: s3.bucket,
-            Key: s3Key,
-            Body: req.file.buffer,
-            ContentType: req.file.mimetype || 'application/octet-stream',
-          }),
-        )
-      } else {
-        await copyS3ObjectWithinBucket(stagingKey, s3Key)
-      }
+      await s3.client.send(
+        new PutObjectCommand({
+          Bucket: s3.bucket,
+          Key: s3Key,
+          Body: req.file.buffer,
+          ContentType: req.file.mimetype || 'application/octet-stream',
+        }),
+      )
     } catch (err) {
-      console.error('[cms] S3 upload/promote failed:', err)
-      await rollbackObjectKeys(hasBufferedBody ? [s3Key] : [stagingKey])
+      console.error('[cms] S3 PutObject failed:', err)
       res.status(502).json({ error: 'S3 upload failed', detail: String(err?.message ?? err) })
       return
     }
 
-    const url = buildPublicS3Url(s3Key)
+    const url = buildPublicS3MediaUrl(s3Key)
 
     try {
       const doc = await Content.create({
@@ -989,9 +945,6 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
           console.error('[cms] CRITICAL: cms_media_library force upsert failed:', forceErr?.message || forceErr)
         }
       }
-
-      await rollbackObjectKeys([stagingKey])
-
       res.status(201).json({
         success: true,
         url,
@@ -1000,7 +953,6 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       })
     } catch (err) {
       console.error('[cms] Mongo save failed:', err)
-      await rollbackObjectKeys([s3Key, stagingKey])
       res.status(500).json({ error: 'Internal server error' })
     }
   })

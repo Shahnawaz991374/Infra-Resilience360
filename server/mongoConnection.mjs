@@ -4,11 +4,6 @@
  */
 import mongoose from 'mongoose'
 
-mongoose.set(
-  'bufferTimeoutMS',
-  Math.min(600_000, Math.max(1000, parseMs(process.env.MONGO_BUFFER_TIMEOUT_MS, 20_000))),
-)
-
 const READY_LABELS = ['disconnected', 'connected', 'connecting', 'disconnecting']
 
 const parseMs = (raw, fallback) => {
@@ -25,11 +20,6 @@ let hasBeenConnected = false
 const minRetryMs = () => parseMs(process.env.MONGO_RECONNECT_MIN_MS, 2000)
 const maxRetryMs = () => parseMs(process.env.MONGO_RECONNECT_MAX_MS, 60_000)
 const serverSelectionTimeoutMs = () => parseMs(process.env.MONGO_SERVER_SELECTION_TIMEOUT_MS, 15_000)
-const maxMongoPoolSize = () => {
-  const n = Number.parseInt(String(process.env.MONGO_MAX_POOL_SIZE ?? '40'), 10)
-  if (!Number.isFinite(n)) return 40
-  return Math.min(200, Math.max(5, n))
-}
 
 function nextBackoffMs() {
   const exp = Math.min(5, Math.max(0, consecutiveFailures - 1))
@@ -76,7 +66,6 @@ async function runConnect(context) {
     try {
       await mongoose.connect(mongoUri, {
         serverSelectionTimeoutMS: serverSelectionTimeoutMs(),
-        maxPoolSize: maxMongoPoolSize(),
       })
       consecutiveFailures = 0
       console.log('[mongo] mongoose.connect() succeeded — database ready')

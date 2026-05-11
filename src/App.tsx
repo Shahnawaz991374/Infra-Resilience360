@@ -78,8 +78,6 @@ import { sectionKeyToPageSlug } from './admin/sectionPageSlug'
 import { SHELL_PAGE_BACKGROUND_ID } from './constants/cmsShell'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
-import { homeAppPath, profileAppPath } from './utils/net360AppPaths'
-import { ProfileAccountPage } from './components/account/ProfileAccountPage'
 
 const HOME_LAYOUT_LS_KEY = 'r360-home-layout'
 
@@ -1640,9 +1638,6 @@ const ADMIN_SECTION_PARAM_ALIASES: Record<string, SectionKey> = {
   'risk-maps': 'riskMaps',
   'retrofit-calculator': 'retrofitCalculator',
   'apply-region': 'applyRegion',
-  profile: 'profile',
-  'account-access': 'profile',
-  account: 'profile',
 }
 
 function normalizeAdminSectionParam(raw: string | null): SectionKey | null {
@@ -1674,9 +1669,6 @@ const HISTORY_APP_SECTION_KEY = 'r360AppSection'
 function readPublicViewSectionFromUrl(): SectionKey | null {
   if (typeof window === 'undefined') return null
   try {
-    const path = window.location.pathname.replace(/\/+$/, '')
-    const prof = profileAppPath().replace(/\/+$/, '')
-    if (path === prof) return 'profile'
     const p = new URLSearchParams(window.location.search)
     return normalizeAdminSectionParam(p.get('view'))
   } catch {
@@ -1701,26 +1693,15 @@ function historyStateWithAppSection(prev: unknown, section: SectionKey | null): 
 function buildHrefWithAppSection(currentHref: string, nextSection: SectionKey | null): string {
   const u = new URL(currentHref, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
   const isAdminShell = u.searchParams.get('adminEdit') === '1'
-
   if (nextSection === null) {
-    u.pathname = homeAppPath()
     u.searchParams.delete('view')
     if (isAdminShell) u.searchParams.delete('section')
-    return `${u.pathname}${u.search}${u.hash}`
-  }
-
-  if (nextSection === 'profile') {
-    u.pathname = profileAppPath()
-    u.searchParams.delete('view')
-    if (isAdminShell) u.searchParams.set('section', 'profile')
-    return `${u.pathname}${u.search}${u.hash}`
-  }
-
-  u.pathname = homeAppPath()
-  const slug = sectionKeyToPageSlug(nextSection)
-  if (slug && slug !== 'homepage') {
-    u.searchParams.set('view', slug)
-    if (isAdminShell) u.searchParams.set('section', slug)
+  } else {
+    const slug = sectionKeyToPageSlug(nextSection)
+    if (slug && slug !== 'homepage') {
+      u.searchParams.set('view', slug)
+      if (isAdminShell) u.searchParams.set('section', slug)
+    }
   }
   return `${u.pathname}${u.search}${u.hash}`
 }
@@ -1729,12 +1710,7 @@ function readSectionFromLocationHref(href: string): SectionKey | null {
   try {
     const u = new URL(href, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
     const p = u.searchParams
-    const pathNormalized = u.pathname.replace(/\/+$/, '')
-    const prof = profileAppPath().replace(/\/+$/, '')
-    const looksLikeProfileRoute = pathNormalized === prof
-    const isAdminShell = p.get('adminEdit') === '1'
-    if (looksLikeProfileRoute && !isAdminShell) return 'profile'
-    if (isAdminShell) {
+    if (p.get('adminEdit') === '1') {
       const fromSection = normalizeAdminSectionParam(p.get('section'))
       if (fromSection !== null) return fromSection
     }
@@ -1748,7 +1724,6 @@ function readActiveSectionFromHistoryState(state: unknown, href: string): Sectio
   if (state !== null && typeof state === 'object' && HISTORY_APP_SECTION_KEY in state) {
     const v = (state as Record<string, unknown>)[HISTORY_APP_SECTION_KEY]
     if (v === null) return null
-    if (typeof v === 'string' && v === 'profile') return 'profile'
     if (typeof v === 'string' && isHomeSectionKey(v) && v !== 'settings') return v as SectionKey
     return readSectionFromLocationHref(href)
   }
@@ -3022,8 +2997,7 @@ function App({
         isEditMode &&
         !opts?.bypassEditLock &&
         nextSection !== 'disasterDashboard' &&
-        nextSection !== 'liveEarthquakeMap' &&
-        nextSection !== 'profile'
+        nextSection !== 'liveEarthquakeMap'
       ) {
         return
       }
@@ -5585,16 +5559,6 @@ function App({
 
   const renderSection = () => {
     if (!activeSection) return null
-
-    if (activeSection === 'profile') {
-      return (
-        <ProfileAccountPage
-          t={t}
-          globalLogoUrl={globalShellConfig?.logoUrl}
-          onNavigateHome={() => navigateToSection(null)}
-        />
-      )
-    }
 
     const rf = (pageId: 'main' | 'analysis' | 'estimate', key: string) =>
       retrofitCmsAttrs(
@@ -8916,9 +8880,6 @@ function App({
                 onClick={() => navigateToSection(null)}
               >
                 {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
-              </button>
-              <button type="button" className="nav-toolbar-profile-btn" onClick={() => navigateToSection('profile')}>
-                {t.sections.profile}
               </button>
             </div>
           </div>

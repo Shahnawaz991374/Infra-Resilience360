@@ -61,7 +61,6 @@ const en = {
     smartConstruction: '📐 Smart Construction',
     learn: '📚 Learn & Train',
     settings: '⚙️ Settings',
-    profile: '👤 Profile',
   },
   roles: {
     'Engineer / Planner': 'Engineer / Planner',
@@ -88,7 +87,6 @@ const en = {
     smartConstruction: { title: 'Smart Construction', subtitle: 'AI-Guided Construction Planner' },
     learn: { title: 'Learn & Train', subtitle: 'Guides, Courses, Videos' },
     settings: { title: 'Settings', subtitle: 'Manage Preferences' },
-    profile: { title: 'Profile', subtitle: 'Account & guidance' },
   },
   settings: {
     backendMode: 'Backend Mode: Firebase / Node or Django REST API compatible interface.',
@@ -96,30 +94,6 @@ const en = {
     homeLayoutCarouselToggle: 'New interface',
     homeLayoutCarouselHelp:
       'When enabled, the home page shows one featured section at a time. Swipe on touch devices or drag with the mouse; use the arrows or dots to move between sections.',
-  },
-  profile: {
-    title: 'Account Access',
-    subtitle: 'Sign in securely for NET360 preparation tools.',
-    loginTab: 'Login',
-    registerTab: 'Create Account',
-    recoverTab: 'Recover Password',
-    email: 'Email',
-    password: 'Password',
-    fullName: 'Full name',
-    signInSubmit: 'Sign In',
-    registerSubmit: 'Create account',
-    recoverSubmit: 'Send recovery instructions',
-    working: 'Please wait…',
-    apiHintLead:
-      'The app calls POST /api/auth/login on your configured API host. Ensure VITE_API_BASE_URL matches your HTTPS EC2/nginx origin (or rely on NET360 auto-detection on net360preparation.com and the Vercel app), JWT_SECRET/MONGODB_URI are set server-side.',
-    whatsappAdmin: 'Open WhatsApp chat',
-    signedInAs: 'Signed in',
-    signOut: 'Sign out',
-    guideTitle: 'User Guide — How to use NET360',
-    guideUnset:
-      'Set VITE_PROFILE_GUIDE_VIDEO_URL (full HTTPS URL to MP4/WebM hosted on S3 or CloudFront) to show the onboarding video.',
-    adHeading: 'Latest update and announcements',
-    adUnset: 'Set VITE_PROFILE_AD_IMAGE_URL (HTTPS image from S3) for the announcements strip.',
   },
   portals: {
     openPgbc: 'Open PGBC in new tab',
@@ -953,7 +927,6 @@ const ur: AppLocaleStrings = {
     smartConstruction: '📐 ذہین تعمیر',
     learn: '📚 تعلیم و تربیت',
     settings: '⚙️ ترتیبات',
-    profile: '👤 پروفائل',
   },
   roles: {
     'Engineer / Planner': 'انجینئر / منصوبہ ساز',
@@ -977,7 +950,6 @@ const ur: AppLocaleStrings = {
     smartConstruction: { title: 'ذہین تعمیر', subtitle: 'مصنوعی ذہانت سے تعمیر کا منصوبہ' },
     learn: { title: 'تعلیم و تربیت', subtitle: 'دستاویزات، کورسز اور ویڈیوز' },
     settings: { title: 'ترتیبات', subtitle: 'ذاتی ترجیحات' },
-    profile: { title: 'پروفائل', subtitle: 'اکاؤنٹ اور رہنمائی' },
   },
   settings: {
     backendMode:
@@ -987,30 +959,6 @@ const ur: AppLocaleStrings = {
     homeLayoutCarouselToggle: 'مرکزی صفحہ اسپاٹ لائٹ کارousel',
     homeLayoutCarouselHelp:
       'فعال ہونے پر ایک وقت میں ایک نمایاں سیکشن دکھایا جاتا ہے۔ ٹچ پر سوائپ کریں یا ماؤس سے گھسیٹیں؛ تیر یا نقطوں سے سیکشن بدلیں۔',
-  },
-  profile: {
-    title: 'اکاؤنٹ تک رسائی',
-    subtitle: 'NET360 تیاری کے اوزار کے لیے محفوظ طریقے سے سائن اِن کریں۔',
-    loginTab: 'لاگ اِن',
-    registerTab: 'نیا اکاؤنٹ',
-    recoverTab: 'پاس ورڈ بازیافت',
-    email: 'ای میل',
-    password: 'پاس ورڈ',
-    fullName: 'مکمل نام',
-    signInSubmit: 'سائن اِن',
-    registerSubmit: 'اکاؤنٹ بنائیں',
-    recoverSubmit: 'بازیابی ہدایات بھیجیں',
-    working: 'براہ کرم انتظار کریں…',
-    apiHintLead:
-      'ایپ آپ کے منتخب شدہ میزبان پر POST /api/auth/login بلاتی ہے۔ یقینی بنائیں کہ VITE_API_BASE_URL آپ کے HTTPS سرور سے میل کھاتا ہے (یا نیٹ 360 خودکار شناخت استعمال کریں)، اور سرور پر JWT_SECRET و MONGODB_URI بھی ترتیب ہوں۔',
-    whatsappAdmin: 'واٹس ایپ چیٹ کھولیں',
-    signedInAs: 'سائن اِن:',
-    signOut: 'سائن آؤٹ',
-    guideTitle: 'صارف گائیڈ — NET360 کیسے استعمال کریں',
-    guideUnset:
-      'آن بورڈنگ ویڈیو کیلئے VITE_PROFILE_GUIDE_VIDEO_URL (S3 یا CloudFront پر HTTPS MP4/WebM) سیٹ کریں۔',
-    adHeading: 'تازہ اپ ڈیٹس اور اعلانات',
-    adUnset: 'اعلانات کی پٹی کیلئے VITE_PROFILE_AD_IMAGE_URL (S3 سے HTTPS تصویر) سیٹ کریں۔',
   },
   portals: {
     openPgbc: 'عمارت سازی کوڈ (PGBC) نئی ونڈو میں کھولیں',
