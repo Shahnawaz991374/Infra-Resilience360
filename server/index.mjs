@@ -379,123 +379,63 @@ const huggingFaceRouterClient =
 
 registerInstantProbeRoutes(app)
 
-/** Browser CORS: production Vercel + local dev; extend with `CORS_ORIGINS` / `CORS_ORIGIN` or `CORS_ALLOW_ALL_ORIGINS=1`. */
-const CORS_PRIMARY_ORIGINS = [
-  'https://resilience360.vercel.app',
-  'https://net-360-preparation.vercel.app',
-  'https://www.net360preparation.com',
-  'https://net360preparation.com',
-  /** API host (SPA may be opened here during debugging; safe to allow) */
-  'https://api.net360preparation.com',
-  'http://localhost:5173',
-  'https://api.sustainablesolution360.com',
-  'http://localhost:3000',
-]
+const allowedOrigins = [
+  "https://resilience360.vercel.app",
+  "https://www.resilience360.vercel.app",
+  "http://localhost:5173",
+  "http://localhost:3000",
+  "capacitor://localhost",
+  "http://localhost",
+  "ionic://localhost"
+];
 
-const buildCorsAllowedOriginSet = () => {
-  const set = new Set(CORS_PRIMARY_ORIGINS)
-  const mergeCsv = (value) => {
-    for (const raw of String(value ?? '')
-      .split(',')
-      .map((s) => s.trim().replace(/\/+$/, ''))
-      .filter(Boolean)) {
-      set.add(raw)
+app.use(cors({
+  origin: function(origin, callback) {
+    if (!origin) return callback(null, true);
+
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
     }
-  }
-  mergeCsv(process.env.CORS_ORIGINS)
-  mergeCsv(process.env.CORS_ORIGIN)
-  for (const o of [
-    'http://127.0.0.1:5173',
-    'http://localhost:4173',
-    'http://127.0.0.1:4173',
-    'http://localhost:8787',
-    'http://127.0.0.1:8787',
-    'http://localhost:10000',
-    'http://127.0.0.1:10000',
-    'http://localhost',
-    'http://127.0.0.1',
-  ]) {
-    set.add(o)
-  }
-  return set
-}
 
-const CORS_ALLOWED_ORIGIN_SET = buildCorsAllowedOriginSet()
+    console.error("Blocked by CORS:", origin);
+    return callback(null, false);
+  },
+
+  methods: [
+    "GET",
+    "POST",
+    "PUT",
+    "PATCH",
+    "DELETE",
+    "OPTIONS"
+  ],
+
+  allowedHeaders: [
+    "Origin",
+    "X-Requested-With",
+    "Content-Type",
+    "Accept",
+    "Authorization",
+    "Cache-Control",
+    "cache-control"
+  ],
+
+  credentials: true,
+  optionsSuccessStatus: 200
+}));
+
+app.options("*", cors());
 
 const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase())
 
-/** Sync mirror of browser-origin checks (used for error responses that skip normal CORS middleware headers). */
-const isBrowserOriginAllowed = (origin) => {
-  if (!origin) return false
-  if (origin === 'https://resilience360.vercel.app' || origin === 'http://localhost:5173') return true
-  if (CORS_ALLOWED_ORIGIN_SET.has(origin)) return true
-  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin)) return true
-  if (/^https:\/\/localhost$/i.test(origin)) return true
-  if (/^capacitor:\/\/localhost$/i.test(origin) || /^ionic:\/\/localhost$/i.test(origin)) return true
-  if (/^https:\/\/127\.0\.0\.1$/i.test(origin)) return true
-  return false
-}
-
 function applyApiCorsHeaders(req, res) {
-  const origin = req.headers?.origin
+  const origin = req?.headers?.origin
   if (!origin) return
-  if (truthyEnv(process.env.CORS_OPEN_MOBILE) || truthyEnv(process.env.CORS_ALLOW_ALL_ORIGINS)) {
-    res.setHeader('Access-Control-Allow-Origin', origin)
-    res.setHeader('Access-Control-Allow-Credentials', 'true')
-    res.setHeader('Vary', 'Origin')
-    return
-  }
-  if (isBrowserOriginAllowed(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin)
-    res.setHeader('Access-Control-Allow-Credentials', 'true')
-    res.setHeader('Vary', 'Origin')
-  }
+  if (!allowedOrigins.includes(origin)) return
+  res.setHeader('Access-Control-Allow-Origin', origin)
+  res.setHeader('Access-Control-Allow-Credentials', 'true')
+  res.setHeader('Vary', 'Origin')
 }
-
-const corsOriginCallback = (origin, callback) => {
-  if (truthyEnv(process.env.CORS_OPEN_MOBILE)) {
-    callback(null, origin || true)
-    return
-  }
-  if (!origin) {
-    callback(null, true)
-    return
-  }
-  if (truthyEnv(process.env.CORS_ALLOW_ALL_ORIGINS)) {
-    callback(null, origin)
-    return
-  }
-  if (isBrowserOriginAllowed(origin)) {
-    callback(null, origin)
-    return
-  }
-  console.warn('[cors] Origin not in allowlist (set CORS_ORIGIN, CORS_ORIGINS, or CORS_ALLOW_ALL_ORIGINS=1):', origin)
-  callback(null, false)
-}
-
-const corsOptions = {
-  origin: corsOriginCallback,
-  credentials: true,
-  methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'HEAD', 'PATCH'],
-  allowedHeaders: [
-    'Content-Type',
-    'Authorization',
-    'x-admin-key',
-    'X-Admin-Key',
-    'Range',
-    'Accept',
-    'Accept-Language',
-    'X-Requested-With',
-  ],
-  /** Lets browser JS read length/range on cross-origin media responses where applicable (S3 CORS must also allow). */
-  exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges'],
-}
-
-const corsMiddleware = cors(corsOptions)
-
-app.use(corsMiddleware)
-/** Must use the same policy as `corsMiddleware`; a bare `cors()` here breaks preflight for credentialed cross-origin POSTs (e.g. Vercel → Render `/api/vision/analyze`). */
-app.options('*', cors(corsOptions))
 
 /** One-line request log for ops (`R360_REQUEST_LOG=1`). Does not replace `R360_VERBOSE_HTTP`. */
 if (truthyEnv(process.env.R360_REQUEST_LOG)) {
