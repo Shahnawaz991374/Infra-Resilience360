@@ -51,6 +51,9 @@ export function HomePageView({
   const {
     language,
     setLanguage,
+    selectedRole,
+    setSelectedRole,
+    roleOptions,
     isUrdu,
     t,
     homeShellThemeVars,
@@ -156,7 +159,11 @@ export function HomePageView({
             </div>
           </div>
           <div className="navbar-end">
-            <div className="nav-controls nav-toolbar-controls" role="toolbar" aria-label={`${t.language}, ${t.home}`}>
+            <div
+              className="nav-controls nav-toolbar-controls"
+              role="toolbar"
+              aria-label={`${t.language}, ${t.navbarRole}, ${t.home}`}
+            >
               <label htmlFor="toolbar-lang-select">
                 <span className="nav-toolbar-label-text">{t.language}</span>
                 <select
@@ -167,6 +174,21 @@ export function HomePageView({
                 >
                   <option value="ur">{t.langOptionPkUrdu}</option>
                   <option value="en">{t.langOptionGbEnglish}</option>
+                </select>
+              </label>
+              <label htmlFor="toolbar-role-select">
+                <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+                <select
+                  id="toolbar-role-select"
+                  value={selectedRole}
+                  onChange={(event) => setSelectedRole(event.target.value as RoleOption)}
+                  aria-label={t.navbarRole}
+                >
+                  {roleOptions.map((role) => (
+                    <option key={role} value={role}>
+                      {t.roles[role as keyof typeof t.roles]}
+                    </option>
+                  ))}
                 </select>
               </label>
               <button type="button" onClick={() => navigateToSection(null)}>

@@ -8789,6 +8789,8 @@ function App({
             t={t}
             language={language}
             setLanguage={setLanguage}
+            selectedRole={selectedRole}
+            setSelectedRole={setSelectedRole}
             isMenuOpen={isTopbarMenuOpen}
             onToggleMenu={() => setIsTopbarMenuOpen((v) => !v)}
             onNewInterface={() => {
