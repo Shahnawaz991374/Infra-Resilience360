@@ -19,3 +19,16 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Capacitor bridge/plugin classes are discovered dynamically.
+-keep class com.getcapacitor.** { *; }
+-keep interface com.getcapacitor.** { *; }
+-keep class * extends com.getcapacitor.Plugin
+-keepclassmembers class * {
+    @com.getcapacitor.annotation.* <methods>;
+}
+
+# Preserve JavaScript interfaces used by WebView bridge.
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}

@@ -1,4 +1,5 @@
 apply plugin: 'com.android.application'
+def isBundleTask = gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") }
 
 android {
     namespace = "com.resilience360.mobile"
@@ -20,42 +21,39 @@ android {
     }
     
     signingConfigs {
-        release {
-            def keystorePropertiesFile = rootProject.file("keystore.properties")
-            if (keystorePropertiesFile.exists()) {
-                def keystoreProperties = new Properties()
-                keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
-                
-                keyAlias keystoreProperties['keyAlias']
-                keyPassword keystoreProperties['keyPassword']
-                storeFile file(keystoreProperties['storeFile'])
-                storePassword keystoreProperties['storePassword']
-            } else {
-                // Fallback for local release testing when a custom keystore is not configured.
-                initWith signingConfigs.debug
-            }
-        }
+    release {
+        storeFile file(MYAPP_UPLOAD_STORE_FILE)
+        storePassword MYAPP_UPLOAD_STORE_PASSWORD
+        keyAlias MYAPP_UPLOAD_KEY_ALIAS
+        keyPassword MYAPP_UPLOAD_KEY_PASSWORD
     }
-    
-    buildTypes {
-        release {
-            signingConfig signingConfigs.release
-            // Stability-first release: disable shrinking/obfuscation to avoid runtime strip crashes on some devices.
-            minifyEnabled false
-            shrinkResources false
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-        }
+}
+
+buildTypes {
+    release {
+        signingConfig signingConfigs.release
+        minifyEnabled true
+        shrinkResources true
+        debuggable false
+        zipAlignEnabled true
+        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
     }
+}
 
     splits {
         abi {
-            enable true
+            enable !isBundleTask
             reset()
             include "arm64-v8a", "armeabi-v7a"
             // Also emit one universal APK so a single file can be installed on most Android devices.
-            universalApk true
+            universalApk !isBundleTask
         }
     }
+
+    compileOptions {
+    sourceCompatibility JavaVersion.VERSION_17
+    targetCompatibility JavaVersion.VERSION_17
+}
 
     packagingOptions {
         resources {
