@@ -14,6 +14,8 @@ const duplicateMediaDirectories = [
   path.join(androidAssetsRoot, 'public', 'material-hubs', 'Guidance images'),
   path.join(androidAssetsRoot, 'public', 'material-hubs', 'guidance-images'),
   path.join(androidAssetsRoot, 'public', 'assets', 'for-disaster-dashboard'),
+  // PGBC references are loaded from the remote portal base in Capacitor release builds.
+  path.join(androidAssetsRoot, 'public', 'pgbc', 'All Codes'),
 ]
 
 const publicAssetsRoot = path.join(androidAssetsRoot, 'public')

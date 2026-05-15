@@ -22,11 +22,12 @@ export function resolvePortalSourceRuntime({
   mobilePortalBaseUrl: string
   normalizePortalIframeSrc: (raw: string, normalizedAppBase: string) => string
 }): string {
-  void isCapacitorBuild
-  void mobilePortalBaseUrl
   const source = String(cmsSource ?? '').trim()
   if (source && /^https?:\/\//i.test(source)) return source
   if (source) return normalizePortalIframeSrc(source, normalizedAppBase)
+  if (isCapacitorBuild && localPath.replace(/^\//, '') === 'pgbc/index.html') {
+    return `${toPortalBaseWithSlash(mobilePortalBaseUrl)}pgbc/index.html`
+  }
   const rel = localPath.replace(/^\//, '')
   return `${normalizedAppBase}${rel}`
 }
