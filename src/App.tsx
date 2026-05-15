@@ -2139,25 +2139,17 @@ function App({
       setCmsSeedStatus('loading')
       setCmsSeedErrorMessage(null)
       try {
+        const portalBase =
+          isCapacitorBuild ?
+            toPortalBaseWithSlash(mobilePortalBaseUrl)
+          : import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL
+          : `${import.meta.env.BASE_URL}/`
         const portalFallback = {
-          pgbcSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}pgbc/index.html`
-            : '/pgbc/index.html',
-          materialHubsSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}material-hubs/index.html`
-            : '/material-hubs/index.html',
-          retrofitCalculatorSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}retrofit-calculator/index.html`
-            : '/retrofit-calculator/index.html',
-          smartConstructionSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}smart-construction/index.html`
-            : '/smart-construction/index.html',
-          disasterDashboardCandidates:
-            isCapacitorBuild ? [`${toPortalBaseWithSlash(mobilePortalBaseUrl)}disaster-dashboard/index.html`] : [],
+          pgbcSrc: `${portalBase}pgbc/index.html`,
+          materialHubsSrc: `${portalBase}material-hubs/index.html`,
+          retrofitCalculatorSrc: `${portalBase}retrofit-calculator/index.html`,
+          smartConstructionSrc: `${portalBase}smart-construction/index.html`,
+          disasterDashboardCandidates: buildDisasterDashboardPortalCandidates(),
           visibility: {
             pgbc: true,
             materialHubs: true,

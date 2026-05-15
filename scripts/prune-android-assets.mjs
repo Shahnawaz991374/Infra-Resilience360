@@ -10,11 +10,22 @@ const removableDirectories = [
   path.join(androidAssetsRoot, 'public_backup_safe'),
 ]
 
+const externalizedPortalDirectories = [
+  path.join(androidAssetsRoot, 'public', 'pgbc'),
+  path.join(androidAssetsRoot, 'public', 'material-hubs'),
+  path.join(androidAssetsRoot, 'public', 'disaster-dashboard'),
+  path.join(androidAssetsRoot, 'public', 'retrofit-calculator'),
+  path.join(androidAssetsRoot, 'public', 'smart-construction'),
+  path.join(androidAssetsRoot, 'public', 'assets', 'for-disaster-dashboard'),
+]
+
 const publicAssetsRoot = path.join(androidAssetsRoot, 'public')
 const removeExtensions = new Set(['.map'])
+const externalizedExtensions = new Set(['.pdf', '.mp4', '.mov', '.avi', '.mkv', '.webm'])
 const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp'])
 const imageOptimizeMinBytes = 350 * 1024
 const minSavingsRatio = 0.05
+const keepRelativePaths = new Set(['assets/fallback.pdf'])
 
 async function pathSizeBytes(targetPath) {
   const meta = await stat(targetPath)
@@ -110,12 +121,40 @@ for (const target of removableDirectories) {
   }
 }
 
+for (const target of externalizedPortalDirectories) {
+  try {
+    const size = await pathSizeBytes(target)
+    await rm(target, { recursive: true, force: true })
+    removedBytes += size
+    console.log(`[android-prune] externalized ${path.relative(repoRoot, target)} (${formatMb(size)})`)
+  } catch {
+    // Folder is absent or inaccessible; continue.
+  }
+}
+
 let removedAuxFiles = 0
+let externalizedFileCount = 0
+let externalizedFileBytes = 0
 let optimizedImageCount = 0
 let optimizedImageSavings = 0
 
 for await (const filePath of walkFiles(publicAssetsRoot)) {
   const ext = path.extname(filePath).toLowerCase()
+  const rel = path.relative(publicAssetsRoot, filePath).replace(/\\/g, '/')
+
+  if (externalizedExtensions.has(ext) && !keepRelativePaths.has(rel)) {
+    try {
+      const size = (await stat(filePath)).size
+      await rm(filePath, { force: true })
+      removedBytes += size
+      externalizedFileBytes += size
+      externalizedFileCount += 1
+    } catch {
+      // Continue pruning.
+    }
+    continue
+  }
+
   if (removeExtensions.has(ext)) {
     try {
       const size = (await stat(filePath)).size
@@ -142,6 +181,9 @@ for await (const filePath of walkFiles(publicAssetsRoot)) {
 }
 
 console.log(`[android-prune] removed aux files: ${removedAuxFiles}`)
+console.log(
+  `[android-prune] externalized heavy files: ${externalizedFileCount}, reclaimed ${formatMb(externalizedFileBytes)}`,
+)
 console.log(
   `[android-prune] optimized images: ${optimizedImageCount}, saved ${formatMb(optimizedImageSavings)}`,
 )
