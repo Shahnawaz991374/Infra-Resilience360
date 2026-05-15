@@ -19,9 +19,7 @@ import { buildApiTargets, buildApiUrl } from './services/apiBase'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import {
   buildDisasterDashboardCandidatesRuntime,
-  normalizeBaseUrl,
   resolvePortalSourceRuntime,
-  toPortalBaseWithSlash,
 } from './services/portalDelivery'
 import type { VisionAnalysisResult } from './services/vision'
 import type { MlRetrofitEstimate } from './services/mlRetrofit'
@@ -2114,9 +2112,6 @@ function App({
   }, [retrofitAdminEdit, cmsMergedRetrofit, language, retrofitDraftEn, retrofitDraftUr, retrofitLocaleBase])
 
   const isCapacitorBuild = String(import.meta.env.VITE_CAPACITOR ?? '').trim() === '1'
-  const mobilePortalBaseUrl = normalizeBaseUrl(
-    String(import.meta.env.VITE_PORTAL_BASE_URL ?? 'https://resilience360.vercel.app'),
-  )
 
   useEffect(() => {
     let alive = true
@@ -2140,10 +2135,7 @@ function App({
       setCmsSeedErrorMessage(null)
       try {
         const portalBase =
-          isCapacitorBuild ?
-            toPortalBaseWithSlash(mobilePortalBaseUrl)
-          : import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL
-          : `${import.meta.env.BASE_URL}/`
+          import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
         const portalFallback = {
           pgbcSrc: `${portalBase}pgbc/index.html`,
           materialHubsSrc: `${portalBase}material-hubs/index.html`,
@@ -2246,7 +2238,7 @@ function App({
       alive = false
       window.removeEventListener(CMS_UPDATED_EVENT, onCms as EventListener)
     }
-  }, [isCapacitorBuild, mobilePortalBaseUrl])
+  }, [])
 
   const isUrdu = language === 'ur'
 
@@ -2763,10 +2755,10 @@ function App({
     return buildDisasterDashboardCandidatesRuntime({
       fromCms,
       isCapacitorBuild,
-      mobilePortalBaseUrl,
+      mobilePortalBaseUrl: '',
       buildPackagedCandidates: buildDisasterDashboardPortalCandidates,
     })
-  }, [cmsPortalOverrides?.disasterDashboardCandidates, isCapacitorBuild, mobilePortalBaseUrl])
+  }, [cmsPortalOverrides?.disasterDashboardCandidates, isCapacitorBuild])
   const activeDisasterDashboardPortalSrc =
     disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
     disasterDashboardPortalCandidates[0] ??
@@ -2783,11 +2775,11 @@ function App({
         localPath,
         isCapacitorBuild,
         normalizedAppBase,
-        mobilePortalBaseUrl,
+        mobilePortalBaseUrl: '',
         normalizePortalIframeSrc,
       })
     },
-    [isCapacitorBuild, normalizedAppBase, mobilePortalBaseUrl],
+    [isCapacitorBuild, normalizedAppBase],
   )
 
   /** Passed into embedded portal iframes so static bundles can reach the AWS API from Vercel. */
