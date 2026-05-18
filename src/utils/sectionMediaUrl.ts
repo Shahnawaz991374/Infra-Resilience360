@@ -1,5 +1,38 @@
 import { buildApiUrl } from '../services/apiBase'
+import { isCapacitorNativeRuntime } from './capacitorRuntime'
 import { fixApiUrl } from './fixApiUrl'
+
+function decodePathSegment(seg: string): string {
+  try {
+    return decodeURIComponent(seg)
+  } catch {
+    return seg
+  }
+}
+
+function s3ObjectKeyFromParsedUrl(parsed: URL): string | null {
+  const host = parsed.hostname.toLowerCase()
+  const pathParts = parsed.pathname.replace(/^\/+/, '').split('/').filter(Boolean)
+  if (pathParts.length === 0) return null
+
+  const mediaBucket = String(import.meta.env.VITE_S3_MEDIA_BUCKET ?? 'pak-population-data')
+    .trim()
+    .toLowerCase()
+
+  const isAwsS3Host =
+    /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i.test(host) || host.endsWith('.amazonaws.com')
+
+  if (!isAwsS3Host) return null
+
+  if (host === 's3.amazonaws.com' || host.startsWith('s3.') || /^s3-[a-z0-9-]+\./i.test(host)) {
+    if (mediaBucket && pathParts[0]?.toLowerCase() === mediaBucket && pathParts.length > 1) {
+      return pathParts.slice(1).map(decodePathSegment).join('/')
+    }
+    return pathParts.map(decodePathSegment).join('/')
+  }
+
+  return pathParts.map(decodePathSegment).join('/')
+}
 
 function enforceHttpsOnSecurePage(url: string): string {
   const raw = String(url ?? '').trim()
@@ -41,15 +74,35 @@ function rewriteKnownApiMediaPath(url: string): string | null {
     const parsed = new URL(normalizedRaw)
     const host = parsed.hostname.toLowerCase()
     const path = parsed.pathname.replace(/^\/+/, '')
+    const nativeProxy = isCapacitorNativeRuntime()
     const isKnownCmsS3 =
       /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i.test(host) &&
-      (path.startsWith('universal-cms/') || path.startsWith('resilience360/') || path.startsWith('resilient-infra-models/'))
+      (nativeProxy ||
+        path.startsWith('universal-cms/') ||
+        path.startsWith('resilience360/') ||
+        path.startsWith('resilient-infra-models/') ||
+        path.startsWith('bestpractices/') ||
+        path.startsWith('best-practices/') ||
+        path.startsWith('learn-and-train/') ||
+        path.startsWith('infra-models/') ||
+        path.startsWith('infra-resilience/'))
     if (isKnownCmsS3) {
+      const key = nativeProxy ? s3ObjectKeyFromParsedUrl(parsed) ?? path : path
       try {
-        const rel = `/api/media/s3/${encodeURI(path)}`
+        const rel = `/api/media/s3/${encodeURI(key)}`
         return buildApiUrl(rel)
       } catch {
-        return `/api/media/s3/${encodeURI(path)}`
+        return `/api/media/s3/${encodeURI(key)}`
+      }
+    }
+    if (nativeProxy && /amazonaws\.com/i.test(host)) {
+      const key = s3ObjectKeyFromParsedUrl(parsed)
+      if (key) {
+        try {
+          return buildApiUrl(`/api/media/s3/${encodeURI(key)}`)
+        } catch {
+          return `/api/media/s3/${encodeURI(key)}`
+        }
       }
     }
     const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`

@@ -97,6 +97,8 @@ import { learnRowDisplayTitle } from './utils/learnMediaTitle'
 import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
 import { isAwsPresignedUrl, isValidS3VideoSource } from './utils/videoSourceValidation'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
+import { isCapacitorNativeRuntime } from './utils/capacitorRuntime'
+import { inferVideoMime } from './utils/mediaMime'
 import { resolveMedia } from './utils/resolveMedia'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
 import { sameOriginApiBase } from './services/cmsApiOrigin'
@@ -182,15 +184,31 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   const src = pdfCandidates[index]
   if (!src) return <p className="infra-model-hero-missing">Content not available</p>
 
+  const useIframe = isCapacitorNativeRuntime()
+
   return (
-    <embed
-      key={`${embedKey}-${index}`}
-      src={src}
-      type="application/pdf"
-      width="100%"
-      className="infra-model-board-pdf"
-      onError={() => setIndex((i) => i + 1)}
-    />
+    <div className="infra-model-board-pdf-wrap">
+      {useIframe ?
+        <iframe
+          key={`${embedKey}-${index}-iframe`}
+          src={`${src}#toolbar=1&navpanes=0`}
+          title="Model board PDF"
+          className="infra-model-board-pdf"
+          loading="lazy"
+          onError={() => setIndex((i) => i + 1)}
+        />
+      : <embed
+          key={`${embedKey}-${index}-embed`}
+          src={src}
+          type="application/pdf"
+          width="100%"
+          className="infra-model-board-pdf"
+          onError={() => setIndex((i) => i + 1)}
+        />}
+      <a className="infra-model-board-pdf-open" href={src} target="_blank" rel="noopener noreferrer">
+        Open PDF
+      </a>
+    </div>
   )
 })
 
@@ -465,10 +483,11 @@ function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): st
     )
   }
   if (u.startsWith('http://') || u.startsWith('https://')) {
+    const resolved = resolveSectionMediaUrl(u)
     if (import.meta.env.DEV) {
-      console.info('[learn-video] absolute playback url', u.slice(0, 120))
+      console.info('[learn-video] absolute playback url', resolved.slice(0, 120))
     }
-    return u
+    return resolved
   }
   const out = `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
   if (import.meta.env.DEV) {
@@ -6462,6 +6481,7 @@ function App({
                   className="infra-layout-video"
                   controls
                   playsInline
+                  crossOrigin="anonymous"
                   preload="metadata"
                   onLoadStart={() => {
                     setIsInfraLayoutVideoLoading(true)
@@ -6475,7 +6495,13 @@ function App({
                     handleInfraLayoutVideoLoadError(e)
                   }}
                 >
-                  <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc} />
+                  {(() => {
+                    const vsrc = activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc
+                    const vmime = inferVideoMime(vsrc)
+                    return vmime ?
+                        <source src={vsrc} type={vmime} />
+                      : <source src={vsrc} />
+                  })()}
                   {t.videoUnsupported}
                 </video>
                 <CmsText id="block.videoPurpose" fallback={t.infraModels.videoPurpose} />
@@ -8485,10 +8511,10 @@ function App({
                       key={videoSrc}
                       ref={learnVideoRef}
                       className="infra-layout-video learn-training-video"
-                      src={videoSrc}
                       controls
                       autoPlay
                       playsInline
+                      crossOrigin="anonymous"
                       controlsList="nodownload noplaybackrate noremoteplayback"
                       disablePictureInPicture
                       onContextMenu={(event) => event.preventDefault()}
@@ -8505,6 +8531,9 @@ function App({
                         handleLearnVideoLoadError(e)
                       }}
                     >
+                      {inferVideoMime(videoSrc) ?
+                        <source src={videoSrc} type={inferVideoMime(videoSrc)} />
+                      : <source src={videoSrc} />}
                       {t.videoUnsupported}
                     </video>
                   : !resolveError ?

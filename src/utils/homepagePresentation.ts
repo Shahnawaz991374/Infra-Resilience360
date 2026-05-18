@@ -249,12 +249,13 @@ export function computeHomePresentation(params: {
   const homeShellMediaStyle = homeMediaBundle.mediaStyle
   const homeVideoSrc = homeMediaBundle.videoSrc
 
-  const homeHeroColorStyle: CSSProperties | undefined =
-    !isHomeView ?
-      undefined
-    : homepageConfig?.colors?.text ?
-      { color: homepageConfig.colors.text }
-    : undefined
+  const homeHeroColorStyle: CSSProperties | undefined = !isHomeView ?
+    undefined
+  : {
+      color: '#ffffff',
+      textShadow:
+        '0 2px 14px rgba(0, 0, 0, 0.72), 0 1px 4px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.9)',
+    }
 
   const homeHeroTitleDisplay = !isHomeView ?
       ''

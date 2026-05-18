@@ -3,7 +3,9 @@ import { fetchCMSPageSafe } from '../services/cmsService'
 import { fetchSectionContent } from '../services/sectionContent'
 import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
 import { resolveSectionMediaUrl } from '../utils/sectionMediaUrl'
+import { inferVideoMime } from '../utils/mediaMime'
 import { resolveShellVideoPoster } from '../utils/shellHeroPoster'
+import { resolveStaticSectionBackgroundImage } from '../utils/staticShellBackground'
 
 export type HomepageBackgroundSeed = { video: string; poster: string }
 
@@ -14,15 +16,6 @@ export type BackgroundMediaProps = {
   disabled?: boolean
   /** Homepage-config URLs — applied immediately while CMS fetch runs (homepage only). */
   homepageSeed?: HomepageBackgroundSeed | null
-}
-
-function inferVideoMime(src: string): string | undefined {
-  const p = src.split(/[?#]/)[0].toLowerCase()
-  if (p.endsWith('.webm')) return 'video/webm'
-  if (p.endsWith('.mp4') || p.endsWith('.m4v')) return 'video/mp4'
-  if (p.endsWith('.mov')) return 'video/quicktime'
-  if (p.endsWith('.ogg') || p.endsWith('.ogv')) return 'video/ogg'
-  return undefined
 }
 
 function cloneBgHints(seed?: HomepageBackgroundSeed | null): { video: string; image: string } {
@@ -87,30 +80,43 @@ function scoreBackgroundVideoCandidate(row: {
  * Seeds homepage URLs from `homepage-config` when provided so video starts loading immediately.
  */
 export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: BackgroundMediaProps) {
+  const slug = String(pageSlug || 'homepage').trim() || 'homepage'
+  const isHomepage = slug === 'homepage'
+  const staticSectionBackdrop = resolveStaticSectionBackgroundImage()
   const hints = cloneBgHints(homepageSeed)
-  const [videoCandidates, setVideoCandidates] = useState<string[]>(() => uniqNonEmpty([hints.video]))
+  const [videoCandidates, setVideoCandidates] = useState<string[]>(() =>
+    isHomepage ? uniqNonEmpty([hints.video]) : [],
+  )
   const [videoIndex, setVideoIndex] = useState(0)
-  const [imageResolved, setImageResolved] = useState(hints.image)
-  const [videoFailed, setVideoFailed] = useState(false)
+  const [imageResolved, setImageResolved] = useState(
+    isHomepage ? hints.image : hints.image || staticSectionBackdrop,
+  )
+  const [videoFailed, setVideoFailed] = useState(!isHomepage)
   const videoRef = useRef<HTMLVideoElement>(null)
   const playAttemptsRef = useRef(0)
-  const videoResolved = videoCandidates[videoIndex] ?? ''
+  const videoResolved = isHomepage ? (videoCandidates[videoIndex] ?? '') : ''
 
   useEffect(() => {
     const { video, image } = cloneBgHints(homepageSeed)
+    if (!isHomepage) {
+      setVideoCandidates([])
+      setVideoIndex(0)
+      setVideoFailed(true)
+      setImageResolved(image || staticSectionBackdrop)
+      return
+    }
     if (video) {
       setVideoCandidates(uniqNonEmpty([video]))
       setVideoIndex(0)
       setVideoFailed(false)
     }
     if (image) setImageResolved(image)
-  }, [homepageSeed?.video, homepageSeed?.poster])
+  }, [homepageSeed?.video, homepageSeed?.poster, isHomepage, staticSectionBackdrop])
 
   useEffect(() => {
     if (disabled) return
     let alive = true
     const load = async () => {
-      const slug = String(pageSlug || 'homepage').trim() || 'homepage'
       const [data, sectionPayload] = await Promise.all([
         fetchCMSPageSafe(slug),
         fetchSectionContent(slug).catch(() => ({
@@ -150,6 +156,13 @@ export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: Background
           uniqNonEmpty([...sectionVideos, cmsVideo])
         : uniqNonEmpty([cmsVideo, ...sectionVideos])
       const i = rawI ? resolveSectionMediaUrl(rawI) : ''
+      if (slug !== 'homepage') {
+        setVideoCandidates([])
+        setVideoIndex(0)
+        setVideoFailed(true)
+        setImageResolved(i || staticSectionBackdrop)
+        return
+      }
       setVideoCandidates(orderedVideos)
       setVideoIndex(0)
       setImageResolved(i)
@@ -164,10 +177,10 @@ export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: Background
       alive = false
       window.removeEventListener(CMS_UPDATED_EVENT, on as EventListener)
     }
-  }, [pageSlug, disabled])
+  }, [pageSlug, disabled, staticSectionBackdrop])
 
   useEffect(() => {
-    if (disabled || !videoResolved) return
+    if (disabled || !isHomepage || !videoResolved) return
     const v = videoRef.current
     if (!v) return
     let cancelled = false
@@ -225,10 +238,10 @@ export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: Background
       v.removeEventListener('waiting', tryPlay)
       v.removeEventListener('stalled', tryPlay)
     }
-  }, [videoResolved, videoIndex, disabled])
+  }, [videoResolved, videoIndex, disabled, isHomepage])
 
   useEffect(() => {
-    if (disabled || !videoResolved) return
+    if (disabled || !isHomepage || !videoResolved) return
     const id = 'r360-global-bg-video-preload'
     const prev = document.getElementById(id)
     prev?.remove()
@@ -245,53 +258,60 @@ export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: Background
     } catch {
       return undefined
     }
-  }, [videoResolved, videoIndex, disabled])
+  }, [videoResolved, videoIndex, disabled, isHomepage])
 
   if (disabled) return null
 
-  const showImage = Boolean(imageResolved) && (!videoResolved || videoFailed)
+  const showImage = Boolean(imageResolved) && (!isHomepage || !videoResolved || videoFailed)
   const webkitPlaysInline = { 'webkit-playsinline': '' } as const
-  const posterUrl = imageResolved.trim() ? imageResolved : resolveShellVideoPoster('')
+  const posterUrl =
+    imageResolved.trim() ?
+      imageResolved
+    : isHomepage ?
+      resolveShellVideoPoster('')
+    : staticSectionBackdrop
   const mime = inferVideoMime(videoResolved)
+  const imageSrc = showImage ? imageResolved || staticSectionBackdrop : ''
 
   return (
     <div className="global-bg-root" aria-hidden>
-      <video
-        ref={videoRef}
-        key={videoResolved || 'no-video'}
-        className="global-bg-video"
-        poster={posterUrl}
-        autoPlay
-        muted
-        loop
-        playsInline
-        preload="auto"
-        {...webkitPlaysInline}
-        onError={() => {
-          if (videoIndex + 1 < videoCandidates.length) {
-            setVideoIndex((i) => i + 1)
-            setVideoFailed(false)
-          } else {
-            setVideoFailed(true)
-          }
-        }}
-      >
-        {videoResolved ?
-          mime ?
+      {isHomepage && videoResolved && !videoFailed ?
+        <video
+          ref={videoRef}
+          key={videoResolved || 'no-video'}
+          className="global-bg-video"
+          poster={posterUrl}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="metadata"
+          {...webkitPlaysInline}
+          onError={() => {
+            if (videoIndex + 1 < videoCandidates.length) {
+              setVideoIndex((i) => i + 1)
+              setVideoFailed(false)
+            } else {
+              setVideoFailed(true)
+            }
+          }}
+        >
+          {mime ?
             <source src={videoResolved} type={mime} />
-          : <source src={videoResolved} />
-        : null}
-      </video>
-      {showImage ?
+          : <source src={videoResolved} />}
+        </video>
+      : null}
+      {imageSrc ?
         <img
           className="global-bg-image"
-          src={imageResolved}
+          src={imageSrc}
           alt=""
+          loading="lazy"
           decoding="async"
-          fetchPriority="high"
+          fetchPriority={isHomepage ? 'high' : 'low'}
         />
       : null}
-      {!videoResolved && !imageResolved ?
+      {!imageSrc && isHomepage && !videoResolved ?
         <div className="global-bg-fallback" />
       : null}
     </div>

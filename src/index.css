@@ -173,7 +173,8 @@ body {
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background-color: #3a4758;
+  background-color: #0b1a33;
+  background-image: linear-gradient(180deg, rgba(4, 14, 32, 0.62), rgba(8, 22, 48, 0.5));
 }
 
 .r360-app-stack {
@@ -764,12 +765,22 @@ body,
   box-shadow: 0 10px 26px rgba(2, 8, 28, 0.32);
 }
 
+.home-navbar .hero-title-wrap {
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, rgba(6, 18, 48, 0.72), rgba(12, 36, 78, 0.58));
+  border: 1px solid rgba(168, 205, 255, 0.22);
+  box-shadow: 0 8px 28px rgba(2, 8, 24, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
 .home-navbar .hero-title {
-  color: var(--white);
+  color: #ffffff;
 }
 
 .home-navbar .hero-subtitle {
-  color: rgba(255, 255, 255, 0.82);
+  color: rgba(255, 255, 255, 0.92);
 }
 
 /* NDMA authority badge — directly under home header, above card grid */
@@ -3811,6 +3822,12 @@ h4 {
   margin-bottom: 8px;
 }
 
+.infra-model-board-pdf-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
 .infra-model-board-pdf {
   width: 100%;
   max-width: 100%;
@@ -3819,6 +3836,13 @@ h4 {
   border-radius: 12px;
   border: 1px solid rgba(148, 163, 184, 0.42);
   background: rgba(15, 23, 42, 0.86);
+}
+
+.infra-model-board-pdf-open {
+  align-self: flex-start;
+  color: #7dd3fc;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .infra-model-board-link {
