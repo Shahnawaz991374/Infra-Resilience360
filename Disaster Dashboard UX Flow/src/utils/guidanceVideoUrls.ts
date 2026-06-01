@@ -785,17 +785,10 @@ export type GuidanceVideoErrorUi = {
   videoLoadErrorHint: string
 }
 
+const MEDIA_UNAVAILABLE_MESSAGE =
+  'Content is temporarily unavailable. Please check your connection and try again.'
+
 export const formatGuidanceVideoErrorMessage = (
-  ui: GuidanceVideoErrorUi,
-  mediaErrorCode: number | undefined,
-): string => {
-  let detail = ui.videoErrGeneric
-  if (mediaErrorCode === 2) {
-    detail = ui.videoErrNetwork
-  } else if (mediaErrorCode === 3) {
-    detail = ui.videoErrDecode
-  } else if (mediaErrorCode === 4) {
-    detail = ui.videoErrFormat
-  }
-  return `${ui.unableToLoadVideo}\n\n${detail}\n\n${ui.videoLoadErrorHint}`
-}
+  _ui: GuidanceVideoErrorUi,
+  _mediaErrorCode: number | undefined,
+): string => MEDIA_UNAVAILABLE_MESSAGE

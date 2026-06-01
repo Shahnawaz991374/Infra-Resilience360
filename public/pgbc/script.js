@@ -2,6 +2,21 @@ let currentUser = null;
 let codes = JSON.parse(localStorage.getItem("codes")) || [];
 let deletedPredefinedCodes = JSON.parse(localStorage.getItem("deletedPredefinedCodes")) || [];
 
+function resolvePgbcPdfPath(localPath) {
+    if (typeof window.R360ContentMedia !== 'undefined' && typeof window.R360ContentMedia.resolvePgbcPdfPath === 'function') {
+        return window.R360ContentMedia.resolvePgbcPdfPath(localPath);
+    }
+    return String(localPath || '').trim();
+}
+
+function normalizeCodeMediaPaths(code) {
+    if (!code || typeof code !== 'object') return code;
+    const next = { ...code };
+    if (next.pdfPath) next.pdfPath = resolvePgbcPdfPath(next.pdfPath);
+    if (next.pdf) next.pdf = resolvePgbcPdfPath(next.pdf);
+    return next;
+}
+
 const DEFAULT_RECOVERY_EMAILJS_CONFIG = {
     serviceId: 'service_0kiqxra',
     templateId: 'template_4uniopo',
@@ -745,6 +760,7 @@ const predefinedCodes = [
 // Remove chapter data from all predefined codes
 predefinedCodes.forEach(code => {
     code.chapters = [];
+    if (code.pdfPath) code.pdfPath = resolvePgbcPdfPath(code.pdfPath);
 });
 
 // Remove chapter data from all previously uploaded codes
@@ -2183,6 +2199,7 @@ function findExactSectionTextFromPdf(pdfText, node) {
 }
 
 async function extractPdfText(pdfPath) {
+    pdfPath = resolvePgbcPdfPath(pdfPath);
     if (!pdfPath) return '';
     if (viewerPdfTextCache[pdfPath]) return viewerPdfTextCache[pdfPath];
 

@@ -198,13 +198,25 @@ export function DisasterGuidanceMedia({ disasterId, disasterName }: DisasterGuid
   return (
     <div className="rounded-2xl border border-slate-200 bg-white/75 backdrop-blur-sm p-4 sm:p-6 mb-6">
       {image && (
-        <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div className="mb-4 overflow-hidden rounded-xl border border-slate-200 bg-white relative min-h-[13rem]">
           <img
             src={image}
             alt={`${disasterName} guidance`}
             className="w-full h-52 sm:h-64 md:h-72 object-cover"
             loading="lazy"
             decoding="async"
+            onError={(e) => {
+              const el = e.currentTarget
+              el.style.display = 'none'
+              const parent = el.parentElement
+              if (parent && !parent.querySelector('[data-media-unavailable]')) {
+                const note = document.createElement('p')
+                note.dataset.mediaUnavailable = '1'
+                note.className = 's3-media-unavailable p-4 text-sm text-slate-600 text-center'
+                note.textContent = ui.videoUnavailable
+                parent.appendChild(note)
+              }
+            }}
           />
         </div>
       )}

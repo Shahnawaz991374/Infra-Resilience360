@@ -6,36 +6,29 @@ import { HubCarousel } from "../../components/home/HubCarousel";
 import { MaterialsGrid } from "../../components/home/MaterialsGrid";
 import { InventoryChart } from "../../components/home/InventoryChart";
 import { MATERIAL_HUB_SEED_ROWS, mapHubLocationToMaterialKey } from "../../data/materialHubCatalog";
+import { resolvePortalAssetUrl } from "../../utils/portalContentMedia";
 
-const resolveAssetPrefix = () => {
-  if (typeof window !== "undefined" && window.location.pathname.startsWith("/material-hubs")) {
-    return "/material-hubs/assets";
-  }
-  return "/assets";
-};
-
-const assetPrefix = resolveAssetPrefix();
-const assetUrl = (relativePath: string) => `${assetPrefix}/${relativePath}`;
+const portalAsset = (relativePath: string) => resolvePortalAssetUrl(`assets/${relativePath.replace(/^assets\//, "")}`);
 
 const hubImageByKey: Record<string, string> = {
-  git: assetUrl("hubs/gilgit.jpg"),
-  mzf: assetUrl("hubs/muzaffargarh.jpg"),
-  skr: assetUrl("hubs/sukkur.jpg"),
+  git: portalAsset("hubs/gilgit.jpg"),
+  mzf: portalAsset("hubs/muzaffargarh.jpg"),
+  skr: portalAsset("hubs/sukkur.jpg"),
 };
 
 const materialImageByName: Record<string, string> = {
-  "bamboos (for joist)": assetUrl("materials/bamboo.jpg"),
-  "bamboo (for purlins & walls)": assetUrl("materials/bamboo.jpg"),
-  "bamboo (for ring beams)": assetUrl("materials/bamboo.jpg"),
-  "wooden stick chick mat": assetUrl("materials/wooden-stick-chick-mat.jpg"),
-  "polythene sheet": assetUrl("materials/polythene-sheet.jpg"),
-  "cotton rope": assetUrl("materials/cotton-rope.jpg"),
-  "steel girder (h beam)": assetUrl("materials/steel-girder.jpg"),
-  cgi: assetUrl("materials/cgi-sheet.jpg"),
-  "wooden planks 1": assetUrl("materials/wooden-plank.jpg"),
-  "wooden planks 2": assetUrl("materials/wooden-plank.jpg"),
-  "eps panels": assetUrl("materials/eps-panel.jpg"),
-  pallets: assetUrl("materials/pallet.jpg"),
+  "bamboos (for joist)": portalAsset("materials/bamboo.jpg"),
+  "bamboo (for purlins & walls)": portalAsset("materials/bamboo.jpg"),
+  "bamboo (for ring beams)": portalAsset("materials/bamboo.jpg"),
+  "wooden stick chick mat": portalAsset("materials/wooden-stick-chick-mat.jpg"),
+  "polythene sheet": portalAsset("materials/polythene-sheet.jpg"),
+  "cotton rope": portalAsset("materials/cotton-rope.jpg"),
+  "steel girder (h beam)": portalAsset("materials/steel-girder.jpg"),
+  cgi: portalAsset("materials/cgi-sheet.jpg"),
+  "wooden planks 1": portalAsset("materials/wooden-plank.jpg"),
+  "wooden planks 2": portalAsset("materials/wooden-plank.jpg"),
+  "eps panels": portalAsset("materials/eps-panel.jpg"),
+  pallets: portalAsset("materials/pallet.jpg"),
 };
 
 const mapMarkers = [

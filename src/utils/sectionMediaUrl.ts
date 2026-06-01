@@ -1,5 +1,6 @@
 import { buildApiUrl } from '../services/apiBase'
 import { fixApiUrl } from './fixApiUrl'
+import { inferS3KeysFromLocalPath, buildS3ProxyMediaUrl } from './contentMediaResolver'
 
 function enforceHttpsOnSecurePage(url: string): string {
   const raw = String(url ?? '').trim()
@@ -71,6 +72,11 @@ function rewriteKnownApiMediaPath(url: string): string | null {
 export function resolveSectionMediaUrl(maybeRelative: string): string {
   const u = String(maybeRelative ?? '').trim()
   if (!u) return ''
+  const localS3Keys = inferS3KeysFromLocalPath(u)
+  if (localS3Keys.length > 0) {
+    const proxied = buildS3ProxyMediaUrl(localS3Keys[0])
+    if (proxied) return enforceHttpsOnSecurePage(proxied)
+  }
   const rewrittenKnownPath = rewriteKnownApiMediaPath(u)
   if (rewrittenKnownPath) return enforceHttpsOnSecurePage(rewrittenKnownPath)
   if (/^https?:\/\//i.test(u)) return enforceHttpsOnSecurePage(u)

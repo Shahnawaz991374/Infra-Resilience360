@@ -102,7 +102,8 @@ const STRINGS: Record<PortalLang, DisasterDashboardStrings> = {
       videoLoadErrorHint:
         "If you manage this deployment: add the file as public/videos/<disaster>.mp4 at the site root, or as public/videos/<disaster>/video.mp4 inside the Disaster Dashboard public folder, then rebuild. In DevTools → Network, a 404 means the path does not match.",
       loadingVideo: "Loading video...",
-      videoUnavailable: "Guidance video is not available for this disaster yet.",
+      videoUnavailable:
+        "Content is temporarily unavailable. Please check your connection and try again.",
       audioUnavailable: "Guidance audio is not available for this disaster yet.",
       imageHiddenWhileVideo: "Image is hidden while video is playing.",
       subtitlesUnavailable: "Subtitles are currently unavailable for this video.",
@@ -167,7 +168,8 @@ const STRINGS: Record<PortalLang, DisasterDashboardStrings> = {
       videoLoadErrorHint:
         "اگر آپ ڈپلائے کرتے ہیں: سائٹ روٹ پر public/videos/<آفت>.mp4 رکھیں، یا Disaster Dashboard کے public/videos/<آفت>/video.mp4، پھر دوبارہ بِلڈ کریں۔ DevTools → Network میں 404 کا مطلب غلط پاتھ ہے۔",
       loadingVideo: "ویڈیو لوڈ ہو رہی ہے...",
-      videoUnavailable: "اس آفت کے لیے ابھی رہنمائی ویڈیو دستیاب نہیں۔",
+      videoUnavailable:
+        "مواد عارضی طور پر دستیاب نہیں ہے۔ براہ کرم اپنا کنکشن چیک کریں اور دوبارہ کوشش کریں۔",
       audioUnavailable: "اس آفت کے لیے ابھی آڈیو رہنمائی دستیاب نہیں۔",
       imageHiddenWhileVideo: "ویڈیو چلتے وقت تصویر چھپی ہوئی ہے۔",
       subtitlesUnavailable: "اس ویڈیو کے لیے ذیلی عنوانات فی الوقت دستیاب نہیں۔",

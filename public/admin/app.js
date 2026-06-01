@@ -508,6 +508,9 @@ const pdfOpenHref = (code) => {
   const p = code.pdfPath || ''
   if (!p) return ''
   if (p.startsWith('http') || p.startsWith('/api/')) return p
+  if (typeof window !== 'undefined' && window.R360ContentMedia && typeof window.R360ContentMedia.resolvePgbcPdfPath === 'function') {
+    return window.R360ContentMedia.resolvePgbcPdfPath(p)
+  }
   return `/pgbc/${p}`
 }
 

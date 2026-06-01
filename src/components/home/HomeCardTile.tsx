@@ -8,6 +8,7 @@ import { migrateToBilingual, resolveBilingualPreferStaticForActiveLang } from '.
 import { hexToRgba } from '../../utils/colorMix'
 import { mergeCms } from '../../utils/mergeCms'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
+import { resolveContentMediaCandidates } from '../../utils/contentMediaResolver'
 import { getCmsElement } from '../../utils/getCmsElement'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
 import { APP_BRAND_ICON_URL } from '../../services/globalShellConfig'
@@ -120,6 +121,11 @@ const toS3ObjectUrls = (fileName: string): string[] => {
   const variants = fileNameVariants(fileName)
   if (variants.length === 0) return []
   const out: string[] = []
+  for (const variant of variants) {
+    for (const resolved of resolveContentMediaCandidates(`spotlight/${variant}`, { includePlaceholder: false })) {
+      if (resolved && !out.includes(resolved)) out.push(resolved)
+    }
+  }
   for (const base of SPOTLIGHT_HOME_MEDIA_BASES) {
     for (const variant of variants) {
       const encoded = variant
@@ -129,7 +135,6 @@ const toS3ObjectUrls = (fileName: string): string[] => {
       const direct = `${base}/${encoded}`
       const viaResolver = resolveSectionMediaUrl(direct)
       if (viaResolver && !out.includes(viaResolver)) out.push(viaResolver)
-      if (direct && !out.includes(direct)) out.push(direct)
     }
   }
   return out

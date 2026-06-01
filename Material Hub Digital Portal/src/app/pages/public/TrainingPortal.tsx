@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { GraduationCap, Clock, Images, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { useMaterialHubStrings } from "../../../i18n/materialHubStrings";
+import { resolvePortalAssetCandidates } from "../../../utils/portalContentMedia";
 
 type VideoTutorial = {
   title: string;
@@ -99,7 +100,8 @@ const getGuidanceThumbnail = (title: string): string => {
     .map((fileName) => ({ fileName, score: scoreTitleMatch(title, fileName) }))
     .sort((a, b) => b.score - a.score)[0]?.fileName;
 
-  return bestImage ? `./assets/guidance/${bestImage}` : "./assets/guidance/bamboo-installation-guide.png";
+  const localRef = bestImage ? `assets/guidance/${bestImage}` : "assets/guidance/bamboo-installation-guide.png";
+  return resolvePortalAssetCandidates(localRef)[0] ?? resolvePortalAssetCandidates("assets/guidance/bamboo-installation-guide.png")[0] ?? "";
 };
 
 /** English titles for thumbnail matching (image filenames); display titles come from i18n. */
