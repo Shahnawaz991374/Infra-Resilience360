@@ -5,7 +5,6 @@ import {
   getStaticPortalSeeds,
   getStaticRiskSeeds,
 } from './staticContent'
-import { fetchMediaBySection } from './cmsMediaApi'
 import { CmsBootstrapError } from './cmsBootstrapError'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
 import { normalizeCmsMediaLibraryItem } from '../types/cmsMedia'
@@ -13,11 +12,6 @@ import { isValidS3VideoSource } from '../utils/videoSourceValidation'
 import { resolveSectionMediaUrl } from '../utils/sectionMediaUrl'
 import { learnRowDisplayTitle } from '../utils/learnMediaTitle'
 import { isExcludedLearnCatalogRow } from '../utils/learnCatalogExclude'
-import {
-  extractLearnSeedPayloadFromSectionDocument,
-  normalizeLearnVideoCmsRows,
-  validateLearnPayloadMongoAuthoritative,
-} from '../utils/learnSeedsValidation'
 
 export { validateLearnPayloadForCmsPriority } from '../utils/learnSeedsValidation'
 
@@ -94,18 +88,6 @@ function sanitizePortalSourceList(value: unknown): string[] | undefined {
 export function filterValidPortalSourceList(urls: readonly unknown[] | undefined): string[] {
   if (!Array.isArray(urls) || urls.length === 0) return []
   return urls.map((v) => sanitizePortalSource(v)).filter((v): v is string => Boolean(v))
-}
-
-function mergeLearnIconMap(raw: Record<string, unknown>, fallback: Record<string, string>): Record<string, string> {
-  const im = raw.iconMap
-  if (!im || typeof im !== 'object' || Array.isArray(im)) return fallback
-  const keys = Object.keys(im as Record<string, unknown>)
-  if (keys.length === 0) return fallback
-  const out = { ...fallback }
-  for (const [k, v] of Object.entries(im as Record<string, unknown>)) {
-    if (typeof v === 'string' && v.trim()) out[k] = v.trim()
-  }
-  return out
 }
 
 const LEARN_SECTION_KEYS = new Set(['learn', 'learn-and-train', 'learnandtrain', 'learntrain'])
@@ -213,82 +195,21 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
   return [...byLogicalKey.values()].map((x) => x.seed).sort((a, b) => a.title.localeCompare(b.title))
 }
 
-async function fetchLearnIconMapFromMapping(): Promise<Record<string, string>> {
-  const doc = await getCmsMappedSection('learnTrain')
-  if (!doc) return {}
-  const raw = extractLearnSeedPayloadFromSectionDocument(doc)
-  return mergeLearnIconMap(raw, {})
-}
-
-function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWithPriority | null {
-  if (!validateLearnPayloadMongoAuthoritative(raw)) return null
-  const rows = normalizeLearnVideoCmsRows(raw.videos).filter(
-    (row) =>
-      !isExcludedLearnCatalogRow({
-        id: row.matchedId,
-        title: row.title,
-        summary: row.summary,
-        fileName: row.fileName,
-        url: row.url,
-        s3Key: row.s3Key,
-      }),
-  )
-  if (rows.length === 0) return null
-  const videos: LearnVideoSeed[] = rows.map((row) => {
-    const title = learnRowDisplayTitle({
-      title: row.title,
-      fileName: row.fileName,
-      url: row.url,
-      s3Key: row.s3Key,
-      id: row.matchedId,
-    })
-    return {
-      id: row.matchedId,
-      title,
-      summary: String(row.summary || '').trim() || title,
-      fileName: row.fileName?.trim() ? row.fileName : row.matchedId,
-      url: row.url,
-      s3Key: row.s3Key,
-    }
-  })
-  const iconMap = mergeLearnIconMap(raw, {})
-  return { videos, iconMap, cmsPriority: true }
-}
-
-/** Learn & Train — static JSON, then `GET /api/media?section=learn`, then mapping document. */
+/**
+ * Learn & Train — bundled static JSON only (no GET /api/media?section=learn).
+ * Re-export with Mongo: run `node scripts/export-static-cms-content.mjs` with MONGODB_URI.
+ */
 export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
   const fromStatic = getStaticLearnSeeds()
   if (Array.isArray(fromStatic.videos) && fromStatic.videos.length > 0) {
-    return fromStatic
-  }
-  try {
-    const items = await fetchMediaBySection('learn')
-    const fromMedia = buildLearnCatalogFromMediaItems(items)
-    if (fromMedia.length > 0) {
-      // Do not block playable videos on icon-map fetch latency/errors.
-      void fetchLearnIconMapFromMapping().catch(() => ({}))
-      return { videos: fromMedia, iconMap: {}, cmsPriority: true }
+    return {
+      videos: fromStatic.videos,
+      iconMap: fromStatic.iconMap ?? {},
+      cmsPriority: true,
     }
-  } catch (e) {
-    console.warn('[learn-seeds] /api/media?section=learn unavailable; using mapping document if present', e)
   }
-
-  const doc = await getCmsMappedSection('learnTrain')
-  if (!doc) {
-    console.warn('[learn-seeds] Missing learnTrain mapping document — empty learn catalog')
-    const iconMap = await fetchLearnIconMapFromMapping().catch(() => ({}))
-    return { videos: [], iconMap, cmsPriority: true }
-  }
-  const raw = extractLearnSeedPayloadFromSectionDocument(doc)
-  const merged = tryLearnMongoAuthoritative(raw)
-  if (!merged) {
-    console.warn(
-      '[learn-seeds] learnTrain mapping did not yield playable videos (check urls in Mongo or run Sync S3) — continuing with empty catalog',
-    )
-    const iconMap = await fetchLearnIconMapFromMapping().catch(() => ({}))
-    return { videos: [], iconMap, cmsPriority: true }
-  }
-  return merged
+  console.warn('[learn-seeds] static learn.json has no videos — run export-static-cms-content.mjs')
+  return { videos: [], iconMap: {}, cmsPriority: false }
 }
 
 /** @deprecated Pass-through to {@link fetchLearnSeedsStrict}; static argument ignored. */

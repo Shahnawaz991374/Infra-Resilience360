@@ -161,17 +161,20 @@ export function getStaticRetrofitCms(): RetrofitCmsPayload {
   return mergeRetrofitCmsPublicPayload(raw as Record<string, unknown>, { cmsPriority: false })
 }
 
-export function getStaticLearnSeeds(): LearnSeedsWithPriority {
+export function getStaticLearnSeeds(): LearnSeedsWithPriority & { categories?: unknown[] } {
+  const raw = learnJson as Record<string, unknown>
   const seeds = asPageBundle(learnJson, 'learn').seeds
   const videos = Array.isArray(seeds?.videos) ? seeds!.videos : []
   const iconMap =
     seeds?.iconMap && typeof seeds.iconMap === 'object' && !Array.isArray(seeds.iconMap) ?
       (seeds.iconMap as Record<string, string>)
     : {}
+  const categories = Array.isArray(raw.categories) ? raw.categories : []
   return {
     videos: videos as LearnSeedsWithPriority['videos'],
     iconMap,
-    cmsPriority: seeds?.cmsPriority === true,
+    categories,
+    cmsPriority: videos.length > 0 || seeds?.cmsPriority === true,
   }
 }
 

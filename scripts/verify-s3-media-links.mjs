@@ -106,6 +106,12 @@ async function main() {
   }
   loadContentMediaMapKeys()
 
+  const learnCatalogPath = path.join(repoRoot, 'src', 'data', 'bundled', 'learnVideoCatalog.json')
+  if (fs.existsSync(learnCatalogPath)) {
+    const catalog = JSON.parse(fs.readFileSync(learnCatalogPath, 'utf8'))
+    collectFromUnknown(catalog, 'bundled/learnVideoCatalog.json')
+  }
+
   addKey('resilience360/background/home.mp4', 'homepage-default')
   addKey('resilience360/background/home.jpg', 'homepage-default')
 

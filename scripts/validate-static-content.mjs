@@ -55,7 +55,7 @@ function checkFile(name) {
   }
 
   if (name === 'learn.json') {
-    if (isEmptyArray(seeds?.videos)) row.notes.push('seeds.videos empty (runtime may use /api/media)')
+    if (isEmptyArray(seeds?.videos)) row.problem = 'seeds.videos empty — run export-static-cms-content.mjs'
     else ok.push(`${name}: ${seeds.videos.length} videos`)
   }
   if (name === 'infra-models.json') {

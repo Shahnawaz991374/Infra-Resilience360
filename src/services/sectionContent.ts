@@ -386,15 +386,12 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
     .toLowerCase()
   if (!safe) return emptyPayload('')
 
-  /** Learn: use scoped Mongo query first (matches app catalog). */
+  /** Learn: bundled static catalog (no Mongo media query). */
   if (safe === 'learn') {
-    try {
-      const scoped = await fetchMediaBySection('learn')
-      if (Array.isArray(scoped) && scoped.length > 0) {
-        return buildSectionPayloadFromMedia(safe, scoped)
-      }
-    } catch {
-      /* fall through */
+    const { staticLearnItemsAsMediaLibrary } = await import('./learnStaticCatalog')
+    const scoped = staticLearnItemsAsMediaLibrary()
+    if (scoped.length > 0) {
+      return buildSectionPayloadFromMedia(safe, scoped)
     }
   }
 

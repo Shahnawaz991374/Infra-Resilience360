@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { loadHomepageStaticDefaults } from '../server/homepageStaticDefaults.mjs'
 import { loadRetrofitCmsStaticDefaults } from '../server/retrofitCmsStaticDefaults.mjs'
 import { getCmsMappingDocuments } from '../server/cmsMappingCatalog.mjs'
+import { buildBundledLearnSeeds } from '../server/bundledLearnVideoCatalog.mjs'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(__dirname, '..')
@@ -263,9 +264,12 @@ async function main() {
     cms: retrofitDefaults,
   })
 
+  const bundledLearn = buildBundledLearnSeeds()
+  const learnSeeds = mongoLearn ?? bundledLearn
   writeJson('learn.json', {
     page: mongoPages?.learn ?? emptyPage('learn', { elements: elementsFromMapping('learnTrain') }),
-    seeds: mongoLearn ?? { videos: [], iconMap: {}, cmsPriority: false },
+    seeds: learnSeeds,
+    categories: learnSeeds.categories ?? bundledLearn.categories ?? [],
   })
 
   const infraSeeds = {
