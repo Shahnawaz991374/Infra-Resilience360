@@ -1,4 +1,4 @@
-import type { UniversalElementPayload } from '../admin/universalEditTypes'
+import type { UniversalElementPayload } from '../types/universalElement'
 
 /**
  * Safe lookup for a universal CMS element by id (Mongo `page_config.elements[id]`).

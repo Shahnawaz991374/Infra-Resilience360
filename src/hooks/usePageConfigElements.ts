@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import type { UniversalElementPayload } from '../admin/universalEditTypes'
-import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
+import type { UniversalElementPayload } from '../types/universalElement'
+import { CMS_UPDATED_EVENT } from '../constants/cmsEvents'
 import { fetchPageConfigRecord, invalidatePageConfigFetchCache } from '../services/pageConfig'
 import { fetchCMSPageSafe } from '../services/cmsService'
 import type { PageConfigLoadStatus } from '../context/PageConfigElementsContext'

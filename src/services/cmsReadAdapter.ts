@@ -1,5 +1,4 @@
-import { sameOriginApiBase } from './cmsApiOrigin'
-import { fetchApi } from './apiBase'
+import { getStaticCmsMappedSection } from './staticContent'
 
 export type CmsMappedElement = {
   meta?: {
@@ -31,7 +30,22 @@ type CmsMappingDefaultsResponse = {
   sections?: Record<string, CmsMappedSectionDocument>
 }
 
-let inflight: Promise<CmsMappingDefaultsResponse | null> | null = null
+export function invalidateCmsMappingCache() {
+  /* static bundles — no network cache */
+}
+
+export async function fetchCmsMappingDefaults(): Promise<CmsMappingDefaultsResponse | null> {
+  const sections: Record<string, CmsMappedSectionDocument> = {}
+  for (const key of ['globalShell', 'homepage', 'learnTrain', 'infraModels', 'riskMapsReadiness', 'retrofit', 'portals']) {
+    const doc = getStaticCmsMappedSection(key)
+    if (doc) sections[key] = doc
+  }
+  return { version: 'static', generatedAt: new Date(0).toISOString(), sections }
+}
+
+export async function getCmsMappedSection(section: string): Promise<CmsMappedSectionDocument | null> {
+  return getStaticCmsMappedSection(section)
+}
 
 function isNonEmpty(value: unknown): boolean {
   if (value === null || value === undefined) return false
@@ -60,81 +74,29 @@ function mergeCmsFirst<T>(cmsValue: T, fallbackValue: T): T {
   return isNonEmpty(cmsValue) ? cmsValue : fallbackValue
 }
 
-export function invalidateCmsMappingCache() {
-  /* Mapping is not retained between calls; do not clear inflight (avoids racing an in-flight fetch). */
-}
-
-/** Always hits the network (inflight dedupe only). With Mongo + API, mapping sections are read from `cms_phase2_mappings` (see server `cmsPhase2MappingStore.mjs`). */
-export async function fetchCmsMappingDefaults(): Promise<CmsMappingDefaultsResponse | null> {
-  if (inflight) return inflight
-  inflight = (async () => {
-    try {
-      const res = await fetchApi(`${sameOriginApiBase()}/api/cms-mapping/defaults`, { cache: 'no-store' })
-      if (!res.ok) return null
-      const data = (await res.json()) as CmsMappingDefaultsResponse
-      if (!data || typeof data !== 'object' || !data.sections || typeof data.sections !== 'object') {
-        return null
-      }
-      return data
-    } catch {
-      return null
-    } finally {
-      inflight = null
-    }
-  })()
-  return inflight
-}
-
-export async function getCmsMappedSection(section: string): Promise<CmsMappedSectionDocument | null> {
-  const data = await fetchCmsMappingDefaults()
-  if (!data?.sections) return null
-  const key = String(section || '').trim()
-  if (!key) return null
-  return data.sections[key] ?? null
-}
-
 export async function resolveCmsFirst<T>(
   section: string,
   fallbackValue: T,
   selectCmsValue: (doc: CmsMappedSectionDocument) => T | null | undefined,
-  label: string,
+  _label: string,
 ): Promise<T> {
   const doc = await getCmsMappedSection(section)
-  if (!doc) {
-    console.info(`[cms-adapter] ${label}: fallback used (mapping unavailable)`)
-    return fallbackValue
-  }
+  if (!doc) return fallbackValue
   const picked = selectCmsValue(doc)
-  if (!isNonEmpty(picked)) {
-    console.info(`[cms-adapter] ${label}: fallback used (cms empty)`)
-    return fallbackValue
-  }
-  console.info(`[cms-adapter] ${label}: cms data used`)
+  if (!isNonEmpty(picked)) return fallbackValue
   return mergeCmsFirst(picked as T, fallbackValue)
 }
 
-/**
- * CMS priority mode: when mapping data exists and passes validation, return CMS payload only (no merge with fallback).
- * If validation fails or mapping is missing, return fallback unchanged.
- */
 export async function resolveCmsPriority<T>(
   section: string,
   fallbackValue: T,
   selectCmsValue: (doc: CmsMappedSectionDocument) => T | null | undefined,
   validate: (value: T) => boolean,
-  label: string,
+  _label: string,
 ): Promise<T> {
   const doc = await getCmsMappedSection(section)
-  if (!doc) {
-    console.info(`[cms-adapter] ${label}: priority mode — fallback (no mapping doc)`)
-    return fallbackValue
-  }
+  if (!doc) return fallbackValue
   const picked = selectCmsValue(doc)
-  if (!isNonEmpty(picked) || !validate(picked as T)) {
-    console.info(`[cms-adapter] ${label}: priority mode — fallback (cms missing or failed validation)`)
-    return fallbackValue
-  }
-  console.info(`[cms-adapter] ${label}: priority mode — cms-only (validated)`)
+  if (!isNonEmpty(picked) || !validate(picked as T)) return fallbackValue
   return picked as T
 }
-

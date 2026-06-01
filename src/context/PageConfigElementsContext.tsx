@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import type { UniversalElementPayload } from '../admin/universalEditTypes'
+import type { UniversalElementPayload } from '../types/universalElement'
 import type { Language } from '../types/sectionKeys'
 
 export type PageConfigLoadStatus = 'loading' | 'ready' | 'error'

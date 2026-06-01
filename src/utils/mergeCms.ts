@@ -1,4 +1,4 @@
-import type { CmsMediaPayload, UniversalElementPayload } from '../admin/universalEditTypes'
+import type { CmsMediaPayload, UniversalElementPayload } from '../types/universalElement'
 import { mergeBilingual } from './bilingualText'
 
 /**

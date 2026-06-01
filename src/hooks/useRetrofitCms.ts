@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
+import { CMS_UPDATED_EVENT } from '../constants/cmsEvents'
 import { fetchRetrofitCms } from '../services/retrofitCms'
 import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from '../utils/retrofitCmsMerge'
 import type { RetrofitCmsPayload } from '../types/retrofitCms'

@@ -1,5 +1,4 @@
 import { getCmsMappedSection } from './cmsReadAdapter'
-import { warnFallback } from '../utils/warnFallback'
 
 export type GlobalShellConfig = {
   logoUrl: string
@@ -28,8 +27,6 @@ const defaults: GlobalShellConfig = {
   adminEditModeLabel: 'Edit mode',
   adminSyncLabel: 'Sync',
 }
-
-const LS_KEY = 'r360-global-shell-config'
 
 function safeString(v: unknown): string {
   return String(v ?? '').trim()
@@ -81,40 +78,11 @@ export function validateGlobalShellForCmsPriority(raw: Record<string, unknown>):
 }
 
 export async function fetchGlobalShellConfig(): Promise<GlobalShellConfig> {
-  let cachedRaw: Record<string, unknown> | null = null
   const doc = await getCmsMappedSection('globalShell')
   const rawFromMapping = doc ? selectShellFromMappedDoc(doc) : null
-
-  try {
-    const cached = localStorage.getItem(LS_KEY)
-    if (cached) {
-      const parsed = JSON.parse(cached) as Record<string, unknown>
-      if (validateGlobalShellForCmsPriority(parsed)) {
-        cachedRaw = parsed
-      }
-    }
-  } catch {
-    /* ignore */
-  }
-
-  if (!rawFromMapping || !validateGlobalShellForCmsPriority(rawFromMapping)) {
-    warnFallback('globalShell', cachedRaw ? 'cached' : 'defaults')
-  }
-
-  const merged = {
-    ...defaults,
-    ...(cachedRaw ? normalizeGlobalShellFromCms(cachedRaw) : {}),
-    ...(rawFromMapping && validateGlobalShellForCmsPriority(rawFromMapping) ? normalizeGlobalShellFromCms(rawFromMapping) : {}),
-  }
-
   if (rawFromMapping && validateGlobalShellForCmsPriority(rawFromMapping)) {
-    try {
-      localStorage.setItem(LS_KEY, JSON.stringify(rawFromMapping))
-    } catch {
-      /* ignore */
-    }
+    return { ...defaults, ...normalizeGlobalShellFromCms(rawFromMapping) }
   }
-
-  return merged
+  return { ...defaults }
 }
 

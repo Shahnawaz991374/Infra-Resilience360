@@ -71,10 +71,8 @@ import { PageConfigElementsProvider } from './context/PageConfigElementsContext'
 import { usePageConfigElements } from './hooks/usePageConfigElements'
 import { CMS_PORTAL_IFRAME_IDS, readPortalIframeUrl } from './hooks/useCmsContent'
 import { PublicPageConfigHydration } from './components/PublicPageConfigHydration'
-import { CMS_UPDATED_EVENT } from './admin/cmsEditorScope'
-import type { HomepageAdminEditHandle } from './admin/homepage/HomepageAdminEditLayer'
-import { useAdminUniversalPage } from './admin/AdminUniversalPageContext'
-import { sectionKeyToPageSlug } from './admin/sectionPageSlug'
+import { CMS_UPDATED_EVENT } from './constants/cmsEvents'
+import { sectionKeyToPageSlug } from './utils/sectionPageSlug'
 import { SHELL_PAGE_BACKGROUND_ID } from './constants/cmsShell'
 import type { Language, SectionKey } from './types/sectionKeys'
 import { isHomeSectionKey, roleOptions } from './constants/homepageGrid'
@@ -106,7 +104,6 @@ import {
   fetchPortalSeedsWithFallback,
   fetchRiskSeedsWithFallback,
 } from './services/cmsSectionSeedAdapter'
-import { CmsBootstrapError } from './services/cmsBootstrapError'
 import {
   APP_BRAND_ICON_URL,
   APP_BRAND_ICON_URL_CANDIDATES,
@@ -135,13 +132,6 @@ const MaterialHubsPage = lazy(() =>
 const SmartConstructionPage = lazy(() =>
   import('./pages/portals/SmartConstructionPage').then((m) => ({ default: m.SmartConstructionPage })),
 )
-const HomepageAdminEditLayer = lazy(() =>
-  import('./admin/homepage/HomepageAdminEditLayer').then((m) => ({ default: m.HomepageAdminEditLayer })),
-)
-const RetrofitCmsAdminLayer = lazy(() =>
-  import('./components/retrofitCms/RetrofitCmsAdminLayer').then((m) => ({ default: m.RetrofitCmsAdminLayer })),
-)
-
 let visionServicePromise: Promise<typeof import('./services/vision')> | null = null
 let mlRetrofitServicePromise: Promise<typeof import('./services/mlRetrofit')> | null = null
 let constructionGuidanceServicePromise: Promise<typeof import('./services/constructionGuidance')> | null = null
@@ -1712,25 +1702,11 @@ function readActiveSectionFromHistoryState(state: unknown, href: string): Sectio
   return readSectionFromLocationHref(href)
 }
 
-export type AppProps = {
-  /** Embedded admin entry: full user app + optional homepage CMS layer */
-  isAdminMode?: boolean
-  /** When true, homepage inline editing is active; when false, app behaves like the public app for clicks */
-  isEditMode?: boolean
-  registerAdminSave?: (fn: () => Promise<void>) => void
-  /** Reports current inline-edit selection id (e.g. `hero`, `card:retrofit`, `page`) */
-  onAdminSelectionChange?: (key: string | null) => void
-  /** Notifies parent (admin shell) of UI language for bilingual CMS apply/extract. */
-  reportUiLanguage?: (lang: 'en' | 'ur') => void
-}
+export type AppProps = Record<string, never>
 
-function App({
-  isAdminMode = false,
-  isEditMode = false,
-  registerAdminSave,
-  onAdminSelectionChange,
-  reportUiLanguage,
-}: AppProps = {}) {
+function App(_props: AppProps = {}) {
+  const isAdminMode = false
+  const isEditMode = false
   const appStateSyncHydratedRef = useRef(false)
   const appStateSyncTimerRef = useRef<number | null>(null)
   const [isQaRoute, setIsQaRoute] = useState<boolean>(() => window.location.hash === '#qa-responsive')
@@ -1848,7 +1824,6 @@ function App({
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
   const [isPreparingWordReport, setIsPreparingWordReport] = useState(false)
   const retrofitUploadInputRef = useRef<HTMLInputElement | null>(null)
-  const homepageAdminEditRef = useRef<HomepageAdminEditHandle | null>(null)
   const [infraModels, setInfraModels] = useState<InfraModel[]>(() => buildInitialInfraModels())
   const [isLoadingInfraModels, setIsLoadingInfraModels] = useState(false)
   const [isLoadingSharedInfraModels, setIsLoadingSharedInfraModels] = useState(false)
@@ -1929,8 +1904,6 @@ function App({
     disasterDashboardCandidates: string[]
     visibility: Record<string, boolean>
   } | null>(null)
-  const [cmsSeedStatus, setCmsSeedStatus] = useState<'loading' | 'ready' | 'error'>('loading')
-  const [cmsSeedErrorMessage, setCmsSeedErrorMessage] = useState<string | null>(null)
   const [globalShellConfig, setGlobalShellConfig] = useState<GlobalShellConfig | null>(null)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
   const retrofitSectionRef = useRef<HTMLDivElement | null>(null)
@@ -1941,7 +1914,6 @@ function App({
     mergedRetrofit: cmsMergedRetrofit,
     retrofitCmsGlobalStyles,
     payload: retrofitCmsPayload,
-    refetch: refetchRetrofitCms,
   } = useRetrofitCms(language, retrofitLocaleBase)
   const [retrofitAdminEdit, setRetrofitAdminEdit] = useState(false)
   const [retrofitDraftEn, setRetrofitDraftEn] = useState<Record<string, string>>({})
@@ -2118,8 +2090,6 @@ function App({
       })
 
     const load = async () => {
-      setCmsSeedStatus('loading')
-      setCmsSeedErrorMessage(null)
       try {
         const portalFallback = {
           pgbcSrc:
@@ -2218,13 +2188,9 @@ function App({
           isCmsFullyMapped: Boolean(mappingStatus?.isCmsFullyMapped),
           sections: mappingStatus?.sections || {},
         })
-        setCmsSeedStatus('ready')
       } catch (e) {
         if (!alive) return
-        const msg =
-          e instanceof CmsBootstrapError ? e.message : e instanceof Error ? e.message : 'CMS initialization failed'
-        setCmsSeedErrorMessage(msg)
-        setCmsSeedStatus('error')
+        console.warn('[cms-seeds] static bootstrap partial failure', e)
       }
     }
     void load()
@@ -2296,10 +2262,6 @@ function App({
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [isTopbarMenuOpen])
-
-  useEffect(() => {
-    reportUiLanguage?.(language === 'ur' ? 'ur' : 'en')
-  }, [language, reportUiLanguage])
 
   const riskMapUiLabels = useMemo(
     () => ({
@@ -2995,34 +2957,6 @@ function App({
     },
     [activeSection, isAdminMode, isEditMode],
   )
-
-  const adminUniversalPage = useAdminUniversalPage()
-
-  useEffect(() => {
-    if (import.meta.env.DEV) {
-      console.info(isAdminMode ? 'Admin mode active' : 'User mode active')
-    }
-  }, [isAdminMode])
-
-  useEffect(() => {
-    if (!isAdminMode) return
-    setSelectedRole('Admin (Full Access)')
-  }, [isAdminMode])
-
-  useEffect(() => {
-    if (!isAdminMode || !adminUniversalPage) return
-    adminUniversalPage.setPageSlug(sectionKeyToPageSlug(activeSection))
-  }, [isAdminMode, activeSection, adminUniversalPage])
-
-  useEffect(() => {
-    if (!isAdminMode) return
-    const fn = (e: Event) => {
-      const ce = e as CustomEvent<SectionKey>
-      if (ce.detail) navigateToSection(ce.detail, { bypassEditLock: true })
-    }
-    window.addEventListener('r360-admin-navigate-section', fn as EventListener)
-    return () => window.removeEventListener('r360-admin-navigate-section', fn as EventListener)
-  }, [isAdminMode, navigateToSection])
 
   useEffect(() => {
     try {
@@ -7721,27 +7655,6 @@ function App({
           className={`panel section-panel section-retrofit${retrofitAdminEdit ? ' r360-retrofit-admin r360-retrofit-cms-body-offset' : ''}`}
           style={retrofitCmsSectionStyle}
         >
-          {retrofitAdminEdit && retrofitCmsPayload && (
-            <Suspense fallback={null}>
-            <RetrofitCmsAdminLayer
-              rootRef={retrofitSectionRef}
-              language={language}
-              setLanguage={setLanguage}
-              draftEn={retrofitDraftEn}
-              draftUr={retrofitDraftUr}
-              setDraftEn={setRetrofitDraftEn}
-              setDraftUr={setRetrofitDraftUr}
-              draftGlobal={retrofitDraftGlobal ?? retrofitCmsPayload.globalStyles}
-              setDraftGlobal={setRetrofitDraftGlobal}
-              draftPages={retrofitDraftPages}
-              setDraftPages={setRetrofitDraftPages}
-              onReload={async () => {
-                await refetchRetrofitCms()
-              }}
-              openRetrofitCalculatorPage={openRetrofitCalculatorPage}
-            />
-            </Suspense>
-          )}
           <div id="retrofit-page-main" className="retrofit-cms-page" data-r360-cms-page="main">
             <CmsText id="sectionIntro" fallback="" hideIfEmpty className="section-lead" />
             <div className="retrofit-title-row">
@@ -8667,48 +8580,6 @@ function App({
     )
   }
 
-  if (cmsSeedStatus === 'loading') {
-    return (
-      <>
-        <BackgroundMedia
-          pageSlug={pageSlugForCms}
-          disabled={isEmbeddedPortalSection}
-          homepageSeed={pageSlugForCms === 'homepage' ? homepageBgSeed : undefined}
-        />
-        <div className="r360-app-stack">
-          <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
-            <div className="content-layer" style={{ padding: 24, maxWidth: 560, margin: '10vh auto' }}>
-              <p style={{ opacity: 0.85 }}>Loading configuration from server…</p>
-            </div>
-          </div>
-        </div>
-      </>
-    )
-  }
-  if (cmsSeedStatus === 'error') {
-    return (
-      <>
-        <BackgroundMedia
-          pageSlug={pageSlugForCms}
-          disabled={isEmbeddedPortalSection}
-          homepageSeed={pageSlugForCms === 'homepage' ? homepageBgSeed : undefined}
-        />
-        <div className="r360-app-stack">
-          <div className="page-wrapper page-section" dir={isUrdu ? 'rtl' : 'ltr'}>
-            <div className="content-layer" style={{ padding: 24, maxWidth: 640, margin: '8vh auto' }}>
-              <h2 style={{ marginTop: 0 }}>Configuration unavailable</h2>
-              <p style={{ opacity: 0.9 }}>{cmsSeedErrorMessage ?? 'Mongo CMS mapping could not be loaded.'}</p>
-              <p style={{ opacity: 0.75, fontSize: '0.92rem' }}>
-                Ensure MongoDB is connected and CMS mapping documents exist (learnTrain, infraModels, riskMapsReadiness,
-                portals).
-              </p>
-            </div>
-          </div>
-        </div>
-      </>
-    )
-  }
-
   return (
     <PageConfigElementsProvider value={pageConfigContextValue}>
     <>
@@ -8724,17 +8595,6 @@ function App({
     <div
       className={`page-wrapper ${isHomeView ? 'page-home' : 'page-section'}`}
       dir={isUrdu ? 'rtl' : 'ltr'}
-      onClick={
-        isAdminMode && isEditMode && isHomeView ?
-          (e: SyntheticEvent<HTMLDivElement>) => {
-            if (e.target === e.currentTarget) homepageAdminEditRef.current?.openPage()
-          }
-        : isAdminMode && isEditMode && !isHomeView && homepageConfig.backgroundScope === 'global' ?
-          (e: SyntheticEvent<HTMLDivElement>) => {
-            if (e.target === e.currentTarget) homepageAdminEditRef.current?.openPage()
-          }
-        : undefined
-      }
     >
       <div className="content-layer">
       <div
@@ -8810,29 +8670,7 @@ function App({
                 isRiskMapsView ||
                 isLiveEarthquakeMapView ||
                 isReadinessView ? (
-                  <div
-                    className={`hero-title-wrap${isAdminMode && isEditMode && isHomeView ? ' hp-edit-target' : ''}`}
-                    role={isAdminMode && isEditMode && isHomeView ? 'button' : undefined}
-                    tabIndex={isAdminMode && isEditMode && isHomeView ? 0 : undefined}
-                    onClick={
-                      isAdminMode && isEditMode && isHomeView ?
-                        (e) => {
-                          e.stopPropagation()
-                          homepageAdminEditRef.current?.openHero()
-                        }
-                      : undefined
-                    }
-                    onKeyDown={
-                      isAdminMode && isEditMode && isHomeView ?
-                        (e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            homepageAdminEditRef.current?.openHero()
-                          }
-                        }
-                      : undefined
-                    }
-                  >
+                  <div className="hero-title-wrap">
                     <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
                       <CmsText
                         as="span"
@@ -8878,15 +8716,9 @@ function App({
               language={language}
               homeCardRows={homeCardRows}
               navigateToSection={navigateToSection}
-              editMode={isAdminMode && isEditMode}
-              onAdminCardClick={
-                isAdminMode && isEditMode ?
-                  (key, row, anchor) => homepageAdminEditRef.current?.openCard(key, row, anchor)
-                : undefined
-              }
-              onAdminFooterClick={
-                isAdminMode && isEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
-              }
+              editMode={false}
+              onAdminCardClick={undefined}
+              onAdminFooterClick={undefined}
               footerCms={homepageConfig.footer}
             />
           : <HomePageHomeBody
@@ -8894,15 +8726,9 @@ function App({
             language={language}
             homeCardRows={homeCardRows}
             navigateToSection={navigateToSection}
-            editMode={isAdminMode && isEditMode}
-            onAdminCardClick={
-              isAdminMode && isEditMode ?
-                (key, row, anchor) => homepageAdminEditRef.current?.openCard(key, row, anchor)
-              : undefined
-            }
-            onAdminFooterClick={
-              isAdminMode && isEditMode ? () => homepageAdminEditRef.current?.openFooter() : undefined
-            }
+            editMode={false}
+            onAdminCardClick={undefined}
+            onAdminFooterClick={undefined}
             footerCms={homepageConfig.footer}
           />)}
         {renderSection()}
@@ -8911,18 +8737,6 @@ function App({
     </div>
     </div>
     </div>
-    {isAdminMode ?
-      <Suspense fallback={null}>
-      <HomepageAdminEditLayer
-        ref={homepageAdminEditRef}
-        cfg={homepageConfig}
-        setCfg={setHomepageConfig}
-        isEditMode={isEditMode}
-        registerSave={registerAdminSave}
-        onSelectionChange={onAdminSelectionChange}
-      />
-      </Suspense>
-    : null}
     </>
     </PageConfigElementsProvider>
   )

@@ -1,0 +1,34 @@
+{
+  "page": {
+    "page": "infra-models",
+    "success": true,
+    "title": "infra-models",
+    "sections": [
+      {
+        "type": "content",
+        "title": "infra-models"
+      }
+    ],
+    "elements": {
+      "infra-model-dataset": {
+        "cmsType": "dataset",
+        "styles": {}
+      },
+      "infra-model-pdf-map": {
+        "cmsType": "media",
+        "styles": {}
+      }
+    },
+    "mediaLibrary": [],
+    "updatedAt": "2026-06-01T00:00:00.000Z",
+    "backgroundMedia": {
+      "video": "",
+      "image": ""
+    }
+  },
+  "seeds": {
+    "models": [],
+    "pdfMap": {},
+    "cmsPriority": false
+  }
+}

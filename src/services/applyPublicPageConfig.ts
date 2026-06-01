@@ -1,11 +1,11 @@
-import { isEditableUiElement } from '../admin/cmsUiPolicy'
+import { isEditableUiElement } from '../cms/cmsUiPolicy'
 import {
   applyPayloadToElement,
   collectSafeEditableElements,
   computeStableCmsId,
   computeStableCmsIdForIframe,
-} from '../admin/universalDom'
-import type { UniversalElementPayload } from '../admin/universalEditTypes'
+} from '../cms/universalDom'
+import type { UniversalElementPayload } from '../types/universalElement'
 
 function cssEscapeSelector(id: string): string {
   if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function') {

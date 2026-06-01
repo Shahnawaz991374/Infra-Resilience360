@@ -1,5 +1,5 @@
-import { cmsMediaPrimaryUrl } from '../admin/universalDom'
-import type { UniversalElementPayload } from '../admin/universalEditTypes'
+import { cmsMediaPrimaryUrl } from '../cms/universalDom'
+import type { UniversalElementPayload } from '../types/universalElement'
 
 /**
  * Resolve a media URL from Mongo page_config for a stable element id.

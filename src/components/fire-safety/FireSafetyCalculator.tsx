@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { UniversalElementPayload } from '../../admin/universalEditTypes'
+import type { UniversalElementPayload } from '../../types/universalElement'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
 import { getCmsElement } from '../../utils/getCmsElement'

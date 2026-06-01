@@ -40,8 +40,6 @@ import {
   respondPublicDisasterMediaPresign,
 } from './pageConfigRoutes.mjs'
 
-import { registerCmsRoutes, registerEarlyPublicCmsRoutes } from './routes/cms.routes.mjs'
-import { registerAdminRoutes } from './routes/admin.routes.mjs'
 import { registerMediaRoutes } from './routes/media.routes.mjs'
 import { registerInstantProbeRoutes } from './routes/probes.routes.mjs'
 import { registerAuthRoutes } from './routes/auth.routes.mjs'
@@ -469,7 +467,7 @@ registerAuthRoutes(app)
 
 /** Public CMS/media routes must be registered before `/api` fallback handlers. */
 registerMediaRoutes(app)
-registerEarlyPublicCmsRoutes(app)
+// CMS/page-config APIs removed — public app uses bundled static JSON (src/data/static).
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */
 app.use((req, res, next) => {
@@ -1586,8 +1584,7 @@ const requireAdminSession = (_req, _res) => ({
   expiresAt: Date.now() + 86400000 * 365,
 })
 
-registerAdminRoutes(app, { requireAdminSession, repoRootDir })
-registerCmsRoutes(app, { requireAdminSession })
+// Admin/CMS routes removed for static public platform (media + feature APIs remain).
 
 if (truthyEnv(process.env.R360_DEBUG_ROUTES)) {
   app.get('/api/debug/routes', (_req, res) => {

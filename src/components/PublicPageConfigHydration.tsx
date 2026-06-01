@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
-import { sectionKeyToPageSlug } from '../admin/sectionPageSlug'
+import { CMS_UPDATED_EVENT } from '../constants/cmsEvents'
+import { sectionKeyToPageSlug } from '../utils/sectionPageSlug'
 import { fetchPageConfigRecord } from '../services/pageConfig'
 import { applyPublicPageConfigToDom } from '../services/applyPublicPageConfig'
 import { fetchCMSPageSafe } from '../services/cmsService'
-import type { UniversalElementPayload } from '../admin/universalEditTypes'
+import type { UniversalElementPayload } from '../types/universalElement'
 import type { SectionKey } from '../types/sectionKeys'
 
 const CMS_POLL_MS = 10_000

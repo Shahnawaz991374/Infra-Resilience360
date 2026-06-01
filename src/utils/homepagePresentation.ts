@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { UniversalElementPayload } from '../admin/universalEditTypes'
+import type { UniversalElementPayload } from '../types/universalElement'
 import type { HomepageConfigCard, HomepageConfigPayload } from '../types/homepageConfig'
 import type { AppLocaleStrings } from '../i18n/appLocale'
 import type { Language, SectionKey } from '../types/sectionKeys'

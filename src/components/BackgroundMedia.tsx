@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { fetchCMSPageSafe } from '../services/cmsService'
 import { fetchSectionContent } from '../services/sectionContent'
-import { CMS_UPDATED_EVENT } from '../admin/cmsEditorScope'
+import { CMS_UPDATED_EVENT } from '../constants/cmsEvents'
 import { resolveSectionMediaUrl } from '../utils/sectionMediaUrl'
 import { resolveShellVideoPoster } from '../utils/shellHeroPoster'
 

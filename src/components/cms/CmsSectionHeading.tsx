@@ -1,4 +1,4 @@
-import type { UniversalElementPayload } from '../../admin/universalEditTypes'
+import type { UniversalElementPayload } from '../../types/universalElement'
 import { getCmsElement } from '../../utils/getCmsElement'
 import { migrateToBilingual, resolveCmsTextWithStaticFallback } from '../../utils/bilingualText'
 import { mergeCms } from '../../utils/mergeCms'

@@ -1,4 +1,10 @@
 import { getCmsMappedSection, type CmsMappedSectionDocument } from './cmsReadAdapter'
+import {
+  getStaticInfraSeeds,
+  getStaticLearnSeeds,
+  getStaticPortalSeeds,
+  getStaticRiskSeeds,
+} from './staticContent'
 import { sameOriginApiBase } from './cmsApiOrigin'
 import { fetchApi } from './apiBase'
 import { fetchMediaBySection } from './cmsMediaApi'
@@ -258,8 +264,12 @@ function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWit
   return { videos, iconMap, cmsPriority: true }
 }
 
-/** Learn & Train — prefers `GET /api/media?section=learn` (Mongo library); falls back to learnTrain mapping document. */
+/** Learn & Train — static JSON, then `GET /api/media?section=learn`, then mapping document. */
 export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
+  const fromStatic = getStaticLearnSeeds()
+  if (Array.isArray(fromStatic.videos) && fromStatic.videos.length > 0) {
+    return fromStatic
+  }
   try {
     const items = await fetchMediaBySection('learn')
     const fromMedia = buildLearnCatalogFromMediaItems(items)
@@ -334,6 +344,13 @@ export async function fetchInfraSeedsStrict(): Promise<NonNullable<CmsSectionSee
 export async function fetchInfraSeedsWithFallback(
   fallback: NonNullable<CmsSectionSeeds['infraModels']>,
 ): Promise<NonNullable<CmsSectionSeeds['infraModels']>> {
+  const fromStatic = getStaticInfraSeeds()
+  if ((fromStatic.models?.length ?? 0) > 0) {
+    return {
+      models: fromStatic.models ?? [],
+      pdfMap: { ...(fallback.pdfMap ?? {}), ...fromStatic.pdfMap },
+    }
+  }
   const doc = await getCmsMappedSection('infraModels')
   if (!doc) {
     console.warn('[infra-seeds] Missing infraModels mapping — using bundled defaults')
@@ -374,6 +391,16 @@ export async function fetchRiskSeedsStrict(): Promise<NonNullable<CmsSectionSeed
 export async function fetchRiskSeedsWithFallback(
   fallback: NonNullable<CmsSectionSeeds['riskMaps']>,
 ): Promise<NonNullable<CmsSectionSeeds['riskMaps']>> {
+  const fromStatic = getStaticRiskSeeds()
+  const hasStatic =
+    Object.keys(fromStatic.provinceRisk ?? {}).length > 0 ||
+    Object.keys(fromStatic.districtCenters ?? {}).length > 0
+  if (hasStatic) {
+    return {
+      provinceRisk: { ...(fallback.provinceRisk ?? {}), ...fromStatic.provinceRisk },
+      districtCenters: { ...(fallback.districtCenters ?? {}), ...fromStatic.districtCenters },
+    }
+  }
   const doc = await getCmsMappedSection('riskMapsReadiness')
   if (!doc) {
     console.warn('[risk-seeds] Missing riskMapsReadiness mapping — using bundled defaults')
@@ -431,24 +458,19 @@ export async function fetchPortalSeedsStrict(): Promise<NonNullable<CmsSectionSe
 export async function fetchPortalSeedsWithFallback(
   fallback: NonNullable<CmsSectionSeeds['portals']>,
 ): Promise<NonNullable<CmsSectionSeeds['portals']>> {
+  const staticSeeds = getStaticPortalSeeds()
   const doc = await getCmsMappedSection('portals')
   if (!doc) {
-    console.warn('[portal-seeds] Missing portals mapping — using bundled defaults')
     return {
-      pgbcSrc: fallback.pgbcSrc ?? '',
-      materialHubsSrc: fallback.materialHubsSrc ?? '',
-      retrofitCalculatorSrc: fallback.retrofitCalculatorSrc ?? '',
-      smartConstructionSrc: fallback.smartConstructionSrc ?? '',
-      disasterDashboardCandidates: Array.isArray(fallback.disasterDashboardCandidates) ?
+      pgbcSrc: fallback.pgbcSrc || staticSeeds.pgbcSrc,
+      materialHubsSrc: fallback.materialHubsSrc || staticSeeds.materialHubsSrc,
+      retrofitCalculatorSrc: fallback.retrofitCalculatorSrc || staticSeeds.retrofitCalculatorSrc,
+      smartConstructionSrc: fallback.smartConstructionSrc || staticSeeds.smartConstructionSrc,
+      disasterDashboardCandidates:
+        Array.isArray(fallback.disasterDashboardCandidates) && fallback.disasterDashboardCandidates.length > 0 ?
           fallback.disasterDashboardCandidates
-        : [],
-      visibility: {
-        pgbc: fallback.visibility?.pgbc !== false,
-        materialHubs: fallback.visibility?.materialHubs !== false,
-        retrofitCalculator: fallback.visibility?.retrofitCalculator !== false,
-        smartConstruction: fallback.visibility?.smartConstruction !== false,
-        disasterDashboard: fallback.visibility?.disasterDashboard !== false,
-      },
+        : staticSeeds.disasterDashboardCandidates,
+      visibility: staticSeeds.visibility ?? fallback.visibility,
     }
   }
   const pgbc = getElement(doc, 'pgbc-portal')

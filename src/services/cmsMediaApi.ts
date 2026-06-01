@@ -101,17 +101,9 @@ export type CmsMappingStatus = {
   sections?: Record<string, { required?: number; mapped?: number; missing?: string[]; isFullyMapped?: boolean }>
 }
 
-/** Public: mapping coverage used to safely disable heuristic fallbacks. */
+/** Static platform: bundled content is always considered mapped for public rendering. */
 export async function fetchCmsMappingStatus(): Promise<CmsMappingStatus> {
-  const url = `${API}/api/cms/mapping-status`
-  try {
-    const res = await fetchApi(url, { cache: 'no-store' })
-    if (!res.ok) return { isCmsFullyMapped: false, sections: {} }
-    const data = (await res.json()) as CmsMappingStatus
-    return { isCmsFullyMapped: Boolean(data?.isCmsFullyMapped), sections: data?.sections || {} }
-  } catch {
-    return { isCmsFullyMapped: false, sections: {} }
-  }
+  return { isCmsFullyMapped: true, sections: {} }
 }
 
 /** Register an uploaded S3 URL in Mongo (idempotent; server merges by `s3Key`). */

@@ -77,7 +77,7 @@ if (!shouldRenderMainAppShell()) {
   root.render(
     <StrictMode>
       <div className="app-container">
-        <App isAdminMode={false} />
+        <App />
       </div>
     </StrictMode>,
   )
