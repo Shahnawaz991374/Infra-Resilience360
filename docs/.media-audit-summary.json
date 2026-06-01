@@ -1,0 +1,14 @@
+{
+  "totalCount": 600,
+  "contentCount": 453,
+  "totalSize": 865865225,
+  "inS3": 22,
+  "missingS3": 397,
+  "safeRemoveCount": 0,
+  "safeRemoveBytes": 0,
+  "notSafeCount": 453,
+  "manualReviewCount": 419,
+  "proxyProbed": 22,
+  "proxyHeadOk": 12,
+  "uploaded": 0
+}
