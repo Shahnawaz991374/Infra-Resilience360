@@ -221,6 +221,8 @@ const BREVO_API_KEY = String(process.env.BREVO_API_KEY ?? '').trim()
 const INFRA_MODELS_GIT_SYNC_ENABLED = envFlag(process.env.INFRA_MODELS_GIT_SYNC_ENABLED, 'false')
 const INFRA_MODELS_GIT_SYNC_BRANCH = String(process.env.INFRA_MODELS_GIT_SYNC_BRANCH ?? '').trim()
 const ADMIN_SERVICE_MODE = envFlag(process.env.ADMIN_SERVICE_MODE, 'false')
+/** When false (default), skip S3→Mongo CMS library sync on boot/interval (static platform uses bundled JSON + /api/media/s3). */
+const CMS_SYNC_ENABLED = envFlag(process.env.CMS_SYNC_ENABLED, 'false')
 const RECOVERY_RATE_LIMIT_WINDOW_MS = Math.max(60_000, Number(process.env.RECOVERY_RATE_LIMIT_WINDOW_MS ?? 15 * 60 * 1000) || 15 * 60 * 1000)
 const RECOVERY_RATE_LIMIT_MAX_REQUESTS = Math.max(1, Number(process.env.RECOVERY_RATE_LIMIT_MAX_REQUESTS ?? 6) || 6)
 const recoveryRateLimitStore = new Map()
@@ -5736,6 +5738,10 @@ async function startServer() {
     Math.max(0, Number.parseInt(String(process.env.MONGO_STARTUP_WAIT_MS ?? '2500').trim(), 10) || 2500),
   )
   const runStartupSyncs = async () => {
+    if (!CMS_SYNC_ENABLED) {
+      console.info('[startup-sync] CMS_SYNC_ENABLED is not true — skipping S3→Mongo CMS sync jobs')
+      return
+    }
     const mongoReady = await waitForMongoReady(mongoStartupWaitMs)
     if (mongoReady && isS3CmsConfigured()) {
       try {
@@ -5757,12 +5763,16 @@ async function startServer() {
   }
 
   const CMS_MEDIA_LIBRARY_SYNC_MS = 5 * 60 * 1000
-  setInterval(() => {
-    if (!isMongoConnected() || !isS3CmsConfigured()) return
-    void runCmsMediaLibraryAutoSync().catch((err) => {
-      console.error('[s3-auto-sync] periodic sync failed:', err?.message || err)
-    })
-  }, CMS_MEDIA_LIBRARY_SYNC_MS)
+  if (CMS_SYNC_ENABLED) {
+    setInterval(() => {
+      if (!isMongoConnected() || !isS3CmsConfigured()) return
+      void runCmsMediaLibraryAutoSync().catch((err) => {
+        console.error('[s3-auto-sync] periodic sync failed:', err?.message || err)
+      })
+    }, CMS_MEDIA_LIBRARY_SYNC_MS)
+  } else {
+    console.info('[s3-auto-sync] periodic sync disabled (set CMS_SYNC_ENABLED=true to enable)')
+  }
 
   initRealtimeHub(httpServer)
   httpServer.listen(PORT, '0.0.0.0', () => {
@@ -5781,7 +5791,7 @@ async function startServer() {
     } else {
       console.log('Earthquake alert notifier: disabled')
     }
-    if (isS3CmsConfigured()) {
+    if (CMS_SYNC_ENABLED && isS3CmsConfigured()) {
       void syncS3ToMongo()
         .then((out) => console.log('[s3-sync] startup sync complete:', out))
         .catch((err) => console.error('[s3-sync] startup sync failed:', err?.message || err))
