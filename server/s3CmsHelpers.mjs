@@ -1,4 +1,11 @@
-import { DeleteObjectCommand, GetObjectCommand, ListObjectsV2Command, PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3'
 import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { Agent as HttpsAgent } from 'node:https'
 
@@ -232,15 +239,62 @@ export function extractS3KeyFromPublicUrl(url) {
   return null
 }
 
+function guessContentTypeFromKey(key) {
+  const lower = String(key ?? '').toLowerCase()
+  if (lower.endsWith('.mp4') || lower.endsWith('.m4v')) return 'video/mp4'
+  if (lower.endsWith('.webm')) return 'video/webm'
+  if (lower.endsWith('.mov')) return 'video/quicktime'
+  if (lower.endsWith('.m4a')) return 'audio/mp4'
+  if (lower.endsWith('.mp3')) return 'audio/mpeg'
+  if (lower.endsWith('.wav')) return 'audio/wav'
+  if (lower.endsWith('.ogg')) return 'audio/ogg'
+  if (lower.endsWith('.pdf')) return 'application/pdf'
+  if (lower.endsWith('.png')) return 'image/png'
+  if (lower.endsWith('.jpg') || lower.endsWith('.jpeg')) return 'image/jpeg'
+  if (lower.endsWith('.webp')) return 'image/webp'
+  if (lower.endsWith('.gif')) return 'image/gif'
+  if (lower.endsWith('.svg')) return 'image/svg+xml'
+  return 'application/octet-stream'
+}
+
+/**
+ * @param {string | undefined} rangeHeader
+ * @param {number} size
+ * @returns {{ start: number, end: number } | null | 'invalid'}
+ */
+function parseByteRangeHeader(rangeHeader, size) {
+  if (!rangeHeader || !Number.isFinite(size) || size < 1) return null
+  const m = /^bytes=(\d*)-(\d*)$/i.exec(String(rangeHeader).trim())
+  if (!m) return null
+  let start
+  let end
+  if (m[1] === '' && m[2] !== '') {
+    const suffix = Number.parseInt(m[2], 10)
+    if (!Number.isFinite(suffix) || suffix < 1) return 'invalid'
+    start = Math.max(0, size - suffix)
+    end = size - 1
+  } else {
+    start = m[1] !== '' ? Number.parseInt(m[1], 10) : 0
+    end = m[2] !== '' ? Number.parseInt(m[2], 10) : size - 1
+    if (!Number.isFinite(start)) start = 0
+    if (!Number.isFinite(end)) end = size - 1
+  }
+  if (start < 0 || end < start || start >= size) return 'invalid'
+  end = Math.min(end, size - 1)
+  return { start, end }
+}
+
 /**
  * Stream one S3 object to an Express response (same-origin / CORS when direct bucket GET is blocked).
+ * Supports HTTP Range (206) for video/audio seeking.
  * @param {import('express').Response} res
  * @param {string} key
- * @param {{ cacheControl?: string }} [opts]
+ * @param {{ cacheControl?: string, req?: import('express').Request }} [opts]
  * @returns {Promise<{ ok: true } | { ok: false, status: number, code?: string }>}
  */
 export async function streamS3ObjectToResponse(res, key, opts = {}) {
   const cacheControl = opts.cacheControl ?? 'public, max-age=86400'
+  const rangeHeader = opts.req?.headers?.range
   if (!isS3CmsConfigured()) {
     return { ok: false, status: 503, code: 's3_unconfigured' }
   }
@@ -252,16 +306,44 @@ export async function streamS3ObjectToResponse(res, key, opts = {}) {
   for (const candidate of candidates) {
     try {
       // eslint-disable-next-line no-await-in-loop
-      const out = await client.send(
-        new GetObjectCommand({
+      const head = await client.send(
+        new HeadObjectCommand({
           Bucket: cfg.bucket,
           Key: candidate,
         }),
       )
-      res.setHeader('Content-Type', String(out.ContentType || 'image/tiff'))
-      if (out.ContentLength != null) res.setHeader('Content-Length', String(out.ContentLength))
+      const objectSize = Number(head.ContentLength ?? 0)
+      const contentType = String(head.ContentType || guessContentTypeFromKey(candidate))
+      const parsedRange = parseByteRangeHeader(rangeHeader, objectSize)
+      if (parsedRange === 'invalid') {
+        res.status(416)
+        res.setHeader('Content-Range', `bytes */${objectSize}`)
+        return { ok: false, status: 416, code: 'invalid_range' }
+      }
+
+      const getInput = {
+        Bucket: cfg.bucket,
+        Key: candidate,
+      }
+      if (parsedRange) {
+        getInput.Range = `bytes=${parsedRange.start}-${parsedRange.end}`
+      }
+
+      // eslint-disable-next-line no-await-in-loop
+      const out = await client.send(new GetObjectCommand(getInput))
+      res.setHeader('Content-Type', contentType)
       res.setHeader('Accept-Ranges', 'bytes')
       res.setHeader('Cache-Control', cacheControl)
+      if (parsedRange) {
+        const chunkLen = parsedRange.end - parsedRange.start + 1
+        res.status(206)
+        res.setHeader('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${objectSize}`)
+        res.setHeader('Content-Length', String(chunkLen))
+      } else {
+        res.status(200)
+        if (objectSize > 0) res.setHeader('Content-Length', String(objectSize))
+        else if (out.ContentLength != null) res.setHeader('Content-Length', String(out.ContentLength))
+      }
       const body = out.Body
       if (body && typeof body.pipe === 'function') {
         body.pipe(res)
@@ -271,7 +353,7 @@ export async function streamS3ObjectToResponse(res, key, opts = {}) {
     } catch (e) {
       lastErr = e
       const status = e?.$metadata?.httpStatusCode
-      if (status === 404 || e?.name === 'NoSuchKey') {
+      if (status === 404 || e?.name === 'NoSuchKey' || e?.name === 'NotFound') {
         continue
       }
       console.error('[s3] streamS3ObjectToResponse failed:', e?.message || e)
@@ -279,7 +361,9 @@ export async function streamS3ObjectToResponse(res, key, opts = {}) {
     }
   }
   const status = lastErr?.$metadata?.httpStatusCode
-  if (status === 404 || lastErr?.name === 'NoSuchKey') return { ok: false, status: 404, code: 'not_found' }
+  if (status === 404 || lastErr?.name === 'NoSuchKey' || lastErr?.name === 'NotFound') {
+    return { ok: false, status: 404, code: 'not_found' }
+  }
   return { ok: false, status: 404, code: 'not_found' }
 }
 

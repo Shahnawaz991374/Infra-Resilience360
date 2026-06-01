@@ -98,7 +98,6 @@ import { MEDIA_UNAVAILABLE_MESSAGE } from './utils/contentMediaConstants'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
-import { sameOriginApiBase } from './services/cmsApiOrigin'
 import {
   fetchInfraSeedsWithFallback,
   fetchLearnSeedsWithFallback,
@@ -442,26 +441,23 @@ type LearnTrainingVideo = {
   mediaId?: string
 }
 
-/** Learn playback: Mongo `url` only — reject expiring presigned URLs (use stable HTTPS S3 object URL in Mongo). */
-function resolveLearnVideoUrl(video: Pick<LearnTrainingVideo, 'id' | 'url'>): string {
-  const apiBase = String(sameOriginApiBase() || window.location.origin).replace(/\/$/, '')
-
+/** Learn playback: static catalog URL → EC2 `/api/media/s3/*` (never raw private S3 or Vercel-relative). */
+function resolveLearnVideoUrl(
+  video: Pick<LearnTrainingVideo, 'id' | 'url' | 's3Key'> & { s3KeyAlternates?: string[] },
+): string {
   const u = video?.url?.trim()
   if (!u) {
     throw new Error(`[VIDEO ERROR] Missing url for video: ${video?.id ?? 'unknown'}`)
   }
   if (isAwsPresignedUrl(u)) {
     throw new Error(
-      `[VIDEO ERROR] Expiring S3 URL for "${video?.id ?? 'unknown'}" — store a stable https://…amazonaws.com/… or public object URL in Mongo (cms_media_library).`,
+      `[VIDEO ERROR] Expiring S3 URL for "${video?.id ?? 'unknown'}" — use /api/media/s3/ proxy paths in static catalog.`,
     )
   }
-  if (u.startsWith('http://') || u.startsWith('https://')) {
-    if (import.meta.env.DEV) {
-      console.info('[learn-video] absolute playback url', u.slice(0, 120))
-    }
-    return u
+  const out = resolveSectionMediaUrl(u)
+  if (!out) {
+    throw new Error(`[VIDEO ERROR] Could not resolve playback URL for: ${video?.id ?? 'unknown'}`)
   }
-  const out = `${apiBase}${u.startsWith('/') ? u : `/${u}`}`
   if (import.meta.env.DEV) {
     console.info('[learn-video] resolved playback url', out.slice(0, 160))
   }

@@ -47,10 +47,18 @@ function rewriteKnownApiMediaPath(url: string): string | null {
       (path.startsWith('universal-cms/') || path.startsWith('resilience360/') || path.startsWith('resilient-infra-models/'))
     if (isKnownCmsS3) {
       try {
-        const rel = `/api/media/s3/${encodeURI(path)}`
+        const rel = `/api/media/s3/${path
+          .split('/')
+          .filter(Boolean)
+          .map((seg) => encodeURIComponent(seg))
+          .join('/')}`
         return buildApiUrl(rel)
       } catch {
-        return `/api/media/s3/${encodeURI(path)}`
+        return `/api/media/s3/${path
+          .split('/')
+          .filter(Boolean)
+          .map((seg) => encodeURIComponent(seg))
+          .join('/')}`
       }
     }
     const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`

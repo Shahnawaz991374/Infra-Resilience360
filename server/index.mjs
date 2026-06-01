@@ -380,50 +380,63 @@ const huggingFaceRouterClient =
 
 registerInstantProbeRoutes(app)
 
-const allowedOrigins = [
-  "https://resilience360.vercel.app",
-  "https://www.resilience360.vercel.app",
-  "http://localhost:5173",
-  "http://localhost:3000",
-  "capacitor://localhost",
-  "http://localhost",
-  "ionic://localhost"
-];
+const corsOriginAllowlist = [
+  'https://resilience360.vercel.app',
+  'https://www.resilience360.vercel.app',
+  'https://net-360-preparation.vercel.app',
+  'https://net360preparation.com',
+  'https://www.net360preparation.com',
+  'https://api.resilience360.com',
+  'https://api.sustainablesolution360.com',
+  'http://localhost:5173',
+  'http://localhost:3000',
+  'http://localhost:10000',
+  'capacitor://localhost',
+  'http://localhost',
+  'ionic://localhost',
+  ...String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || '')
+    .split(/[,;\s]+/)
+    .map((v) => String(v ?? '').trim())
+    .filter(Boolean),
+]
 
-app.use(cors({
-  origin: function(origin, callback) {
-    if (!origin) return callback(null, true);
+function isAllowedCorsOrigin(origin) {
+  const o = String(origin ?? '').trim()
+  if (!o) return true
+  if (corsOriginAllowlist.includes(o)) return true
+  if (/^https:\/\/[a-z0-9-]+-[a-z0-9-]+\.vercel\.app$/i.test(o)) return true
+  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(o)) return true
+  return false
+}
 
-    if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
-    }
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin) return callback(null, true)
+      if (isAllowedCorsOrigin(origin)) return callback(null, true)
+      console.error('Blocked by CORS:', origin)
+      return callback(null, false)
+    },
 
-    console.error("Blocked by CORS:", origin);
-    return callback(null, false);
-  },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'],
 
-  methods: [
-    "GET",
-    "POST",
-    "PUT",
-    "PATCH",
-    "DELETE",
-    "OPTIONS"
-  ],
+    allowedHeaders: [
+      'Origin',
+      'X-Requested-With',
+      'Content-Type',
+      'Accept',
+      'Authorization',
+      'Cache-Control',
+      'cache-control',
+      'Range',
+    ],
 
-  allowedHeaders: [
-    "Origin",
-    "X-Requested-With",
-    "Content-Type",
-    "Accept",
-    "Authorization",
-    "Cache-Control",
-    "cache-control"
-  ],
+    exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges', 'Content-Type'],
 
-  credentials: true,
-  optionsSuccessStatus: 200
-}));
+    credentials: true,
+    optionsSuccessStatus: 200,
+  }),
+)
 
 app.options("*", cors());
 
@@ -432,9 +445,10 @@ const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().to
 function applyApiCorsHeaders(req, res) {
   const origin = req?.headers?.origin
   if (!origin) return
-  if (!allowedOrigins.includes(origin)) return
+  if (!isAllowedCorsOrigin(origin)) return
   res.setHeader('Access-Control-Allow-Origin', origin)
   res.setHeader('Access-Control-Allow-Credentials', 'true')
+  res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges, Content-Type')
   res.setHeader('Vary', 'Origin')
 }
 
@@ -468,7 +482,7 @@ app.use(readOnlyModeMiddleware)
 registerAuthRoutes(app)
 
 /** Public CMS/media routes must be registered before `/api` fallback handlers. */
-registerMediaRoutes(app)
+registerMediaRoutes(app, { applyCors: applyApiCorsHeaders })
 // CMS/page-config APIs removed — public app uses bundled static JSON (src/data/static).
 
 /** Require `x-admin-key` for `/api/admin/*` and mutating `/api/cms` (except OPTIONS). */

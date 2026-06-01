@@ -21,6 +21,8 @@ export type MediaLike = {
   url?: string | null
   s3Key?: string | null
   src?: string | null
+  /** Legacy/alternate S3 keys (e.g. learn catalog flat .mp4 paths). */
+  s3KeyAlternates?: string[] | null
 }
 
 function uniqueStrings(values: string[]): string[] {
@@ -150,7 +152,12 @@ export function inferS3KeysFromMediaInput(input: string | MediaLike | null | und
     return inferS3KeysFromLocalPath(trimmed)
   }
   const s3Key = String(input.s3Key ?? '').trim()
-  if (s3Key) return uniqueStrings([s3Key.replace(/^\/+/, '')])
+  const alternates = Array.isArray(input.s3KeyAlternates)
+    ? input.s3KeyAlternates.map((k) => String(k ?? '').trim().replace(/^\/+/, '')).filter(Boolean)
+    : []
+  if (s3Key || alternates.length) {
+    return uniqueStrings([s3Key.replace(/^\/+/, ''), ...alternates])
+  }
   const url = String(input.url ?? input.src ?? '').trim()
   if (!url) return []
   const fromS3Url = extractKeyFromDirectS3Url(url)

@@ -48,6 +48,28 @@ function mediaKeyCandidates(rawKey) {
   if (key.includes('/load-shedding/')) add(key.replace('/load-shedding/', '/loadshedding/'))
   if (key.includes('/loadshedding/')) add(key.replace('/loadshedding/', '/load-shedding/'))
 
+  // Learn & Train — folder/video.mp4 vs flat .mp4 vs resilience360/learn legacy
+  if (/^learn-and-train\/[^/]+\/video\.mp4$/i.test(key)) {
+    const slug = key.replace(/^learn-and-train\//i, '').replace(/\/video\.mp4$/i, '')
+    add(`learn-and-train/${slug}.mp4`)
+    add(`resilience360/learn/${slug}.mp4`)
+    add(`resilience360/learn-and-train/${slug}/video.mp4`)
+  } else if (/^learn-and-train\/[^/]+\.mp4$/i.test(key)) {
+    const slug = key.replace(/^learn-and-train\//i, '').replace(/\.mp4$/i, '')
+    add(`learn-and-train/${slug}/video.mp4`)
+    add(`resilience360/learn/${slug}.mp4`)
+  } else if (/^resilience360\/learn\/[^/]+\.mp4$/i.test(key)) {
+    const slug = key.replace(/^resilience360\/learn\//i, '').replace(/\.mp4$/i, '')
+    add(`learn-and-train/${slug}/video.mp4`)
+    add(`learn-and-train/${slug}.mp4`)
+  }
+
+  // Homepage background (static JSON may reference resilience360/background/*)
+  if (key === 'resilience360/background/home.mp4' || key === 'resilience360/background/home.jpg') {
+    add(key)
+    add(key.replace(/^resilience360\//, ''))
+  }
+
   return out
 }
 
@@ -184,12 +206,15 @@ async function discoverGenericCaseFallbackKeys(rawKey) {
   return out
 }
 
-export function registerMediaRoutes(app) {
+export function registerMediaRoutes(app, deps = {}) {
+  const applyCors = typeof deps.applyCors === 'function' ? deps.applyCors : () => {}
+
   /**
    * Same-origin media proxy for S3 objects.
    * Supports legacy and normalized keys under `/api/media/s3/<key...>`.
    */
   app.get('/api/media/s3/*', async (req, res) => {
+    applyCors(req, res)
     res.setHeader('Cache-Control', 'public, max-age=86400')
     const key = decodeS3PathPathParam(req.params?.[0])
     if (!key) {
@@ -199,7 +224,10 @@ export function registerMediaRoutes(app) {
     let last = { ok: false, status: 404, code: 'not_found' }
     for (const candidate of candidates) {
       // eslint-disable-next-line no-await-in-loop
-      const out = await streamS3ObjectToResponse(res, candidate, { cacheControl: 'public, max-age=86400' })
+      const out = await streamS3ObjectToResponse(res, candidate, {
+        cacheControl: 'public, max-age=86400',
+        req,
+      })
       if (out.ok) return
       last = out
       if (out.status !== 404) break
@@ -208,7 +236,10 @@ export function registerMediaRoutes(app) {
       const discovered = await discoverHazardAssetFallbackKeys(key)
       for (const candidate of discovered) {
         // eslint-disable-next-line no-await-in-loop
-        const out = await streamS3ObjectToResponse(res, candidate, { cacheControl: 'public, max-age=86400' })
+        const out = await streamS3ObjectToResponse(res, candidate, {
+        cacheControl: 'public, max-age=86400',
+        req,
+      })
         if (out.ok) return
         last = out
         if (out.status !== 404) break
@@ -218,7 +249,10 @@ export function registerMediaRoutes(app) {
       const discoveredGeneric = await discoverGenericCaseFallbackKeys(key)
       for (const candidate of discoveredGeneric) {
         // eslint-disable-next-line no-await-in-loop
-        const out = await streamS3ObjectToResponse(res, candidate, { cacheControl: 'public, max-age=86400' })
+        const out = await streamS3ObjectToResponse(res, candidate, {
+        cacheControl: 'public, max-age=86400',
+        req,
+      })
         if (out.ok) return
         last = out
         if (out.status !== 404) break
