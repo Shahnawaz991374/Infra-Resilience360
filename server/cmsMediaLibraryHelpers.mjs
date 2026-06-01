@@ -80,7 +80,7 @@ export function bustS3UrlsInJson(val, versionToken) {
   return val
 }
 
-export function serializeMediaDoc(doc) {
+export function serializeMediaDoc(doc, apiBaseHint) {
   if (!doc) return null
   const id = doc._id?.toString?.() ?? ''
   const vTok = doc.updatedAt ? new Date(doc.updatedAt).getTime() : id || '0'
@@ -89,14 +89,14 @@ export function serializeMediaDoc(doc) {
   const mediaLower = String(doc.mediaType || '').toLowerCase()
   const isVideo =
     typeLower === 'video' || (typeLower === 'background' && mediaLower === 'video')
-  /** Public URLs must come from Mongo `url` (run admin repair-urls if empty). */
+  /** Always expose EC2 proxy URLs — never direct private-bucket amazonaws.com links. */
   let baseUrl = typeof doc.url === 'string' ? doc.url.split('?')[0] : doc.url
   if (typeof baseUrl === 'string' && baseUrl.trim()) {
-    const fromUrl = buildS3Url(baseUrl) || ''
-    const fromKey = doc.s3Key ? buildS3Url(String(doc.s3Key)) || '' : ''
-    baseUrl = fromUrl || fromKey || baseUrl
+    const fromUrl = buildS3Url(baseUrl, apiBaseHint) || ''
+    const fromKey = doc.s3Key ? buildS3Url(String(doc.s3Key), apiBaseHint) || '' : ''
+    baseUrl = fromUrl || fromKey || ''
   } else if (doc.s3Key) {
-    baseUrl = buildS3Url(String(doc.s3Key)) || baseUrl
+    baseUrl = buildS3Url(String(doc.s3Key), apiBaseHint) || ''
   }
   const url = isVideo ? baseUrl : withCacheBustUrl(baseUrl || doc.url, vTok)
   const urlOut = url == null ? '' : String(url)

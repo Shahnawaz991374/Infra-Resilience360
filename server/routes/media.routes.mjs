@@ -1,5 +1,7 @@
 import { respondPublicDisasterMediaPresign } from '../controllers/cms.controller.mjs'
-import { listAllObjectKeysUnderPrefix, normalizeS3ObjectKey, streamS3ObjectToResponse } from '../s3CmsHelpers.mjs'
+import { isMongoConnected } from '../mongoConnection.mjs'
+import { listAllMedia, listMediaBySection, normalizePageKey, serializeMediaDoc } from '../cmsMediaLibraryHelpers.mjs'
+import { listAllObjectKeysUnderPrefix, normalizeS3ObjectKey, resolvePublicApiBase, streamS3ObjectToResponse } from '../s3CmsHelpers.mjs'
 
 const safeString = (v) => String(v ?? '').trim()
 
@@ -62,12 +64,27 @@ function mediaKeyCandidates(rawKey) {
     const slug = key.replace(/^resilience360\/learn\//i, '').replace(/\.mp4$/i, '')
     add(`learn-and-train/${slug}/video.mp4`)
     add(`learn-and-train/${slug}.mp4`)
+    if (slug.endsWith('s')) add(`resilience360/learn/${slug.slice(0, -1)}.mp4`)
+    if (!slug.endsWith('s')) add(`resilience360/learn/${slug}s.mp4`)
+  }
+
+  const learnSlugAliases = {
+    'global-best-practice': 'global-best-practices',
+    'global-best-practices': 'global-best-practice',
+  }
+  for (const [a, b] of Object.entries(learnSlugAliases)) {
+    if (key.includes(a)) {
+      add(key.replace(a, b))
+      add(key.replace(`learn-and-train/${a}`, `learn-and-train/${b}`))
+      add(key.replace(`resilience360/learn/${a}`, `resilience360/learn/${b}`))
+    }
   }
 
   // Homepage background (static JSON may reference resilience360/background/*)
-  if (key === 'resilience360/background/home.mp4' || key === 'resilience360/background/home.jpg') {
+  if (/^resilience360\/background\/home\.(mp4|jpg|jpeg|webp)$/i.test(key)) {
     add(key)
     add(key.replace(/^resilience360\//, ''))
+    add(`homepage/${key.split('/').pop()}`)
   }
 
   return out
@@ -206,23 +223,41 @@ async function discoverGenericCaseFallbackKeys(rawKey) {
   return out
 }
 
-export function registerMediaRoutes(app, deps = {}) {
-  const applyCors = typeof deps.applyCors === 'function' ? deps.applyCors : () => {}
+function apiBaseFromRequest(req) {
+  const configured = resolvePublicApiBase()
+  if (configured) return configured
+  const proto = String(req.get('x-forwarded-proto') || req.protocol || 'https')
+    .split(',')[0]
+    .trim()
+  const host = String(req.get('x-forwarded-host') || req.get('host') || '').trim()
+  if (!host) return ''
+  return `${proto}://${host}`.replace(/\/+$/, '')
+}
 
-  /**
-   * Same-origin media proxy for S3 objects.
-   * Supports legacy and normalized keys under `/api/media/s3/<key...>`.
-   */
-  app.get('/api/media/s3/*', async (req, res) => {
-    applyCors(req, res)
+async function handleS3MediaProxy(req, res, applyCors) {
+  applyCors(req, res)
+  if (String(req.method || 'GET').toUpperCase() === 'GET') {
     res.setHeader('Cache-Control', 'public, max-age=86400')
-    const key = decodeS3PathPathParam(req.params?.[0])
-    if (!key) {
-      return res.status(400).json({ error: 'Missing S3 key.' })
-    }
-    const candidates = mediaKeyCandidates(key)
-    let last = { ok: false, status: 404, code: 'not_found' }
-    for (const candidate of candidates) {
+  }
+  const key = decodeS3PathPathParam(req.params?.[0])
+  if (!key) {
+    return res.status(400).json({ error: 'Missing S3 key.' })
+  }
+  const candidates = mediaKeyCandidates(key)
+  let last = { ok: false, status: 404, code: 'not_found' }
+  for (const candidate of candidates) {
+    // eslint-disable-next-line no-await-in-loop
+    const out = await streamS3ObjectToResponse(res, candidate, {
+      cacheControl: 'public, max-age=86400',
+      req,
+    })
+    if (out.ok) return
+    last = out
+    if (out.status !== 404) break
+  }
+  if (last.status === 404 && isDisasterDashboardKey(key)) {
+    const discovered = await discoverHazardAssetFallbackKeys(key)
+    for (const candidate of discovered) {
       // eslint-disable-next-line no-await-in-loop
       const out = await streamS3ObjectToResponse(res, candidate, {
         cacheControl: 'public, max-age=86400',
@@ -232,35 +267,70 @@ export function registerMediaRoutes(app, deps = {}) {
       last = out
       if (out.status !== 404) break
     }
-    if (last.status === 404 && isDisasterDashboardKey(key)) {
-      const discovered = await discoverHazardAssetFallbackKeys(key)
-      for (const candidate of discovered) {
-        // eslint-disable-next-line no-await-in-loop
-        const out = await streamS3ObjectToResponse(res, candidate, {
+  }
+  if (last.status === 404 && isDisasterDashboardKey(key)) {
+    const discoveredGeneric = await discoverGenericCaseFallbackKeys(key)
+    for (const candidate of discoveredGeneric) {
+      // eslint-disable-next-line no-await-in-loop
+      const out = await streamS3ObjectToResponse(res, candidate, {
         cacheControl: 'public, max-age=86400',
         req,
       })
-        if (out.ok) return
-        last = out
-        if (out.status !== 404) break
-      }
+      if (out.ok) return
+      last = out
+      if (out.status !== 404) break
     }
-    if (last.status === 404 && isDisasterDashboardKey(key)) {
-      const discoveredGeneric = await discoverGenericCaseFallbackKeys(key)
-      for (const candidate of discoveredGeneric) {
-        // eslint-disable-next-line no-await-in-loop
-        const out = await streamS3ObjectToResponse(res, candidate, {
-        cacheControl: 'public, max-age=86400',
-        req,
-      })
-        if (out.ok) return
-        last = out
-        if (out.status !== 404) break
+  }
+  if (last.status === 404) return res.status(404).json({ error: 'Not found.' })
+  if (last.status === 503) return res.status(503).json({ error: 'S3 not configured.' })
+  return res.status(500).json({ error: 'Media stream failed.' })
+}
+
+export function registerMediaRoutes(app, deps = {}) {
+  const applyCors = typeof deps.applyCors === 'function' ? deps.applyCors : () => {}
+  const bindProxy = (req, res) => handleS3MediaProxy(req, res, applyCors)
+
+  /**
+   * Same-origin media proxy for S3 objects (GET + HEAD).
+   * Supports legacy and normalized keys under `/api/media/s3/<key...>`.
+   */
+  app.get('/api/media/s3/*', bindProxy)
+  app.head('/api/media/s3/*', bindProxy)
+
+  /**
+   * Public media library JSON — URLs are always EC2 proxy paths (never direct S3).
+   */
+  app.get('/api/media', async (req, res) => {
+    applyCors(req, res)
+    res.setHeader('Cache-Control', 'no-store')
+    const section = normalizePageKey(req.query?.section ?? '')
+    const apiBase = apiBaseFromRequest(req)
+    const toMediaRow = (row) => {
+      const item = serializeMediaDoc(row, apiBase)
+      if (!item) return null
+      const url = String(item.url || '')
+      if (url.includes('amazonaws.com')) {
+        console.warn('[media] direct S3 URL stripped from API response', item.id || item.s3Key || '')
+        return null
       }
+      return item
     }
-    if (last.status === 404) return res.status(404).json({ error: 'Not found.' })
-    if (last.status === 503) return res.status(503).json({ error: 'S3 not configured.' })
-    return res.status(500).json({ error: 'Media stream failed.' })
+    try {
+      if (!isMongoConnected()) {
+        return res.json(section ? { success: true, section, media: [], items: [] } : { success: true, media: [], items: [] })
+      }
+      if (!section) {
+        const rows = await listAllMedia()
+        const media = rows.map(toMediaRow).filter(Boolean)
+        return res.json({ success: true, media, items: media })
+      }
+      const rows = await listMediaBySection(section)
+      const media = rows.map(toMediaRow).filter(Boolean)
+      return res.json({ success: true, section, media, items: media })
+    } catch (e) {
+      console.error('[media] GET /api/media failed:', e?.message || e)
+      return res.status(200).json(section ? { success: false, section, media: [], items: [] } : { success: false, media: [], items: [] })
+    }
   })
 
   app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)

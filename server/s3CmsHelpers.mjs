@@ -86,19 +86,24 @@ export function getS3Client() {
       maxSockets,
       maxFreeSockets,
     })
+    const requestTimeout = Math.max(
+      5000,
+      Number.parseInt(String(process.env.S3_REQUEST_TIMEOUT_MS ?? '60000'), 10) || 60000,
+    )
     s3Client = new S3Client({
       region,
       credentials,
       requestHandler: new NodeHttpHandler({
         httpsAgent,
         socketAcquisitionWarningTimeout,
+        requestTimeout,
       }),
     })
   }
   return s3Client
 }
 
-/** Canonical direct/public S3 URL for a key (used as Mongo source-of-truth URL). */
+/** Direct bucket HTTPS URL (internal diagnostics only — never send to browsers on a private bucket). */
 export function buildPublicS3HttpUrl(key) {
   const canonical = normalizeS3ObjectKey(key)
   const base = normalize(process.env.S3_PUBLIC_BASE_URL) || DEFAULT_S3_PUBLIC_BASE
@@ -111,51 +116,67 @@ export function buildPublicS3HttpUrl(key) {
   return `${trimmed}/${encodedKey}`
 }
 
-/** Public URL stored in Mongo and returned by APIs — direct bucket HTTPS (not `/api/media/s3/`). */
-export function buildPublicS3MediaUrl(key) {
-  return buildPublicS3HttpUrl(key)
+/** Relative EC2 proxy path for an S3 key. */
+export function buildProxyMediaPathForKey(key) {
+  const raw = String(key ?? '').trim().replace(/^\/+/, '')
+  if (!raw) return ''
+  const encoded = raw
+    .split('/')
+    .filter(Boolean)
+    .map((seg) => encodeURIComponent(seg))
+    .join('/')
+  return encoded ? `/api/media/s3/${encoded}` : ''
+}
+
+export function resolvePublicApiBase(apiBaseHint) {
+  return normalize(process.env.PUBLIC_API_BASE_URL || apiBaseHint || '').replace(/\/+$/, '')
 }
 
 /**
- * Mongo may store a bare key, a path, or a legacy `/api/media/s3/...` value — APIs return full HTTPS S3 URLs only.
+ * Client-facing media URL — always `/api/media/s3/...` (optionally absolute with PUBLIC_API_BASE_URL).
+ * Private bucket objects must be read through the EC2 proxy, never direct amazonaws.com links.
+ */
+export function buildPublicS3MediaUrl(key, apiBaseHint) {
+  const rel = buildProxyMediaPathForKey(key)
+  if (!rel) return ''
+  const base = resolvePublicApiBase(apiBaseHint)
+  return base ? `${base}${rel}` : rel
+}
+
+/**
+ * Normalize any stored media reference to a proxy URL for API/SPA clients.
  * @param {unknown} keyOrUrl
+ * @param {string} [apiBaseHint]
  * @returns {string | null}
  */
-export function buildS3Url(keyOrUrl) {
+export function buildS3Url(keyOrUrl, apiBaseHint) {
   const raw = String(keyOrUrl ?? '').trim()
   if (!raw) return null
-  if (/^https?:\/\//i.test(raw)) {
-    try {
-      const p = new URL(raw)
-      const combined = `${p.pathname}${p.search || ''}`
-      if (combined.includes('/api/media/s3/')) {
-        const extracted = extractS3KeyFromPublicUrl(combined) || extractS3KeyFromPublicUrl(raw)
-        return extracted ? buildS3Url(extracted) : raw
-      }
-    } catch {
-      /* ignore */
-    }
-    return raw
-  }
+
   if (raw.startsWith('/api/media/s3/')) {
-    const extracted =
-      extractS3KeyFromPublicUrl(raw) ||
-      normalizeS3ObjectKey(raw.replace(/^\/api\/media\/s3\//i, '').split('?')[0])
-    return extracted ? buildS3Url(extracted) : null
+    const base = resolvePublicApiBase(apiBaseHint)
+    const pathOnly = raw.split('?')[0]
+    return base ? `${base}${pathOnly}` : pathOnly
   }
-  const bucket = normalize(process.env.S3_MEDIA_BUCKET)
-  const region = normalize(process.env.AWS_REGION)
+
+  if (/^https?:\/\//i.test(raw)) {
+    const extracted = extractS3KeyFromPublicUrl(raw)
+    if (extracted) return buildPublicS3MediaUrl(extracted, apiBaseHint)
+    if (raw.includes('/api/media/s3/')) {
+      try {
+        const p = new URL(raw)
+        const base = resolvePublicApiBase(apiBaseHint)
+        const pathOnly = `${p.pathname}${p.search || ''}`.split('?')[0]
+        return base ? `${base}${pathOnly}` : pathOnly
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+
   const canonical = normalizeS3ObjectKey(raw)
-  if (!canonical) return null
-  if (bucket && region) {
-    const encodedKey = canonical
-      .split('/')
-      .filter(Boolean)
-      .map((s) => encodeURIComponent(s))
-      .join('/')
-    return `https://${bucket}.s3.${region}.amazonaws.com/${encodedKey}`
-  }
-  return buildPublicS3HttpUrl(canonical)
+  return canonical ? buildPublicS3MediaUrl(canonical, apiBaseHint) : null
 }
 
 const CMS_OUTBOUND_MEDIA_KEYS = new Set([
@@ -194,9 +215,9 @@ export function rewriteCmsOutboundMediaUrls(input) {
   return out
 }
 
-/** @deprecated Prefer {@link buildPublicS3MediaUrl}; kept for callers that still ask for “API” URL. */
-export function buildApiMediaProxyUrl(key) {
-  return buildPublicS3HttpUrl(key)
+/** @deprecated Prefer {@link buildPublicS3MediaUrl}. */
+export function buildApiMediaProxyUrl(key, apiBaseHint) {
+  return buildPublicS3MediaUrl(key, apiBaseHint)
 }
 
 export function extractS3KeyFromPublicUrl(url) {
@@ -295,6 +316,7 @@ function parseByteRangeHeader(rangeHeader, size) {
 export async function streamS3ObjectToResponse(res, key, opts = {}) {
   const cacheControl = opts.cacheControl ?? 'public, max-age=86400'
   const rangeHeader = opts.req?.headers?.range
+  const isHead = String(opts.req?.method || 'GET').toUpperCase() === 'HEAD'
   if (!isS3CmsConfigured()) {
     return { ok: false, status: 503, code: 's3_unconfigured' }
   }
@@ -305,44 +327,82 @@ export async function streamS3ObjectToResponse(res, key, opts = {}) {
   let lastErr = null
   for (const candidate of candidates) {
     try {
-      // eslint-disable-next-line no-await-in-loop
-      const head = await client.send(
-        new HeadObjectCommand({
-          Bucket: cfg.bucket,
-          Key: candidate,
-        }),
-      )
-      const objectSize = Number(head.ContentLength ?? 0)
-      const contentType = String(head.ContentType || guessContentTypeFromKey(candidate))
-      const parsedRange = parseByteRangeHeader(rangeHeader, objectSize)
-      if (parsedRange === 'invalid') {
-        res.status(416)
-        res.setHeader('Content-Range', `bytes */${objectSize}`)
-        return { ok: false, status: 416, code: 'invalid_range' }
+      if (isHead) {
+        // eslint-disable-next-line no-await-in-loop
+        const head = await client.send(
+          new HeadObjectCommand({
+            Bucket: cfg.bucket,
+            Key: candidate,
+          }),
+        )
+        const objectSize = Number(head.ContentLength ?? 0)
+        const contentType = String(head.ContentType || guessContentTypeFromKey(candidate))
+        const parsedRange = parseByteRangeHeader(rangeHeader, objectSize)
+        if (parsedRange === 'invalid') {
+          res.status(416)
+          res.setHeader('Content-Range', `bytes */${objectSize}`)
+          res.end()
+          return { ok: false, status: 416, code: 'invalid_range' }
+        }
+        res.status(parsedRange ? 206 : 200)
+        res.setHeader('Content-Type', contentType)
+        res.setHeader('Accept-Ranges', 'bytes')
+        res.setHeader('Cache-Control', cacheControl)
+        if (parsedRange) {
+          const chunkLen = parsedRange.end - parsedRange.start + 1
+          res.setHeader('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${objectSize}`)
+          res.setHeader('Content-Length', String(chunkLen))
+        } else if (objectSize > 0) {
+          res.setHeader('Content-Length', String(objectSize))
+        }
+        res.end()
+        return { ok: true }
       }
 
       const getInput = {
         Bucket: cfg.bucket,
         Key: candidate,
       }
-      if (parsedRange) {
-        getInput.Range = `bytes=${parsedRange.start}-${parsedRange.end}`
+
+      let objectSize = 0
+      let contentType = guessContentTypeFromKey(candidate)
+      let parsedRange = null
+
+      if (rangeHeader) {
+        // eslint-disable-next-line no-await-in-loop
+        const head = await client.send(new HeadObjectCommand({ Bucket: cfg.bucket, Key: candidate }))
+        objectSize = Number(head.ContentLength ?? 0)
+        contentType = String(head.ContentType || contentType)
+        parsedRange = parseByteRangeHeader(rangeHeader, objectSize)
+        if (parsedRange === 'invalid') {
+          res.status(416)
+          res.setHeader('Content-Range', `bytes */${objectSize}`)
+          return { ok: false, status: 416, code: 'invalid_range' }
+        }
+        if (parsedRange) {
+          getInput.Range = `bytes=${parsedRange.start}-${parsedRange.end}`
+        }
       }
 
       // eslint-disable-next-line no-await-in-loop
       const out = await client.send(new GetObjectCommand(getInput))
+      contentType = String(out.ContentType || contentType)
+      if (!objectSize && out.ContentLength != null) objectSize = Number(out.ContentLength)
+      const totalFromRange = String(out.ContentRange || '').match(/\/(\d+)$/)
+      if (totalFromRange) objectSize = Number(totalFromRange[1])
+
       res.setHeader('Content-Type', contentType)
       res.setHeader('Accept-Ranges', 'bytes')
       res.setHeader('Cache-Control', cacheControl)
       if (parsedRange) {
         const chunkLen = parsedRange.end - parsedRange.start + 1
         res.status(206)
-        res.setHeader('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${objectSize}`)
+        res.setHeader('Content-Range', `bytes ${parsedRange.start}-${parsedRange.end}/${objectSize || chunkLen}`)
         res.setHeader('Content-Length', String(chunkLen))
       } else {
         res.status(200)
-        if (objectSize > 0) res.setHeader('Content-Length', String(objectSize))
-        else if (out.ContentLength != null) res.setHeader('Content-Length', String(out.ContentLength))
+        const len = out.ContentLength != null ? Number(out.ContentLength) : objectSize
+        if (len > 0) res.setHeader('Content-Length', String(len))
       }
       const body = out.Body
       if (body && typeof body.pipe === 'function') {
