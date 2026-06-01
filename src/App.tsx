@@ -94,6 +94,7 @@ import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates
 import { learnRowDisplayTitle } from './utils/learnMediaTitle'
 import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
 import { isAwsPresignedUrl, isValidS3VideoSource } from './utils/videoSourceValidation'
+import { MEDIA_UNAVAILABLE_MESSAGE } from './utils/contentMediaConstants'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
 import { resolveMedia } from './utils/resolveMedia'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
@@ -1195,17 +1196,7 @@ const titleFromModelKey = (key: string): string =>
     .trim()
     .replace(/\b\w/g, (m) => m.toUpperCase())
 
-const getVideoFailureMessage = (src: string, mediaErrorCode?: number): string => {
-  if (!isValidS3VideoSource(src)) return 'Invalid video source.'
-  if (mediaErrorCode === 2) return 'Failed to load video from server.'
-  if (mediaErrorCode === 4) {
-    if (/\/api\/media\/s3\//i.test(src)) {
-      return 'Video could not be played. Check the network response for this URL (not necessarily an expired link).'
-    }
-    return 'Access denied or expired link.'
-  }
-  return 'Video not available or failed to load.'
-}
+const getVideoFailureMessage = (_src: string, _mediaErrorCode?: number): string => MEDIA_UNAVAILABLE_MESSAGE
 
 const getInfraModelImage = (id: string, title?: string) => {
   const slugs = collectInfraModelFolderSlugs(id, title)
@@ -2622,14 +2613,13 @@ function App(_props: AppProps = {}) {
       setLearnVideoError(null)
       const selected = effectiveLearnTrainingVideos.find((video) => video.id === videoId) ?? null
       if (!selected) {
-        setLearnVideoError('Video not available: catalog entry missing for this card.')
+        setLearnVideoError(MEDIA_UNAVAILABLE_MESSAGE)
         return
       }
 
       if (!selected?.url?.trim()) {
-        console.error('[BLOCKED VIDEO] Invalid record:', selected)
-        window.alert('Video is missing source. Contact admin.')
-        setLearnVideoError('Video is missing source. Contact admin.')
+        console.error('[learn-video] catalog entry missing playback url:', selected?.id)
+        setLearnVideoError(MEDIA_UNAVAILABLE_MESSAGE)
         return
       }
 
@@ -2866,7 +2856,7 @@ function App(_props: AppProps = {}) {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return
     if (activeLearnVideo.url?.trim()) return
     console.warn('[learn-video] missing Mongo url:', activeLearnVideo.id)
-    setLearnVideoError('Video not available')
+    setLearnVideoError(MEDIA_UNAVAILABLE_MESSAGE)
     setIsLearnVideoLoading(false)
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 

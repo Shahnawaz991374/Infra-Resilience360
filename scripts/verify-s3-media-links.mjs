@@ -190,11 +190,21 @@ async function main() {
     lines.push(`| \`${r.key}\` | ${r.directHead.contentType || '—'} |`)
   }
 
-  lines.push('', '## Notes', '')
+  const proxyOk = results.filter((r) => r.proxyHead?.ok)
+  const proxyFail = results.filter((r) => r.proxyHead && !r.proxyHead.ok)
+  if (API_BASE) {
+    lines.push('## EC2 proxy (`/api/media/s3/*`)', '')
+    lines.push(`- Proxy OK: **${proxyOk.length}**`)
+    lines.push(`- Proxy missing / error: **${proxyFail.length}**`)
+    lines.push('')
+  }
+
+  lines.push('## Notes', '')
   lines.push('- This script performs read-only HTTP HEAD checks; it does not modify S3.')
-  lines.push('- **403 on direct S3 HEAD** is expected for private buckets; production serves these via EC2 `/api/media/s3/*`.')
-  lines.push('- Learn videos may be loaded at runtime via `GET /api/media?section=learn` when not listed in static JSON.')
-  lines.push('- Re-run after `node scripts/export-static-cms-content.mjs` with `MONGODB_URI` for production catalog sync.')
+  lines.push('- **403 on direct S3 HEAD** is expected for private buckets; staging/production serve media via EC2 `/api/media/s3/*`.')
+  lines.push('- All app-facing URLs should resolve through `/api/media/s3/{key}` (see `contentMediaResolver.ts`).')
+  lines.push('- Learn catalog is bundled in `src/data/static/learn.json` and `src/data/bundled/learnVideoCatalog.json` (no runtime CMS media API).')
+  lines.push('- Re-run with `API_BASE=https://your-ec2-host` to validate proxy HEAD in addition to direct S3.')
 
   fs.mkdirSync(path.dirname(reportPath), { recursive: true })
   fs.writeFileSync(reportPath, `${lines.join('\n')}\n`, 'utf8')
