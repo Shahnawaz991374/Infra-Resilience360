@@ -22,12 +22,14 @@ export function resolvePortalSourceRuntime({
   mobilePortalBaseUrl: string
   normalizePortalIframeSrc: (raw: string, normalizedAppBase: string) => string
 }): string {
-  if (!isCapacitorBuild) {
-    return cmsSource ? normalizePortalIframeSrc(cmsSource, normalizedAppBase) : `${normalizedAppBase}${localPath}`
-  }
   const source = String(cmsSource ?? '').trim()
-  if (/^https?:\/\//i.test(source)) return source
-  return `${toPortalBaseWithSlash(mobilePortalBaseUrl)}${localPath}`
+  if (source && /^https?:\/\//i.test(source)) return source
+  if (source) return normalizePortalIframeSrc(source, normalizedAppBase)
+  if (isCapacitorBuild && localPath.replace(/^\//, '') === 'pgbc/index.html') {
+    return `${toPortalBaseWithSlash(mobilePortalBaseUrl)}pgbc/index.html`
+  }
+  const rel = localPath.replace(/^\//, '')
+  return `${normalizedAppBase}${rel}`
 }
 
 export function buildDisasterDashboardCandidatesRuntime({
@@ -41,13 +43,13 @@ export function buildDisasterDashboardCandidatesRuntime({
   mobilePortalBaseUrl: string
   buildPackagedCandidates: () => string[]
 }): string[] {
+  void mobilePortalBaseUrl
+  const packaged = buildPackagedCandidates()
   if (isCapacitorBuild) {
-    const remoteDefault = `${toPortalBaseWithSlash(mobilePortalBaseUrl)}disaster-dashboard/index.html`
     const remoteCms = fromCms.filter((src) => /^https?:\/\//i.test(src))
-    return [...new Set([remoteDefault, ...remoteCms])]
+    return [...new Set([...packaged, ...remoteCms])]
   }
 
-  const packaged = buildPackagedCandidates()
   const merged = [...new Set([...packaged, ...fromCms])]
   return merged.length > 0 ? merged : packaged
 }

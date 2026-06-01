@@ -96,6 +96,8 @@ import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
 import { isAwsPresignedUrl, isValidS3VideoSource } from './utils/videoSourceValidation'
 import { MEDIA_UNAVAILABLE_MESSAGE } from './utils/contentMediaConstants'
 import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
+import { isCapacitorNativeRuntime } from './utils/capacitorRuntime'
+import { inferVideoMime } from './utils/mediaMime'
 import { resolveMedia } from './utils/resolveMedia'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
 import {
@@ -172,15 +174,31 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   const src = pdfCandidates[index]
   if (!src) return <p className="infra-model-hero-missing">Content not available</p>
 
+  const useIframe = isCapacitorNativeRuntime()
+
   return (
-    <embed
-      key={`${embedKey}-${index}`}
-      src={src}
-      type="application/pdf"
-      width="100%"
-      className="infra-model-board-pdf"
-      onError={() => setIndex((i) => i + 1)}
-    />
+    <div className="infra-model-board-pdf-wrap">
+      {useIframe ?
+        <iframe
+          key={`${embedKey}-${index}-iframe`}
+          src={`${src}#toolbar=1&navpanes=0`}
+          title="Model board PDF"
+          className="infra-model-board-pdf"
+          loading="lazy"
+          onError={() => setIndex((i) => i + 1)}
+        />
+      : <embed
+          key={`${embedKey}-${index}-embed`}
+          src={src}
+          type="application/pdf"
+          width="100%"
+          className="infra-model-board-pdf"
+          onError={() => setIndex((i) => i + 1)}
+        />}
+      <a className="infra-model-board-pdf-open" href={src} target="_blank" rel="noopener noreferrer">
+        Open PDF
+      </a>
+    </div>
   )
 })
 
@@ -2072,25 +2090,16 @@ function App(_props: AppProps = {}) {
 
     const load = async () => {
       try {
+        const localPortalBase =
+          import.meta.env.BASE_URL.endsWith('/') ? import.meta.env.BASE_URL : `${import.meta.env.BASE_URL}/`
+        const pgbcPortalBase =
+          isCapacitorBuild ? toPortalBaseWithSlash(mobilePortalBaseUrl) : localPortalBase
         const portalFallback = {
-          pgbcSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}pgbc/index.html`
-            : '/pgbc/index.html',
-          materialHubsSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}material-hubs/index.html`
-            : '/material-hubs/index.html',
-          retrofitCalculatorSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}retrofit-calculator/index.html`
-            : '/retrofit-calculator/index.html',
-          smartConstructionSrc:
-            isCapacitorBuild ?
-              `${toPortalBaseWithSlash(mobilePortalBaseUrl)}smart-construction/index.html`
-            : '/smart-construction/index.html',
-          disasterDashboardCandidates:
-            isCapacitorBuild ? [`${toPortalBaseWithSlash(mobilePortalBaseUrl)}disaster-dashboard/index.html`] : [],
+          pgbcSrc: `${pgbcPortalBase}pgbc/index.html`,
+          materialHubsSrc: `${localPortalBase}material-hubs/index.html`,
+          retrofitCalculatorSrc: `${localPortalBase}retrofit-calculator/index.html`,
+          smartConstructionSrc: `${localPortalBase}smart-construction/index.html`,
+          disasterDashboardCandidates: buildDisasterDashboardPortalCandidates(),
           visibility: {
             pgbc: true,
             materialHubs: true,
@@ -6360,6 +6369,7 @@ function App(_props: AppProps = {}) {
                   className="infra-layout-video"
                   controls
                   playsInline
+                  crossOrigin="anonymous"
                   preload="metadata"
                   onLoadStart={() => {
                     setIsInfraLayoutVideoLoading(true)
@@ -6373,7 +6383,13 @@ function App(_props: AppProps = {}) {
                     handleInfraLayoutVideoLoadError(e)
                   }}
                 >
-                  <source src={activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc} />
+                  {(() => {
+                    const vsrc = activeInfraLayoutVideoSrc || infraLayoutPlaybackSrc || activeInfraMediaSrc
+                    const vmime = inferVideoMime(vsrc)
+                    return vmime ?
+                        <source src={vsrc} type={vmime} />
+                      : <source src={vsrc} />
+                  })()}
                   {t.videoUnsupported}
                 </video>
                 <CmsText id="block.videoPurpose" fallback={t.infraModels.videoPurpose} />
@@ -8362,10 +8378,10 @@ function App(_props: AppProps = {}) {
                       key={videoSrc}
                       ref={learnVideoRef}
                       className="infra-layout-video learn-training-video"
-                      src={videoSrc}
                       controls
                       autoPlay
                       playsInline
+                      crossOrigin="anonymous"
                       controlsList="nodownload noplaybackrate noremoteplayback"
                       disablePictureInPicture
                       onContextMenu={(event) => event.preventDefault()}
@@ -8382,6 +8398,9 @@ function App(_props: AppProps = {}) {
                         handleLearnVideoLoadError(e)
                       }}
                     >
+                      {inferVideoMime(videoSrc) ?
+                        <source src={videoSrc} type={inferVideoMime(videoSrc)} />
+                      : <source src={videoSrc} />}
                       {t.videoUnsupported}
                     </video>
                   : !resolveError ?
