@@ -1,7 +1,7 @@
 {
   "type": "homepage_config",
-  "backgroundImage": "https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.jpg",
-  "backgroundVideo": "https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.mp4",
+  "backgroundImage": "/api/media/s3/resilience360/background/home.jpg",
+  "backgroundVideo": "/api/media/s3/resilience360/background/home.mp4",
   "isVideoEnabled": true,
   "backgroundScope": "home",
   "colors": {
@@ -201,8 +201,8 @@
   ],
   "updatedAt": "2026-06-01T00:00:00.000Z",
   "backgroundMedia": {
-    "video": "https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.mp4",
-    "image": "https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.jpg"
+    "video": "/api/media/s3/resilience360/background/home.mp4",
+    "image": "/api/media/s3/resilience360/background/home.jpg"
   },
   "mediaLibrary": [],
   "staticSnapshot": {

@@ -87,9 +87,7 @@ function readHomeLayoutMode(): 'grid' | 'carousel' {
   }
 }
 import { useRetrofitCms } from './hooks/useRetrofitCms'
-import type { RetrofitCmsPageRecord, RetrofitCmsPayload } from './types/retrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
-import { mergeRetrofitCopy, mergeRetrofitCmsPublicPayload } from './utils/retrofitCmsMerge'
 import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
 import { learnRowDisplayTitle } from './utils/learnMediaTitle'
 import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
@@ -1914,15 +1912,6 @@ function App(_props: AppProps = {}) {
     retrofitCmsGlobalStyles,
     payload: retrofitCmsPayload,
   } = useRetrofitCms(language, retrofitLocaleBase)
-  const [retrofitAdminEdit, setRetrofitAdminEdit] = useState(false)
-  const [retrofitDraftEn, setRetrofitDraftEn] = useState<Record<string, string>>({})
-  const [retrofitDraftUr, setRetrofitDraftUr] = useState<Record<string, string>>({})
-  const [retrofitDraftGlobal, setRetrofitDraftGlobal] = useState<RetrofitCmsPayload['globalStyles']>(() => ({
-    ...mergeRetrofitCmsPublicPayload(null).globalStyles,
-  }))
-  const [retrofitDraftPages, setRetrofitDraftPages] = useState<RetrofitCmsPageRecord[]>(() =>
-    JSON.parse(JSON.stringify(mergeRetrofitCmsPublicPayload(null).pages)) as RetrofitCmsPageRecord[],
-  )
   const effectiveLearnTrainingVideos = useMemo(() => {
     const list = cmsLearnOverrides?.videos ?? []
     return list.filter(
@@ -1949,11 +1938,6 @@ function App(_props: AppProps = {}) {
 
   useEffect(() => {
     const applyFromHistory = (state: unknown) => {
-      try {
-        setRetrofitAdminEdit(false)
-      } catch {
-        setRetrofitAdminEdit(false)
-      }
       const next = readActiveSectionFromHistoryState(state, window.location.href)
       setActiveSection(next)
     }
@@ -2046,25 +2030,7 @@ function App(_props: AppProps = {}) {
     })
   }, [sectionContentBySection.infraModels?.updatedAt, sectionContentBySection.infraModels?.images, sectionContentBySection.infraModels?.documents])
 
-  useEffect(() => {
-    setRetrofitDraftEn({ ...retrofitCmsPayload.textOverrides.en })
-    setRetrofitDraftUr({ ...retrofitCmsPayload.textOverrides.ur })
-    setRetrofitDraftGlobal({ ...retrofitCmsPayload.globalStyles })
-    setRetrofitDraftPages(JSON.parse(JSON.stringify(retrofitCmsPayload.pages)) as RetrofitCmsPageRecord[])
-  }, [
-    retrofitCmsPayload.textOverrides.en,
-    retrofitCmsPayload.textOverrides.ur,
-    retrofitCmsPayload.globalStyles,
-    retrofitCmsPayload.pages,
-  ])
-
-  const mergedRetrofit = useMemo(() => {
-    if (!retrofitAdminEdit) return cmsMergedRetrofit
-    return mergeRetrofitCopy(
-      retrofitLocaleBase,
-      language === 'ur' ? retrofitDraftUr : retrofitDraftEn,
-    )
-  }, [retrofitAdminEdit, cmsMergedRetrofit, language, retrofitDraftEn, retrofitDraftUr, retrofitLocaleBase])
+  const mergedRetrofit = cmsMergedRetrofit
 
   const isCapacitorBuild = String(import.meta.env.VITE_CAPACITOR ?? '').trim() === '1'
   const mobilePortalBaseUrl = normalizeBaseUrl(
@@ -2110,7 +2076,7 @@ function App(_props: AppProps = {}) {
         }
         const shellFallback: GlobalShellConfig = {
           logoUrl: DEFAULT_SHELL_LOGO_URL,
-          adminTitle: 'Resilience360 Admin',
+          adminTitle: 'Infra Resilience360 Admin',
           adminNavigationModeLabel: 'Navigation mode',
           adminEditModeLabel: 'Edit mode',
           adminSyncLabel: 'Sync',
@@ -2217,7 +2183,7 @@ function App(_props: AppProps = {}) {
   }, [appBrandIconSrc])
 
   const retrofitCmsSectionStyle = useMemo((): CSSProperties | undefined => {
-    const g = retrofitAdminEdit ? retrofitDraftGlobal : retrofitCmsGlobalStyles
+    const g = retrofitCmsGlobalStyles
     if (!g) return undefined
     const st: CSSProperties = {}
     if (g.backgroundColor) st.backgroundColor = g.backgroundColor
@@ -2225,7 +2191,7 @@ function App(_props: AppProps = {}) {
     const tr = typeof g.transparency === 'number' ? g.transparency : 1
     if (tr < 1) st.opacity = tr
     return Object.keys(st).length > 0 ? st : undefined
-  }, [retrofitCmsGlobalStyles, retrofitAdminEdit, retrofitDraftGlobal])
+  }, [retrofitCmsGlobalStyles])
 
   useEffect(() => {
     document.documentElement.lang = language === 'ur' ? 'ur-PK' : 'en-GB'
@@ -5459,12 +5425,7 @@ function App(_props: AppProps = {}) {
     if (!activeSection) return null
 
     const rf = (pageId: 'main' | 'analysis' | 'estimate', key: string) =>
-      retrofitCmsAttrs(
-        pageId,
-        key,
-        retrofitAdminEdit ? retrofitDraftPages : retrofitCmsPayload.pages,
-        retrofitAdminEdit,
-      )
+      retrofitCmsAttrs(pageId, key, retrofitCmsPayload.pages, false)
 
     if (activeSection === 'bestPractices') {
       return (
@@ -7641,7 +7602,7 @@ function App(_props: AppProps = {}) {
       return (
         <div
           ref={retrofitSectionRef}
-          className={`panel section-panel section-retrofit${retrofitAdminEdit ? ' r360-retrofit-admin r360-retrofit-cms-body-offset' : ''}`}
+          className="panel section-panel section-retrofit"
           style={retrofitCmsSectionStyle}
         >
           <div id="retrofit-page-main" className="retrofit-cms-page" data-r360-cms-page="main">

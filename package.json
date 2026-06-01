@@ -14,7 +14,7 @@
     "start:admin": "node admin-static-server.mjs",
     "server": "node server/index.mjs",
     "build": "tsc -b && vite build",
-    "build:capacitor": "cross-env VITE_CAPACITOR=1 VITE_MOBILE_ALLOW_REMOTE_CMS=1 VITE_PORTAL_BASE_URL=https://resilience360.vercel.app VITE_API_BASE_URL=https://api.sustainablesolution360.com npm run build",
+    "build:capacitor": "cross-env VITE_CAPACITOR=1 VITE_PORTAL_BASE_URL=https://resilience360.vercel.app VITE_API_BASE_URL=https://api.sustainablesolution360.com npm run build",
     "build:admin": "vite build",
     "build:pwa": "npm run build",
     "lint": "eslint .",

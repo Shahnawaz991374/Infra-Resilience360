@@ -27,10 +27,8 @@ import type { CmsSectionSeeds, LearnSeedsWithPriority } from './cmsSectionSeedAd
 import { normalizeElementsFromApi } from '../utils/normalizeCmsElements'
 import type { PageConfigRecordPayload } from './pageConfig'
 
-const FALLBACK_BG_VIDEO =
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.mp4'
-const FALLBACK_BG_IMAGE =
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.jpg'
+const FALLBACK_BG_VIDEO = '/api/media/s3/resilience360/background/home.mp4'
+const FALLBACK_BG_IMAGE = '/api/media/s3/resilience360/background/home.jpg'
 
 export type StaticPageBundle = {
   page?: Record<string, unknown>
@@ -121,7 +119,7 @@ export function getStaticCmsPage(page: string): CmsPageJson {
       title: String(
         (hp.text as { title?: string } | undefined)?.title ??
           (hp.hero as { title?: string } | undefined)?.title ??
-          'Resilience360',
+          'Infra Resilience360',
       ),
       elements: {},
       mediaLibrary: [],

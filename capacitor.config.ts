@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.resilience360.mobile',
-  appName: 'Resilience360',
+  appName: 'Infra Resilience360',
   webDir: 'dist',
   bundledWebRuntime: false,
   server: {

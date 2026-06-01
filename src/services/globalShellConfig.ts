@@ -22,7 +22,7 @@ export const APP_BRAND_ICON_URL_CANDIDATES = [
 
 const defaults: GlobalShellConfig = {
   logoUrl: DEFAULT_SHELL_LOGO_URL,
-  adminTitle: 'Resilience360 Admin',
+  adminTitle: 'Infra Resilience360 Admin',
   adminNavigationModeLabel: 'Navigation mode',
   adminEditModeLabel: 'Edit mode',
   adminSyncLabel: 'Sync',

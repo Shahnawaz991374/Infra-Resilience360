@@ -1,5 +1,5 @@
 /**
- * Central UI strings for Resilience360 (English + Pakistani Urdu).
+ * Central UI strings for Infra Resilience360 (English + Pakistani Urdu).
  * Add new keys in both `en` and `ur` objects.
  *
  * Keys are fixed; values are `string` at the type level so any language text type-checks
@@ -230,7 +230,7 @@ const en = {
     advisor: 'Advisor',
     downloadLatestPdf: '📄 Download Latest Answer (PDF)',
     copyAnswer: '📋 Copy Answer',
-    advisoryPdfTitle: 'Resilience360 - Advisory Answer Snapshot',
+    advisoryPdfTitle: 'Infra Resilience360 - Advisory Answer Snapshot',
     advisoryPdfNotSelected: 'Not selected',
     advisoryPdfProvinceLine: 'Province: {province} | District: {district} | Layer: {layer} ({risk})',
     advisoryPdfGenerated: 'Generated:',
@@ -469,8 +469,8 @@ const en = {
     materialsUrdu: 'تجویز کردہ مواد',
     safetyUrdu: 'حفاظتی ہدایات',
     stepsUrdu: 'عمل درآمد کے مراحل',
-    wordReportTitleEnglish: 'Resilience360 Construction Guidance in English Report',
-    wordReportTitleUrdu: 'Resilience360 تعمیراتی رہنمائی رپورٹ (اردو)',
+    wordReportTitleEnglish: 'Infra Resilience360 Construction Guidance in English Report',
+    wordReportTitleUrdu: 'Infra Resilience360 تعمیراتی رہنمائی رپورٹ (اردو)',
     guidanceReportBlocked:
       'Report download blocked: all AI step images must be generated first. Please try again.',
     guidanceReportImageFailed: 'Failed to generate AI images for report download.',
@@ -690,7 +690,7 @@ const en = {
     sqFt: 'sq ft',
     downloadEstimatePdf: '📥 Download Retrofit Estimate PDF',
     patternLabel: 'pattern',
-    pdfMainTitle: 'Resilience360 Retrofit Estimate',
+    pdfMainTitle: 'Infra Resilience360 Retrofit Estimate',
     pdfDate: 'Date:',
     pdfProvince: 'Province:',
     pdfCityDistrict: 'City/District:',
@@ -1331,8 +1331,8 @@ const ur: AppLocaleStrings = {
     materialsUrdu: 'تجویز کردہ مواد',
     safetyUrdu: 'حفاظتی ہدایات',
     stepsUrdu: 'عمل درآمد کے مراحل',
-    wordReportTitleEnglish: 'Resilience360 Construction Guidance in English Report',
-    wordReportTitleUrdu: 'Resilience360 تعمیراتی رہنمائی رپورٹ (اردو)',
+    wordReportTitleEnglish: 'Infra Resilience360 Construction Guidance in English Report',
+    wordReportTitleUrdu: 'Infra Resilience360 تعمیراتی رہنمائی رپورٹ (اردو)',
     guidanceReportBlocked:
       'رپورٹ ڈاؤن لوڈ روک دیا گیا: تمام AI مرحلہ وار تصاویر پہلے تیار ہونی چاہئیں۔ دوبارہ کوشش کریں۔',
     guidanceReportImageFailed: 'رپورٹ ڈاؤن لوڈ کے لیے AI تصاویر تیار نہیں ہو سکیں۔',
