@@ -1,8 +1,6 @@
 import { buildApiTargets, fetchApi } from './apiBase'
 
 export type SharedAppState = {
-  offlineMode: boolean
-  lightweightMode: boolean
   emergencyKitChecks: Record<string, boolean>
   updatedAt?: string
 }
@@ -29,8 +27,6 @@ const sanitizeEmergencyKitChecks = (value: unknown): Record<string, boolean> => 
 const sanitizeSharedAppState = (value: unknown): SharedAppState => {
   const source = (value && typeof value === 'object' ? value : {}) as Partial<SharedAppState>
   return {
-    offlineMode: Boolean(source.offlineMode),
-    lightweightMode: Boolean(source.lightweightMode),
     emergencyKitChecks: sanitizeEmergencyKitChecks(source.emergencyKitChecks),
     updatedAt: source.updatedAt,
   }

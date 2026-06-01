@@ -29,7 +29,6 @@ export type HomePageViewProps = {
   homeCardRows: HomeCardRow[]
   /** Optional footer copy from homepage-config (Mongo). */
   footerCms?: HomepageFooterConfig
-  isLightweight: boolean
   navigateToSection: (key: SectionKey | null) => void
   /** Inline editing affordances (admin homepage editor only). */
   editMode?: boolean
@@ -62,7 +61,6 @@ export function HomePageView({
     homeHeroColorStyle,
     homeCardRows,
     footerCms,
-    isLightweight,
     navigateToSection,
     editMode,
     isEditMode,
@@ -92,7 +90,7 @@ export function HomePageView({
     >
       <div className="content-layer">
       <div
-        className={`app-shell resilience-bg-shell home-shell ${isLightweight ? 'lightweight' : ''}`}
+        className={`app-shell resilience-bg-shell home-shell`}
         style={{ ...homeShellThemeVars }}
       >
 
