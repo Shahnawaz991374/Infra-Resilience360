@@ -1,11 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import './index.css'
-import './admin/homepage-wysiwyg.css'
-import { HomepageWysiwygApp } from './admin/homepage/HomepageWysiwygApp'
+import { AdministrativeEditingDisabled } from './components/AdministrativeEditingDisabled'
 
+/** Legacy homepage CMS entry — permanently read-only. */
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <HomepageWysiwygApp />
+    <AdministrativeEditingDisabled />
   </StrictMode>,
 )

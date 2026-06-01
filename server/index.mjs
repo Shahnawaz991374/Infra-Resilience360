@@ -51,6 +51,7 @@ import {
   syncS3ToMongo,
 } from './services/sync.service.mjs'
 import { assertAdminApiKey } from './adminApiKey.mjs'
+import { readOnlyModeMiddleware } from './middleware/readOnlyMode.mjs'
 import {
   buildPublicS3MediaUrl,
   deleteS3ObjectByPublicUrl,
@@ -460,6 +461,9 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 }
 
 app.use(express.json({ limit: '2mb' }))
+
+/** Block CMS/admin mutations; public GET APIs and S3 media remain available. */
+app.use(readOnlyModeMiddleware)
 
 registerAuthRoutes(app)
 
@@ -5642,20 +5646,25 @@ app.use((req, res, next) => {
   next()
 })
 
-// Always resolve embedded admin shell from the Vite build output (avoids SPA fallback → index.html).
-app.get('/admin.html', (req, res) => {
+// Admin/CMS editing UI is permanently disabled — serve the read-only notice (built from admin-disabled entry).
+const sendAdministrativeEditingDisabledPage = (res) => {
   const filePath = path.join(distPath, 'admin.html')
   if (!existsSync(filePath)) {
-    console.error('admin.html NOT FOUND at:', filePath)
-    return res.status(500).type('text/plain').send('admin.html missing')
+    return res
+      .status(503)
+      .type('text/html; charset=utf-8')
+      .send(
+        '<!DOCTYPE html><html><body style="font-family:system-ui;padding:2rem;text-align:center"><h1>Resilience360</h1><p>Administrative editing has been permanently disabled.</p><p><a href="/">Return to the public application</a></p></body></html>',
+      )
   }
   res.setHeader('Cache-Control', 'no-cache')
-  res.sendFile(path.resolve(filePath))
-})
+  return res.sendFile(path.resolve(filePath))
+}
 
-app.get('/admin', (_req, res) => {
-  res.redirect(302, '/admin.html')
-})
+app.get('/admin.html', (_req, res) => sendAdministrativeEditingDisabledPage(res))
+app.get('/admin-homepage.html', (_req, res) => sendAdministrativeEditingDisabledPage(res))
+app.get('/admin', (_req, res) => res.redirect(302, '/admin.html'))
+app.get(/^\/admin\/[^.]*$/i, (_req, res) => sendAdministrativeEditingDisabledPage(res))
 
 if (ADMIN_SERVICE_MODE) {
   app.use(express.static(distPath, { index: false, setHeaders: staticPdfHeaders }))

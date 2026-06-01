@@ -1650,19 +1650,6 @@ function normalizeAdminSectionParam(raw: string | null): SectionKey | null {
   return null
 }
 
-/** Admin homepage / CMS: open app with ?adminEdit=1&section=… — same UI as users; Retrofit loads visual CMS. */
-function readAdminDeepLinkSection(): SectionKey | null {
-  if (typeof window === 'undefined') return null
-  try {
-    const p = new URLSearchParams(window.location.search)
-    if (p.get('adminEdit') !== '1') return null
-    return normalizeAdminSectionParam(p.get('section'))
-  } catch {
-    /* ignore */
-  }
-  return null
-}
-
 /** History API state key — keeps browser Back/Forward in sync with {@link activeSection}. */
 const HISTORY_APP_SECTION_KEY = 'r360AppSection'
 
@@ -1676,10 +1663,8 @@ function readPublicViewSectionFromUrl(): SectionKey | null {
   }
 }
 
-/** Initial section: admin `?adminEdit=1&section=…` wins; otherwise public `?view=…`. */
+/** Initial section from public `?view=…` only. */
 function readInitialSectionFromUrl(): SectionKey | null {
-  const admin = readAdminDeepLinkSection()
-  if (admin !== null) return admin
   return readPublicViewSectionFromUrl()
 }
 
@@ -1692,16 +1677,17 @@ function historyStateWithAppSection(prev: unknown, section: SectionKey | null): 
 
 function buildHrefWithAppSection(currentHref: string, nextSection: SectionKey | null): string {
   const u = new URL(currentHref, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
-  const isAdminShell = u.searchParams.get('adminEdit') === '1'
   if (nextSection === null) {
     u.searchParams.delete('view')
-    if (isAdminShell) u.searchParams.delete('section')
+    u.searchParams.delete('section')
+    u.searchParams.delete('adminEdit')
   } else {
     const slug = sectionKeyToPageSlug(nextSection)
     if (slug && slug !== 'homepage') {
       u.searchParams.set('view', slug)
-      if (isAdminShell) u.searchParams.set('section', slug)
     }
+    u.searchParams.delete('adminEdit')
+    u.searchParams.delete('section')
   }
   return `${u.pathname}${u.search}${u.hash}`
 }
@@ -1710,10 +1696,6 @@ function readSectionFromLocationHref(href: string): SectionKey | null {
   try {
     const u = new URL(href, typeof window !== 'undefined' ? window.location.origin : 'http://localhost')
     const p = u.searchParams
-    if (p.get('adminEdit') === '1') {
-      const fromSection = normalizeAdminSectionParam(p.get('section'))
-      if (fromSection !== null) return fromSection
-    }
     return normalizeAdminSectionParam(p.get('view'))
   } catch {
     return null
@@ -1997,7 +1979,7 @@ function App({
   useEffect(() => {
     const applyFromHistory = (state: unknown) => {
       try {
-        setRetrofitAdminEdit(new URLSearchParams(window.location.search).get('adminEdit') === '1')
+        setRetrofitAdminEdit(false)
       } catch {
         setRetrofitAdminEdit(false)
       }
