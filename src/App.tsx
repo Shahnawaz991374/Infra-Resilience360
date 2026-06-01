@@ -1703,12 +1703,6 @@ function App(_props: AppProps = {}) {
   const [isQaRoute, setIsQaRoute] = useState<boolean>(() => window.location.hash === '#qa-responsive')
   const [language, setLanguage] = useState<Language>('en')
   const [activeSection, setActiveSection] = useState<SectionKey | null>(() => readInitialSectionFromUrl())
-  const [isOfflineMode, setIsOfflineMode] = useState<boolean>(
-    () => localStorage.getItem('r360-offline') === 'true',
-  )
-  const [isLightweight, setIsLightweight] = useState<boolean>(
-    () => localStorage.getItem('r360-lightweight') === 'true',
-  )
   const [homeLayoutMode, setHomeLayoutMode] = useState<'grid' | 'carousel'>(() => readHomeLayoutMode())
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() => 'Admin (Full Access)')
   const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false)
@@ -2967,8 +2961,6 @@ function App(_props: AppProps = {}) {
         const sharedState = await loadSharedAppState()
         if (!active || !sharedState) return
 
-        setIsOfflineMode(sharedState.offlineMode)
-        setIsLightweight(sharedState.lightweightMode)
         setEmergencyKitChecks(parseEmergencyKitChecks(sharedState.emergencyKitChecks))
       } finally {
         appStateSyncHydratedRef.current = true
@@ -3196,8 +3188,12 @@ function App(_props: AppProps = {}) {
   }, [activeSection])
 
   useEffect(() => {
-    localStorage.setItem('r360-offline', String(isOfflineMode))
-    localStorage.setItem('r360-lightweight', String(isLightweight))
+    try {
+      localStorage.removeItem('r360-offline')
+      localStorage.removeItem('r360-lightweight')
+    } catch {
+      /* ignore */
+    }
     localStorage.setItem('r360-emergency-kit-checks', JSON.stringify(emergencyKitChecks))
 
     if (!appStateSyncHydratedRef.current) {
@@ -3209,11 +3205,7 @@ function App(_props: AppProps = {}) {
     }
 
     appStateSyncTimerRef.current = window.setTimeout(() => {
-      void saveSharedAppState({
-        offlineMode: isOfflineMode,
-        lightweightMode: isLightweight,
-        emergencyKitChecks,
-      })
+      void saveSharedAppState({ emergencyKitChecks })
     }, 500)
 
     return () => {
@@ -3221,7 +3213,7 @@ function App(_props: AppProps = {}) {
         window.clearTimeout(appStateSyncTimerRef.current)
       }
     }
-  }, [isOfflineMode, isLightweight, emergencyKitChecks])
+  }, [emergencyKitChecks])
 
   // Initialize push notifications for earthquake alerts
   useEffect(() => {
@@ -4632,11 +4624,6 @@ function App(_props: AppProps = {}) {
     } finally {
       setIsGeneratingRetrofitGuidance(false)
     }
-  }
-
-  const savePreferences = (offline: boolean, lightweight: boolean) => {
-    localStorage.setItem('r360-offline', String(offline))
-    localStorage.setItem('r360-lightweight', String(lightweight))
   }
 
   const downloadRetrofitEstimate = async () => {
@@ -8524,30 +8511,6 @@ function App(_props: AppProps = {}) {
         <CmsSectionHeading fallback={t.sections.settings} />
         <CmsText id="sectionIntro" fallback={t.homeCards.settings.subtitle} className="section-lead" />
         <label className="switch-row">
-          {t.offline}
-          <input
-            type="checkbox"
-            checked={isOfflineMode}
-            onChange={(event) => {
-              const next = event.target.checked
-              setIsOfflineMode(next)
-              savePreferences(next, isLightweight)
-            }}
-          />
-        </label>
-        <label className="switch-row">
-          {t.lightweight}
-          <input
-            type="checkbox"
-            checked={isLightweight}
-            onChange={(event) => {
-              const next = event.target.checked
-              setIsLightweight(next)
-              savePreferences(isOfflineMode, next)
-            }}
-          />
-        </label>
-        <label className="switch-row">
           {t.settings.homeLayoutCarouselToggle}
           <input
             type="checkbox"
@@ -8588,7 +8551,7 @@ function App(_props: AppProps = {}) {
     >
       <div className="content-layer">
       <div
-        className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isLightweight ? 'lightweight' : ''} ${isHomeView ? 'home-shell' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
+        className={`app-shell ${!isEmbeddedPortalSection ? 'resilience-bg-shell' : ''} ${isHomeView ? 'home-shell' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-view' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-view' : ''} ${isReadinessView ? 'readiness-view' : ''}`}
         style={{ ...homeShellThemeVars }}
       >
       {isAdminMode && isEditMode && !isHomeView ?
