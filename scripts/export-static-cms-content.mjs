@@ -13,6 +13,17 @@ import { getCmsMappingDocuments } from '../server/cmsMappingCatalog.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(__dirname, '..')
 const outDir = path.join(repoRoot, 'src', 'data', 'static')
+const bundledDir = path.join(repoRoot, 'src', 'data', 'bundled')
+
+function readBundledJson(name) {
+  const file = path.join(bundledDir, name)
+  if (!fs.existsSync(file)) return null
+  try {
+    return JSON.parse(fs.readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+}
 
 const FALLBACK_BG_VIDEO =
   'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360/background/home.mp4'
@@ -174,6 +185,42 @@ async function tryMongoPageConfigs() {
   }
 }
 
+async function tryMongoLearnMedia() {
+  const mongoUri = String(process.env.MONGODB_URI || '').trim()
+  if (!mongoUri) return null
+  try {
+    const mongoose = (await import('mongoose')).default
+    await mongoose.connect(mongoUri)
+    const col = mongoose.connection.db.collection('cms_media_library')
+    const rows = await col
+      .find({ section: { $in: ['learn', 'learnTrain', 'learn-and-train'] }, isActive: { $ne: false } })
+      .toArray()
+    await mongoose.disconnect()
+    const videos = []
+    for (const row of rows) {
+      const type = String(row.type || row.mediaType || '').toLowerCase()
+      if (type && type !== 'video') continue
+      const url = String(row.url || '').trim()
+      const s3Key = String(row.s3Key || '').trim()
+      if (!url && !s3Key) continue
+      const id = String(row.matchedId || row.id || row.fileName || '').trim() || `learn-${videos.length}`
+      videos.push({
+        id,
+        title: String(row.title || row.fileName || id).trim(),
+        summary: String(row.summary || row.title || '').trim(),
+        fileName: String(row.fileName || id).trim(),
+        url: url || undefined,
+        s3Key: s3Key || undefined,
+        mediaId: row._id ? String(row._id) : undefined,
+      })
+    }
+    return videos.length ? { videos, iconMap: {}, cmsPriority: true } : null
+  } catch (e) {
+    console.warn('[export-static] learn media export skipped:', e?.message || e)
+    return null
+  }
+}
+
 async function tryMongoHomepage() {
   const mongoUri = String(process.env.MONGODB_URI || '').trim()
   if (!mongoUri) return null
@@ -191,6 +238,9 @@ async function tryMongoHomepage() {
 async function main() {
   const mongoPages = await tryMongoPageConfigs()
   const mongoHomepage = await tryMongoHomepage()
+  const mongoLearn = await tryMongoLearnMedia()
+  const bundledInfra = readBundledJson('infraModelSpecs.json')
+  const bundledRisk = readBundledJson('riskMapsSeeds.json')
 
   writeJson('homepage.json', mongoHomepage ? { ...buildHomepagePayload(), ...mongoHomepage } : buildHomepagePayload())
 
@@ -215,12 +265,17 @@ async function main() {
 
   writeJson('learn.json', {
     page: mongoPages?.learn ?? emptyPage('learn', { elements: elementsFromMapping('learnTrain') }),
-    seeds: { videos: [], iconMap: {}, cmsPriority: false },
+    seeds: mongoLearn ?? { videos: [], iconMap: {}, cmsPriority: false },
   })
 
+  const infraSeeds = {
+    models: Array.isArray(bundledInfra?.models) ? bundledInfra.models : [],
+    pdfMap: bundledInfra?.pdfMap && typeof bundledInfra.pdfMap === 'object' ? bundledInfra.pdfMap : {},
+    cmsPriority: (bundledInfra?.models?.length ?? 0) > 0,
+  }
   writeJson('infra-models.json', {
     page: mongoPages?.['infra-models'] ?? emptyPage('infra-models', { elements: elementsFromMapping('infraModels') }),
-    seeds: { models: [], pdfMap: {}, cmsPriority: false },
+    seeds: infraSeeds,
   })
 
   writeJson('disaster-dashboard.json', {
@@ -241,7 +296,17 @@ async function main() {
 
   writeJson('readiness.json', {
     page: mongoPages?.readiness ?? emptyPage('readiness', { elements: elementsFromMapping('riskMapsReadiness') }),
+    seeds: {
+      riskMaps: bundledRisk ?? { provinceRisk: {}, districtCenters: {} },
+    },
   })
+
+  if (bundledRisk) {
+    writeJson('risk-maps.json', {
+      page: mongoPages?.['risk-maps'] ?? emptyPage('risk-maps'),
+      seeds: bundledRisk,
+    })
+  }
 
   writeJson('design-toolkit.json', {
     page: mongoPages?.['design-toolkit'] ?? emptyPage('design-toolkit'),

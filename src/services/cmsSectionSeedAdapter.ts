@@ -5,8 +5,6 @@ import {
   getStaticPortalSeeds,
   getStaticRiskSeeds,
 } from './staticContent'
-import { sameOriginApiBase } from './cmsApiOrigin'
-import { fetchApi } from './apiBase'
 import { fetchMediaBySection } from './cmsMediaApi'
 import { CmsBootstrapError } from './cmsBootstrapError'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'
@@ -216,17 +214,10 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
 }
 
 async function fetchLearnIconMapFromMapping(): Promise<Record<string, string>> {
-  try {
-    const res = await fetchApi(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
-    if (!res.ok) return {}
-    const data = (await res.json()) as { document?: CmsMappedSectionDocument }
-    const doc = data?.document
-    if (!doc || typeof doc !== 'object') return {}
-    const raw = extractLearnSeedPayloadFromSectionDocument(doc)
-    return mergeLearnIconMap(raw, {})
-  } catch {
-    return {}
-  }
+  const doc = await getCmsMappedSection('learnTrain')
+  if (!doc) return {}
+  const raw = extractLearnSeedPayloadFromSectionDocument(doc)
+  return mergeLearnIconMap(raw, {})
 }
 
 function tryLearnMongoAuthoritative(raw: Record<string, unknown>): LearnSeedsWithPriority | null {
@@ -280,23 +271,6 @@ export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
     }
   } catch (e) {
     console.warn('[learn-seeds] /api/media?section=learn unavailable; using mapping document if present', e)
-  }
-
-  try {
-    const res = await fetchApi(`${sameOriginApiBase()}/api/cms-mapping/defaults/learnTrain`, { cache: 'no-store' })
-    if (res.ok) {
-      const data = (await res.json()) as { document?: CmsMappedSectionDocument }
-      const doc = data?.document
-      if (doc && typeof doc === 'object') {
-        const raw = extractLearnSeedPayloadFromSectionDocument(doc)
-        const merged = tryLearnMongoAuthoritative(raw)
-        if (merged) return merged
-      }
-    }
-  } catch (e) {
-    console.error('[learn-seeds] CMS mapping API failed', e)
-    const iconMap = await fetchLearnIconMapFromMapping().catch(() => ({}))
-    return { videos: [], iconMap, cmsPriority: true }
   }
 
   const doc = await getCmsMappedSection('learnTrain')

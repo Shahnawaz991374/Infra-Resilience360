@@ -1,6 +1,6 @@
 /** User-facing copy when remote media cannot be loaded (never expose S3/AWS codes). */
 export const MEDIA_UNAVAILABLE_MESSAGE =
-  'Content is temporarily unavailable. Please check your connection and try again.'
+  'Content is loading. Please check your connection and try again in a moment.'
 
 /** Neutral 1×1 SVG used as final visual fallback for images. */
 export const MEDIA_PLACEHOLDER_DATA_URL = `data:image/svg+xml,${encodeURIComponent(

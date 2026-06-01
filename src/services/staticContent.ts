@@ -188,7 +188,9 @@ export function getStaticInfraSeeds(): NonNullable<CmsSectionSeeds['infraModels'
 
 export function getStaticRiskSeeds(): NonNullable<CmsSectionSeeds['riskMaps']> {
   const seeds = asPageBundle(readinessJson, 'readiness').seeds
-  const riskFromReadiness = seeds?.riskMaps as Record<string, unknown> | undefined
+  const riskFromReadiness =
+    (seeds?.riskMaps as Record<string, unknown> | undefined) ??
+    (seeds && !seeds.riskMaps && (seeds.provinceRisk || seeds.districtCenters) ? seeds : undefined)
   const riskMapsSeeds = asPageBundle(riskMapsJson, 'risk-maps').seeds
   const src = riskMapsSeeds ?? riskFromReadiness ?? seeds ?? {}
   return {

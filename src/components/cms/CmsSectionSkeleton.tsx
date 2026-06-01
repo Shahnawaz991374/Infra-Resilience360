@@ -7,7 +7,7 @@ type Props = {
 }
 
 /**
- * Non-blocking placeholder while a section loads CMS data from `/api/cms`.
+ * Non-blocking placeholder while a section loads bundled page config.
  */
 export function CmsSectionSkeleton({ rows = 4, className = '' }: Props) {
   const n = Math.min(12, Math.max(1, rows))

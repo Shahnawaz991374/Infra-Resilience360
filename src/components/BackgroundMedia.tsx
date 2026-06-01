@@ -83,7 +83,7 @@ function scoreBackgroundVideoCandidate(row: {
 }
 
 /**
- * Global full-viewport background from `GET /api/cms` → `backgroundMedia` (Mongo URLs, direct HTTPS).
+ * Global full-viewport background from bundled static page config → `backgroundMedia` (S3 URLs via media proxy).
  * Seeds homepage URLs from `homepage-config` when provided so video starts loading immediately.
  */
 export function BackgroundMedia({ pageSlug, disabled, homepageSeed }: BackgroundMediaProps) {
