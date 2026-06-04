@@ -1,67 +1,57 @@
-import type { SyntheticEvent } from 'react'
-import { EmbeddedPortalFrame } from '../../components/portals/EmbeddedPortalFrame'
+import { memo, useEffect, useState } from 'react'
+import {
+  DISASTER_DASHBOARD_BRAND,
+  DISASTER_DASHBOARD_HAZARDS,
+  type DisasterDashboardHazard,
+} from '../../config/disasterDashboard'
 import type { Language } from '../../types/sectionKeys'
-import { buildDisasterDashboardPortalCandidates, openInSystemBrowser } from '../../utils/portalNavigation'
+
+const HazardImage = memo(function HazardImage({
+  hazard,
+}: {
+  hazard: DisasterDashboardHazard
+}) {
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+
+  useEffect(() => {
+    setLoading(true)
+    setFailed(false)
+  }, [hazard.imageUrl])
+
+  if (failed || !hazard.imageUrl) {
+    return <p className="best-practice-image-status">Image unavailable</p>
+  }
+
+  return (
+    <div className="best-practice-image-wrap">
+      {loading && <p className="best-practice-image-status">Loading image...</p>}
+      <img
+        className="retrofit-preview"
+        src={hazard.imageUrl}
+        alt={hazard.title}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setLoading(false)}
+        onError={() => {
+          setFailed(true)
+          setLoading(false)
+        }}
+      />
+    </div>
+  )
+})
 
 export function DisasterDashboardPage({
-  src,
-  title,
   language,
   isAdminMode,
   isEditMode,
-  onFrameError,
 }: {
-  src: string
-  title: string
   language: Language
   isAdminMode?: boolean
   isEditMode?: boolean
-  onFrameError?: (e: SyntheticEvent<HTMLIFrameElement, Event>) => void
 }) {
   const isUrdu = language === 'ur'
-  const safeSrc = String(src ?? '').trim()
-  const fallbackSrc = buildDisasterDashboardPortalCandidates()[0] ?? ''
-
-  if (!safeSrc) {
-    console.warn('[disaster-dashboard] iframe src empty — showing fallback; check CMS portalIframe.disasterDashboard and portals mapping.')
-    return (
-      <div
-        className="portal-page-root portal-page-disaster-dashboard portal-page-disaster-dashboard--fallback"
-        data-admin-mode={isAdminMode ? 'true' : 'false'}
-        data-edit-mode={isEditMode ? 'true' : 'false'}
-        role="region"
-        aria-label={title}
-      >
-        <div className="portal-fallback-card">
-          <h2 className="portal-fallback-title">{title}</h2>
-          <p className="portal-fallback-lead">
-            {isUrdu ?
-              'ایمرجنسی ڈیش بورڈ لوڈ نہیں ہو سکا۔ ذیل میں “نئے ٹیب میں کھولیں” دبائیں یا CMS میں پورٹل URL چیک کریں۔'
-            : 'The emergency dashboard could not be embedded (missing URL). Use “Open in new tab” below or set portal URL in CMS.'}
-          </p>
-          {fallbackSrc ?
-            <p className="portal-fallback-actions">
-              <button
-                type="button"
-                className="portal-fallback-open-btn"
-                onClick={() => {
-                  const abs =
-                    fallbackSrc.startsWith('http') || fallbackSrc.startsWith('file:') ?
-                      fallbackSrc
-                    : new URL(fallbackSrc, window.location.href).href
-                  void openInSystemBrowser(abs).then((ok) => {
-                    if (!ok) window.open(abs, '_blank', 'noopener,noreferrer')
-                  })
-                }}
-              >
-                {isUrdu ? 'نئے ٹیب میں کھولیں' : 'Open in new tab'}
-              </button>
-            </p>
-          : null}
-        </div>
-      </div>
-    )
-  }
 
   return (
     <div
@@ -69,14 +59,36 @@ export function DisasterDashboardPage({
       data-admin-mode={isAdminMode ? 'true' : 'false'}
       data-edit-mode={isEditMode ? 'true' : 'false'}
     >
-      <EmbeddedPortalFrame
-        frameKey="disaster-dashboard"
-        src={safeSrc}
-        title={title}
-        isUrdu={isUrdu}
-        onError={onFrameError}
-        loading="eager"
-      />
+      <section className="retrofit-model-output">
+        <div className="inline-controls">
+          <img
+            src={DISASTER_DASHBOARD_BRAND.backgroundImageUrl}
+            alt={isUrdu ? 'آفات کا ڈیش بورڈ' : 'Disaster Dashboard'}
+            loading="lazy"
+            decoding="async"
+            style={{ width: 56, height: 56, borderRadius: 8, objectFit: 'cover' }}
+          />
+          <h3>{isUrdu ? 'آفات کا ڈیش بورڈ' : 'Disaster Dashboard'}</h3>
+        </div>
+        <p>
+          {isUrdu ?
+            'یہ ڈیش بورڈ مکمل طور پر جامد ہے اور تمام مواد براہ راست resilience360 کے S3 اثاثوں سے لوڈ ہوتا ہے۔'
+          : 'This dashboard is fully static and loads all content directly from resilience360 S3 assets.'}
+        </p>
+      </section>
+
+      <section className="retrofit-model-output">
+        <h4>{isUrdu ? 'خطرات اور رہنمائی' : 'Hazards and Guidance'}</h4>
+        <div className="retrofit-defect-list">
+          {DISASTER_DASHBOARD_HAZARDS.map((hazard) => (
+            <article key={hazard.id} className="retrofit-defect-card">
+              <h4>{hazard.title}</h4>
+              <HazardImage hazard={hazard} />
+              <p>{hazard.summary}</p>
+            </article>
+          ))}
+        </div>
+      </section>
     </div>
   )
 }

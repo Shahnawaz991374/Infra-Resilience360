@@ -355,12 +355,10 @@ export function buildSectionContentFetchTargets(section: string): string[] {
   if (!safe) return []
 
   const enc = encodeURIComponent(safe)
-  /** Native builds: canonical manifest only (live backend); web tries CMS aliases including disaster-dashboard shortcut. */
+  /** Native builds: canonical manifest only (live backend); web tries standard content aliases. */
   const paths = Capacitor.isNativePlatform()
     ? [`/content/${enc}`]
-    : safe === 'disasterdashboard'
-      ? [`/api/disaster-dashboard`, `/content/${enc}`, `/api/content/${enc}`]
-      : [`/content/${enc}`, `/api/content/${enc}`]
+    : [`/content/${enc}`, `/api/content/${enc}`]
   const seen = new Set<string>()
   const out: string[] = []
   for (const p of paths) {
@@ -396,6 +394,11 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
   /** Material Hubs is fully static and does not fetch CMS/API section content. */
   if (safe === 'materialhubs' || safe === 'material-hubs') {
     return emptyPayload('material-hubs')
+  }
+
+  /** Disaster Dashboard is fully static and does not fetch CMS/API section content. */
+  if (safe === 'disasterdashboard' || safe === 'disaster-dashboard') {
+    return emptyPayload('disaster-dashboard')
   }
 
   /** Preferred: all media from /api/media, then local section/folder filtering + latest-first selection. */

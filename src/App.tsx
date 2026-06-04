@@ -18,7 +18,6 @@ import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
 import { buildApiTargets } from './services/apiBase'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import {
-  buildDisasterDashboardCandidatesRuntime,
   normalizeBaseUrl,
   resolvePortalSourceRuntime,
   toPortalBaseWithSlash,
@@ -36,10 +35,8 @@ import {
   type DistrictRiskProfile,
 } from './data/ndmaRiskAtlas'
 import { COASTAL_CITY_NAMES, pakistanCitiesByProvince } from './data/pakistanCitiesByProvince'
-import { buildDisasterDashboardPortalCandidates } from './utils/portalNavigation'
 import apiBaseFromEnv from './config/api'
 import { appendPortalLangAndApiHint } from './utils/appendPortalLangParam'
-import { filterValidPortalSourceList } from './services/cmsSectionSeedAdapter'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
 import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
@@ -1326,7 +1323,6 @@ function App(_props: AppProps = {}) {
     isCmsFullyMapped: false,
     sections: {},
   })
-  const [disasterDashboardPortalSourceIndex, setDisasterDashboardPortalSourceIndex] = useState(0)
   const [cmsLearnOverrides, setCmsLearnOverrides] = useState<{
     videos: LearnTrainingVideo[]
     iconMap: Record<string, string>
@@ -1439,7 +1435,7 @@ function App(_props: AppProps = {}) {
           materialHubsSrc: `${localPortalBase}material-hubs/index.html`,
           retrofitCalculatorSrc: `${localPortalBase}retrofit-calculator/index.html`,
           smartConstructionSrc: `${localPortalBase}smart-construction/index.html`,
-          disasterDashboardCandidates: buildDisasterDashboardPortalCandidates(),
+          disasterDashboardCandidates: [`${localPortalBase}disaster-dashboard/index.html`],
           visibility: {
             pgbc: true,
             materialHubs: true,
@@ -1793,21 +1789,6 @@ function App(_props: AppProps = {}) {
   const activeInfraMediaSrc = useMemo(() => {
     return INFRA_MODELS_OFFICIAL_VIDEO_URL
   }, [])
-  const disasterDashboardPortalCandidates = useMemo(() => {
-    const raw = cmsPortalOverrides?.disasterDashboardCandidates ?? []
-    const fromCms = filterValidPortalSourceList(raw)
-    return buildDisasterDashboardCandidatesRuntime({
-      fromCms,
-      isCapacitorBuild,
-      mobilePortalBaseUrl,
-      buildPackagedCandidates: buildDisasterDashboardPortalCandidates,
-    })
-  }, [cmsPortalOverrides?.disasterDashboardCandidates, isCapacitorBuild, mobilePortalBaseUrl])
-  const activeDisasterDashboardPortalSrc =
-    disasterDashboardPortalCandidates[disasterDashboardPortalSourceIndex] ??
-    disasterDashboardPortalCandidates[0] ??
-    ''
-
   const normalizedAppBase = useMemo(() => {
     const base = import.meta.env.BASE_URL
     return base.endsWith('/') ? base : `${base}/`
@@ -1855,10 +1836,6 @@ function App(_props: AppProps = {}) {
         portalIframeApiHint,
       ),
     [resolvePortalSource, language, cmsPortalOverrides?.smartConstructionSrc, portalIframeApiHint],
-  )
-  const disasterDashboardIframeSrcBase = useMemo(
-    () => appendPortalLangAndApiHint(activeDisasterDashboardPortalSrc, language, portalIframeApiHint),
-    [activeDisasterDashboardPortalSrc, language, portalIframeApiHint],
   )
   useEffect(() => {
     const iframes = document.querySelectorAll<HTMLIFrameElement>('iframe.pgbc-portal-frame')
@@ -1925,17 +1902,6 @@ function App(_props: AppProps = {}) {
     setShowInfraLayoutVideo(true)
   }, [infraLayoutVideoSourceCandidates])
 
-  const handleDisasterDashboardPortalLoadError = useCallback(() => {
-    console.error('[disaster-dashboard] iframe load error — trying next URL candidate; page stays open (no redirect)')
-    setDisasterDashboardPortalSourceIndex((previous) => {
-      if (previous < disasterDashboardPortalCandidates.length - 1) {
-        return previous + 1
-      }
-      console.error('[disaster-dashboard] all iframe URL candidates failed; staying on section (use Open link if needed)')
-      return previous
-    })
-  }, [disasterDashboardPortalCandidates])
-
   useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !learnPlayerPlayback.videoSrc) return
     const el = learnVideoRef.current
@@ -1957,12 +1923,6 @@ function App(_props: AppProps = {}) {
     setInfraLayoutVideoSourceIndex(0)
     setInfraLayoutPlaybackSrc(infraLayoutVideoSourceCandidates[0] ?? '')
   }, [infraLayoutVideoSourceCandidates, showInfraLayoutVideo])
-
-  useEffect(() => {
-    if (activeSection === 'disasterDashboard') {
-      setDisasterDashboardPortalSourceIndex(0)
-    }
-  }, [activeSection])
 
   const togglePanel = useCallback((panelKey: string) => {
     setExpandedPanels((previous) => ({
@@ -2114,7 +2074,7 @@ function App(_props: AppProps = {}) {
     }
 
     const scheduleActiveSectionRefetch = () => {
-      if (activeSection === null || activeSection === 'materialHubs') return
+      if (activeSection === null || activeSection === 'materialHubs' || activeSection === 'disasterDashboard') return
       if (sectionDebounceRef.timer !== null) window.clearTimeout(sectionDebounceRef.timer)
       sectionDebounceRef.timer = window.setTimeout(() => {
         sectionDebounceRef.timer = null
@@ -2199,7 +2159,7 @@ function App(_props: AppProps = {}) {
 
   /** Public app: refresh section media manifests after admin uploads (learn videos, infra layout, etc.). */
   useEffect(() => {
-    if (isAdminMode || activeSection === null || activeSection === 'materialHubs') return
+    if (isAdminMode || activeSection === null || activeSection === 'materialHubs' || activeSection === 'disasterDashboard') return
     const sync = () => {
       void fetchSectionContent(activeSection)
         .then((data) => {
@@ -2231,7 +2191,7 @@ function App(_props: AppProps = {}) {
   }, [activeSection, isAdminMode])
 
   useEffect(() => {
-    if (!activeSection || activeSection === 'materialHubs') return
+    if (!activeSection || activeSection === 'materialHubs' || activeSection === 'disasterDashboard') return
     let cancelled = false
     void (async () => {
       try {
@@ -4280,26 +4240,6 @@ function App(_props: AppProps = {}) {
     }
     return smartConstructionPortalSrcBase
   }, [pageConfigElements, smartConstructionPortalSrcBase, normalizedAppBase, language, portalIframeApiHint])
-
-  const disasterDashboardIframeSrc = useMemo(() => {
-    const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.disasterDashboard)
-    if (fromMongo) {
-      return appendPortalLangAndApiHint(
-        normalizePortalIframeSrc(fromMongo, normalizedAppBase),
-        language,
-        portalIframeApiHint,
-      )
-    }
-    const base = String(disasterDashboardIframeSrcBase ?? '').trim()
-    if (base) return base
-    const fallback = buildDisasterDashboardPortalCandidates()[0] ?? ''
-    return appendPortalLangAndApiHint(fallback, language, portalIframeApiHint)
-  }, [pageConfigElements, disasterDashboardIframeSrcBase, normalizedAppBase, language, portalIframeApiHint])
-
-  useEffect(() => {
-    if (activeSection !== 'disasterDashboard') return
-    console.info('[disaster-dashboard] active section; iframe src:', disasterDashboardIframeSrc || '(empty)')
-  }, [activeSection, disasterDashboardIframeSrc])
 
   const pageConfigContextValue = useMemo(
     () => ({
@@ -7095,12 +7035,9 @@ function App(_props: AppProps = {}) {
           <CmsText id="sectionIntro" fallback={t.homeCards.disasterDashboard.subtitle} className="section-lead" />
           <Suspense fallback={null}>
           <DisasterDashboardPage
-            src={disasterDashboardIframeSrc}
-            title={t.portals.disasterDashboardFrameTitle}
             language={language}
             isAdminMode={isAdminMode}
             isEditMode={isEditMode}
-            onFrameError={handleDisasterDashboardPortalLoadError}
           />
           </Suspense>
         </div>
