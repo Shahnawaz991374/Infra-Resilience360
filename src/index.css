@@ -8182,19 +8182,34 @@ embed {
 /* Home dashboard vertical space utilization                                   */
 /* -------------------------------------------------------------------------- */
 
-/* Root cause fix:
-   - `.app-shell` inherits `min-height: 100%`, which can leave a large empty tail
-     inside home on tall viewports after the card grid renders.
-   - Global rhythm rules also add extra bottom spacing on `.home-bottom-strip`.
-*/
+/* Root cause: viewport min-heights + flex-grow on the shell chain stretch home
+   past the card grid (`app-container` → `r360-app-stack` → `page-wrapper` →
+   `content-layer` → `.app-shell.home-shell`), leaving a tall tinted panel. */
+.app-container:has(.page-home),
+.r360-app-stack:has(> .page-wrapper.page-home),
+.page-wrapper.page-home,
+.page-home .content-layer {
+  min-height: auto;
+  height: auto;
+  flex: 0 0 auto;
+  flex-grow: 0;
+}
+
 .page-home .app-shell.home-shell {
   min-height: auto;
   height: auto;
+  flex: 0 0 auto;
+  flex-grow: 0;
+  align-self: flex-start;
+  width: 100%;
+  padding-bottom: calc(clamp(16px, 2vw, 32px) + env(safe-area-inset-bottom, 0px));
 }
 
 .page-home .app-shell.home-shell > main {
   display: flex;
   flex-direction: column;
+  flex: 0 0 auto;
+  flex-grow: 0;
   min-height: 0;
   gap: var(--space-3);
 }
@@ -8209,6 +8224,300 @@ embed {
 }
 
 .page-home .home-bottom-strip {
+  margin-top: var(--space-3);
   margin-bottom: 0;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Dual layout: desktop >=1024 (unchanged) | mobile/tablet <=1023             */
+/* -------------------------------------------------------------------------- */
+
+.navbar-mobile-home-row {
+  display: none;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+.navbar-mobile-home-btn {
+  width: 100%;
+}
+
+.r360-nav-drawer-backdrop {
+  display: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  background: rgba(2, 8, 24, 0.58);
+}
+
+.r360-nav-menu-trigger {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .r360-nav-menu-trigger,
+  .r360-nav-drawer-backdrop,
+  .navbar-mobile-home-row {
+    display: none !important;
+  }
+
+  .r360-nav-toolbar-desktop {
+    display: grid !important;
+    grid-template-columns: repeat(4, minmax(0, auto));
+    gap: 10px;
+    align-items: end;
+    justify-content: end;
+    width: 100%;
+  }
+
+  .navbar-top-strip {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto) !important;
+    align-items: center !important;
+    row-gap: 0 !important;
+  }
+
+  .navbar-top-strip__menu {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    width: auto !important;
+    justify-self: end !important;
+    justify-content: flex-end !important;
+  }
+
+  .ndma-authority-badge-container--topbar {
+    grid-column: auto !important;
+    grid-row: auto !important;
+    justify-self: center !important;
+    width: auto !important;
+    max-width: 100%;
+  }
+
+  .r360-nav-drawer.r360-topbar-popover {
+    display: none !important;
+  }
+
+  .page-home .home-card-grid,
+  .home-card-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  .r360-nav-menu-trigger {
+    display: inline-flex !important;
+  }
+
+  .r360-nav-toolbar-desktop {
+    display: none !important;
+  }
+
+  .navbar-top-strip {
+    display: grid !important;
+    grid-template-columns: auto 1fr auto !important;
+    grid-template-rows: auto auto !important;
+    align-items: center !important;
+    column-gap: 10px !important;
+    row-gap: 10px !important;
+    margin-bottom: 12px !important;
+    padding: 8px 10px !important;
+    overflow: visible !important;
+  }
+
+  .navbar-top-strip__logo-wrap {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    justify-self: start !important;
+  }
+
+  .navbar-top-strip__menu {
+    grid-column: 3 !important;
+    grid-row: 1 !important;
+    width: auto !important;
+    justify-self: end !important;
+    justify-content: flex-end !important;
+  }
+
+  .ndma-authority-badge-container--topbar {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+    justify-self: center !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 4px !important;
+  }
+
+  .ndma-authority-badge-container--topbar .ndma-authority-badge {
+    max-width: min(92vw, 24rem);
+    margin-inline: auto;
+    text-align: center;
+    font-size: clamp(9px, 2.6vw, 11px);
+    line-height: 1.3;
+    padding: 6px 10px;
+  }
+
+  .nav-toolbar-menu {
+    position: relative;
+    width: auto !important;
+    min-width: 0;
+  }
+
+  .r360-nav-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 240;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+
+  .nav-toolbar-shell.is-open .r360-nav-drawer-backdrop {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+  }
+
+  .r360-nav-drawer.r360-topbar-popover {
+    position: fixed;
+    top: 0;
+    inset-inline-end: 0;
+    inset-inline-start: auto;
+    bottom: 0;
+    width: min(88vw, 320px);
+    min-width: 0;
+    max-width: min(92vw, 340px);
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+    border-radius: 0;
+    border-inline-start: 1px solid rgba(190, 220, 255, 0.42);
+    z-index: 260;
+    opacity: 1;
+    visibility: hidden;
+    pointer-events: none;
+    transform: translate3d(100%, 0, 0);
+    transition:
+      transform 0.24s ease,
+      visibility 0.24s ease;
+  }
+
+  [dir='rtl'] .r360-nav-drawer.r360-topbar-popover {
+    inset-inline-end: auto;
+    inset-inline-start: 0;
+    transform: translate3d(-100%, 0, 0);
+  }
+
+  .nav-toolbar-shell.is-open .r360-nav-drawer.r360-topbar-popover {
+    visibility: visible;
+    pointer-events: auto;
+    transform: translate3d(0, 0, 0);
+  }
+
+  .r360-nav-drawer .nav-toolbar-menu-only-controls {
+    display: flex !important;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+  }
+
+  .r360-nav-drawer .nav-toolbar-field,
+  .r360-nav-drawer .nav-toolbar-field--action {
+    width: 100%;
+  }
+
+  .r360-nav-drawer .nav-toolbar-unified-controls select,
+  .r360-nav-drawer .nav-toolbar-unified-controls .nav-toolbar-action,
+  .r360-nav-drawer .nav-toolbar-home-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: clamp(0.86rem, 3.2vw, 1rem);
+  }
+
+  .navbar-top.navbar-main,
+  .home-navbar .navbar-top {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 12px !important;
+    min-height: 0 !important;
+  }
+
+  .navbar-start,
+  .navbar-end {
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: 0 0 auto !important;
+  }
+
+  .brand,
+  .app-main-brand {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .home-navbar .hero-title-wrap,
+  .navbar .hero-title-wrap {
+    width: 100%;
+    box-sizing: border-box;
+  }
+
+  .navbar-mobile-home-row {
+    display: flex;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    padding: 0 2px;
+  }
+
+  .navbar-mobile-home-btn {
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: clamp(0.84rem, 3.4vw, 0.98rem);
+    border-radius: 12px;
+    text-align: center;
+    justify-content: center;
+  }
+
+  .page-home .home-card-grid,
+  .home-card-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 12px !important;
+    margin-top: 12px !important;
+  }
+
+  .home-card {
+    min-height: 44px;
+    padding: 12px;
+    gap: 10px;
+  }
+
+  .home-bottom-strip {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+    margin-top: 12px !important;
+    padding: 12px 14px !important;
+  }
+
+  .home-bottom-strip button {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .navbar,
+  .home-navbar {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
+
+  .page-wrapper,
+  .content-layer,
+  .app-shell {
+    overflow-x: hidden;
+    max-width: 100%;
+  }
 }
 

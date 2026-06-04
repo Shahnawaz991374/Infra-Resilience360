@@ -7159,6 +7159,8 @@ function App(_props: AppProps = {}) {
             interfaceToggleLabel={interfaceToggleLabel}
             onHome={() => navigateToSection(null)}
             homeLabel={isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
+            onSettings={() => navigateToSection('settings')}
+            settingsLabel={t.sections.settings}
             onNewInterface={() => {
               const next = homeLayoutMode === 'carousel' ? 'grid' : 'carousel'
               setHomeLayoutMode(next)
@@ -7220,6 +7222,15 @@ function App(_props: AppProps = {}) {
             </div>
           </div>
           <div className="navbar-end" />
+        </div>
+        <div className="navbar-mobile-home-row">
+          <button
+            type="button"
+            className="nav-toolbar-home-btn navbar-mobile-home-btn"
+            onClick={() => navigateToSection(null)}
+          >
+            {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
+          </button>
         </div>
       </header>
 
