@@ -26,6 +26,7 @@ import type { CmsMappedSectionDocument } from './cmsReadAdapter'
 import type { CmsSectionSeeds, LearnSeedsWithPriority } from './cmsSectionSeedAdapter'
 import { normalizeElementsFromApi } from '../utils/normalizeCmsElements'
 import type { PageConfigRecordPayload } from './pageConfig'
+import { LEARN_TRAIN_ICON_MAP, LEARN_TRAIN_VIDEOS, learnTrainVideoUrl } from '../config/learnTrainVideos'
 
 const FALLBACK_BG_VIDEO = '/api/media/s3/resilience360/background/home.mp4'
 const FALLBACK_BG_IMAGE = '/api/media/s3/resilience360/background/home.jpg'
@@ -160,19 +161,19 @@ export function getStaticRetrofitCms(): RetrofitCmsPayload {
 }
 
 export function getStaticLearnSeeds(): LearnSeedsWithPriority & { categories?: unknown[] } {
-  const raw = learnJson as Record<string, unknown>
-  const seeds = asPageBundle(learnJson, 'learn').seeds
-  const videos = Array.isArray(seeds?.videos) ? seeds!.videos : []
-  const iconMap =
-    seeds?.iconMap && typeof seeds.iconMap === 'object' && !Array.isArray(seeds.iconMap) ?
-      (seeds.iconMap as Record<string, string>)
-    : {}
-  const categories = Array.isArray(raw.categories) ? raw.categories : []
+  const videos = LEARN_TRAIN_VIDEOS.map((video) => ({
+    id: video.id,
+    title: video.title,
+    summary: video.summary,
+    fileName: video.fileName,
+    url: learnTrainVideoUrl(video.fileName),
+    s3Key: `resilience360/learn/${video.fileName}`,
+  }))
   return {
     videos: videos as LearnSeedsWithPriority['videos'],
-    iconMap,
-    categories,
-    cmsPriority: videos.length > 0 || seeds?.cmsPriority === true,
+    iconMap: { ...LEARN_TRAIN_ICON_MAP },
+    categories: [],
+    cmsPriority: videos.length > 0,
   }
 }
 

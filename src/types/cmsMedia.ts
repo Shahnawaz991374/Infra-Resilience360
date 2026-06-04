@@ -21,11 +21,11 @@ export type CmsMediaLibraryItem = {
   mediaType?: MediaType
   /** Logical CMS page (e.g. learn, homepage). */
   page?: string
-  /** Sub-area under the page (path segment under `universal-cms/{page}/`). */
+  /** Sub-area under the page (path segment under `{page}/...` S3 grouping). */
   section: string
   s3Key: string
   contentType?: string
-  /** Learn card id slug (e.g. `flood-barriers`) when keyed under learn-and-train/{folder}/… */
+  /** Learn card id slug (e.g. `flood-barriers`) when keyed under resilience360/learn/{file}. */
   folder?: string
   /** Learn card id for CMS-priority mapping (same as folder for video rows when set). */
   matchedId?: string

@@ -1,5 +1,6 @@
 /**
- * Static Learn & Train catalog (bundled JSON). Used instead of GET /api/media?section=learn for seeds.
+ * Static Learn & Train catalog from `src/config/learnTrainVideos.ts`.
+ * Learn playback never depends on CMS/media-library URLs.
  */
 import { getStaticLearnSeeds } from './staticContent'
 import type { CmsMediaLibraryItem } from '../types/cmsMedia'

@@ -111,6 +111,7 @@ import {
   fetchGlobalShellConfig,
   type GlobalShellConfig,
 } from './services/globalShellConfig'
+import { LEARN_VIDEO_BASE, LEARN_TRAIN_VIDEOS, learnTrainVideoUrl } from './config/learnTrainVideos'
 
 const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
@@ -457,22 +458,29 @@ type LearnTrainingVideo = {
   mediaId?: string
 }
 
-/** Learn playback: static catalog URL → EC2 `/api/media/s3/*` (never raw private S3 or Vercel-relative). */
+const LEARN_VIDEO_UNAVAILABLE_MESSAGE = 'Video unavailable. Please try again later.'
+const LEARN_ALLOWED_VIDEO_URLS = new Set(LEARN_TRAIN_VIDEOS.map((video) => learnTrainVideoUrl(video.fileName).toLowerCase()))
+
+/** Learn playback: allow only canonical resilience360/learn S3 objects from static config. */
 function resolveLearnVideoUrl(
-  video: Pick<LearnTrainingVideo, 'id' | 'url' | 's3Key'> & { s3KeyAlternates?: string[] },
+  video: Pick<LearnTrainingVideo, 'id' | 'url' | 'fileName'>,
 ): string {
   const u = video?.url?.trim()
   if (!u) {
     throw new Error(`[VIDEO ERROR] Missing url for video: ${video?.id ?? 'unknown'}`)
   }
   if (isAwsPresignedUrl(u)) {
-    throw new Error(
-      `[VIDEO ERROR] Expiring S3 URL for "${video?.id ?? 'unknown'}" — use /api/media/s3/ proxy paths in static catalog.`,
-    )
+    throw new Error(`[VIDEO ERROR] Expiring S3 URL for "${video?.id ?? 'unknown'}" is not allowed.`)
   }
-  const out = resolveSectionMediaUrl(u)
-  if (!out) {
-    throw new Error(`[VIDEO ERROR] Could not resolve playback URL for: ${video?.id ?? 'unknown'}`)
+  if (!/^https?:\/\//i.test(u)) {
+    throw new Error(`[VIDEO ERROR] Non-absolute Learn URL is not allowed: ${video?.id ?? 'unknown'}`)
+  }
+  const out = u.replace(/\s+/g, '')
+  if (!out.toLowerCase().startsWith(LEARN_VIDEO_BASE.toLowerCase())) {
+    throw new Error(`[VIDEO ERROR] Learn URL must start with ${LEARN_VIDEO_BASE} (${video?.id ?? 'unknown'})`)
+  }
+  if (!LEARN_ALLOWED_VIDEO_URLS.has(out.toLowerCase())) {
+    throw new Error(`[VIDEO ERROR] Learn URL is not in canonical mapping: ${video?.id ?? 'unknown'}`)
   }
   if (import.meta.env.DEV) {
     console.info('[learn-video] resolved playback url', out.slice(0, 160))
@@ -1008,7 +1016,7 @@ const infraSectionMediaUrl = (url: string): boolean => {
     u.includes('/bestpractices/') ||
     u.includes('/best-practices/') ||
     u.includes('/best_practices/') ||
-    u.includes('/learn-and-train/') ||
+    u.includes('/resilience360/learn/') ||
     u.includes('/homepage/')
   ) {
     return false
@@ -1208,7 +1216,7 @@ const titleFromModelKey = (key: string): string =>
     .trim()
     .replace(/\b\w/g, (m) => m.toUpperCase())
 
-const getVideoFailureMessage = (_src: string, _mediaErrorCode?: number): string => MEDIA_UNAVAILABLE_MESSAGE
+const getVideoFailureMessage = (): string => MEDIA_UNAVAILABLE_MESSAGE
 
 const getInfraModelImage = (id: string, title?: string) => {
   const slugs = collectInfraModelFolderSlugs(id, title)
@@ -2578,17 +2586,17 @@ function App(_props: AppProps = {}) {
       setLearnVideoError(null)
       const selected = effectiveLearnTrainingVideos.find((video) => video.id === videoId) ?? null
       if (!selected) {
-        setLearnVideoError(MEDIA_UNAVAILABLE_MESSAGE)
+        setLearnVideoError(LEARN_VIDEO_UNAVAILABLE_MESSAGE)
         return
       }
 
       if (!selected?.url?.trim()) {
         console.error('[learn-video] catalog entry missing playback url:', selected?.id)
-        setLearnVideoError(MEDIA_UNAVAILABLE_MESSAGE)
+        setLearnVideoError(LEARN_VIDEO_UNAVAILABLE_MESSAGE)
         return
       }
 
-      console.log('PLAYING VIDEO (Mongo url):', selected.url.trim())
+      console.log('PLAYING LEARN VIDEO:', selected.url.trim())
       setActiveLearnVideoId(videoId)
       setIsLearnVideoLoading(true)
       setIsLearnVideoVisible(true)
@@ -2624,7 +2632,7 @@ function App(_props: AppProps = {}) {
   const infraPlaybackTimestamp =
     (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
 
-  /** Learn playback: Mongo `url` only (throws → empty src + resolveError). */
+  /** Learn playback: strict static mapping from `LEARN_VIDEO_BASE` only. */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
       return { videoSrc: '', resolveError: null as string | null }
@@ -2634,7 +2642,7 @@ function App(_props: AppProps = {}) {
       return { videoSrc: finalUrl, resolveError: null }
     } catch (err) {
       console.error(err)
-      return { videoSrc: '', resolveError: 'Video is not properly configured.' }
+      return { videoSrc: '', resolveError: LEARN_VIDEO_UNAVAILABLE_MESSAGE }
     }
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
@@ -2755,7 +2763,7 @@ function App(_props: AppProps = {}) {
     console.error('VIDEO ERROR:', event)
     const el = event.currentTarget
     const src = el?.currentSrc || el?.src || ''
-    const message = getVideoFailureMessage(src, el?.error?.code)
+    const message = LEARN_VIDEO_UNAVAILABLE_MESSAGE
     setLearnVideoError(message)
     console.error('[learn-video] playback error', {
       currentSrc: src,
@@ -2769,7 +2777,7 @@ function App(_props: AppProps = {}) {
   const handleInfraLayoutVideoLoadError = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
     const el = event.currentTarget
     const src = el?.currentSrc || el?.src || ''
-    const message = getVideoFailureMessage(src, el?.error?.code)
+    const message = getVideoFailureMessage()
     setInfraLayoutVideoError(message)
     console.error('[infra-layout-video] playback error', {
       currentSrc: src,
@@ -2818,14 +2826,6 @@ function App(_props: AppProps = {}) {
   }, [disasterDashboardPortalCandidates])
 
   useEffect(() => {
-    if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) return
-    if (activeLearnVideo.url?.trim()) return
-    console.warn('[learn-video] missing Mongo url:', activeLearnVideo.id)
-    setLearnVideoError(MEDIA_UNAVAILABLE_MESSAGE)
-    setIsLearnVideoLoading(false)
-  }, [activeSection, isLearnVideoVisible, activeLearnVideo])
-
-  useEffect(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !learnPlayerPlayback.videoSrc) return
     const el = learnVideoRef.current
     if (el) {
@@ -2852,28 +2852,6 @@ function App(_props: AppProps = {}) {
       setDisasterDashboardPortalSourceIndex(0)
     }
   }, [activeSection])
-
-  const openLearnVideoFullscreen = useCallback(() => {
-    const videoElement = learnVideoRef.current as
-      | (HTMLVideoElement & { webkitEnterFullscreen?: () => void; webkitRequestFullscreen?: () => Promise<void> })
-      | null
-
-    if (!videoElement) return
-
-    if (videoElement.requestFullscreen) {
-      void videoElement.requestFullscreen()
-      return
-    }
-
-    if (videoElement.webkitRequestFullscreen) {
-      void videoElement.webkitRequestFullscreen()
-      return
-    }
-
-    if (videoElement.webkitEnterFullscreen) {
-      videoElement.webkitEnterFullscreen()
-    }
-  }, [])
 
   const togglePanel = useCallback((panelKey: string) => {
     setExpandedPanels((previous) => ({
@@ -8343,7 +8321,7 @@ function App(_props: AppProps = {}) {
                       autoPlay
                       playsInline
                       crossOrigin="anonymous"
-                      controlsList="nodownload noplaybackrate noremoteplayback"
+                      controlsList="nodownload"
                       disablePictureInPicture
                       onContextMenu={(event) => event.preventDefault()}
                       preload="metadata"
@@ -8366,18 +8344,15 @@ function App(_props: AppProps = {}) {
                     </video>
                   : !resolveError ?
                     (() => {
-                      console.warn('[learn-video] no playback URL (Mongo url missing):', activeLearnVideo.id)
+                      console.warn('[learn-video] no playback URL configured:', activeLearnVideo.id)
                       return null
                     })()
                   : null}
-                  {isLearnVideoLoading && <p className="learn-video-modal-status">Loading video…</p>}
+                  {isLearnVideoLoading && <p className="learn-video-modal-status">Loading video...</p>}
                   {learnVideoError && <p role="alert">{learnVideoError}</p>}
                   <div className="learn-video-player-actions">
                     <button type="button" onClick={closeLearnVideoModal}>
                       <CmsText as="span" id="block.learnBackToVideos" fallback={t.learn.backToVideos} />
-                    </button>
-                    <button type="button" onClick={openLearnVideoFullscreen}>
-                      <CmsText as="span" id="block.learnFullScreen" fallback={t.learn.fullScreen} />
                     </button>
                     <button type="button" onClick={closeLearnVideoModal}>
                       <CmsText as="span" id="block.learnHideVideo" fallback={t.learn.hideVideo} />

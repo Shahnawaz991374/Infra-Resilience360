@@ -96,13 +96,7 @@ const sectionAliases = (section: string): Set<string> => {
     out.add('bestpractices')
     out.add('best-practices')
   }
-  /** Mongo `cms_media_library.section` often stores `learn-and-train` while the app section key is `learn`. */
-  if (s === 'learn' || s === 'learn-and-train' || s === 'learnandtrain' || s === 'learntrain') {
-    out.add('learn')
-    out.add('learn-and-train')
-    out.add('learnandtrain')
-    out.add('learntrain')
-  }
+  if (s === 'learn') out.add('learn')
   return out
 }
 
@@ -149,16 +143,20 @@ const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
   if (key) {
     const parts = key.split('/').filter(Boolean)
     if (parts[0] === 'universal-cms' && parts.length >= 3) return parts[2]
-    const isLearnSection =
-      section === 'learn' ||
-      section === 'learn-and-train' ||
-      section === 'learnandtrain' ||
-      section === 'learntrain'
-    if (isLearnSection && (parts[0] === 'learn-and-train' || parts[0] === 'learn')) {
-      if (parts.length >= 3) return folderSlugFromSegment(parts[1])
-      if (parts.length === 2) {
-        const stem = parts[1].replace(/\.[^.]+$/i, '')
-        return folderSlugFromSegment(stem)
+    if (section === 'learn') {
+      if (parts[0] === 'resilience360' && parts[1] === 'learn') {
+        if (parts.length >= 4) return folderSlugFromSegment(parts[2])
+        if (parts.length === 3) {
+          const stem = parts[2].replace(/\.[^.]+$/i, '')
+          return folderSlugFromSegment(stem)
+        }
+      }
+      if (parts[0] === 'learn') {
+        if (parts.length >= 3) return folderSlugFromSegment(parts[1])
+        if (parts.length === 2) {
+          const stem = parts[1].replace(/\.[^.]+$/i, '')
+          return folderSlugFromSegment(stem)
+        }
       }
     }
   }

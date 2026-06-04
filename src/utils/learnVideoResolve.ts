@@ -8,14 +8,14 @@ export type LearnPlaybackResolution = {
   detail?: string
 }
 
-/** @deprecated Options ignored — Learn uses Mongo `url` only. */
+/** @deprecated Options ignored — Learn uses static S3 config URL only. */
 export type ResolveLearnVideoPlaybackOptions = {
   cmsPriority?: boolean
   isCmsFullyMapped?: boolean
 }
 
 /**
- * Learn playback: use the catalog card `url` from Mongo only (no path guessing or ranking).
+ * Learn playback: use the catalog card URL from static Learn config only (no path guessing or ranking).
  */
 export function resolveLearnVideoPlayback(
   video: LearnVideoLike | null,
@@ -37,12 +37,12 @@ export function resolveLearnVideoPlayback(
     return {
       urls: [],
       matchedItems: [],
-      failureReason: 'No video URL on catalog card (expected Mongo `url`).',
+      failureReason: 'No video URL on catalog card.',
     }
   }
 
   if (import.meta.env.DEV) {
-    console.info('[learn-video] resolve (Mongo url only)', {
+    console.info('[learn-video] resolve (static url only)', {
       cardId: video.id,
       url: raw.slice(0, 200),
     })

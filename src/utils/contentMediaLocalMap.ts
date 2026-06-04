@@ -152,7 +152,7 @@ export const LOCAL_PREFIX_RULES: Array<{
   {
     category: 'learn-video',
     match: /^(?:public\/)?(?:assets\/)?learn(?:-and-train)?\/(.+\.(?:mp4|webm|m4a))$/i,
-    toS3Key: (_rel, m) => [`learn-and-train/${m[1]}`, `resilience360/learn/${m[1]}`],
+    toS3Key: (_rel, m) => [`resilience360/learn/${m[1]}`],
   },
   {
     category: 'homepage-spotlight',

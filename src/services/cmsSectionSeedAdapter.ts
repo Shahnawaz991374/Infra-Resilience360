@@ -90,7 +90,7 @@ export function filterValidPortalSourceList(urls: readonly unknown[] | undefined
   return urls.map((v) => sanitizePortalSource(v)).filter((v): v is string => Boolean(v))
 }
 
-const LEARN_SECTION_KEYS = new Set(['learn', 'learn-and-train', 'learnandtrain', 'learntrain'])
+const LEARN_SECTION_KEYS = new Set(['learn'])
 
 function resolveLibraryRowMediaType(item: CmsMediaLibraryItem): string {
   const t = String(item.type || '').toLowerCase()
@@ -107,11 +107,7 @@ function learnVideoStemFromPath(value: string): string {
 function normalizeLearnKeyPath(s3Key: string): string {
   const k = String(s3Key || '').trim().toLowerCase()
   if (!k) return ''
-  return k
-    .replace(/^resilience360\/learn\//, '')
-    .replace(/^universal-cms\/learn\//, '')
-    .replace(/^learn-and-train\//, '')
-    .replace(/^learn\//, '')
+  return k.replace(/^resilience360\/learn\//, '').replace(/^learn\//, '')
 }
 
 function learnDedupeKey(item: CmsMediaLibraryItem, matchedId: string, resolvedUrl: string): string {
@@ -128,12 +124,8 @@ function learnDedupeKey(item: CmsMediaLibraryItem, matchedId: string, resolvedUr
 function learnSourceRank(item: CmsMediaLibraryItem, resolvedUrl: string): number {
   const s3 = String(item.s3Key || '').toLowerCase()
   if (s3.startsWith('resilience360/learn/')) return 4
-  if (s3.startsWith('learn-and-train/')) return 3
-  if (s3.startsWith('universal-cms/learn/')) return 2
   const u = String(resolvedUrl || '').toLowerCase()
   if (u.includes('/resilience360/learn/')) return 4
-  if (u.includes('/learn-and-train/')) return 3
-  if (u.includes('/universal-cms/learn/')) return 2
   return 1
 }
 
@@ -196,8 +188,7 @@ export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[])
 }
 
 /**
- * Learn & Train — bundled static JSON only (no GET /api/media?section=learn).
- * Re-export with Mongo: run `node scripts/export-static-cms-content.mjs` with MONGODB_URI.
+ * Learn & Train — static config only (`src/config/learnTrainVideos.ts`).
  */
 export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
   const fromStatic = getStaticLearnSeeds()
@@ -208,7 +199,7 @@ export async function fetchLearnSeedsStrict(): Promise<LearnSeedsWithPriority> {
       cmsPriority: true,
     }
   }
-  console.warn('[learn-seeds] static learn.json has no videos — run export-static-cms-content.mjs')
+  console.warn('[learn-seeds] static Learn config has no videos')
   return { videos: [], iconMap: {}, cmsPriority: false }
 }
 
