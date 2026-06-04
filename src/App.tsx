@@ -1838,15 +1838,6 @@ function App(_props: AppProps = {}) {
       ),
     [resolvePortalSource, language, cmsPortalOverrides?.pgbcSrc, portalIframeApiHint],
   )
-  const materialHubsPortalSrcBase = useMemo(
-    () =>
-      appendPortalLangAndApiHint(
-        resolvePortalSource(cmsPortalOverrides?.materialHubsSrc, 'material-hubs/index.html'),
-        language,
-        portalIframeApiHint,
-      ),
-    [resolvePortalSource, language, cmsPortalOverrides?.materialHubsSrc, portalIframeApiHint],
-  )
   const retrofitCalculatorPortalSrcBase = useMemo(
     () =>
       appendPortalLangAndApiHint(
@@ -2123,7 +2114,7 @@ function App(_props: AppProps = {}) {
     }
 
     const scheduleActiveSectionRefetch = () => {
-      if (activeSection === null) return
+      if (activeSection === null || activeSection === 'materialHubs') return
       if (sectionDebounceRef.timer !== null) window.clearTimeout(sectionDebounceRef.timer)
       sectionDebounceRef.timer = window.setTimeout(() => {
         sectionDebounceRef.timer = null
@@ -2208,7 +2199,7 @@ function App(_props: AppProps = {}) {
 
   /** Public app: refresh section media manifests after admin uploads (learn videos, infra layout, etc.). */
   useEffect(() => {
-    if (isAdminMode || activeSection === null) return
+    if (isAdminMode || activeSection === null || activeSection === 'materialHubs') return
     const sync = () => {
       void fetchSectionContent(activeSection)
         .then((data) => {
@@ -2240,7 +2231,7 @@ function App(_props: AppProps = {}) {
   }, [activeSection, isAdminMode])
 
   useEffect(() => {
-    if (!activeSection) return
+    if (!activeSection || activeSection === 'materialHubs') return
     let cancelled = false
     void (async () => {
       try {
@@ -4265,18 +4256,6 @@ function App(_props: AppProps = {}) {
     }
     return pgbcPortalSrcBase
   }, [pageConfigElements, pgbcPortalSrcBase, normalizedAppBase, language, portalIframeApiHint])
-
-  const materialHubsPortalSrc = useMemo(() => {
-    const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.materialHubs)
-    if (fromMongo) {
-      return appendPortalLangAndApiHint(
-        normalizePortalIframeSrc(fromMongo, normalizedAppBase),
-        language,
-        portalIframeApiHint,
-      )
-    }
-    return materialHubsPortalSrcBase
-  }, [pageConfigElements, materialHubsPortalSrcBase, normalizedAppBase, language, portalIframeApiHint])
 
   const retrofitCalculatorPortalSrc = useMemo(() => {
     const fromMongo = readPortalIframeUrl(pageConfigElements, CMS_PORTAL_IFRAME_IDS.retrofitCalculator)
@@ -7064,8 +7043,6 @@ function App(_props: AppProps = {}) {
           <CmsText id="sectionIntro" fallback={t.homeCards.materialHubs.subtitle} className="section-lead" />
           <Suspense fallback={null}>
           <MaterialHubsPage
-            src={materialHubsPortalSrc}
-            title={t.portals.materialHubsFrameTitle}
             language={language}
             isAdminMode={isAdminMode}
             isEditMode={isEditMode}

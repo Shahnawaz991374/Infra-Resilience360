@@ -393,6 +393,11 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
     }
   }
 
+  /** Material Hubs is fully static and does not fetch CMS/API section content. */
+  if (safe === 'materialhubs' || safe === 'material-hubs') {
+    return emptyPayload('material-hubs')
+  }
+
   /** Preferred: all media from /api/media, then local section/folder filtering + latest-first selection. */
   try {
     const all = await fetchAllMedia()
