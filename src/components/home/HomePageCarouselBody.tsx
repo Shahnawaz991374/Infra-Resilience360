@@ -12,9 +12,10 @@ import type { Language, SectionKey } from '../../types/sectionKeys'
 import type { HomepageFooterConfig } from '../../types/homepageConfig'
 import type { HomeCardRow } from '../../utils/homepagePresentation'
 import { HomeBottomStrip } from './HomeBottomStrip'
-import { HomeCardTile } from './HomeCardTile'
+import { getSpotlightMediaCandidatesForSection, HomeCardTile } from './HomeCardTile'
 
 const SWIPE_PX = 56
+const spotlightPreloadCache = new Set<string>()
 
 export type HomePageCarouselBodyProps = {
   t: AppLocaleStrings
@@ -55,6 +56,31 @@ export function HomePageCarouselBody({
   useEffect(() => {
     if (activeIndex >= n && n > 0) setActiveIndex(n - 1)
   }, [activeIndex, n])
+
+  useEffect(() => {
+    if (n === 0) return
+    const targets = [clampedIndex, clampedIndex - 1, clampedIndex + 1].filter((idx) => idx >= 0 && idx < n)
+    for (const idx of targets) {
+      const row = homeCardRows[idx]
+      if (!row) continue
+      const media = getSpotlightMediaCandidatesForSection(row.key)
+      for (const url of [...media.videos.slice(0, 1), ...media.images.slice(0, 2)]) {
+        if (!url || spotlightPreloadCache.has(url)) continue
+        spotlightPreloadCache.add(url)
+        if (/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(url)) {
+          const video = document.createElement('video')
+          video.preload = 'metadata'
+          video.muted = true
+          video.src = url
+          video.load()
+        } else {
+          const image = new Image()
+          image.decoding = 'async'
+          image.src = url
+        }
+      }
+    }
+  }, [clampedIndex, homeCardRows, n])
 
   const go = useCallback(
     (delta: number) => {
@@ -196,6 +222,7 @@ export function HomePageCarouselBody({
                     onAdminCardClick={onAdminCardClick}
                     variant="spotlight"
                     exploreLabel={t.homeCarouselExplore}
+                    mediaPriority="eager"
                   />
                 </div>
               </div>

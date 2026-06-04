@@ -8,10 +8,9 @@ import { migrateToBilingual, resolveBilingualPreferStaticForActiveLang } from '.
 import { hexToRgba } from '../../utils/colorMix'
 import { mergeCms } from '../../utils/mergeCms'
 import { resolveSectionMediaUrl } from '../../utils/sectionMediaUrl'
-import { resolveContentMediaCandidates } from '../../utils/contentMediaResolver'
 import { getCmsElement } from '../../utils/getCmsElement'
 import { usePageConfigElementsContext } from '../../context/PageConfigElementsContext'
-import { APP_BRAND_ICON_URL } from '../../services/globalShellConfig'
+
 
 function cardCmsId(key: SectionKey) {
   return `card.${key}` as const
@@ -29,42 +28,20 @@ export type HomeCardTileProps = {
   onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
   variant?: HomeCardVariant
   exploreLabel?: string
+  mediaPriority?: 'eager' | 'lazy'
 }
 
-const DEFAULT_SPOTLIGHT_HOME_MEDIA_BASES = [
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/spotlight%20carosel%20home',
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/spotlight%20carousel%20home',
-] as const
+const SPOTLIGHT_HOME_MEDIA_BASE =
+  'https://pak-population-data.s3.amazonaws.com/resilience360/spotlight carosel home'
 
-const SPOTLIGHT_HOME_MEDIA_BASES = (() => {
-  const configured = String(import.meta.env.VITE_SPOTLIGHT_CAROUSEL_BASE_URL ?? '').trim().replace(/\/+$/, '')
-  const out: string[] = []
-  if (configured) out.push(configured)
-  for (const base of DEFAULT_SPOTLIGHT_HOME_MEDIA_BASES) {
-    if (!out.includes(base)) out.push(base)
-  }
-  return out
-})()
-
-const SPOTLIGHT_PLACEHOLDER_DATA_URL = `data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Spotlight image placeholder">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#101c3a"/>
-      <stop offset="100%" stop-color="#071026"/>
-    </linearGradient>
-  </defs>
-  <rect width="960" height="540" fill="url(#bg)"/>
-  <text x="480" y="272" text-anchor="middle" fill="#9ec1ff" font-family="Segoe UI, Arial, sans-serif" font-size="36" font-weight="700">R360</text>
-</svg>`,
-)}`
-
-const SPOTLIGHT_HOME_MEDIA_FILES: Partial<Record<SectionKey, { images: string[] }>> = {
+const SPOTLIGHT_HOME_MEDIA_FILES: Partial<Record<SectionKey, { images: string[]; videos?: string[] }>> = {
   retrofit: {
     images: ['retrofit module picture.png'],
+    videos: ['Retrofit module video.mp4'],
   },
   infraModels: {
     images: ['Resilience infra model pic.png'],
+    videos: ['Resilience infra models video.mp4'],
   },
   designToolkit: {
     images: ['Design toolkit pic.png'],
@@ -122,22 +99,43 @@ const toS3ObjectUrls = (fileName: string): string[] => {
   if (variants.length === 0) return []
   const out: string[] = []
   for (const variant of variants) {
-    for (const resolved of resolveContentMediaCandidates(`spotlight/${variant}`, { includePlaceholder: false })) {
-      if (resolved && !out.includes(resolved)) out.push(resolved)
-    }
-  }
-  for (const base of SPOTLIGHT_HOME_MEDIA_BASES) {
-    for (const variant of variants) {
-      const encoded = variant
-        .split('/')
-        .map((seg) => encodeURIComponent(seg))
-        .join('/')
-      const direct = `${base}/${encoded}`
-      const viaResolver = resolveSectionMediaUrl(direct)
-      if (viaResolver && !out.includes(viaResolver)) out.push(viaResolver)
-    }
+    const encoded = variant
+      .split('/')
+      .map((seg) => encodeURIComponent(seg))
+      .join('/')
+    const direct = `${SPOTLIGHT_HOME_MEDIA_BASE}/${encoded}`
+    if (direct && !out.includes(direct)) out.push(direct)
   }
   return out
+}
+
+const preloadCache = new Set<string>()
+
+function preloadMedia(url: string): void {
+  const normalized = String(url ?? '').trim()
+  if (!normalized || preloadCache.has(normalized)) return
+  preloadCache.add(normalized)
+  if (/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(normalized)) {
+    const video = document.createElement('video')
+    video.preload = 'metadata'
+    video.muted = true
+    video.src = normalized
+    video.load()
+    return
+  }
+  const image = new Image()
+  image.decoding = 'async'
+  image.src = normalized
+}
+
+export function getSpotlightMediaCandidatesForSection(section: SectionKey): { images: string[]; videos: string[] } {
+  const media = SPOTLIGHT_HOME_MEDIA_FILES[section]
+  const images = (media?.images ?? []).flatMap((f) => toS3ObjectUrls(f))
+  const videos = (media?.videos ?? []).flatMap((f) => toS3ObjectUrls(f))
+  return {
+    images: [...new Set(images)],
+    videos: [...new Set(videos)],
+  }
 }
 
 export function HomeCardTile({
@@ -150,6 +148,7 @@ export function HomeCardTile({
   onAdminCardClick,
   variant = 'grid',
   exploreLabel = 'Explore Now',
+  mediaPriority = 'lazy',
 }: HomeCardTileProps) {
   const ctx = usePageConfigElementsContext()
   const homepageElements = ctx?.elements ?? {}
@@ -190,7 +189,7 @@ export function HomeCardTile({
   if (row.customBackgroundGradient) {
     cardStyle = { ...cardStyle, background: row.customBackgroundGradient }
   }
-  if (row.customBgImage) {
+  if (row.customBgImage && variant !== 'spotlight') {
     const mediaUrl = resolveSectionMediaUrl(row.customBgImage)
     const isVideo = /\.(mp4|webm|ogg)(\?|#|$)/i.test(mediaUrl) || /\/video\//i.test(mediaUrl)
     if (!isVideo) {
@@ -265,11 +264,18 @@ export function HomeCardTile({
     </span>
   )
 
-  const spotlightVisualUrl =
-    row.customBgImage ? resolveSectionMediaUrl(row.customBgImage)
-    : iconIsUrl ? resolveSectionMediaUrl(rawIcon)
-    : APP_BRAND_ICON_URL
   const spotlightHomeMedia = SPOTLIGHT_HOME_MEDIA_FILES[key]
+  const spotlightVideoCandidates = useMemo(() => {
+    const out: string[] = []
+    if (spotlightHomeMedia?.videos) {
+      for (const fileName of spotlightHomeMedia.videos) {
+        for (const url of toS3ObjectUrls(fileName)) {
+          if (url && !out.includes(url)) out.push(url)
+        }
+      }
+    }
+    return out
+  }, [spotlightHomeMedia?.videos])
   const spotlightImageCandidates = useMemo(() => {
     const out: string[] = []
     if (spotlightHomeMedia?.images) {
@@ -279,22 +285,27 @@ export function HomeCardTile({
         }
       }
     }
-    if (row.customBgImage && !/\.(mp4|webm|ogg|mov|m4v)(\?|#|$)/i.test(row.customBgImage)) {
-      const customImage = resolveSectionMediaUrl(row.customBgImage)
-      if (customImage && !out.includes(customImage)) out.push(customImage)
-    }
-    if (spotlightVisualUrl && !out.includes(spotlightVisualUrl)) out.push(spotlightVisualUrl)
-    if (APP_BRAND_ICON_URL && !out.includes(APP_BRAND_ICON_URL)) out.push(APP_BRAND_ICON_URL)
-    if (!out.includes(SPOTLIGHT_PLACEHOLDER_DATA_URL)) out.push(SPOTLIGHT_PLACEHOLDER_DATA_URL)
     return out
-  }, [row.customBgImage, spotlightHomeMedia?.images, spotlightVisualUrl])
+  }, [spotlightHomeMedia?.images])
+  const [videoCandidateIndex, setVideoCandidateIndex] = useState(0)
   const [imageCandidateIndex, setImageCandidateIndex] = useState(0)
   const [isSpotlightImageLoaded, setIsSpotlightImageLoaded] = useState(false)
+  const [isSpotlightVideoLoaded, setIsSpotlightVideoLoaded] = useState(false)
+  const [videoFailed, setVideoFailed] = useState(false)
   useEffect(() => {
+    setVideoCandidateIndex(0)
     setImageCandidateIndex(0)
+    setVideoFailed(false)
+    setIsSpotlightVideoLoaded(false)
     setIsSpotlightImageLoaded(false)
-  }, [spotlightImageCandidates.join('|')])
+  }, [spotlightVideoCandidates.join('|'), spotlightImageCandidates.join('|')])
+  useEffect(() => {
+    const warm = [...spotlightVideoCandidates.slice(0, 1), ...spotlightImageCandidates.slice(0, 2)]
+    for (const url of warm) preloadMedia(url)
+  }, [spotlightVideoCandidates.join('|'), spotlightImageCandidates.join('|')])
+  const activeVideoSrc = spotlightVideoCandidates[videoCandidateIndex]
   const activeImageSrc = spotlightImageCandidates[imageCandidateIndex]
+  const showVideo = Boolean(activeVideoSrc) && !videoFailed
 
   const copyEl = (
     <span className="home-card-copy" style={copyStyle}>
@@ -384,29 +395,51 @@ export function HomeCardTile({
           </div>
           <div className="home-card-spotlight-col home-card-spotlight-col--visual" aria-hidden="true">
             <div className="home-card-spotlight-orbs">
+              <div className="home-card-spotlight-skeleton" />
+              {showVideo ?
+                <video
+                  key={activeVideoSrc}
+                  className={`home-card-spotlight-media ${isSpotlightVideoLoaded ? 'is-loaded' : ''}`}
+                  autoPlay
+                  muted
+                  loop
+                  playsInline
+                  preload="metadata"
+                  onLoadedData={() => {
+                    setIsSpotlightVideoLoaded(true)
+                    console.log('[carousel] Loaded:', title, activeVideoSrc)
+                  }}
+                  onError={() => {
+                    setIsSpotlightVideoLoaded(false)
+                    console.warn('[carousel] Failed:', title, activeVideoSrc)
+                    if (videoCandidateIndex + 1 < spotlightVideoCandidates.length) {
+                      setVideoCandidateIndex((i) => i + 1)
+                    } else {
+                      setVideoFailed(true)
+                    }
+                  }}
+                >
+                  <source src={activeVideoSrc} />
+                </video>
+              : null}
               {activeImageSrc ?
                 <img
                   key={activeImageSrc}
                   src={activeImageSrc}
                   alt=""
-                  className={`home-card-spotlight-media ${isSpotlightImageLoaded ? 'is-loaded' : ''}`}
-                  loading="lazy"
+                  className={`home-card-spotlight-media ${isSpotlightImageLoaded && !showVideo ? 'is-loaded' : ''}`}
+                  loading={mediaPriority}
                   decoding="async"
-                  onLoad={() => setIsSpotlightImageLoaded(true)}
-                  onError={(event) => {
+                  onLoad={() => {
+                    setIsSpotlightImageLoaded(true)
+                    console.log('[carousel] Loaded:', title, activeImageSrc)
+                  }}
+                  onError={() => {
                     setIsSpotlightImageLoaded(false)
+                    console.warn('[carousel] Failed:', title, activeImageSrc)
                     if (imageCandidateIndex + 1 < spotlightImageCandidates.length) {
                       setImageCandidateIndex((i) => i + 1)
-                      return
                     }
-                    const target = event.currentTarget
-                    if (target.src !== APP_BRAND_ICON_URL) {
-                      target.src = APP_BRAND_ICON_URL
-                      return
-                    }
-                    target.src = SPOTLIGHT_PLACEHOLDER_DATA_URL
-                    setIsSpotlightImageLoaded(true)
-                    target.onerror = null
                   }}
                 />
               : null}

@@ -160,8 +160,8 @@ export const LOCAL_PREFIX_RULES: Array<{
     toS3Key: (rel) => {
       const file = rel.split('/').pop() ?? rel
       return [
-        `resilience360-static/spotlight carousel home/${file}`,
-        `resilience360-static/spotlight carosel home/${file}`,
+        `resilience360/spotlight carosel home/${file}`,
+        `resilience360/spotlight carousel home/${file}`,
       ]
     },
   },

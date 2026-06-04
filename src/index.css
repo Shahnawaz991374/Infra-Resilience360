@@ -1977,13 +1977,32 @@ button:disabled,
   border-radius: 18px;
   box-shadow: 0 14px 36px rgba(2, 12, 36, 0.34);
   opacity: 0;
-  transform: scale(1.01);
-  transition: opacity 260ms ease, transform 320ms ease;
+  transform: scale(1.006);
+  transition: opacity 300ms ease, transform 300ms ease;
 }
 
 .home-card-spotlight-media.is-loaded {
   opacity: 1;
   transform: scale(1);
+}
+
+.home-card-spotlight-skeleton {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 18px;
+  background: linear-gradient(90deg, rgba(90, 116, 169, 0.16) 0%, rgba(136, 164, 221, 0.28) 50%, rgba(90, 116, 169, 0.16) 100%);
+  background-size: 220% 100%;
+  animation: home-spotlight-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes home-spotlight-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 .home-card-spotlight-orbs::before {
