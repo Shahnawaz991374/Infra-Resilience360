@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language } from '../../types/sectionKeys'
 import { roleOptions } from '../../constants/homepageGrid'
@@ -19,6 +20,8 @@ export type TopBarQuickControlsProps = {
   settingsLabel: string
 }
 
+const MOBILE_NAV_MQ = '(max-width: 1023px)'
+
 export function TopBarQuickControls({
   t,
   language,
@@ -33,15 +36,37 @@ export function TopBarQuickControls({
   settingsLabel,
 }: TopBarQuickControlsProps) {
   const [menuOpen, setMenuOpen] = useState(false)
+  const [useMobileDrawer, setUseMobileDrawer] = useState(false)
   const shellRef = useRef<HTMLDivElement>(null)
   const drawerId = useId()
 
   useEffect(() => {
+    const mq = window.matchMedia(MOBILE_NAV_MQ)
+    const sync = () => setUseMobileDrawer(mq.matches)
+    sync()
+    mq.addEventListener('change', sync)
+    return () => mq.removeEventListener('change', sync)
+  }, [])
+
+  useEffect(() => {
+    if (!menuOpen || !useMobileDrawer) return
+    const previousOverflow = document.body.style.overflow
+    document.body.classList.add('r360-nav-drawer-open')
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.classList.remove('r360-nav-drawer-open')
+      document.body.style.overflow = previousOverflow
+    }
+  }, [menuOpen, useMobileDrawer])
+
+  useEffect(() => {
     if (!menuOpen) return
     const onPointerDown = (event: MouseEvent) => {
-      if (shellRef.current && !shellRef.current.contains(event.target as Node)) {
-        setMenuOpen(false)
-      }
+      const target = event.target as Node
+      if (shellRef.current?.contains(target)) return
+      const portalRoot = document.getElementById('r360-nav-drawer-portal')
+      if (portalRoot?.contains(target)) return
+      setMenuOpen(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setMenuOpen(false)
@@ -60,6 +85,78 @@ export function TopBarQuickControls({
     action()
     closeMenu()
   }
+
+  const drawerControls = (
+    <div className="r360-topbar-panel-body nav-toolbar-unified-controls nav-toolbar-menu-only-controls">
+      <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-drawer">
+        <span className="nav-toolbar-label-text">{t.language}</span>
+        <select
+          id="toolbar-lang-select-drawer"
+          value={language}
+          onChange={(event) => setLanguage(event.target.value as Language)}
+          aria-label={t.language}
+        >
+          <option value="ur">{t.langOptionPkUrdu}</option>
+          <option value="en">{t.langOptionGbEnglish}</option>
+        </select>
+      </label>
+      <label className="nav-toolbar-field" htmlFor="toolbar-role-select-drawer">
+        <span className="nav-toolbar-label-text">{t.navbarRole}</span>
+        <select
+          id="toolbar-role-select-drawer"
+          value={selectedRole}
+          onChange={(event) => setSelectedRole(event.target.value as ToolbarRole)}
+          aria-label={t.navbarRole}
+        >
+          {roleOptions.map((role) => (
+            <option key={role} value={role}>
+              {t.roles[role]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="nav-toolbar-field nav-toolbar-field--action">
+        <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onNewInterface)}>
+          {interfaceToggleLabel}
+        </button>
+      </div>
+      <div className="nav-toolbar-field nav-toolbar-field--action">
+        <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onSettings)}>
+          {settingsLabel}
+        </button>
+      </div>
+      <div className="nav-toolbar-field nav-toolbar-field--action">
+        <button type="button" className="nav-toolbar-home-btn" onClick={() => runAndClose(onHome)}>
+          {homeLabel}
+        </button>
+      </div>
+    </div>
+  )
+
+  const mobileDrawerPortal =
+    useMobileDrawer && menuOpen && typeof document !== 'undefined' ?
+      createPortal(
+        <div id="r360-nav-drawer-portal" className="r360-nav-drawer-portal-root">
+          <button
+            type="button"
+            className="r360-nav-drawer-backdrop"
+            aria-hidden={false}
+            tabIndex={0}
+            onClick={closeMenu}
+          />
+          <div
+            id={drawerId}
+            className="nav-toolbar-unified-card r360-topbar-popover r360-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+          >
+            {drawerControls}
+          </div>
+        </div>,
+        document.body,
+      )
+    : null
 
   return (
     <div
@@ -116,70 +213,28 @@ export function TopBarQuickControls({
         </button>
       </div>
 
-      <button
-        type="button"
-        className="r360-nav-drawer-backdrop"
-        aria-hidden={!menuOpen}
-        tabIndex={menuOpen ? 0 : -1}
-        onClick={closeMenu}
-      />
+      {!useMobileDrawer && (
+        <>
+          <button
+            type="button"
+            className="r360-nav-drawer-backdrop"
+            aria-hidden={!menuOpen}
+            tabIndex={menuOpen ? 0 : -1}
+            onClick={closeMenu}
+          />
+          <div
+            id={drawerId}
+            className="nav-toolbar-unified-card r360-topbar-popover r360-nav-drawer"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu"
+          >
+            {drawerControls}
+          </div>
+        </>
+      )}
 
-      <div
-        id={drawerId}
-        className="nav-toolbar-unified-card r360-topbar-popover r360-nav-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Menu"
-      >
-        <div className="r360-topbar-panel-body nav-toolbar-unified-controls nav-toolbar-menu-only-controls">
-          <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-drawer">
-            <span className="nav-toolbar-label-text">{t.language}</span>
-            <select
-              id="toolbar-lang-select-drawer"
-              value={language}
-              onChange={(event) => setLanguage(event.target.value as Language)}
-              aria-label={t.language}
-            >
-              <option value="ur">{t.langOptionPkUrdu}</option>
-              <option value="en">{t.langOptionGbEnglish}</option>
-            </select>
-          </label>
-          <label className="nav-toolbar-field" htmlFor="toolbar-role-select-drawer">
-            <span className="nav-toolbar-label-text">{t.navbarRole}</span>
-            <select
-              id="toolbar-role-select-drawer"
-              value={selectedRole}
-              onChange={(event) => setSelectedRole(event.target.value as ToolbarRole)}
-              aria-label={t.navbarRole}
-            >
-              {roleOptions.map((role) => (
-                <option key={role} value={role}>
-                  {t.roles[role]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="nav-toolbar-field nav-toolbar-field--action">
-            <button
-              type="button"
-              className="nav-toolbar-action"
-              onClick={() => runAndClose(onNewInterface)}
-            >
-              {interfaceToggleLabel}
-            </button>
-          </div>
-          <div className="nav-toolbar-field nav-toolbar-field--action">
-            <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onSettings)}>
-              {settingsLabel}
-            </button>
-          </div>
-          <div className="nav-toolbar-field nav-toolbar-field--action">
-            <button type="button" className="nav-toolbar-home-btn" onClick={() => runAndClose(onHome)}>
-              {homeLabel}
-            </button>
-          </div>
-        </div>
-      </div>
+      {mobileDrawerPortal}
     </div>
   )
 }

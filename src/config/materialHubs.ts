@@ -1,19 +1,19 @@
 export const RESILIENCE360_BASE = 'https://pak-population-data.s3.amazonaws.com/resilience360'
 export const MATERIAL_HUBS_BASE = `${RESILIENCE360_BASE}/material-hubs`
 
-export type MaterialHubAsset = {
-  id: string
-  title: string
-  description: string
-  imageUrl: string
-}
-
-function s3MaterialHubUrl(relativePath: string): string {
+export function s3MaterialHubUrl(relativePath: string): string {
   const parts = String(relativePath || '')
     .split('/')
     .filter(Boolean)
     .map((seg) => encodeURIComponent(seg))
   return `${MATERIAL_HUBS_BASE}/${parts.join('/')}`
+}
+
+export type MaterialHubAsset = {
+  id: string
+  title: string
+  description: string
+  imageUrl: string
 }
 
 function materialAsset(id: string, title: string, description: string, relativePath: string): MaterialHubAsset {
