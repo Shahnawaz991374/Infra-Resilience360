@@ -15,7 +15,7 @@ import { ensureUrduPdfFont, pdfTx, setPdfBodyFont, setPdfBoldFont } from './util
 import { buildUrduAdvisoryAnswerElement, buildUrduRetrofitEstimateElement } from './utils/urduMainAppPdfHtml'
 import ResponsiveQa from './components/ResponsiveQa'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
-import { buildApiTargets, buildApiUrl } from './services/apiBase'
+import { buildApiTargets } from './services/apiBase'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import {
   buildDisasterDashboardCandidatesRuntime,
@@ -29,16 +29,6 @@ import {
   type ConstructionGuidanceResult,
   type GuidanceStepImage,
 } from './services/constructionGuidance'
-import type { InfraModel } from './services/infraModels'
-import {
-  fetchSharedGeneratedInfraModels,
-  saveSharedGeneratedInfraModels,
-} from './services/infraModelsShared'
-import {
-  type InfraResearchImage,
-  type InfraResearchResult,
-  type StructuralDesignReport,
-} from './services/infraResearch'
 import {
   districtRiskLookupByName,
   findDistrictRiskProfile,
@@ -52,7 +42,7 @@ import { appendPortalLangAndApiHint } from './utils/appendPortalLangParam'
 import { filterValidPortalSourceList } from './services/cmsSectionSeedAdapter'
 import { appLocale } from './i18n/appLocale'
 import { bestPracticeUr } from './i18n/bestPracticeUr'
-import { fetchSectionContent, type SectionContentPayload, type SectionMediaItem } from './services/sectionContent'
+import { fetchSectionContent, type SectionContentPayload } from './services/sectionContent'
 import { fetchHomepageConfig, type HomepageConfigPayload } from './services/homepageConfig'
 import { fetchCmsMappingStatus } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
@@ -88,18 +78,15 @@ function readHomeLayoutMode(): 'grid' | 'carousel' {
 }
 import { useRetrofitCms } from './hooks/useRetrofitCms'
 import { retrofitCmsAttrs } from './utils/retrofitCmsAttrs'
-import { buildInfraLayoutPlaybackCandidates } from './utils/learnVideoCandidates'
 import { learnRowDisplayTitle } from './utils/learnMediaTitle'
 import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
 import { isAwsPresignedUrl, isValidS3VideoSource } from './utils/videoSourceValidation'
 import { MEDIA_UNAVAILABLE_MESSAGE } from './utils/contentMediaConstants'
-import { finalizeRemoteMediaUrl, resolveSectionMediaUrl, stablePlaybackToken } from './utils/sectionMediaUrl'
+import { resolveSectionMediaUrl } from './utils/sectionMediaUrl'
 import { isCapacitorNativeRuntime } from './utils/capacitorRuntime'
 import { inferVideoMime } from './utils/mediaMime'
-import { resolveMedia } from './utils/resolveMedia'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
 import {
-  fetchInfraSeedsWithFallback,
   fetchLearnSeedsWithFallback,
   fetchPortalSeedsWithFallback,
   fetchRiskSeedsWithFallback,
@@ -112,6 +99,7 @@ import {
   type GlobalShellConfig,
 } from './services/globalShellConfig'
 import { LEARN_VIDEO_BASE, LEARN_TRAIN_VIDEOS, learnTrainVideoUrl } from './config/learnTrainVideos'
+import { INFRA_MODELS, INFRA_MODELS_OFFICIAL_VIDEO_URL } from './config/infraModels'
 
 const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
@@ -136,16 +124,12 @@ const SmartConstructionPage = lazy(() =>
 let visionServicePromise: Promise<typeof import('./services/vision')> | null = null
 let mlRetrofitServicePromise: Promise<typeof import('./services/mlRetrofit')> | null = null
 let constructionGuidanceServicePromise: Promise<typeof import('./services/constructionGuidance')> | null = null
-let infraModelsServicePromise: Promise<typeof import('./services/infraModels')> | null = null
-let infraResearchServicePromise: Promise<typeof import('./services/infraResearch')> | null = null
 let advisoryServicePromise: Promise<typeof import('./services/advisory')> | null = null
 
 const loadVisionService = () => (visionServicePromise ??= import('./services/vision'))
 const loadMlRetrofitService = () => (mlRetrofitServicePromise ??= import('./services/mlRetrofit'))
 const loadConstructionGuidanceService = () =>
   (constructionGuidanceServicePromise ??= import('./services/constructionGuidance'))
-const loadInfraModelsService = () => (infraModelsServicePromise ??= import('./services/infraModels'))
-const loadInfraResearchService = () => (infraResearchServicePromise ??= import('./services/infraResearch'))
 const loadAdvisoryService = () => (advisoryServicePromise ??= import('./services/advisory'))
 
 function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): string {
@@ -154,8 +138,6 @@ function normalizePortalIframeSrc(raw: string, normalizedAppBase: string): strin
   if (/^https?:\/\//i.test(value) || value.startsWith('file:')) return value
   return `${normalizedAppBase}${value.replace(/^\//, '')}`
 }
-
-const modelPDFMap: Record<string, string> = {}
 
 const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   pdfCandidates,
@@ -166,12 +148,16 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
   embedKey: string
 }) {
   const [index, setIndex] = useState(0)
+  const [hasPdfError, setHasPdfError] = useState(false)
   useEffect(() => {
     setIndex(0)
+    setHasPdfError(false)
   }, [embedKey, pdfCandidates.join('|')])
   if (pdfCandidates.length === 0) return null
   const src = pdfCandidates[index]
-  if (!src) return <p className="infra-model-hero-missing">Content not available</p>
+  if (!src || hasPdfError) {
+    return <p className="infra-model-hero-missing">PDF unavailable. Please try again later.</p>
+  }
 
   const useIframe = isCapacitorNativeRuntime()
 
@@ -184,7 +170,10 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
           title="Model board PDF"
           className="infra-model-board-pdf"
           loading="lazy"
-          onError={() => setIndex((i) => i + 1)}
+          onError={() => {
+            if (index < pdfCandidates.length - 1) setIndex((i) => i + 1)
+            else setHasPdfError(true)
+          }}
         />
       : <embed
           key={`${embedKey}-${index}-embed`}
@@ -192,11 +181,11 @@ const ModelBoardPdfViewer = memo(function ModelBoardPdfViewer({
           type="application/pdf"
           width="100%"
           className="infra-model-board-pdf"
-          onError={() => setIndex((i) => i + 1)}
+          onError={() => {
+            if (index < pdfCandidates.length - 1) setIndex((i) => i + 1)
+            else setHasPdfError(true)
+          }}
         />}
-      <a className="infra-model-board-pdf-open" href={src} target="_blank" rel="noopener noreferrer">
-        Open PDF
-      </a>
     </div>
   )
 })
@@ -211,23 +200,39 @@ const InfraModelHeroImage = memo(function InfraModelHeroImage({
   className?: string
 }) {
   const [index, setIndex] = useState(0)
+  const [isImageLoading, setIsImageLoading] = useState(true)
+  const [imageError, setImageError] = useState(false)
   useEffect(() => {
     setIndex(0)
+    setIsImageLoading(true)
+    setImageError(false)
   }, [candidates.join('|')])
   if (candidates.length === 0) return null
-  if (index >= candidates.length) {
-    return <p className="infra-model-hero-missing">Content not available</p>
+  if (index >= candidates.length || imageError) {
+    return <p className="infra-model-hero-missing">Image unavailable. Please try again later.</p>
   }
   return (
-    <img
-      src={candidates[index]}
-      alt={alt}
-      className={className}
-      loading="lazy"
-      decoding="async"
-      sizes="(max-width: 700px) 100vw, min(560px, 45vw)"
-      onError={() => setIndex((i) => i + 1)}
-    />
+    <div className="infra-model-image-wrap">
+      {isImageLoading && <p className="infra-model-media-status">Loading image...</p>}
+      <img
+        src={candidates[index]}
+        alt={alt}
+        className={className}
+        loading="lazy"
+        decoding="async"
+        sizes="(max-width: 700px) 100vw, min(560px, 45vw)"
+        onLoad={() => setIsImageLoading(false)}
+        onError={() => {
+          if (index < candidates.length - 1) {
+            setIndex((i) => i + 1)
+            setIsImageLoading(true)
+          } else {
+            setImageError(true)
+            setIsImageLoading(false)
+          }
+        }}
+      />
+    </div>
   )
 })
 
@@ -869,35 +874,7 @@ const resolveBestPracticeView = (
 
 const CMS_MEDIA_BASE_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms'
 const BEST_PRACTICES_MEDIA_BASE_URL = `${CMS_MEDIA_BASE_URL}/bestpractices`
-/** Default hero images for infra models: elevated / flood-housing visuals live under infra-resilience on S3. */
-const INFRA_RESILIENCE_MEDIA_BASE = `${CMS_MEDIA_BASE_URL}/infra-resilience`
-/** Legacy / API uploads often use this bucket prefix with `image.jpg` inside each model folder. */
-const S3_RESILIENT_INFRA_MODELS_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilient-infra-models'
-
-/**
- * App model ids vs folder names used by `scripts/cms-inframodels-pdf-static-to-s3.mjs` (matchedId).
- * Tries alternate folders so hero images resolve when only the short folder exists on S3.
- */
-const INFRA_MODEL_FOLDER_ALIASES: Record<string, string[]> = {
-  'flood-housing-cluster-pk': ['elevated-flood', 'elevated-flood-resilient-housing-cluster'],
-  'cement-bamboo-frame-structure': ['cement-bamboo'],
-  'confined-concrete-block-masonry-structure': ['confined-concrete'],
-  'earthbag-masonry-structure': ['earthbag'],
-  'fly-ash-masonry-structure': ['fly-ash'],
-  'geogrid-reinforced-retaining-wall-structure': ['geogrid'],
-  'light-gauge-steel-house-structure': ['light-gauge-steel'],
-  'loh-kaat-timber-house-structure': ['loh-kaat-timber'],
-  'pre-fabricated-house-structure': ['prefabricated'],
-  'raised-plinth-flood-resilient-house': ['raised-plinth'],
-  'rat-trap-bond-masonry-structure': ['rat-trap'],
-  'reinforced-adobe-brick-structure': ['adobe-brick'],
-  'floating-amphibious-structure': ['floating-amphibious'],
-}
-
-/** Known PDF filenames from historical infra uploads/scripts (per folder slug). */
-const INFRA_MODEL_PDF_FILE_ALIASES: Record<string, string[]> = {
-  'elevated-flood-resilient-housing-cluster': ['Elevated Flood Resilient House Structure Updated.pdf'],
-}
+const INFRA_MODELS_CACHE_KEY = 'r360-infra-models-cache-v1'
 
 const INFRA_MODEL_VISUAL_PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" width="960" height="540" viewBox="0 0 960 540" role="img" aria-label="Model visual placeholder">
@@ -919,31 +896,6 @@ const getBestPracticeImage = (practiceId: string, title?: string) => {
   const key = toBestPracticeSlug(practiceId) || toBestPracticeSlug(title ?? '')
   if (!key) return ''
   return `${BEST_PRACTICES_MEDIA_BASE_URL}/${key}/${key}.jpg`
-}
-
-const toInfraModelSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-
-const collectInfraModelFolderSlugs = (id: string, title?: string): string[] => {
-  const primary = toInfraModelSlug(id) || toInfraModelSlug(title ?? '')
-  if (!primary) return []
-  const extra = INFRA_MODEL_FOLDER_ALIASES[primary] ?? []
-  return [primary, ...extra].filter((s, i, a) => a.indexOf(s) === i)
-}
-
-const uniqueInfraLookupKeys = (id: string, title?: string): string[] => {
-  const raw = [id, toInfraModelSlug(id), toInfraModelSlug(title ?? ''), ...collectInfraModelFolderSlugs(id, title)]
-    .map((v) => String(v || '').trim())
-    .filter(Boolean)
-  return [...new Set(raw)]
-}
-
-const isStableInfraMediaKey = (value: string): boolean => {
-  const key = toInfraModelSlug(value)
-  if (!key || key.length < 4) return false
-  if (/^\d{10,}(?:-[a-z0-9-]+)?$/.test(key)) return false
-  if (key === 'background' || key === 'model-pictures' || key === 'fullvideo') return false
-  if (/\b(?:jpg|jpeg|png|webp|gif|pdf|mp4|webm|mov)\b/.test(key)) return false
-  return true
 }
 
 const toBestPracticeTokens = (value: string): string[] =>
@@ -970,263 +922,9 @@ const scoreBestPracticeKeyMatch = (target: string, candidate: string): number =>
   return score
 }
 
-const inferInfraModelKeyFromMediaItem = (item: {
-  id?: string
-  title?: string
-  url?: string
-  matchedId?: string
-  folder?: string
-  fileName?: string
-  externalKey?: string
-}): string => {
-  const fromMatched = toInfraModelSlug(String(item.matchedId ?? ''))
-  if (isStableInfraMediaKey(fromMatched)) return fromMatched
-  const fromExternal = toInfraModelSlug(String(item.externalKey ?? ''))
-  if (isStableInfraMediaKey(fromExternal)) return fromExternal
-  const fromFolder = toInfraModelSlug(String(item.folder ?? ''))
-  if (isStableInfraMediaKey(fromFolder)) return fromFolder
-  const fromId = toInfraModelSlug(String(item.id ?? ''))
-  if (isStableInfraMediaKey(fromId)) return fromId
-
-  const url = String(item.url ?? '')
-  const pathPatterns = [
-    /\/infra-?models\/([^/?#]+)/i,
-    /\/infra-resilience\/([^/?#]+)/i,
-    /\/infra_resilience\/([^/?#]+)/i,
-    /resilient-infra-models\/([^/?#]+)/i,
-  ]
-  for (const pat of pathPatterns) {
-    const m = url.match(pat)
-    if (m?.[1]) {
-      const fromPath = toInfraModelSlug(decodeURIComponent(m[1]))
-      if (isStableInfraMediaKey(fromPath)) return fromPath
-    }
-  }
-
-  const fromTitle = toInfraModelSlug(String(item.title ?? ''))
-  if (isStableInfraMediaKey(fromTitle)) return fromTitle
-  return ''
-}
-
-/** True when URL belongs to infra storage on S3 (not best-practices / learn / homepage). */
-const infraSectionMediaUrl = (url: string): boolean => {
-  const u = String(url || '').trim().toLowerCase()
-  if (!u) return false
-  if (
-    u.includes('/bestpractices/') ||
-    u.includes('/best-practices/') ||
-    u.includes('/best_practices/') ||
-    u.includes('/resilience360/learn/') ||
-    u.includes('/homepage/')
-  ) {
-    return false
-  }
-  return (
-    u.includes('/infra-models/') ||
-    u.includes('/infra-resilience/') ||
-    u.includes('/infra_resilience/') ||
-    u.includes('resilient-infra-models/')
-  )
-}
-
-const prefersInfraResilienceHeroFolder = (key: string, title?: string): boolean => {
-  const k = toInfraModelSlug(key)
-  const t = String(title || '').toLowerCase()
-  if (!k && !t) return false
-  if (
-    k.includes('elevated') ||
-    k.includes('raised-plinth') ||
-    k === 'flood-housing-cluster-pk' ||
-    k === 'pk-flood-elevated-housing-cluster' ||
-    (k.includes('flood') && k.includes('housing') && k.includes('pk'))
-  ) {
-    return true
-  }
-  if ((/elevated|raised\s*plinth/.test(t) && /flood|housing/.test(t)) || /elevated\s*flood/.test(t)) {
-    return true
-  }
-  return false
-}
-
-const buildInfraModelHeroFallbackUrls = (id: string, title?: string): string[] => {
-  const folderSlugs = collectInfraModelFolderSlugs(id, title)
-  if (folderSlugs.length === 0) return []
-
-  const urls: string[] = []
-  const exts = ['jpg', 'jpeg', 'png', 'webp'] as const
-
-  for (const folderSlug of folderSlugs) {
-    const resilienceFirst = prefersInfraResilienceHeroFolder(folderSlug, title)
-    const universalBases = resilienceFirst
-      ? [`${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`, `${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`]
-      : [`${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`, `${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`]
-    const resilientBase = `${S3_RESILIENT_INFRA_MODELS_BASE}/${folderSlug}`
-
-    for (const base of universalBases) {
-      for (const ext of exts) {
-        urls.push(`${base}/${folderSlug}.${ext}`)
-      }
-      for (const ext of exts) {
-        urls.push(`${base}/image.${ext}`)
-      }
-    }
-    for (const ext of exts) {
-      urls.push(`${resilientBase}/image.${ext}`)
-    }
-  }
-
-  return withS3ProxyCandidates(urls)
-}
-
-const toS3ProxyMediaUrl = (rawUrl: string): string => {
-  const src = String(rawUrl || '').trim()
-  if (!src) return ''
-  if (src.startsWith('/api/media/s3/')) return buildApiUrl(src.split('?')[0].split('#')[0])
-  if (!/^https?:\/\//i.test(src)) return ''
-  try {
-    const parsed = new URL(src)
-    const host = parsed.hostname.toLowerCase()
-    const isS3Host = /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i.test(host)
-    if (!isS3Host) return ''
-    const pathParts = parsed.pathname.replace(/^\/+/, '').split('/').filter(Boolean)
-    if (pathParts.length === 0) return ''
-    const mediaBucket = String(import.meta.env.VITE_S3_MEDIA_BUCKET ?? '').trim().toLowerCase()
-    // Path-style S3 URLs include "/<bucket>/<key...>"; strip bucket if present.
-    if (mediaBucket && pathParts[0]?.toLowerCase() === mediaBucket && pathParts.length > 1) {
-      pathParts.shift()
-    }
-    const key = pathParts
-      .map((seg) => {
-        try {
-          return decodeURIComponent(seg)
-        } catch {
-          return seg
-        }
-      })
-      .join('/')
-    if (!key) return ''
-    return buildApiUrl(`/api/media/s3/${encodeURI(key)}`)
-  } catch {
-    return ''
-  }
-}
-
-const withS3ProxyCandidates = (urls: string[]): string[] => {
-  const out: string[] = []
-  const add = (value: string) => {
-    const v = String(value || '').trim()
-    if (!v || out.includes(v)) return
-    out.push(v)
-  }
-  for (const url of urls) {
-    const proxy = toS3ProxyMediaUrl(url)
-    if (proxy) add(proxy)
-    add(url)
-  }
-  return out
-}
-
-const buildInfraImageCandidatesFromPdfUrl = (pdfUrl: string): string[] => {
-  const src = String(pdfUrl || '').trim()
-  if (!src) return []
-  const clean = src.split('?')[0].split('#')[0]
-  const cut = clean.lastIndexOf('/')
-  if (cut <= 0) return []
-  const dir = clean.slice(0, cut)
-  const file = clean.slice(cut + 1)
-  const fileBaseRaw = file.replace(/\.pdf$/i, '')
-  const folder = dir.slice(dir.lastIndexOf('/') + 1)
-  const safeDecode = (value: string) => {
-    try {
-      return decodeURIComponent(value)
-    } catch {
-      return value
-    }
-  }
-  const fileBaseSlug = toInfraModelSlug(safeDecode(fileBaseRaw))
-  const folderSlug = toInfraModelSlug(safeDecode(folder))
-  const exts = ['jpg', 'jpeg', 'png', 'webp'] as const
-  const out: string[] = []
-  for (const ext of exts) {
-    out.push(`${dir}/image.${ext}`)
-  }
-  for (const ext of exts) {
-    if (folderSlug) out.push(`${dir}/${folderSlug}.${ext}`)
-    if (fileBaseRaw) out.push(`${dir}/${fileBaseRaw}.${ext}`)
-    if (fileBaseSlug && fileBaseSlug !== fileBaseRaw) out.push(`${dir}/${fileBaseSlug}.${ext}`)
-  }
-  return withS3ProxyCandidates(out)
-}
-
-const buildInfraModelPdfFallbackUrls = (id: string, title?: string): string[] => {
-  const folderSlugs = collectInfraModelFolderSlugs(id, title)
-  if (folderSlugs.length === 0) return []
-  const urls: string[] = []
-  const pushPdf = (base: string, fileName: string) => {
-    const encoded = fileName
-      .split('/')
-      .map((seg) => encodeURIComponent(seg))
-      .join('/')
-    urls.push(`${base}/${encoded}`)
-  }
-
-  for (const folderSlug of folderSlugs) {
-    const resilienceFirst = prefersInfraResilienceHeroFolder(folderSlug, title)
-    const bases = resilienceFirst
-      ? [
-          `${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`,
-          `${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`,
-          `${S3_RESILIENT_INFRA_MODELS_BASE}/${folderSlug}`,
-        ]
-      : [
-          `${CMS_MEDIA_BASE_URL}/infra-models/${folderSlug}`,
-          `${INFRA_RESILIENCE_MEDIA_BASE}/${folderSlug}`,
-          `${S3_RESILIENT_INFRA_MODELS_BASE}/${folderSlug}`,
-        ]
-
-    const knownNames = INFRA_MODEL_PDF_FILE_ALIASES[folderSlug] ?? []
-    const titleRaw = String(title || '').trim()
-    const titleSlug = toInfraModelSlug(titleRaw)
-    const candidateNames = [
-      ...knownNames,
-      titleRaw ? `${titleRaw}.pdf` : '',
-      titleSlug ? `${titleSlug}.pdf` : '',
-      'board.pdf',
-      `${folderSlug}-board.pdf`,
-      `board-${folderSlug}.pdf`,
-      'model.pdf',
-      `${folderSlug}.pdf`,
-      'image.pdf',
-    ].filter((n, i, arr) => arr.indexOf(n) === i)
-
-    for (const base of bases) {
-      for (const fileName of candidateNames) {
-        pushPdf(base, fileName)
-      }
-    }
-  }
-
-  return withS3ProxyCandidates(urls)
-}
-
-const titleFromModelKey = (key: string): string =>
-  String(key || '')
-    .replace(/[-_]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .replace(/\b\w/g, (m) => m.toUpperCase())
-
 const getVideoFailureMessage = (): string => MEDIA_UNAVAILABLE_MESSAGE
 
-const getInfraModelImage = (id: string, title?: string) => {
-  const slugs = collectInfraModelFolderSlugs(id, title)
-  const key = slugs[0] || ''
-  if (!key) return ''
-  const base = prefersInfraResilienceHeroFolder(key, title) ? INFRA_RESILIENCE_MEDIA_BASE : `${CMS_MEDIA_BASE_URL}/infra-models`
-  return `${base}/${key}/${key}.jpg`
-}
-
-const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
+const getInfraModelCardIcon = (model: { id: string; title: string }) => {
   const signature = `${model.id} ${model.title}`.toLowerCase()
   if (signature.includes('flood')) return '🏠'
   if (signature.includes('school')) return '🏫'
@@ -1241,270 +939,8 @@ const getInfraModelCardIcon = (model: Pick<InfraModel, 'id' | 'title'>) => {
   return '🏗️'
 }
 
-const preloadedInfraModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
-  {
-    id: 'flood-housing-cluster-pk',
-    title: 'Elevated Flood-Resilient Housing Cluster',
-    description: 'Neighborhood housing cluster with raised plinths, safe egress lanes, and flood-compatible lower levels.',
-    features: ['Raised plinth blocks and dry refuge deck', 'Flood-compatible ground floor detailing', 'Protected lifeline utility shafts'],
-    advantagesPakistan: ['Suitable for riverine settlements in Sindh/South Punjab', 'Cuts repetitive household flood losses', 'Faster re-occupancy after inundation'],
-  },
-  {
-    id: 'flood-health-post-pk',
-    title: 'Flood-Safe Primary Health Post Model',
-    description: 'Health post with raised clinical areas and protected medicine/cold-chain services.',
-    features: ['Raised treatment and storage areas', 'Backflow-safe sanitation routing', 'Protected emergency access path'],
-    advantagesPakistan: ['Keeps basic care running during floods', 'Reduces medicine spoilage losses', 'Improves continuity in vulnerable districts'],
-  },
-  {
-    id: 'resilient-waterpoint-pk',
-    title: 'Resilient Community Water Point Model',
-    description: 'Flood- and quake-aware public water point with protected pump controls and anchored system layout.',
-    features: ['Raised/anchored pump and control units', 'Drainage apron and contamination barrier', 'Quick-repair modular component access'],
-    advantagesPakistan: ['Improves safe water availability post-disaster', 'Lower contamination risk after floods', 'Easier local maintenance by municipal teams'],
-  },
-  {
-    id: 'lifeline-utility-corridor-pk',
-    title: 'Seismic-Resilient Lifeline Utility Corridor',
-    description: 'Utility corridor package for water, power, and telecom with seismic restraints and flexible joints.',
-    features: ['Seismic braces for utility runs', 'Flexible joint transition sections', 'Critical valve and panel anchorage'],
-    advantagesPakistan: ['Reduces service interruption during earthquakes', 'Protects critical urban systems', 'Supports rapid post-event restoration'],
-  },
-  {
-    id: 'sponge-street-drainage-pk',
-    title: 'Urban Sponge Street and Drainage Retrofit',
-    description: 'Permeable paving + bioswale + retention pocket model for dense flood-prone neighborhoods.',
-    features: ['Permeable roadside surface sections', 'Bioswale and sediment trap chain', 'Controlled outflow retention chambers'],
-    advantagesPakistan: ['Reduces urban waterlogging duration', 'Improves monsoon drainage performance', 'Adaptable to phased municipal upgrading'],
-  },
-  {
-    id: 'resilient-market-block-pk',
-    title: 'Resilient Market and Commercial Block Model',
-    description: 'Small-business cluster design with flood-safe services and improved seismic load paths.',
-    features: ['Elevated critical service zone', 'Confinement/tie detailing for shop rows', 'Emergency exit and utility isolation plan'],
-    advantagesPakistan: ['Protects livelihoods in district bazaars', 'Reduces downtime after hazard events', 'Supports safer rebuilding standards'],
-  },
-  {
-    id: 'district-eoc-building-pk',
-    title: 'District Emergency Operations Center (EOC) Model',
-    description: 'Multi-hazard command facility model for district response coordination and continuity operations.',
-    features: ['Resilient command floor and communication core', 'Backup control power/water system', 'Integrated dispatch and shelter coordination room'],
-    advantagesPakistan: ['Improves district incident coordination', 'Supports faster field deployment', 'Strengthens institutional resilience capacity'],
-  },
-  {
-    id: 'bamboo-frame-wattle-daub',
-    title: 'Bamboo Frame with Wattle and Daub',
-    description: 'Low-carbon bamboo framing and wattle-daub walling adapted for resilient and affordable housing.',
-    features: ['Locally sourced bamboo structural frame', 'Lightweight walling system', 'Repair-friendly material workflow'],
-    advantagesPakistan: ['Suitable for low-cost rural housing', 'Lower embodied carbon than conventional masonry', 'Supports local construction skills'],
-  },
-  {
-    id: 'cement-bamboo-frame-structure',
-    title: 'Cement Bamboo Frame Structure',
-    description: 'Hybrid system combining bamboo framing with cement-stabilized components for added durability.',
-    features: ['Bamboo primary skeleton with stabilized finishes', 'Improved weather resistance', 'Lightweight lateral load behavior'],
-    advantagesPakistan: ['Useful for mixed climate zones', 'Faster construction than heavy systems', 'Balances durability and affordability'],
-  },
-  {
-    id: 'confined-concrete-block-masonry-structure',
-    title: 'Confined Concrete Block Masonry Structure',
-    description: 'Concrete block masonry strengthened by confinement elements to improve seismic and structural safety.',
-    features: ['Confined masonry detailing', 'Integrated tie and confinement members', 'Improved crack control under lateral loads'],
-    advantagesPakistan: ['Aligned with practical seismic safety upgrades', 'Scalable for peri-urban construction', 'Better life-safety performance'],
-  },
-  {
-    id: 'earthbag-masonry-structure',
-    title: 'Earthbag Masonry Structure',
-    description: 'Compacted earthbag walling approach for resilient, low-cost, and thermally efficient structures.',
-    features: ['Compacted soil bag wall units', 'Layered construction with confinement logic', 'Low-cost material strategy'],
-    advantagesPakistan: ['Cost-efficient for resource-constrained settings', 'Thermal comfort in hot regions', 'Community-build friendly approach'],
-  },
-  {
-    id: 'floating-amphibious-structure',
-    title: 'Floating Amphibious Structure',
-    description: 'Amphibious building concept designed to adapt to variable flood levels while maintaining habitability.',
-    features: ['Flood-responsive buoyant platform concept', 'Anchored guidance and stability system', 'Flexible utility routing for variable water levels'],
-    advantagesPakistan: ['Applicable in recurrent flood basins', 'Reduces prolonged displacement risk', 'Improves adaptive flood resilience'],
-  },
-  {
-    id: 'fly-ash-masonry-structure',
-    title: 'Fly Ash Masonry Structure',
-    description: 'Masonry system using fly-ash based units for improved material efficiency and lower environmental impact.',
-    features: ['Fly-ash masonry blocks', 'Consistent block geometry for quality control', 'Compatible with standard masonry workflows'],
-    advantagesPakistan: ['Promotes resource-efficient construction', 'Potentially lower material cost variability', 'Supports cleaner building practices'],
-  },
-  {
-    id: 'geogrid-reinforced-retaining-wall-structure',
-    title: 'Geogrid Reinforced Retaining Wall Structure',
-    description: 'Retaining wall system with geogrid reinforcement to improve slope and embankment stability.',
-    features: ['Geogrid soil reinforcement layers', 'Retained earth stability detailing', 'Drainage-integrated retaining strategy'],
-    advantagesPakistan: ['Useful for hilly and road corridor regions', 'Improves slope failure resistance', 'Supports transport network resilience'],
-  },
-  {
-    id: 'light-gauge-steel-house-structure',
-    title: 'Light Gauge Steel House Structure',
-    description: 'Prefabricated light-gauge steel framing approach for rapid and resilient housing delivery.',
-    features: ['Factory-friendly light steel sections', 'Fast dry construction sequence', 'Repeatable quality-controlled detailing'],
-    advantagesPakistan: ['Suitable for rapid reconstruction programs', 'Shorter on-site construction time', 'High consistency in structural components'],
-  },
-  {
-    id: 'loh-kaat-timber-house-structure',
-    title: 'Loh-Kaat Timber House Structure',
-    description: 'Traditional timber-focused house concept modernized for improved resilience and serviceability.',
-    features: ['Timber frame with resilient joints', 'Reduced mass structural approach', 'Context-adapted vernacular compatibility'],
-    advantagesPakistan: ['Leverages local building traditions', 'Potentially improved seismic response', 'Supports culturally compatible housing upgrades'],
-  },
-  {
-    id: 'pre-fabricated-house-structure',
-    title: 'Pre-Fabricated House Structure',
-    description: 'Modular prefabricated housing concept for quicker deployment and better construction consistency.',
-    features: ['Modular prefabricated components', 'Reduced on-site assembly complexity', 'Scalable repeatable layout system'],
-    advantagesPakistan: ['Ideal for post-disaster rapid housing', 'Improves construction speed and quality', 'Supports phased settlement rebuilding'],
-  },
-  {
-    id: 'raised-plinth-flood-resilient-house',
-    title: 'Raised Plinth Flood Resilient House',
-    description: 'Raised plinth residential model focused on flood-safe occupancy and protected service routing.',
-    features: ['Elevated plinth foundation strategy', 'Flood-adapted ingress and circulation', 'Protected service and utility layout'],
-    advantagesPakistan: ['Highly relevant for flood-prone settlements', 'Reduces routine inundation damage', 'Improves household recovery speed'],
-  },
-  {
-    id: 'rat-trap-bond-masonry-structure',
-    title: 'Rat Trap Bond Masonry Structure',
-    description: 'Rat-trap bond masonry model for material-efficient walling with improved thermal behavior.',
-    features: ['Rat-trap bond wall configuration', 'Reduced brick consumption', 'Lightweight cavity-based wall performance'],
-    advantagesPakistan: ['Cost-efficient wall construction option', 'Lower material intensity', 'Useful for climate-responsive housing'],
-  },
-  {
-    id: 'reinforced-adobe-brick-structure',
-    title: 'Reinforced Adobe Brick Structure',
-    description: 'Adobe brick structural concept upgraded with reinforcement details for enhanced resilience.',
-    features: ['Reinforced adobe wall strategy', 'Improved confinement and tie detailing', 'Locally available earth-based materials'],
-    advantagesPakistan: ['Supports safer traditional construction', 'Affordable for rural communities', 'Improves durability of earthen systems'],
-  },
-  {
-    id: 'timber-frame-lath-plaster',
-    title: 'Timber Frame with Lath and Plaster',
-    description: 'Lightweight timber frame system with lath and plaster infill adapted for resilient housing applications.',
-    features: ['Timber framing with light infill', 'Lath-plaster wall assembly', 'Maintainable and upgradable envelope'],
-    advantagesPakistan: ['Can reduce seismic inertial demands', 'Uses locally familiar methods', 'Supports incremental resilient upgrades'],
-  },
-]
-
-const preloadedInfraModels: InfraModel[] = preloadedInfraModelSpecs.map((item) => ({
-  ...item,
-  imageDataUrl: getInfraModelImage(item.id, item.title),
-}))
-
-const INFRA_MODELS_CACHE_KEY = 'r360-infra-models-cache-v1'
-const INFRA_MODELS_CACHE_LIMIT = 80
-
-const normalizeInfraText = (value: string) => value.toLowerCase().replace(/\s+/g, ' ').trim()
-
-const getInfraModelSignature = (model: Pick<InfraModel, 'title' | 'description' | 'features' | 'advantagesPakistan'>) =>
-  [
-    normalizeInfraText(model.title),
-    normalizeInfraText(model.description),
-    model.features.map((item) => normalizeInfraText(item)).sort().join('|'),
-    model.advantagesPakistan.map((item) => normalizeInfraText(item)).sort().join('|'),
-  ].join('::')
-
-const preloadedInfraModelSignatureSet = new Set(preloadedInfraModels.map((model) => getInfraModelSignature(model)))
-
-const asTextArray = (value: unknown): string[] => {
-  if (!Array.isArray(value)) return []
-  return value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-}
-
-const sanitizeCachedInfraModel = (value: unknown): InfraModel | null => {
-  if (!value || typeof value !== 'object') return null
-
-  const candidate = value as Partial<InfraModel>
-  if (
-    typeof candidate.id !== 'string' ||
-    typeof candidate.title !== 'string' ||
-    typeof candidate.description !== 'string' ||
-    typeof candidate.imageDataUrl !== 'string'
-  ) {
-    return null
-  }
-
-  const features = asTextArray(candidate.features)
-  const advantagesPakistan = asTextArray(candidate.advantagesPakistan)
-
-  if (features.length === 0 || advantagesPakistan.length === 0) {
-    return null
-  }
-
-  return {
-    id: candidate.id,
-    title: candidate.title,
-    description: candidate.description,
-    imageDataUrl: candidate.imageDataUrl,
-    features,
-    advantagesPakistan,
-  }
-}
-
-const loadCachedInfraModels = (): InfraModel[] => {
-  try {
-    const cached = localStorage.getItem(INFRA_MODELS_CACHE_KEY)
-    if (!cached) return []
-    const parsed = JSON.parse(cached) as unknown
-    if (!Array.isArray(parsed)) return []
-
-    const uniqueBySignature = new Map<string, InfraModel>()
-    for (const entry of parsed) {
-      const model = sanitizeCachedInfraModel(entry)
-      if (!model) continue
-      const signature = getInfraModelSignature(model)
-      if (preloadedInfraModelSignatureSet.has(signature) || uniqueBySignature.has(signature)) continue
-      uniqueBySignature.set(signature, model)
-    }
-
-    return Array.from(uniqueBySignature.values())
-  } catch {
-    return []
-  }
-}
-
-const buildInitialInfraModels = (): InfraModel[] => {
-  const cached = loadCachedInfraModels()
-  if (cached.length === 0) return preloadedInfraModels
-  return [...preloadedInfraModels, ...cached]
-}
-
-const mergeInfraModelsBySignature = (existing: InfraModel[], incoming: InfraModel[]) => {
-  const deduped = new Map<string, InfraModel>()
-  const usedIds = new Set<string>()
-
-  const pushModel = (model: InfraModel, preferredId?: string) => {
-    const signature = getInfraModelSignature(model)
-    if (!signature || deduped.has(signature)) return
-
-    const baseId = preferredId || model.id || `infra-model-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
-    let id = baseId
-    while (usedIds.has(id)) {
-      id = `${baseId}-${Math.random().toString(36).slice(2, 8)}`
-    }
-    usedIds.add(id)
-
-    deduped.set(signature, {
-      ...model,
-      id,
-    })
-  }
-
-  for (const model of existing) {
-    pushModel(model, model.id)
-  }
-
-  for (const model of incoming) {
-    pushModel(model, model.id)
-  }
-
-  return Array.from(deduped.values())
-}
+const OFFICIAL_INFRA_VIDEO_CANDIDATES = [INFRA_MODELS_OFFICIAL_VIDEO_URL]
+const EXPECTED_INFRA_MODEL_NAMES = new Set(INFRA_MODELS.map((model) => model.title))
 
 const provinceCenters: Record<string, { lat: number; lng: number }> = {
   Punjab: { lat: 31.17, lng: 72.71 },
@@ -1715,6 +1151,19 @@ function readActiveSectionFromHistoryState(state: unknown, href: string): Sectio
 
 export type AppProps = Record<string, never>
 
+const STATIC_INFRA_MODELS = INFRA_MODELS.map((model) => ({
+  id: model.id,
+  title: model.title,
+  description: model.description,
+  features: model.features,
+  advantagesPakistan: model.advantagesPakistan,
+  imageDataUrl: model.imageUrl,
+}))
+
+const STATIC_INFRA_MODEL_PDF_MAP: Record<string, string> = Object.fromEntries(
+  INFRA_MODELS.map((model) => [model.id, model.pdfUrl]),
+)
+
 function App(_props: AppProps = {}) {
   const isAdminMode = false
   const isEditMode = false
@@ -1771,7 +1220,7 @@ function App(_props: AppProps = {}) {
   const [structureReviewError, setStructureReviewError] = useState<string | null>(null)
   const [isStructureReviewExpanded, setIsStructureReviewExpanded] = useState(false)
   const [buildingType, setBuildingType] = useState('Residential')
-  const [locationText, setLocationText] = useState('Lahore, Punjab')
+  const [, setLocationText] = useState('Lahore, Punjab')
   const [lifeline, setLifeline] = useState('No')
   const [structureType] = useState('Masonry House')
   const [retrofitCity, setRetrofitCity] = useState('Lahore')
@@ -1829,26 +1278,8 @@ function App(_props: AppProps = {}) {
   const [guidanceError, setGuidanceError] = useState<string | null>(null)
   const [isPreparingWordReport, setIsPreparingWordReport] = useState(false)
   const retrofitUploadInputRef = useRef<HTMLInputElement | null>(null)
-  const [infraModels, setInfraModels] = useState<InfraModel[]>(() => buildInitialInfraModels())
-  const [isLoadingInfraModels, setIsLoadingInfraModels] = useState(false)
-  const [isLoadingSharedInfraModels, setIsLoadingSharedInfraModels] = useState(false)
-  const [infraModelsSyncMessage, setInfraModelsSyncMessage] = useState<string | null>(null)
-  const [infraModelsError, setInfraModelsError] = useState<string | null>(null)
+  const [infraModelsError] = useState<string | null>(null)
   const [selectedInfraModelId, setSelectedInfraModelId] = useState<string | null>(null)
-  const [infraResearchName, setInfraResearchName] = useState('')
-  const [isResearchingInfra, setIsResearchingInfra] = useState(false)
-  const [infraResearchError, setInfraResearchError] = useState<string | null>(null)
-  const [infraResearchResult, setInfraResearchResult] = useState<InfraResearchResult | null>(null)
-  const [infraResearchImages, setInfraResearchImages] = useState<InfraResearchImage[]>([])
-  const [isGeneratingInfraViews, setIsGeneratingInfraViews] = useState(false)
-  const [showStructuralDesignForm, setShowStructuralDesignForm] = useState(false)
-  const [designReportLocation, setDesignReportLocation] = useState('')
-  const [designReportGeoTech, setDesignReportGeoTech] = useState('')
-  const [designReportStories, setDesignReportStories] = useState(1)
-  const [designReportUseType, setDesignReportUseType] = useState('house')
-  const [isGeneratingStructuralDesign, setIsGeneratingStructuralDesign] = useState(false)
-  const [structuralDesignError, setStructuralDesignError] = useState<string | null>(null)
-  const [structuralDesignReport, setStructuralDesignReport] = useState<StructuralDesignReport | null>(null)
   const [showInfraLayoutVideo, setShowInfraLayoutVideo] = useState(false)
   const [showReadinessLogicModal, setShowReadinessLogicModal] = useState(false)
   const [showFireSafetyLogicModal, setShowFireSafetyLogicModal] = useState(false)
@@ -1878,7 +1309,6 @@ function App(_props: AppProps = {}) {
   })
   const [infraLayoutPlaybackSrc, setInfraLayoutPlaybackSrc] = useState('')
   const [infraLayoutVideoSourceIndex, setInfraLayoutVideoSourceIndex] = useState(0)
-  const [infraLayoutMediaRetry, setInfraLayoutMediaRetry] = useState(0)
   const [learnVideoError, setLearnVideoError] = useState<string | null>(null)
   const [infraLayoutVideoError, setInfraLayoutVideoError] = useState<string | null>(null)
   const [isLearnVideoLoading, setIsLearnVideoLoading] = useState(false)
@@ -1892,10 +1322,6 @@ function App(_props: AppProps = {}) {
     videos: LearnTrainingVideo[]
     iconMap: Record<string, string>
     cmsPriority?: boolean
-  } | null>(null)
-  const [cmsInfraOverrides, setCmsInfraOverrides] = useState<{
-    models: Omit<InfraModel, 'imageDataUrl'>[]
-    pdfMap: Record<string, string>
   } | null>(null)
   const [cmsRiskOverrides, setCmsRiskOverrides] = useState<{
     provinceRisk: Record<string, { earthquake: string; flood: string; infraRisk: string; landslide: string }>
@@ -1935,8 +1361,7 @@ function App(_props: AppProps = {}) {
     )
   }, [cmsLearnOverrides?.videos])
   const effectiveLearnVideoIconById = cmsLearnOverrides?.iconMap ?? {}
-  /** Baseline PDFs + Mongo overrides so infra PDF links never read undefined before or after CMS load. */
-  const effectiveModelPDFMap = { ...modelPDFMap, ...(cmsInfraOverrides?.pdfMap ?? {}) }
+  /** Infra Models use static config only (no CMS PDF map). */
   /**
    * Baseline province/district geometry + Mongo overrides. Risk UI must never receive `{}` on first paint
    * (cmsRiskOverrides is null until the mapping fetch completes).
@@ -1968,75 +1393,7 @@ function App(_props: AppProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- run once on mount; initial activeSection matches URL
   }, [])
 
-  useEffect(() => {
-    if (!cmsInfraOverrides?.models || cmsInfraOverrides.models.length === 0) return
-    const mapped: InfraModel[] = cmsInfraOverrides.models.map((item) => ({
-      ...item,
-      imageDataUrl: getInfraModelImage(item.id, item.title),
-    }))
-    setInfraModels((prev) => mergeInfraModelsBySignature(prev, mapped))
-  }, [cmsInfraOverrides?.models])
-
-  useEffect(() => {
-    const section = sectionContentBySection.infraModels
-    if (!section) return
-    const images = Array.isArray(section.images) ? section.images : []
-    const docs = Array.isArray(section.documents) ? section.documents : []
-    if (images.length === 0 && docs.length === 0) return
-
-    const imageByKey = new Map<string, SectionMediaItem>()
-    for (const row of images) {
-      const key = inferInfraModelKeyFromMediaItem({
-        id: row.id,
-        title: row.title,
-        url: row.url,
-        matchedId: row.matchedId,
-        folder: row.folder,
-        fileName: row.fileName,
-        externalKey: row.externalKey,
-      })
-      if (key && !imageByKey.has(key) && String(row.url || '').trim()) imageByKey.set(key, row)
-    }
-    const docByKey = new Map<string, SectionMediaItem>()
-    for (const row of docs) {
-      const key = inferInfraModelKeyFromMediaItem({
-        id: row.id,
-        title: row.title,
-        url: row.url,
-        matchedId: row.matchedId,
-        folder: row.folder,
-        fileName: row.fileName,
-        externalKey: row.externalKey,
-      })
-      if (key && !docByKey.has(key) && String(row.url || '').trim()) docByKey.set(key, row)
-    }
-
-    const allKeys = new Set<string>([...imageByKey.keys()].filter((k) => docByKey.has(k)))
-    if (allKeys.size === 0) return
-
-    const inferred: InfraModel[] = Array.from(allKeys)
-      .sort()
-      .map((key) => {
-      const image = imageByKey.get(key)
-      const doc = docByKey.get(key)
-      const title =
-        String(image?.title || doc?.title || '').trim() ||
-        titleFromModelKey(String(image?.matchedId || doc?.matchedId || key))
-      return {
-        id: key,
-        title,
-        description: 'Resilient infrastructure model sourced from CMS media library.',
-        features: ['Media and model board are loaded from S3-backed CMS records.'],
-        advantagesPakistan: ['Supports dynamic updates without app rebuilds.'],
-        imageDataUrl: resolveSectionMediaUrl(resolveMedia(image)),
-      }
-      })
-
-    setInfraModels((existing) => {
-      const merged = mergeInfraModelsBySignature(existing, inferred)
-      return merged.length === existing.length ? existing : merged
-    })
-  }, [sectionContentBySection.infraModels?.updatedAt, sectionContentBySection.infraModels?.images, sectionContentBySection.infraModels?.documents])
+  // Infra Models are fully static from `src/config/infraModels.ts`.
 
   const mergedRetrofit = cmsMergedRetrofit
 
@@ -2090,14 +1447,9 @@ function App(_props: AppProps = {}) {
           adminSyncLabel: 'Sync',
         }
         const timeoutMs = 12_000
-        const [learnResult, infraResult, riskResult, portalResult, shellResult, mappingResult] =
+        const [learnResult, riskResult, portalResult, shellResult, mappingResult] =
           await Promise.allSettled([
             withTimeout(fetchLearnSeedsWithFallback({ videos: [], iconMap: {} }), timeoutMs, 'learn seeds'),
-            withTimeout(
-              fetchInfraSeedsWithFallback({ models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }),
-              timeoutMs,
-              'infra seeds',
-            ),
             withTimeout(fetchRiskSeedsWithFallback({ provinceRisk, districtCenters }), timeoutMs, 'risk seeds'),
             withTimeout(fetchPortalSeedsWithFallback(portalFallback), timeoutMs, 'portal seeds'),
             withTimeout(fetchGlobalShellConfig(), timeoutMs, 'global shell'),
@@ -2106,10 +1458,6 @@ function App(_props: AppProps = {}) {
         if (!alive) return
 
         const learn = learnResult.status === 'fulfilled' ? learnResult.value : { videos: [], iconMap: {}, cmsPriority: false }
-        const infra =
-          infraResult.status === 'fulfilled' ?
-            infraResult.value
-          : { models: preloadedInfraModelSpecs, pdfMap: modelPDFMap }
         const risk =
           riskResult.status === 'fulfilled' ?
             riskResult.value
@@ -2123,10 +1471,6 @@ function App(_props: AppProps = {}) {
           videos: Array.isArray(learn.videos) ? (learn.videos as LearnTrainingVideo[]) : [],
           iconMap: learn.iconMap && Object.keys(learn.iconMap).length > 0 ? learn.iconMap : {},
           cmsPriority: learn.cmsPriority === true,
-        })
-        setCmsInfraOverrides({
-          models: Array.isArray(infra.models) ? (infra.models as Omit<InfraModel, 'imageDataUrl'>[]) : [],
-          pdfMap: { ...(infra.pdfMap ?? {}) },
         })
         setCmsRiskOverrides({
           provinceRisk: { ...(risk.provinceRisk ?? {}) },
@@ -2288,7 +1632,6 @@ function App(_props: AppProps = {}) {
     : 'default'
   const useCarouselHomeLayout =
     isHomeView && homeLayoutMode === 'carousel' && !(isAdminMode && isEditMode)
-  const isInfraFullyMapped = cmsMappingStatus.sections?.['infra-models']?.isFullyMapped === true
   const isBestPracticesFullyMapped = cmsMappingStatus.sections?.['best-practices']?.isFullyMapped === true
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
@@ -2300,66 +1643,16 @@ function App(_props: AppProps = {}) {
     () => effectiveLearnTrainingVideos.find((video) => video.id === activeLearnVideoId) ?? null,
     [activeLearnVideoId, effectiveLearnTrainingVideos],
   )
-  const filteredInfraModels = useMemo(
-    () => {
-      const docs = sectionContentBySection.infraModels?.documents ?? []
-      const images = sectionContentBySection.infraModels?.images ?? []
-      const imageKeys = new Set(
-        images
-          .map((d) =>
-            inferInfraModelKeyFromMediaItem({
-              id: d.id,
-              title: d.title,
-              url: d.url,
-              matchedId: d.matchedId,
-              folder: d.folder,
-              fileName: d.fileName,
-              externalKey: d.externalKey,
-            }),
-          )
-          .filter(Boolean),
-      )
-      const docKeys = new Set(
-        docs
-          .map((d) =>
-            inferInfraModelKeyFromMediaItem({
-              id: d.id,
-              title: d.title,
-              url: d.url,
-              matchedId: d.matchedId,
-              folder: d.folder,
-              fileName: d.fileName,
-              externalKey: d.externalKey,
-            }),
-          )
-          .filter(Boolean),
-      )
-      const mediaKeys = new Set([...docKeys].filter((k) => imageKeys.has(k)))
-      const matchedIds = new Set(
-        [...docs, ...images]
-          .map((d) => toInfraModelSlug(String(d.matchedId || '').trim()))
-          .filter((k) => isStableInfraMediaKey(k)),
-      )
-      const hasInfraCmsSignals =
-        matchedIds.size > 0 || mediaKeys.size > 0 || Object.keys(effectiveModelPDFMap || {}).length > 0
-      const filtered = infraModels.filter((model) => {
-        if (isInfraFullyMapped) {
-          // Guard rail: if mapping claims "fully mapped" but media rows are unavailable, keep app usable.
-          if (!hasInfraCmsSignals) return true
-          if (matchedIds.has(model.id)) return true
-          const keys = uniqueInfraLookupKeys(model.id, model.title)
-          return keys.some((k) => mediaKeys.has(k))
-        }
-        if (effectiveModelPDFMap[model.title]) return true
-        if (matchedIds.has(model.id)) return true
-        const keys = uniqueInfraLookupKeys(model.id, model.title)
-        return keys.some((k) => mediaKeys.has(k) || docKeys.has(k))
-      })
-      // Last safety net: never blank out the Infra Models panel due to mapping/index drift.
-      return filtered.length > 0 ? filtered : infraModels
-    },
-    [infraModels, sectionContentBySection.infraModels?.documents, sectionContentBySection.infraModels?.images, effectiveModelPDFMap, isInfraFullyMapped],
-  )
+  const filteredInfraModels = STATIC_INFRA_MODELS
+  const hasInfraCatalogMismatch = useMemo(() => {
+    if (filteredInfraModels.length !== 16) return true
+    const names = new Set(filteredInfraModels.map((model) => model.title))
+    if (names.size !== 16) return true
+    for (const expected of EXPECTED_INFRA_MODEL_NAMES) {
+      if (!names.has(expected)) return true
+    }
+    return false
+  }, [filteredInfraModels])
   const selectedInfraModel = useMemo(
     () => filteredInfraModels.find((model) => model.id === selectedInfraModelId) ?? null,
     [filteredInfraModels, selectedInfraModelId],
@@ -2413,164 +1706,34 @@ function App(_props: AppProps = {}) {
     [bestPracticeCmsImageByKey, isBestPracticesFullyMapped],
   )
 
-  const selectedInfraModelMedia = useMemo(() => {
-    if (!selectedInfraModel) {
-      return {
-        imageItem: null as SectionMediaItem | null,
-        pdfItem: null as SectionMediaItem | null,
-      }
-    }
-    const keys = uniqueInfraLookupKeys(selectedInfraModel.id, selectedInfraModel.title)
-    const images = sectionContentBySection.infraModels?.images ?? []
-    const docs = sectionContentBySection.infraModels?.documents ?? []
-
-    const byMatchedId = (items: SectionMediaItem[], want: string) => {
-      const w = String(want || '').trim()
-      if (!w) return null
-      const rows = items.filter((it) => String(it.matchedId || '').trim() === w && String(it.url || '').trim())
-      if (rows.length === 0) return null
-      const sorted = [...rows].sort((a, b) => {
-        const ta = Date.parse(String(a.updatedAt || '')) || 0
-        const tb = Date.parse(String(b.updatedAt || '')) || 0
-        return tb - ta
-      })
-      const infraOk = sorted.find((it) => infraSectionMediaUrl(String(it.url || '')))
-      return infraOk ?? null
-    }
-
-    const imageMatched = byMatchedId(images, selectedInfraModel.id)
-    const pdfMatched = byMatchedId(docs, selectedInfraModel.id)
-
-    const byNewest = (a: SectionMediaItem, b: SectionMediaItem) =>
-      (Date.parse(String(b.updatedAt || '')) || 0) - (Date.parse(String(a.updatedAt || '')) || 0)
-    const sortedImages = [...images].sort(byNewest)
-    const sortedDocs = [...docs].sort(byNewest)
-
-    const imageByKey = new Map<string, SectionMediaItem>()
-    for (const im of sortedImages) {
-      if (!infraSectionMediaUrl(String(im.url || ''))) continue
-      const k = inferInfraModelKeyFromMediaItem({
-        id: im.id,
-        title: im.title,
-        url: im.url,
-        matchedId: im.matchedId,
-        folder: im.folder,
-        fileName: im.fileName,
-        externalKey: im.externalKey,
-      })
-      if (k && !imageByKey.has(k)) imageByKey.set(k, im)
-    }
-    const docByKey = new Map<string, SectionMediaItem>()
-    for (const d of sortedDocs) {
-      if (!infraSectionMediaUrl(String(d.url || ''))) continue
-      const k = inferInfraModelKeyFromMediaItem({
-        id: d.id,
-        title: d.title,
-        url: d.url,
-        matchedId: d.matchedId,
-        folder: d.folder,
-        fileName: d.fileName,
-        externalKey: d.externalKey,
-      })
-      if (k && !docByKey.has(k)) docByKey.set(k, d)
-    }
-
-    const idSlug = toInfraModelSlug(selectedInfraModel.id)
-    const pickByInfraPath = (items: SectionMediaItem[]) => {
-      if (!idSlug) return null
-      const needles = [
-        `/infra-models/${idSlug}/`,
-        `/infra-resilience/${idSlug}/`,
-        `/infra_resilience/${idSlug}/`,
-        `/resilient-infra-models/${idSlug}/`,
-      ]
-      const rows = items.filter((it) => String(it.url || '').trim() && infraSectionMediaUrl(String(it.url || '')))
-      const sorted = [...rows].sort(byNewest)
-      for (const needle of needles) {
-        const hit = sorted.find((it) => String(it.url || '').toLowerCase().includes(needle))
-        if (hit) return hit
-      }
-      return null
-    }
-
-    const imageItem =
-      imageMatched ??
-      keys.map((k) => imageByKey.get(k)).find(Boolean) ??
-      pickByInfraPath(images) ??
-      null
-    const pdfItem =
-      pdfMatched ??
-      keys.map((k) => docByKey.get(k)).find(Boolean) ??
-      pickByInfraPath(docs) ??
-      null
-    return { imageItem, pdfItem }
-  }, [selectedInfraModel, sectionContentBySection.infraModels])
-
   const selectedInfraModelPdfSrc = useMemo(() => {
     if (!selectedInfraModel) return undefined
-    const match = selectedInfraModelMedia.pdfItem
-    if (match?.url) {
-      const updatedAt = sectionContentBySection.infraModels?.updatedAt
-      const pdfToken = stablePlaybackToken(
-        selectedInfraModel.id,
-        `${match.assetId ?? ''}|${match.url}|${updatedAt ?? ''}`,
-      )
-      return finalizeRemoteMediaUrl(resolveSectionMediaUrl(resolveMedia(match)), pdfToken, updatedAt)
-    }
-    const staticPath = effectiveModelPDFMap[selectedInfraModel.title]
-    if (!staticPath) return undefined
-    const base = import.meta.env.BASE_URL
-    const normalized = `${base.replace(/\/$/, '')}${staticPath.startsWith('/') ? staticPath : `/${staticPath}`}`
-    const pdfToken = stablePlaybackToken(selectedInfraModel.id, 'static')
-    return finalizeRemoteMediaUrl(normalized, pdfToken, undefined)
-  }, [selectedInfraModel, selectedInfraModelMedia.pdfItem, sectionContentBySection.infraModels?.updatedAt, effectiveModelPDFMap])
+    return STATIC_INFRA_MODEL_PDF_MAP[selectedInfraModel.id]
+  }, [selectedInfraModel])
 
   const infraModelPdfCandidates = useMemo(() => {
     if (!selectedInfraModel) return []
     const primary = selectedInfraModelPdfSrc?.trim()
-    const extras = buildInfraModelPdfFallbackUrls(selectedInfraModel.id, selectedInfraModel.title)
-    const ordered = primary ? [primary, ...extras.filter((u) => u !== primary)] : extras
-    return [...new Set(ordered.filter(Boolean))]
+    return primary ? [primary] : []
   }, [selectedInfraModel, selectedInfraModelPdfSrc])
 
   const selectedInfraModelHeroImageSrc = useMemo(() => {
     if (!selectedInfraModel) return ''
-    const cms = selectedInfraModelMedia.imageItem
-    const cmsUrl = resolveMedia(cms).trim()
-    if (cmsUrl && infraSectionMediaUrl(cmsUrl)) {
-      const updatedAt = sectionContentBySection.infraModels?.updatedAt
-      const imgToken = stablePlaybackToken(
-        selectedInfraModel.id,
-        `${cms?.assetId ?? ''}|${resolveMedia(cms)}|${updatedAt ?? ''}`,
-      )
-      return finalizeRemoteMediaUrl(
-        resolveSectionMediaUrl(resolveMedia(cms)),
-        imgToken,
-        updatedAt,
-      )
-    }
     return selectedInfraModel.imageDataUrl
-  }, [selectedInfraModel, selectedInfraModelMedia.imageItem, sectionContentBySection.infraModels?.updatedAt])
+  }, [selectedInfraModel])
 
   const infraModelHeroCandidates = useMemo(() => {
     if (!selectedInfraModel) return []
     const primary = selectedInfraModelHeroImageSrc?.trim()
-    const extras = buildInfraModelHeroFallbackUrls(selectedInfraModel.id, selectedInfraModel.title)
-    const extrasFromPdf = infraModelPdfCandidates.flatMap((src) => buildInfraImageCandidatesFromPdfUrl(src))
-    const combinedExtras = [...extras, ...extrasFromPdf]
-    const ordered = primary ? [primary, ...combinedExtras.filter((u) => u !== primary)] : combinedExtras
-    const unique = [...new Set(ordered.filter(Boolean))]
-    unique.push(INFRA_MODEL_VISUAL_PLACEHOLDER)
-    return unique
+    return primary ? [primary] : [INFRA_MODEL_VISUAL_PLACEHOLDER]
   }, [selectedInfraModel, selectedInfraModelHeroImageSrc, infraModelPdfCandidates])
 
   const infraModelPdfEmbedKey = useMemo(
     () => {
       if (!selectedInfraModel) return 'none'
-      const match = selectedInfraModelMedia.pdfItem
-      return match ? `${selectedInfraModel.id}|${match.assetId ?? ''}|${match.url}` : `${selectedInfraModel.id}|pdf-fallbacks`
+      return `${selectedInfraModel.id}|static-pdf`
     },
-    [selectedInfraModel, selectedInfraModelMedia.pdfItem],
+    [selectedInfraModel],
   )
 
   useEffect(() => {
@@ -2629,9 +1792,6 @@ function App(_props: AppProps = {}) {
     }
   }, [activeSection, isLearnVideoVisible])
 
-  const infraPlaybackTimestamp =
-    (Date.parse(String(sectionContentBySection.infraModels?.updatedAt || '')) || 0) + infraLayoutMediaRetry
-
   /** Learn playback: strict static mapping from `LEARN_VIDEO_BASE` only. */
   const learnPlayerPlayback = useMemo(() => {
     if (activeSection !== 'learn' || !isLearnVideoVisible || !activeLearnVideo) {
@@ -2647,31 +1807,13 @@ function App(_props: AppProps = {}) {
   }, [activeSection, isLearnVideoVisible, activeLearnVideo])
 
   const infraLayoutVideoSourceCandidates = useMemo(() => {
-    const basePath = import.meta.env.BASE_URL
-    const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
-    const layoutOverride = sectionContentBySection.infraModels?.videos?.[0]?.url
-    return buildInfraLayoutPlaybackCandidates(
-      normalizedBasePath,
-      layoutOverride,
-      infraPlaybackTimestamp,
-      sectionContentBySection.infraModels?.updatedAt,
-    ).filter(isValidS3VideoSource)
-  }, [sectionContentBySection.infraModels, infraPlaybackTimestamp])
+    return OFFICIAL_INFRA_VIDEO_CANDIDATES.filter(isValidS3VideoSource)
+  }, [])
 
   const activeInfraLayoutVideoSrc = infraLayoutVideoSourceCandidates[infraLayoutVideoSourceIndex] ?? ''
-  const activeInfraMediaItem = useMemo(() => {
-    const section = sectionContentBySection.infraModels
-    if (!section) return null
-    return section.videos[0] ?? section.images[0] ?? section.audio?.[0] ?? section.documents[0] ?? null
-  }, [sectionContentBySection.infraModels])
   const activeInfraMediaSrc = useMemo(() => {
-    if (!resolveMedia(activeInfraMediaItem)) return ''
-    return finalizeRemoteMediaUrl(
-      resolveSectionMediaUrl(resolveMedia(activeInfraMediaItem)),
-      infraPlaybackTimestamp,
-      sectionContentBySection.infraModels?.updatedAt,
-    )
-  }, [activeInfraMediaItem, infraPlaybackTimestamp, sectionContentBySection.infraModels?.updatedAt])
+    return INFRA_MODELS_OFFICIAL_VIDEO_URL
+  }, [])
   const disasterDashboardPortalCandidates = useMemo(() => {
     const raw = cmsPortalOverrides?.disasterDashboardCandidates ?? []
     const fromCms = filterValidPortalSourceList(raw)
@@ -2791,7 +1933,6 @@ function App(_props: AppProps = {}) {
         return 0
       }
       if (previous >= infraLayoutVideoSourceCandidates.length - 1) {
-        setInfraLayoutMediaRetry((r) => r + 1)
         return 0
       }
       return previous + 1
@@ -3323,43 +2464,12 @@ function App(_props: AppProps = {}) {
   }, [availableDesignCities, designCity])
 
   useEffect(() => {
-    let isMounted = true
-
-    const loadSharedInfraModels = async () => {
-      setIsLoadingSharedInfraModels(true)
-      try {
-        const sharedModels = await fetchSharedGeneratedInfraModels()
-        if (!isMounted || sharedModels.length === 0) return
-
-        setInfraModels((existing) => mergeInfraModelsBySignature(existing, sharedModels))
-      } catch {
-        if (isMounted) {
-          setInfraModelsError((previous) => previous ?? 'Shared infra models could not be loaded from server.')
-        }
-      } finally {
-        if (isMounted) {
-          setIsLoadingSharedInfraModels(false)
-        }
-      }
-    }
-
-    void loadSharedInfraModels()
-
-    return () => {
-      isMounted = false
+    try {
+      localStorage.removeItem(INFRA_MODELS_CACHE_KEY)
+    } catch {
+      /* ignore */
     }
   }, [])
-
-  useEffect(() => {
-    const generatedModels = infraModels.filter((model) => !preloadedInfraModelSignatureSet.has(getInfraModelSignature(model)))
-    const payload = generatedModels.slice(-INFRA_MODELS_CACHE_LIMIT)
-
-    try {
-      localStorage.setItem(INFRA_MODELS_CACHE_KEY, JSON.stringify(payload))
-    } catch {
-      localStorage.removeItem(INFRA_MODELS_CACHE_KEY)
-    }
-  }, [infraModels])
 
   useEffect(() => {
     if (!selectedInfraModelId) return
@@ -3756,148 +2866,6 @@ function App(_props: AppProps = {}) {
     ],
     [],
   )
-
-  const loadResilienceInfraModels = async () => {
-    setInfraModelsError(null)
-    setInfraModelsSyncMessage(null)
-    setIsLoadingInfraModels(true)
-
-    try {
-      const { fetchResilienceInfraModels } = await loadInfraModelsService()
-      const existingSignatures = new Set(infraModels.map((model) => getInfraModelSignature(model)))
-      const existingIds = new Set(infraModels.map((model) => model.id))
-      const uniqueNewModels: InfraModel[] = []
-
-      for (let attempt = 0; attempt < 3 && uniqueNewModels.length < 4; attempt += 1) {
-        const result = await fetchResilienceInfraModels({
-          country: 'Pakistan',
-          province: selectedProvince,
-        })
-
-        for (const model of result.models) {
-          const signature = getInfraModelSignature(model)
-          if (existingSignatures.has(signature)) {
-            continue
-          }
-
-          existingSignatures.add(signature)
-
-          const baseId = model.id || `infra-model-${Date.now()}-${attempt}`
-          let key = baseId
-          while (existingIds.has(key)) {
-            key = `${baseId}-${Math.random().toString(36).slice(2, 8)}`
-          }
-          existingIds.add(key)
-
-          uniqueNewModels.push({
-            ...model,
-            id: key,
-          })
-
-          if (uniqueNewModels.length >= 4) {
-            break
-          }
-        }
-      }
-
-      if (uniqueNewModels.length === 0) {
-        setInfraModelsError(t.errors.infraModelsNoneNew)
-        return
-      }
-
-      setInfraModels((existing) => mergeInfraModelsBySignature(existing, uniqueNewModels))
-
-      try {
-        const sharedSaveResult = await saveSharedGeneratedInfraModels(uniqueNewModels)
-        setInfraModels((existing) => mergeInfraModelsBySignature(existing, sharedSaveResult.models))
-        setInfraModelsSyncMessage(
-          sharedSaveResult.added > 0
-            ? t.errors.infraModelsSavedCount.replace('{count}', String(sharedSaveResult.added))
-            : t.errors.infraModelsAlreadyShared,
-        )
-      } catch {
-        setInfraModelsSyncMessage(t.errors.infraModelsSharedSaveFailed)
-      }
-    } catch (error) {
-      setInfraModelsError(error instanceof Error ? error.message : t.errors.infraModelsLoadFailed)
-    } finally {
-      setIsLoadingInfraModels(false)
-    }
-  }
-
-  const runInfraModelResearch = async () => {
-    const modelName = infraResearchName.trim()
-    if (!modelName) {
-      setInfraResearchError(t.errors.infraResearchNameRequired)
-      return
-    }
-
-    setInfraResearchError(null)
-    setStructuralDesignError(null)
-    setInfraResearchResult(null)
-    setInfraResearchImages([])
-    setStructuralDesignReport(null)
-    setShowStructuralDesignForm(false)
-    setIsResearchingInfra(true)
-
-    try {
-      const { generateInfraModelResearchImages, researchInfraModel } = await loadInfraResearchService()
-      const research = await researchInfraModel({
-        modelName,
-        province: selectedProvince,
-      })
-      setInfraResearchResult(research)
-      setDesignReportLocation(locationText)
-      setIsGeneratingInfraViews(true)
-
-      try {
-        const views = await generateInfraModelResearchImages({
-          modelName,
-          province: selectedProvince,
-        })
-        setInfraResearchImages(views.images)
-      } finally {
-        setIsGeneratingInfraViews(false)
-      }
-    } catch (error) {
-      setInfraResearchError(error instanceof Error ? error.message : t.errors.infraResearchFailed)
-    } finally {
-      setIsResearchingInfra(false)
-    }
-  }
-
-  const runStructuralDesignReport = async () => {
-    if (!infraResearchResult) {
-      setStructuralDesignError(t.errors.structuralDesignResearchFirst)
-      return
-    }
-
-    const normalizedLocation = designReportLocation.trim()
-    if (!normalizedLocation) {
-      setStructuralDesignError(t.errors.structuralDesignLocationRequired)
-      return
-    }
-
-    setStructuralDesignError(null)
-    setStructuralDesignReport(null)
-    setIsGeneratingStructuralDesign(true)
-
-    try {
-      const { generateStructuralDesignReport } = await loadInfraResearchService()
-      const report = await generateStructuralDesignReport({
-        modelName: infraResearchResult.modelName,
-        location: normalizedLocation,
-        geoTechReport: designReportGeoTech.trim(),
-        stories: Math.max(1, Math.round(designReportStories)),
-        intendedUse: designReportUseType,
-      })
-      setStructuralDesignReport(report)
-    } catch (error) {
-      setStructuralDesignError(error instanceof Error ? error.message : t.errors.structuralDesignFailed)
-    } finally {
-      setIsGeneratingStructuralDesign(false)
-    }
-  }
 
   const readinessScore = useMemo(() => {
     // Start with base score of 100 (perfect building)
@@ -6309,6 +5277,7 @@ function App(_props: AppProps = {}) {
                   controls
                   playsInline
                   crossOrigin="anonymous"
+                  controlsList="nodownload"
                   preload="metadata"
                   onLoadStart={() => {
                     setIsInfraLayoutVideoLoading(true)
@@ -6347,275 +5316,9 @@ function App(_props: AppProps = {}) {
             {!showInfraLayoutVideo && infraLayoutVideoError && <p role="alert">{infraLayoutVideoError}</p>}
           </div>
           <div className="infra-models-toolbar-slab">
-            <button type="button" onClick={loadResilienceInfraModels} disabled={isLoadingInfraModels}>
-              {isLoadingInfraModels ? t.infraModels.loadMoreGenerating : t.infraModels.loadMore}
-            </button>
-            {isLoadingSharedInfraModels && <p>{t.infraModels.loadingShared}</p>}
-            {infraModelsSyncMessage && <p>{infraModelsSyncMessage}</p>}
+            <p>Official 16-model infrastructure catalog loaded from resilience360/infra-models.</p>
+            {hasInfraCatalogMismatch && <p role="alert">Infra model catalog mismatch. Expected exactly 16 models.</p>}
             {infraModelsError && <p role="alert">{infraModelsError}</p>}
-          </div>
-
-          <div className="retrofit-model-output">
-            <CmsText as="h3" id="block.researchHeading" fallback={t.infraModels.researchHeading} />
-            <CmsText id="block.researchIntro" fallback={t.infraModels.researchIntro} />
-            <div className="inline-controls">
-              <label>
-                {t.infraModels.infraModelName}
-                <input
-                  value={infraResearchName}
-                  onChange={(event) => setInfraResearchName(event.target.value)}
-                  placeholder={t.infraModels.placeholderInfraName}
-                />
-              </label>
-              <button onClick={runInfraModelResearch} disabled={isResearchingInfra}>
-                {isResearchingInfra ? t.infraModels.researching : t.infraModels.searchAnalyze}
-              </button>
-            </div>
-
-            {infraResearchError && <p>{infraResearchError}</p>}
-
-            {infraResearchResult && (
-              <div className="retrofit-ai-guidance">
-                <p>
-                  <strong>{t.infraModels.modelLabel}</strong> {infraResearchResult.modelName}
-                </p>
-                <p>{infraResearchResult.overview}</p>
-
-                <div className="inline-controls">
-                  <a href={infraResearchResult.googleSearch.global} target="_blank" rel="noopener noreferrer">
-                    {t.infraModels.googleSearchGlobal}
-                  </a>
-                  <a href={infraResearchResult.googleSearch.pakistan} target="_blank" rel="noopener noreferrer">
-                    {t.infraModels.googleSearchPakistan}
-                  </a>
-                </div>
-
-                {infraResearchResult.sourceLinks.length > 0 && (
-                  <>
-                    <CmsText as="h4" id="block.authenticSources" fallback={t.infraModels.authenticSources} />
-                    <ul>
-                      {infraResearchResult.sourceLinks.map((source) => (
-                        <li key={source}>
-                          <a href={source} target="_blank" rel="noopener noreferrer">
-                            {source}
-                          </a>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-
-                <CmsText as="h4" id="block.whereUsedGlobally" fallback={t.infraModels.whereUsedGlobally} />
-                <ul>
-                  {infraResearchResult.globalUseCases.map((useCase, index) => (
-                    <li key={`${useCase.country}-${useCase.project}-${index}`}>
-                      <strong>{useCase.country}</strong> — {useCase.project}: {useCase.application} ({useCase.evidenceNote})
-                    </li>
-                  ))}
-                </ul>
-
-                <CmsText as="h4" id="block.potentialPakistan" fallback={t.infraModels.potentialPakistan} />
-                <ul>
-                  {infraResearchResult.pakistanUseCases.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-
-                <CmsText as="h4" id="block.modelFeatures" fallback={t.infraModels.modelFeatures} />
-                <ul>
-                  {infraResearchResult.features.map((item) => (
-                    <li key={item}>{item}</li>
-                  ))}
-                </ul>
-
-                <CmsText as="h4" id="block.materialsAvailability" fallback={t.infraModels.materialsAvailability} />
-                <ul>
-                  {infraResearchResult.materials.map((item) => (
-                    <li key={`${item.name}-${item.specification}`}>
-                      <strong>{item.name}</strong>: {item.specification} | {t.infraModels.availabilityInPakistanSuffix}{' '}
-                      {item.availabilityInPakistan}
-                    </li>
-                  ))}
-                </ul>
-
-                <p>
-                  <strong>{t.infraModels.availabilityPakistanLabel}</strong> {infraResearchResult.availability.readinessPakistan}
-                </p>
-                <p>
-                  <strong>{t.infraModels.localSupplyPotential}</strong> {infraResearchResult.availability.localSupplyPotential}
-                </p>
-                <p>
-                  <strong>{t.infraModels.importDependency}</strong> {infraResearchResult.availability.importDependencyNote}
-                </p>
-
-                <p>
-                  <strong>
-                    {t.infraModels.floodResilience} ({infraResearchResult.resilience.floodScore}/10):
-                  </strong>{' '}
-                  {infraResearchResult.resilience.flood}
-                </p>
-                <p>
-                  <strong>
-                    {t.infraModels.earthquakeResilience} ({infraResearchResult.resilience.earthquakeScore}/10):
-                  </strong>{' '}
-                  {infraResearchResult.resilience.earthquake}
-                </p>
-
-                {isGeneratingInfraViews && <p>{t.infraModels.generatingAiViews}</p>}
-
-                {infraResearchImages.length > 0 && (
-                  <>
-                    <CmsText as="h4" id="block.aiModelViews" fallback={t.infraModels.aiModelViews} />
-                    <div className="retrofit-defect-list">
-                      {infraResearchImages.map((image) => (
-                        <article key={image.view} className="retrofit-defect-card">
-                          <h4>{image.view}</h4>
-                          <img
-                            src={image.imageDataUrl}
-                            alt={`${infraResearchResult.modelName} ${image.view}`}
-                            className="retrofit-preview"
-                            loading="lazy"
-                            decoding="async"
-                          />
-                        </article>
-                      ))}
-                    </div>
-                  </>
-                )}
-
-                <button onClick={() => setShowStructuralDesignForm((value) => !value)}>
-                  {t.infraModels.structuralDesignReport}
-                </button>
-
-                {showStructuralDesignForm && (
-                  <div className="retrofit-model-output">
-                    <CmsText as="h4" id="block.structuralDesignInputs" fallback={t.infraModels.structuralDesignInputs} />
-                    <div className="inline-controls">
-                      <label>
-                        {t.infraModels.locationForRates}
-                        <input
-                          value={designReportLocation}
-                          onChange={(event) => setDesignReportLocation(event.target.value)}
-                          placeholder={t.infraModels.placeholderLocation}
-                        />
-                      </label>
-                      <label>
-                        {t.infraModels.geoTechReport}
-                        <input
-                          value={designReportGeoTech}
-                          onChange={(event) => setDesignReportGeoTech(event.target.value)}
-                          placeholder={t.infraModels.placeholderGeoTech}
-                        />
-                      </label>
-                      <label>
-                        {t.infraModels.numberOfStories}
-                        <input
-                          type="number"
-                          min={1}
-                          max={30}
-                          value={designReportStories}
-                          onChange={(event) => setDesignReportStories(Number(event.target.value) || 1)}
-                        />
-                      </label>
-                      <label>
-                        {t.infraModels.buildAs}
-                        <select value={designReportUseType} onChange={(event) => setDesignReportUseType(event.target.value)}>
-                          <option value="house">{t.infraModels.optHouse}</option>
-                          <option value="school">{t.infraModels.optSchool}</option>
-                          <option value="clinic">{t.infraModels.optClinic}</option>
-                          <option value="shelter">{t.infraModels.optShelter}</option>
-                          <option value="mixed-use">{t.infraModels.optMixedUse}</option>
-                        </select>
-                      </label>
-                    </div>
-                    <button onClick={runStructuralDesignReport} disabled={isGeneratingStructuralDesign}>
-                      {isGeneratingStructuralDesign ? t.infraModels.generatingStructural : t.infraModels.generateStructural}
-                    </button>
-                    {structuralDesignError && <p>{structuralDesignError}</p>}
-                  </div>
-                )}
-
-                {structuralDesignReport && (
-                  <div className="retrofit-model-output">
-                    <CmsText as="h4" id="block.generatedStructuralReport" fallback={t.infraModels.generatedStructuralReport} />
-                    <p>{structuralDesignReport.summary}</p>
-
-                    <CmsText as="h4" id="block.designAssumptions" fallback={t.infraModels.designAssumptions} />
-                    <ul>
-                      {structuralDesignReport.designAssumptions.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <p>
-                      <strong>{t.infraModels.structuralSystem}</strong> {structuralDesignReport.structuralSystem}
-                    </p>
-                    <p>
-                      <strong>{t.infraModels.foundationSystem}</strong> {structuralDesignReport.foundationSystem}
-                    </p>
-                    <p>
-                      <strong>{t.infraModels.loadPathLateral}</strong> {structuralDesignReport.loadPathAndLateralSystem}
-                    </p>
-
-                    <CmsText as="h4" id="block.materialSpecifications" fallback={t.infraModels.materialSpecifications} />
-                    <ul>
-                      {structuralDesignReport.materialSpecifications.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <CmsText as="h4" id="block.preliminaryMemberSizing" fallback={t.infraModels.preliminaryMemberSizing} />
-                    <ul>
-                      {structuralDesignReport.preliminaryMemberSizing.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <CmsText as="h4" id="block.floodResilienceMeasures" fallback={t.infraModels.floodResilienceMeasures} />
-                    <ul>
-                      {structuralDesignReport.floodResilienceMeasures.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <CmsText as="h4" id="block.earthquakeResilienceMeasures" fallback={t.infraModels.earthquakeResilienceMeasures} />
-                    <ul>
-                      {structuralDesignReport.earthquakeResilienceMeasures.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <CmsText as="h4" id="block.constructionMaterialsBOQ" fallback={t.infraModels.constructionMaterialsBOQ} />
-                    <ul>
-                      {structuralDesignReport.constructionMaterialsBOQ.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <CmsText as="h4" id="block.rateAndCostNotes" fallback={t.infraModels.rateAndCostNotes} />
-                    <ul>
-                      {structuralDesignReport.rateAndCostNotes.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <CmsText as="h4" id="block.codeAndComplianceChecks" fallback={t.infraModels.codeAndComplianceChecks} />
-                    <ul>
-                      {structuralDesignReport.codeAndComplianceChecks.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-
-                    <CmsText as="h4" id="block.limitations" fallback={t.infraModels.limitations} />
-                    <ul>
-                      {structuralDesignReport.limitations.map((item) => (
-                        <li key={item}>{item}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           {filteredInfraModels.length > 0 && (

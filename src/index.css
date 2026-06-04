@@ -3880,13 +3880,6 @@ h4 {
   background: rgba(15, 23, 42, 0.86);
 }
 
-.infra-model-board-pdf-open {
-  align-self: flex-start;
-  color: #7dd3fc;
-  font-weight: 600;
-  text-decoration: none;
-}
-
 .infra-model-board-link {
   display: inline-flex;
   margin-top: 0;
@@ -3972,6 +3965,17 @@ h4 {
   margin: 0;
   color: #94a3b8;
   font-size: 0.95rem;
+}
+
+.infra-model-image-wrap {
+  position: relative;
+  width: 100%;
+}
+
+.infra-model-media-status {
+  margin: 0 0 8px;
+  color: #c9d6e8;
+  font-size: 0.92rem;
 }
 
 /* Infra resilience models: phones and tablets — same features as desktop, scroll-friendly model picker. */
