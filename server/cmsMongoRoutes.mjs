@@ -1,4 +1,4 @@
-/**
+﻿/**
  * MongoDB-backed section manifests + S3 upload/delete for admin CMS.
  */
 import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3'
@@ -350,7 +350,7 @@ function buildManifestFromDocs(section, docs) {
   }
 }
 
-/** Stable JSON for GET /api/disaster-dashboard when Mongo is down, empty, or on read errors. */
+/** Stable JSON for GET /static/disaster-dashboard when Mongo is down, empty, or on read errors. */
 function mergeDisasterDashboardManifest(base) {
   const empty = buildDisasterDashboardManifestFromDocs([])
   const incoming = base && typeof base === 'object' ? base : {}
@@ -430,7 +430,7 @@ function isTemplateHazardMediaUrl(hazardId, mediaKind, value) {
   const escapedHid = hid.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const escapedFile = fileName.replace('.', '\\.')
   return new RegExp(
-    `/(?:api/media/s3/)?(?:resilience360|universal-cms)/disaster-dashboard/${escapedHid}/${escapedFile}(?:[?#]|$)`,
+    `/(?:api/media/s3/)?(?:resilience360|resilience360-static)/disaster-dashboard/${escapedHid}/${escapedFile}(?:[?#]|$)`,
     'i',
   ).test(url)
 }
@@ -527,7 +527,7 @@ function buildDisasterDashboardHttpBody(manifest, pageDocs) {
   return body
 }
 
-/** Portal + admin expect `{ pages, status: 'ok', ...manifest }` for GET /api/disaster-dashboard. */
+/** Portal + admin expect `{ pages, status: 'ok', ...manifest }` for GET /static/disaster-dashboard. */
 function withDisasterDashboardStatus(manifest) {
   return { ...manifest, status: 'ok' }
 }
@@ -652,11 +652,11 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
   }
 
-  app.get('/api/content/:section', (req, res) => sendSectionManifest(req, res))
+  app.get('/static/content/:section', (req, res) => sendSectionManifest(req, res))
   app.get('/content/:section', (req, res) => sendSectionManifest(req, res))
-  app.get('/api/disaster-dashboard', (req, res) => sendSectionManifest(req, res, 'disasterdashboard'))
+  app.get('/static/disaster-dashboard', (req, res) => sendSectionManifest(req, res, 'disasterdashboard'))
 
-  app.get('/api/disaster-dashboard/:pageId', async (req, res) => {
+  app.get('/static/disaster-dashboard/:pageId', async (req, res) => {
     const pageId = sanitizePageId(req.params.pageId)
     if (!pageId) {
       res.status(400).json({ error: 'Invalid pageId.' })
@@ -858,9 +858,9 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
       : normalizePageKey(mediaSection)
     const subsection = normalizePageKey(externalKey || folder || 'general')
     const rawKey =
-      managedKey && String(managedKey).startsWith('universal-cms/') ?
+      managedKey && String(managedKey).startsWith('resilience360-static/') ?
         managedKey
-      : `universal-cms/${pageKey}/${subsection}/${Date.now()}-${safeOriginal}`
+      : `resilience360-static/${pageKey}/${subsection}/${Date.now()}-${safeOriginal}`
     const s3Key = normalizeS3ObjectKey(rawKey)
     if (!s3Key) {
       res.status(400).json({ error: 's3Key is required for upload.' })
@@ -992,3 +992,4 @@ export function registerCmsMongoRoutes(app, { requireAdminSession }) {
     }
   })
 }
+

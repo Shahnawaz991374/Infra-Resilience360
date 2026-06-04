@@ -1,4 +1,4 @@
-import './embeddedEarthquakePage.css'
+﻿import './embeddedEarthquakePage.css'
 import { useEffect, useMemo, useState } from 'react'
 import { CmsSectionHeading } from '../components/cms/CmsSectionHeading'
 import { CmsText } from '../components/cms/CmsText'
@@ -9,7 +9,7 @@ import type { Language } from '../types/sectionKeys'
 const LIVE_EARTHQUAKE_EMBED_SRC = `${import.meta.env.BASE_URL}live-earthquake-alerts.html?embed=1`
 
 function buildLiveEarthquakeIframeSrc(language: Language): string {
-  const apiHint = String(import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API_URL ?? '')
+  const apiHint = String(import.meta.env.VITE_SITE_URL ?? import.meta.env.VITE_API_URL ?? '')
     .trim()
     .replace(/\/+$/, '')
   return appendPortalLangAndApiHint(LIVE_EARTHQUAKE_EMBED_SRC, language === 'ur' ? 'ur' : 'en', apiHint)
@@ -68,3 +68,4 @@ export default function EmbeddedEarthquakePage({ title, language = 'en' }: Embed
     </div>
   )
 }
+

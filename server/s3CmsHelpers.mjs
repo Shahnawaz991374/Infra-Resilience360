@@ -1,4 +1,4 @@
-import {
+﻿import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -125,7 +125,7 @@ export function buildProxyMediaPathForKey(key) {
     .filter(Boolean)
     .map((seg) => encodeURIComponent(seg))
     .join('/')
-  return encoded ? `/api/media/s3/${encoded}` : ''
+  return encoded ? `/static/media/s3/${encoded}` : ''
 }
 
 export function resolvePublicApiBase(apiBaseHint) {
@@ -133,7 +133,7 @@ export function resolvePublicApiBase(apiBaseHint) {
 }
 
 /**
- * Client-facing media URL — always `/api/media/s3/...` (optionally absolute with PUBLIC_API_BASE_URL).
+ * Client-facing media URL — always `/static/media/s3/...` (optionally absolute with PUBLIC_API_BASE_URL).
  * Private bucket objects must be read through the EC2 proxy, never direct amazonaws.com links.
  */
 export function buildPublicS3MediaUrl(key, apiBaseHint) {
@@ -153,7 +153,7 @@ export function buildS3Url(keyOrUrl, apiBaseHint) {
   const raw = String(keyOrUrl ?? '').trim()
   if (!raw) return null
 
-  if (raw.startsWith('/api/media/s3/')) {
+  if (raw.startsWith('/static/media/s3/')) {
     const base = resolvePublicApiBase(apiBaseHint)
     const pathOnly = raw.split('?')[0]
     return base ? `${base}${pathOnly}` : pathOnly
@@ -162,7 +162,7 @@ export function buildS3Url(keyOrUrl, apiBaseHint) {
   if (/^https?:\/\//i.test(raw)) {
     const extracted = extractS3KeyFromPublicUrl(raw)
     if (extracted) return buildPublicS3MediaUrl(extracted, apiBaseHint)
-    if (raw.includes('/api/media/s3/')) {
+    if (raw.includes('/static/media/s3/')) {
       try {
         const p = new URL(raw)
         const base = resolvePublicApiBase(apiBaseHint)
@@ -194,7 +194,7 @@ const CMS_OUTBOUND_MEDIA_KEYS = new Set([
   'poster',
 ])
 
-/** Deep-clone-ish rewrite: known media string fields and any string containing `/api/media/s3/`. */
+/** Deep-clone-ish rewrite: known media string fields and any string containing `/static/media/s3/`. */
 export function rewriteCmsOutboundMediaUrls(input) {
   if (input === null || input === undefined) return input
   if (Array.isArray(input)) return input.map((entry) => rewriteCmsOutboundMediaUrls(entry))
@@ -203,7 +203,7 @@ export function rewriteCmsOutboundMediaUrls(input) {
   for (const [k, v] of Object.entries(input)) {
     if (typeof v === 'string') {
       const t = v.trim()
-      if (t && (CMS_OUTBOUND_MEDIA_KEYS.has(k) || t.includes('/api/media/s3/'))) {
+      if (t && (CMS_OUTBOUND_MEDIA_KEYS.has(k) || t.includes('/static/media/s3/'))) {
         const base = t.split('?')[0]
         const rewritten = buildS3Url(base) || buildS3Url(t)
         out[k] = rewritten || v
@@ -222,7 +222,7 @@ export function buildApiMediaProxyUrl(key, apiBaseHint) {
 
 export function extractS3KeyFromPublicUrl(url) {
   const u = String(url ?? '')
-  const marker = '/api/media/s3/'
+  const marker = '/static/media/s3/'
   const i = u.indexOf(marker)
   if (i !== -1) {
     const pathPart = u.slice(i + marker.length).split('?')[0]
@@ -502,3 +502,4 @@ export async function listAllObjectKeysUnderPrefix(prefix) {
   } while (continuationToken)
   return keys
 }
+

@@ -1,11 +1,11 @@
-# Read-only public platform report
+﻿# Read-only public platform report
 
 Date: 2026-06-01  
 Branch: `readonly-public-platform`
 
 ## Objective
 
-Disable all user-facing and administrator-facing CMS editing while preserving public content viewing, MongoDB reads, and S3 media delivery (`/api/media/s3/*`).
+Disable all user-facing and administrator-facing CMS editing while preserving public content viewing, MongoDB reads, and S3 media delivery (`/static/media/s3/*`).
 
 ## Summary
 
@@ -85,9 +85,9 @@ Examples (non-exhaustive): `/api/admin/page-config`, `/api/admin/homepage-config
 | `GET /api/cms` | Public CMS page config |
 | `GET /api/page-config` | Page config read |
 | `GET /api/homepage-config` | Homepage layout/media |
-| `GET /api/media` | Media library / disaster presign |
-| `GET /api/media/s3/*` | S3 proxy stream |
-| `GET /api/content/*` | Section content reads |
+| `GET /static/media` | Media library / disaster presign |
+| `GET /static/media/s3/*` | S3 proxy stream |
+| `GET /static/content/*` | Section content reads |
 | Public feature POST | Vision, PGBC Q&A, guidance, notifications, etc. (not CMS writes) |
 
 ## S3 paths preserved
@@ -99,7 +99,7 @@ No changes to:
 - `server/mediaKeyRouting.mjs`
 - `src/utils/contentMediaResolver.ts`
 
-Delivery path remains: **S3 → EC2 `/api/media/s3/*` → frontend**.
+Delivery path remains: **S3 → EC2 `/static/media/s3/*` → frontend**.
 
 ## Mongo collections preserved
 
@@ -119,7 +119,7 @@ npm run build
 | --- | --- |
 | Homepage + spotlight | Loads from CMS + S3 |
 | Learn & Train | Videos via CMS/S3 |
-| Disaster Dashboard | Media via manifest + `/api/media/s3/*` |
+| Disaster Dashboard | Media via manifest + `/static/media/s3/*` |
 | PGBC | PDFs via `contentMediaResolver` proxy |
 | Material Hubs | Guidance/hub images via S3 proxy |
 | Infrastructure Models | PDFs/images via S3 |
@@ -134,3 +134,4 @@ npm run build
 ## Android
 
 No changes under `android/`, `capacitor.config.*`, or Gradle. APK continues to use the same public GET and S3 media APIs.
+

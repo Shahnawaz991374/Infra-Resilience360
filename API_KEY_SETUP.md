@@ -1,4 +1,4 @@
-# API Key Configuration Guide
+﻿# API Key Configuration Guide
 
 This document explains how to properly configure OpenAI API keys across the entire Resilience360 ecosystem with multi-key support and automatic quota rotation.
 
@@ -9,7 +9,7 @@ The application now supports **multiple OpenAI API keys** with automatic rotatio
 1. **Main Backend** (`server/index.mjs`) - Text completions and image generation
 2. **GBCP Portal** (`GBCP Portal/netlify/functions/ai-summary.js`) - Code summarization
 3. **Main App** (`src/App.tsx`) - All AI features
-4. **Material Hub Portal** - Uses main backend via `VITE_PORTAL_API_BASE_URL`
+4. **Material Hub Portal** - Uses main backend via `VITE_PORTAL_STATIC_BASE_URL`
 
 ## Configuration Files
 
@@ -91,10 +91,10 @@ OPENAI_API_KEY=sk-fallback-key (optional, if OPENAI_API_KEYS not provided)
 
 ### 3. Material Hub Portal
 
-**Uses**: Main backend (`VITE_PORTAL_API_BASE_URL`)
+**Uses**: Main backend (`VITE_PORTAL_STATIC_BASE_URL`)
 
 **Connection**:
-- Configure `VITE_PORTAL_API_BASE_URL` or rely on same-origin routing; endpoint is `POST /api/material-hubs/ai-agent` on your deployed API host (no baked-in URL).
+- Configure `VITE_PORTAL_STATIC_BASE_URL` or rely on same-origin routing; endpoint is `POST /api/material-hubs/ai-agent` on your deployed API host (no baked-in URL).
 - Backend uses: `OPENAI_API_KEYS` from root `.env`
 
 ### 4. PGBC Portal
@@ -266,3 +266,4 @@ A: Yes - the code supports both `OPENAI_API_KEYS` and `OPENAI_API_KEY`. Use `OPE
 
 **Last Updated**: March 3, 2026  
 **Version**: 1.0 - Multi-key API Rotation Support
+

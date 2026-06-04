@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Smart Construction + Material Hubs portal media -> S3 -> Mongo mapper.
  *
  * Scope:
@@ -240,7 +240,7 @@ async function main() {
       missing.push(seed.fileName)
       continue
     }
-    const key = `universal-cms/portals/${seed.section}/${seed.matchedId}/${seed.fileName}`
+    const key = `resilience360-static/portals/${seed.section}/${seed.matchedId}/${seed.fileName}`
     const buffer = fs.readFileSync(localAbs)
     const url = await uploadBufferToS3({
       key,
@@ -282,3 +282,4 @@ main().catch(async (e) => {
   }
   process.exit(1)
 })
+

@@ -1,6 +1,6 @@
-/**
+﻿/**
  * Maps legacy local public paths (under audited folders) to canonical S3 object keys.
- * Keys may live under `resilience360/` or `universal-cms/` — server `mediaKeyCandidates` resolves aliases.
+ * Keys may live under `resilience360/` or `resilience360-static/` — server `mediaKeyCandidates` resolves aliases.
  */
 
 export type ContentMediaCategory =
@@ -36,41 +36,41 @@ export const EXACT_LOCAL_TO_S3_KEY: Record<string, string> = {
 
   // Material Hub — guidance (portal sync seeds)
   'assets/guidance/bamboo-installation-guide.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-bamboo-installation/bamboo-installation-guide.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-bamboo-installation/bamboo-installation-guide.png',
   'assets/guidance/cgi-sheet-roofing.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png',
   'assets/guidance/disaster-resilient-rope-tying-methods.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-rope-tying/disaster-resilient-rope-tying-methods.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-rope-tying/disaster-resilient-rope-tying-methods.png',
   'assets/guidance/durable-wooden-plank-assembly-guide.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-wooden-plank/durable-wooden-plank-assembly-guide.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-wooden-plank/durable-wooden-plank-assembly-guide.png',
   'assets/guidance/eps-panel-fitting-guide.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-eps-panel/eps-panel-fitting-guide.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-eps-panel/eps-panel-fitting-guide.png',
   'assets/guidance/pallet-handling-and-storage.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-pallet/pallet-handling-and-storage.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-pallet/pallet-handling-and-storage.png',
   'assets/guidance/polythene-sheet-installation-guide.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-polythene-sheet/polythene-sheet-installation-guide.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-polythene-sheet/polythene-sheet-installation-guide.png',
   'assets/guidance/steel-girder-placement-guide.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-steel-girder/steel-girder-placement-guide.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-steel-girder/steel-girder-placement-guide.png',
   'assets/guidance/wooden-stick-chick-mat-application.png':
-    'universal-cms/portals/material-hubs/material-hubs-guidance-chick-mat/wooden-stick-chick-mat-application.png',
+    'resilience360-static/portals/material-hubs/material-hubs-guidance-chick-mat/wooden-stick-chick-mat-application.png',
 
   // Material Hub — hub images
-  'assets/hubs/gilgit.jpg': 'universal-cms/portals/material-hubs/material-hubs-gilgit/gilgit.jpg',
-  'assets/hubs/muzaffargarh.jpg': 'universal-cms/portals/material-hubs/material-hubs-muzaffargarh/muzaffargarh.jpg',
-  'assets/hubs/sukkur.jpg': 'universal-cms/portals/material-hubs/material-hubs-sukkur/sukkur.jpg',
+  'assets/hubs/gilgit.jpg': 'resilience360-static/portals/material-hubs/material-hubs-gilgit/gilgit.jpg',
+  'assets/hubs/muzaffargarh.jpg': 'resilience360-static/portals/material-hubs/material-hubs-muzaffargarh/muzaffargarh.jpg',
+  'assets/hubs/sukkur.jpg': 'resilience360-static/portals/material-hubs/material-hubs-sukkur/sukkur.jpg',
 
   // Material Hub — material thumbnails
-  'assets/materials/bamboo.jpg': 'universal-cms/portals/material-hubs/material-hubs-bamboo/bamboo.jpg',
+  'assets/materials/bamboo.jpg': 'resilience360-static/portals/material-hubs/material-hubs-bamboo/bamboo.jpg',
   'assets/materials/wooden-stick-chick-mat.jpg':
-    'universal-cms/portals/material-hubs/material-hubs-wooden-stick-chick-mat/wooden-stick-chick-mat.jpg',
+    'resilience360-static/portals/material-hubs/material-hubs-wooden-stick-chick-mat/wooden-stick-chick-mat.jpg',
   'assets/materials/polythene-sheet.jpg':
-    'universal-cms/portals/material-hubs/material-hubs-polythene-sheet/polythene-sheet.jpg',
-  'assets/materials/cotton-rope.jpg': 'universal-cms/portals/material-hubs/material-hubs-cotton-rope/cotton-rope.jpg',
-  'assets/materials/steel-girder.jpg': 'universal-cms/portals/material-hubs/material-hubs-steel-girder/steel-girder.jpg',
-  'assets/materials/cgi-sheet.jpg': 'universal-cms/portals/material-hubs/material-hubs-cgi-sheet/cgi-sheet.jpg',
-  'assets/materials/wooden-plank.jpg': 'universal-cms/portals/material-hubs/material-hubs-wooden-plank/wooden-plank.jpg',
-  'assets/materials/eps-panel.jpg': 'universal-cms/portals/material-hubs/material-hubs-eps-panel/eps-panel.jpg',
-  'assets/materials/pallet.jpg': 'universal-cms/portals/material-hubs/material-hubs-pallet/pallet.jpg',
+    'resilience360-static/portals/material-hubs/material-hubs-polythene-sheet/polythene-sheet.jpg',
+  'assets/materials/cotton-rope.jpg': 'resilience360-static/portals/material-hubs/material-hubs-cotton-rope/cotton-rope.jpg',
+  'assets/materials/steel-girder.jpg': 'resilience360-static/portals/material-hubs/material-hubs-steel-girder/steel-girder.jpg',
+  'assets/materials/cgi-sheet.jpg': 'resilience360-static/portals/material-hubs/material-hubs-cgi-sheet/cgi-sheet.jpg',
+  'assets/materials/wooden-plank.jpg': 'resilience360-static/portals/material-hubs/material-hubs-wooden-plank/wooden-plank.jpg',
+  'assets/materials/eps-panel.jpg': 'resilience360-static/portals/material-hubs/material-hubs-eps-panel/eps-panel.jpg',
+  'assets/materials/pallet.jpg': 'resilience360-static/portals/material-hubs/material-hubs-pallet/pallet.jpg',
 }
 
 /** Prefix rules applied when no exact match exists */
@@ -95,7 +95,7 @@ export const LOCAL_PREFIX_RULES: Array<{
       const file = m[1].replace(/\\/g, '/')
       const slug = file.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
       return [
-        `universal-cms/portals/material-hubs/material-hubs-guidance-${slug}/${file}`,
+        `resilience360-static/portals/material-hubs/material-hubs-guidance-${slug}/${file}`,
         `resilience360/material-hubs/guidance/${file}`,
       ]
     },
@@ -106,7 +106,7 @@ export const LOCAL_PREFIX_RULES: Array<{
     toS3Key: (_rel, m) => {
       const file = m[1]
       const hub = file.replace(/\.[^.]+$/, '').toLowerCase()
-      return [`universal-cms/portals/material-hubs/material-hubs-${hub}/${file}`]
+      return [`resilience360-static/portals/material-hubs/material-hubs-${hub}/${file}`]
     },
   },
   {
@@ -127,7 +127,7 @@ export const LOCAL_PREFIX_RULES: Array<{
         : file
       return [
         `resilience360/disaster-dashboard/${folder}/${kind}`,
-        `universal-cms/disaster-dashboard/${folder}/${kind}`,
+        `resilience360-static/disaster-dashboard/${folder}/${kind}`,
         `disaster-dashboard/${folder}/${kind}`,
       ]
     },
@@ -135,7 +135,7 @@ export const LOCAL_PREFIX_RULES: Array<{
   {
     category: 'retrofit-pdf',
     match: /^(?:public\/)?assets\/pdfs\/(.+\.pdf)$/i,
-    toS3Key: (_rel, m) => [`resilience360/retrofit/${m[1]}`, `universal-cms/retrofit/${m[1]}`],
+    toS3Key: (_rel, m) => [`resilience360/retrofit/${m[1]}`, `resilience360-static/retrofit/${m[1]}`],
   },
   {
     category: 'infra-model-pdf',
@@ -160,9 +160,10 @@ export const LOCAL_PREFIX_RULES: Array<{
     toS3Key: (rel) => {
       const file = rel.split('/').pop() ?? rel
       return [
-        `universal-cms/spotlight carousel home/${file}`,
-        `universal-cms/spotlight carosel home/${file}`,
+        `resilience360-static/spotlight carousel home/${file}`,
+        `resilience360-static/spotlight carosel home/${file}`,
       ]
     },
   },
 ]
+

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Phases 1–6: Mobile static platform media inventory, reference trace, S3 verify, removal plan.
  * Does NOT delete any files.
  *
@@ -49,7 +49,7 @@ const SCAN_ROOTS = [
 
 const BUCKET = String(process.env.S3_BUCKET || 'pak-population-data').trim()
 const REGION = String(process.env.S3_REGION || process.env.AWS_REGION || 'eu-north-1').trim()
-const API_BASE = String(process.env.API_BASE || process.env.VITE_API_BASE_URL || 'https://api.infraresilience.org')
+const API_BASE = String(process.env.API_BASE || process.env.VITE_SITE_URL || 'https://api.infraresilience.org')
   .trim()
   .replace(/\/+$/, '')
 const UPLOAD_MISSING = process.env.UPLOAD_MISSING === '1'
@@ -112,7 +112,7 @@ function inferS3KeyCandidates(relPosix) {
     const file = mhGuide[1].replace(/\\/g, '/')
     const slug = file.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
     keys.push(
-      `universal-cms/portals/material-hubs/material-hubs-guidance-${slug}/${file}`,
+      `resilience360-static/portals/material-hubs/material-hubs-guidance-${slug}/${file}`,
       `resilience360/material-hubs/guidance/${file}`,
     )
   }
@@ -121,14 +121,14 @@ function inferS3KeyCandidates(relPosix) {
   if (mhHub) {
     const file = mhHub[1]
     const hub = file.replace(/\.[^.]+$/, '').toLowerCase()
-    keys.push(`universal-cms/portals/material-hubs/material-hubs-${hub}/${file}`)
+    keys.push(`resilience360-static/portals/material-hubs/material-hubs-${hub}/${file}`)
   }
 
   const mhMat = full.match(/^(?:public\/)?material-hubs\/assets\/materials\/(.+)$/i)
   if (mhMat) {
     const file = mhMat[1]
     const id = file.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    keys.push(`universal-cms/portals/material-hubs/material-hubs-${id}/${file}`)
+    keys.push(`resilience360-static/portals/material-hubs/material-hubs-${id}/${file}`)
   }
 
   const disaster = full.match(
@@ -140,14 +140,14 @@ function inferS3KeyCandidates(relPosix) {
     const kind = file.includes('video') ? 'video.mp4' : file.includes('audio') ? 'audio.m4a' : file.startsWith('image') ? 'image.png' : file
     keys.push(
       `resilience360/disaster-dashboard/${folder}/${kind}`,
-      `universal-cms/disaster-dashboard/${folder}/${kind}`,
+      `resilience360-static/disaster-dashboard/${folder}/${kind}`,
       `disaster-dashboard/${folder}/${kind}`,
     )
   }
 
   const retrofit = full.match(/^(?:public\/)?assets\/pdfs\/(.+\.pdf)$/i)
   if (retrofit) {
-    keys.push(`resilience360/retrofit/${retrofit[1]}`, `universal-cms/retrofit/${retrofit[1]}`)
+    keys.push(`resilience360/retrofit/${retrofit[1]}`, `resilience360-static/retrofit/${retrofit[1]}`)
   }
 
   const infra = full.match(/^(?:public\/)?assets\/models\/(.+)$/i)
@@ -168,7 +168,7 @@ function inferS3KeyCandidates(relPosix) {
 
   if (/^spotlight[\\/].+/i.test(rel)) {
     const file = rel.split('/').pop() ?? rel
-    keys.push(`universal-cms/spotlight carousel home/${file}`, `universal-cms/spotlight carosel home/${file}`)
+    keys.push(`resilience360-static/spotlight carousel home/${file}`, `resilience360-static/spotlight carosel home/${file}`)
   }
 
   if (/\.pdf$/i.test(rel) && !rel.includes('/')) {
@@ -176,7 +176,7 @@ function inferS3KeyCandidates(relPosix) {
   }
 
   if (keys.length === 0) {
-    if (p.startsWith('public/')) keys.push(`universal-cms/migrated/${p.replace(/^public\//, '')}`)
+    if (p.startsWith('public/')) keys.push(`resilience360-static/migrated/${p.replace(/^public\//, '')}`)
     else if (p.startsWith('src/')) keys.push(`resilience360/${p.replace(/^src\//, '')}`)
     else keys.push(`resilience360/migrated/${p}`)
   }
@@ -358,7 +358,7 @@ function isRequiredLocal(rel) {
 
 function proxyUrl(s3Key) {
   const enc = s3Key.split('/').filter(Boolean).map((s) => encodeURIComponent(s)).join('/')
-  return `${API_BASE}/api/media/s3/${enc}`
+  return `${API_BASE}/static/media/s3/${enc}`
 }
 
 function formatBytes(n) {
@@ -491,7 +491,7 @@ async function main() {
     const s3Candidates = inferS3KeyCandidates(file.rel)
     const s3Key = s3Candidates[0] ?? ''
     const inResilience = s3Candidates.some((k) => k.startsWith('resilience360/') || k.startsWith('resilient-infra-models/'))
-    const inCms = s3Candidates.some((k) => k.startsWith('universal-cms/'))
+    const inCms = s3Candidates.some((k) => k.startsWith('resilience360-static/'))
     const candidateS3 = classification === 'Content media' || classification === 'Unused media'
     const candidateRemoval =
       candidateS3 && !reqLocal && classification !== 'Build artifact' && classification !== 'Required local asset'
@@ -623,7 +623,7 @@ async function main() {
     '',
     `Generated: ${new Date().toISOString()}`,
     `Bucket: \`s3://${BUCKET}/\``,
-    `Prefixes: \`resilience360/\`, \`universal-cms/\`, \`resilient-infra-models/\``,
+    `Prefixes: \`resilience360/\`, \`resilience360-static/\`, \`resilient-infra-models/\``,
     `Check method: AWS SDK HeadObject (private bucket; multiple key candidates per file)`,
     '',
     '## Summary',
@@ -764,3 +764,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

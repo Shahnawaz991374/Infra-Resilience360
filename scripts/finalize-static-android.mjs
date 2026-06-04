@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Finalize static Android: S3 canonical keys, proxy URLs in static JSON, prune bundled content media.
  */
 import fs from 'node:fs'
@@ -154,7 +154,7 @@ async function ensurePgbcKeys() {
 function patchHomepageJson() {
   const p = path.join(repoRoot, 'src/data/static/homepage.json')
   const data = JSON.parse(fs.readFileSync(p, 'utf8'))
-  const proxy = (key) => `/api/media/s3/${key.split('/').map(encodeURIComponent).join('/')}`
+  const proxy = (key) => `/static/media/s3/${key.split('/').map(encodeURIComponent).join('/')}`
   data.backgroundImage = proxy('resilience360/background/home.jpg')
   data.backgroundVideo = proxy('resilience360/background/home.mp4')
   if (data.backgroundMedia) {
@@ -196,3 +196,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

@@ -1,6 +1,6 @@
-/**
+﻿/**
  * Production-equivalent Learn & Train catalog when Mongo export is unavailable.
- * URLs use `/api/media/s3/{key}` so the EC2 media proxy serves private bucket objects.
+ * URLs use `/static/media/s3/{key}` so the EC2 media proxy serves private bucket objects.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -29,7 +29,7 @@ export function buildProxyMediaUrlForKey(s3Key) {
     .filter(Boolean)
     .map((seg) => encodeURIComponent(seg))
     .join('/')
-  return `/api/media/s3/${encoded}`
+  return `/static/media/s3/${encoded}`
 }
 
 /**
@@ -63,3 +63,4 @@ export function buildBundledLearnSeeds() {
     cmsPriority: videos.length > 0,
   }
 }
+

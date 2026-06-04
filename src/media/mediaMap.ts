@@ -1,4 +1,4 @@
-/** Maps Learn & Train card ids to legacy keys (i18n titles only; video URLs from GET /api/content/learn). */
+﻿/** Maps Learn & Train card ids to legacy keys (i18n titles only; video URLs from GET /static/content/learn). */
 export const learnVideoIdToLearnKey: Record<string, string> = {
   'flood-barriers': 'floodProtection',
   'monsoon-damages': 'monsoon',
@@ -17,12 +17,13 @@ export const learnVideoIdToLearnKey: Record<string, string> = {
 
 export type LearnVideoKey = string
 
-/** Playback uses GET /api/content/learn only — no hardcoded S3 URLs. */
+/** Playback uses GET /static/content/learn only — no hardcoded S3 URLs. */
 export function getS3FallbackUrlForLearnVideoId(_videoId: string): string {
   return ''
 }
 
-/** Layout video from GET /api/content/inframodels only. */
+/** Layout video from GET /static/content/inframodels only. */
 export function getS3FallbackUrlForInfraLayout(): string {
   return ''
 }
+

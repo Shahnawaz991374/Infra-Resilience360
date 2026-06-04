@@ -1,4 +1,4 @@
-# Static Platform Migration Report
+﻿# Static Platform Migration Report
 
 **Branch:** `static-platform-migration`  
 **Date:** 2026-06-01  
@@ -6,7 +6,7 @@
 
 ## Summary
 
-The web app no longer calls `GET /api/cms`, `GET /api/homepage-config`, or CMS mapping endpoints for public rendering. Content is loaded from `src/data/static/*.json` at build time. Media continues to flow **S3 → EC2 `/api/media` proxy → app** using the existing resolver (`contentMediaResolver.ts`, `S3Media*` components).
+The web app no longer calls `GET /api/cms`, `GET /api/homepage-config`, or CMS mapping endpoints for public rendering. Content is loaded from `src/data/static/*.json` at build time. Media continues to flow **S3 → EC2 `/static/media` proxy → app** using the existing resolver (`contentMediaResolver.ts`, `S3Media*` components).
 
 `npm run build` completes successfully after migration.
 
@@ -59,12 +59,12 @@ The following are **no longer registered** in `server/index.mjs` (static app doe
 | `cms_phase2_mappings` / mapping API | `staticContent.getStaticCmsMappedSection()` + seeds in JSON |
 | Retrofit CMS API | `src/data/static/retrofit.json` (`cms` block) |
 
-**Optional runtime:** `GET /api/media?section=learn` still used when static learn catalog is empty (video library from media API, not page_config).
+**Optional runtime:** `GET /static/media?section=learn` still used when static learn catalog is empty (video library from media API, not page_config).
 
 ## S3 paths preserved
 
 - Background: `resilience360/background/home.mp4`, `home.jpg`
-- Shell logo: `universal-cms/homepage/shell/ndma-logo.png`
+- Shell logo: `resilience360-static/homepage/shell/ndma-logo.png`
 - All `contentMediaResolver` / `contentMediaLocalMap` keys unchanged
 - Portal and section media resolution unchanged
 
@@ -72,7 +72,7 @@ The following are **no longer registered** in `server/index.mjs` (static app doe
 
 - **Capacitor / Gradle / `android/`:** Not modified
 - **APK/AAB:** Uses same Vite build; static JSON bundled in `main` chunk; portal base URLs still adjusted via `portalDelivery` + Capacitor env
-- **Media:** Same S3 → `/api/media/s3/*` path as web
+- **Media:** Same S3 → `/static/media/s3/*` path as web
 
 ## Regenerating static content
 
@@ -91,3 +91,4 @@ npm run build
 ## Do not merge to `main` until
 
 All manual validation items pass in staging/production-like environment.
+

@@ -1,6 +1,6 @@
-/**
+﻿/**
  * One-time repair: Learn & Train video rows in `cms_media_library` must have
- * `url` pointing at `/api/media/s3/{s3Key}`. Rows with missing/wrong `url` are
+ * `url` pointing at `/static/media/s3/{s3Key}`. Rows with missing/wrong `url` are
  * fixed from `s3Key` only (no filename guessing).
  *
  * Usage (from repo root, with MONGODB_URI in .env or env):
@@ -74,3 +74,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

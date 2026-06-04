@@ -1,4 +1,4 @@
-import { buildApiTargets, fetchApi } from './apiBase'
+﻿import { buildApiTargets, fetchApi } from './apiBase'
 import { fetchSectionContent } from './sectionContent'
 
 const fetchWithTimeout = async (input: RequestInfo | URL, init: RequestInit, timeoutMs = 70000): Promise<Response> => {
@@ -109,9 +109,9 @@ const fallbackModelSpecs: Omit<InfraModel, 'imageDataUrl'>[] = [
   },
 ]
 
-const S3_INFRA_MEDIA_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/infra-models'
+const S3_INFRA_MEDIA_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/infra-models'
 /** Elevated / flood-housing hero assets are synced under infra-resilience on S3. */
-const S3_INFRA_RESILIENCE_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/infra-resilience'
+const S3_INFRA_RESILIENCE_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/infra-resilience'
 
 const practicalModelImagePool = [
   `${S3_INFRA_RESILIENCE_BASE}/flood-housing-cluster-pk/flood-housing-cluster-pk.jpg`,
@@ -322,3 +322,4 @@ export const fetchResilienceInfraModels = async (payload: {
     return { models: fallbackModels }
   }
 }
+

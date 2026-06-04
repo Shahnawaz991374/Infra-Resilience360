@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useMemo, useState } from 'react'
+﻿import { type CSSProperties, useEffect, useMemo, useState } from 'react'
 import type { UniversalElementPayload } from '../../types/universalElement'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language, SectionKey } from '../../types/sectionKeys'
@@ -32,8 +32,8 @@ export type HomeCardTileProps = {
 }
 
 const DEFAULT_SPOTLIGHT_HOME_MEDIA_BASES = [
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/spotlight%20carosel%20home',
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/spotlight%20carousel%20home',
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/spotlight%20carosel%20home',
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/spotlight%20carousel%20home',
 ] as const
 
 const SPOTLIGHT_HOME_MEDIA_BASES = (() => {
@@ -421,3 +421,4 @@ export function HomeCardTile({
     </button>
   )
 }
+

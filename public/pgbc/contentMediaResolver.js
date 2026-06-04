@@ -1,5 +1,5 @@
-/**
- * PGBC portal — resolve legacy `All Codes/...pdf` paths to `/api/media/s3/...`.
+﻿/**
+ * PGBC portal — resolve legacy `All Codes/...pdf` paths to `/static/media/s3/...`.
  */
 (function initR360PgbcContentMedia(global) {
   const MEDIA_UNAVAILABLE_MESSAGE =
@@ -42,7 +42,7 @@
         return encodeURIComponent(seg);
       })
       .join('/');
-    const rel = '/api/media/s3/' + segments;
+    const rel = '/static/media/s3/' + segments;
     const hint = readApiBaseHint();
     if (hint) return hint + rel;
     try {
@@ -59,7 +59,7 @@
       .split('?')[0]
       .split('#')[0];
     if (!rel) return '';
-    if (rel.startsWith('/api/media/s3/')) return '';
+    if (rel.startsWith('/static/media/s3/')) return '';
     if (/^https?:\/\//i.test(rel)) {
       if (rel.indexOf('amazonaws.com/') >= 0) {
         const path = rel.slice(rel.indexOf('amazonaws.com/') + 'amazonaws.com/'.length);
@@ -100,3 +100,4 @@
     buildS3ProxyUrl: buildS3ProxyUrl,
   };
 })(typeof window !== 'undefined' ? window : globalThis);
+

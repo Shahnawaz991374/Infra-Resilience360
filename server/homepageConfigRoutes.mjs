@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Homepage configuration (MongoDB homepage_config + optional S3 media).
  * Static migration baseline: `src/data/homepageStaticDefaults.json`
  */
@@ -523,7 +523,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
           }
           const previousBackgroundImage = safeString(base.backgroundImage)
           const ext = guessExt(imgFile.originalname, imgFile.mimetype, 'png')
-          const key = normalizeS3ObjectKey(`universal-cms/homepage/background/background-image.${ext}`)
+          const key = normalizeS3ObjectKey(`resilience360-static/homepage/background/background-image.${ext}`)
           backgroundImage = await uploadBufferToS3({
             key,
             buffer: imgFile.buffer,
@@ -559,7 +559,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
             return res.status(503).json({ error: 'S3 is not configured; cannot upload background video.' })
           }
           const ext = guessExt(vidFile.originalname, vidFile.mimetype, 'mp4')
-          const key = normalizeS3ObjectKey(`universal-cms/homepage/background/background-video.${ext}`)
+          const key = normalizeS3ObjectKey(`resilience360-static/homepage/background/background-video.${ext}`)
           backgroundVideo = await uploadBufferToS3({
             key,
             buffer: vidFile.buffer,
@@ -596,7 +596,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
               return res.status(503).json({ error: 'S3 is not configured; cannot upload card icon.' })
             }
             const ext = guessExt(f.originalname, f.mimetype, 'png')
-            const key = normalizeS3ObjectKey(`universal-cms/homepage/icons/card-icon-${i}-${Date.now()}.${ext}`)
+            const key = normalizeS3ObjectKey(`resilience360-static/homepage/icons/card-icon-${i}-${Date.now()}.${ext}`)
             const iconUrl = await uploadBufferToS3({
               key,
               buffer: f.buffer,
@@ -627,7 +627,7 @@ export function registerHomepageConfigRoutes(app, { requireAdminSession }) {
               return res.status(503).json({ error: 'S3 is not configured; cannot upload card background image.' })
             }
             const ext = guessExt(bgf.originalname, bgf.mimetype, 'jpg')
-            const key = normalizeS3ObjectKey(`universal-cms/homepage/card-bg/card-bg-${i}-${Date.now()}.${ext}`)
+            const key = normalizeS3ObjectKey(`resilience360-static/homepage/card-bg/card-bg-${i}-${Date.now()}.${ext}`)
             const bgUrl = await uploadBufferToS3({
               key,
               buffer: bgf.buffer,
@@ -706,3 +706,4 @@ function guessExt(originalName, mime, fallback) {
   if (m.includes('webm')) return 'webm'
   return fallback
 }
+

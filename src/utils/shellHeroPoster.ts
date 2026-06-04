@@ -1,4 +1,4 @@
-import { fixApiUrl } from './fixApiUrl'
+﻿import { fixApiUrl } from './fixApiUrl'
 
 /**
  * Poster URL for the home shell background video: prefer a real still image from
@@ -13,5 +13,6 @@ export function resolveShellVideoPoster(shellBackgroundImage: string): string {
       return resolved
     }
   }
-  return 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/background/app-background.webp'
+  return 'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/homepage/background/app-background.webp'
 }
+

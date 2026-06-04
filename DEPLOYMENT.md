@@ -1,4 +1,4 @@
-# Resilience360 deployment guide
+﻿# Resilience360 deployment guide
 
 ## Overview
 
@@ -14,8 +14,8 @@ This repository includes:
 - Set at **build time**:
 
 ```bash
-VITE_API_BASE_URL=https://your-api-host.example.com
-# Optional alias (ignored if VITE_API_BASE_URL is set):
+VITE_SITE_URL=https://your-api-host.example.com
+# Optional alias (ignored if VITE_SITE_URL is set):
 # VITE_API_URL=https://your-api-host.example.com
 ```
 
@@ -58,5 +58,6 @@ npm run dev       # Vite (proxies /api to 10000 when using same-origin)
 ## Workflow
 
 1. Deploy API to your HTTPS host; set secrets there.
-2. Point `VITE_API_BASE_URL` at that host; build and deploy the frontend.
+2. Point `VITE_SITE_URL` at that host; build and deploy the frontend.
 3. Confirm CORS allows your exact browser origin (Vercel production + previews as needed).
+

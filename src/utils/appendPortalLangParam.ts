@@ -1,6 +1,6 @@
 /**
  * Appends `r360_api_base` so embedded static bundles (Retrofit, Disaster Dashboard, …) can call
- * the real API when the UI is on Vercel and `VITE_API_BASE_URL` was not baked into that bundle.
+ * an explicit backend endpoint when required by legacy bundles.
  */
 export function appendPortalApiBaseHint(url: string, apiBase: string): string {
   const b = apiBase.trim().replace(/\/+$/, '')

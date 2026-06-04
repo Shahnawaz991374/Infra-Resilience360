@@ -1,4 +1,4 @@
-# Static Platform — Release Approval
+﻿# Static Platform — Release Approval
 
 **Branch:** `static-platform-migration`  
 **Date:** 2026-06-01  
@@ -10,7 +10,7 @@
 
 | Criterion | Status | Evidence |
 |-----------|--------|----------|
-| Learn content complete | **Pass** | `learn.json` — **13 videos**, categories, iconMap, S3 keys + `/api/media/s3/*` URLs |
+| Learn content complete | **Pass** | `learn.json` — **13 videos**, categories, iconMap, S3 keys + `/static/media/s3/*` URLs |
 | S3 media architecture | **Pass** | `contentMediaResolver`, `media.routes.mjs`, `dynamicMedia.mjs` unchanged |
 | No CMS page APIs | **Pass** | `cmsService` / `homepageConfig` / `pageConfig` → static JSON |
 | Admin removed | **Pass** | No `src/admin`, no admin Vite entries, CMS routes unmounted |
@@ -30,7 +30,7 @@
 
 **Runtime:**
 
-- `fetchLearnSeedsStrict()` reads **static JSON only** (no `GET /api/media?section=learn`).  
+- `fetchLearnSeedsStrict()` reads **static JSON only** (no `GET /static/media?section=learn`).  
 - `fetchSectionContent('learn')` uses `learnStaticCatalog.ts` (static items, not Mongo).  
 
 **To refresh from production Mongo:**
@@ -44,7 +44,7 @@ node scripts/export-static-cms-content.mjs
 
 ## 2. S3 verification
 
-- Media delivery: **`/api/media/s3/{key}`** (EC2 proxy → `pak-population-data`).  
+- Media delivery: **`/static/media/s3/{key}`** (EC2 proxy → `pak-population-data`).  
 - Audit: `node scripts/verify-s3-media-links.mjs` → `docs/S3_MEDIA_AUDIT_REPORT.md`.  
 - Learn keys: `learn-and-train/{card-id}/video.mp4` (+ alternates in catalog).  
 - User errors: `MEDIA_UNAVAILABLE_MESSAGE` — no AWS codes exposed.  
@@ -73,7 +73,7 @@ Shell-only `page.elements` for iframe sections is **expected** (content lives in
 
 - Single Vite entry (`index.html`).  
 - Static JSON imported at build time (bundled in `main` chunk).  
-- Set `VITE_API_BASE_URL=https://api.<your-production-api>` for media proxy + feature APIs.  
+- Set `VITE_SITE_URL=https://api.<your-production-api>` for media proxy + feature APIs.  
 - No dependency on CMS or admin routes for rendering.  
 
 ---
@@ -81,7 +81,7 @@ Shell-only `page.elements` for iframe sections is **expected** (content lives in
 ## 5. Android compatibility
 
 - No changes under `android/` / Capacitor / Gradle.  
-- Same static bundle; `VITE_CAPACITOR=1` + API base for `/api/media/s3/*`.  
+- Same static bundle; `VITE_CAPACITOR=1` + API base for `/static/media/s3/*`.  
 - Portal paths use existing `portalDelivery` helpers.  
 
 ---
@@ -119,3 +119,4 @@ git push origin main
 | `scripts/validate-static-content.mjs` | Block empty learn/homepage |
 | `scripts/verify-s3-media-links.mjs` | S3 HEAD audit |
 | `server/bundledLearnVideoCatalog.mjs` | Learn catalog builder |
+

@@ -1,6 +1,6 @@
-/**
+﻿/**
  * S3 → `cms_media_library` (Mongo) — single index of CMS-visible objects.
- * Primary sync: only `resilience360/` + `universal-cms/` (see `s3MongoAutoSync.mjs`).
+ * Primary sync: only `resilience360/` + `resilience360-static/` (see `s3MongoAutoSync.mjs`).
  */
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
@@ -222,7 +222,7 @@ export async function autoSyncHomepageMedia() {
 }
 
 /**
- * Full pipeline: strict prefix sync (`resilience360/`, `universal-cms/`), then canonicalize `url` from `s3Key`.
+ * Full pipeline: strict prefix sync (`resilience360/`, `resilience360-static/`), then canonicalize `url` from `s3Key`.
  */
 export async function runCmsMediaLibraryAutoSync() {
   console.log('[s3-auto-sync] runCmsMediaLibraryAutoSync starting')
@@ -287,3 +287,4 @@ export async function fixMissingUrls() {
   console.log('[s3-auto-sync] fixMissingUrls complete', { fixed })
   return { fixed }
 }
+

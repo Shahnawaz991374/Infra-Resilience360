@@ -1,4 +1,4 @@
-# Build fix report — S3 media migration TypeScript
+﻿# Build fix report — S3 media migration TypeScript
 
 Date: 2026-06-01  
 Branch: `main`  
@@ -6,7 +6,7 @@ Command: `npm run build` (`tsc -b && vite build`)
 
 ## Summary
 
-Production build completes successfully with **zero TypeScript errors**. One compile blocker (TS6133) was fixed in the S3 local path map. S3 media routing (`contentMediaResolver`, `contentMediaLocalMap`, `/api/media/s3/*`) is unchanged in behavior.
+Production build completes successfully with **zero TypeScript errors**. One compile blocker (TS6133) was fixed in the S3 local path map. S3 media routing (`contentMediaResolver`, `contentMediaLocalMap`, `/static/media/s3/*`) is unchanged in behavior.
 
 ## TypeScript errors fixed
 
@@ -81,12 +81,12 @@ Verified by code paths and successful production bundle; runtime S3 object prese
 
 | Area | Resolver / delivery | Status |
 | --- | --- | --- |
-| **A. Homepage spotlight** | `resolveContentMediaCandidates` + `resolveSectionMediaUrl` in `HomeCardTile.tsx` | Routes to `/api/media/s3/universal-cms/spotlight…` |
-| **B. Disaster dashboard** | `guidanceVideoUrls.ts` → `/api/media/s3/`; friendly copy in `disasterDashboardStrings.ts` | Image/audio/video via API; errors sanitized |
-| **C. PGBC** | `public/pgbc/contentMediaResolver.js` + `resolvePgbcPdfPath` in `script.js` | PDFs → `/api/media/s3/resilience360/pgbc/…` |
-| **D. Material hubs** | `portalContentMedia.ts` in Home + Training portals | Guidance/hub/material images → `/api/media/s3/universal-cms/portals/material-hubs/…` |
+| **A. Homepage spotlight** | `resolveContentMediaCandidates` + `resolveSectionMediaUrl` in `HomeCardTile.tsx` | Routes to `/static/media/s3/resilience360-static/spotlight…` |
+| **B. Disaster dashboard** | `guidanceVideoUrls.ts` → `/static/media/s3/`; friendly copy in `disasterDashboardStrings.ts` | Image/audio/video via API; errors sanitized |
+| **C. PGBC** | `public/pgbc/contentMediaResolver.js` + `resolvePgbcPdfPath` in `script.js` | PDFs → `/static/media/s3/resilience360/pgbc/…` |
+| **D. Material hubs** | `portalContentMedia.ts` in Home + Training portals | Guidance/hub/material images → `/static/media/s3/resilience360-static/portals/material-hubs/…` |
 | **E. Learn & train** | Existing `sectionMediaUrl` + `resolveMedia` + `contentMediaResolver` local map | `learn-and-train/*` keys |
-| **F. Infrastructure models** | `App.tsx` infra helpers + `resilient-infra-models/` keys in resolver | PDFs via `/api/media/s3/` |
+| **F. Infrastructure models** | `App.tsx` infra helpers + `resilient-infra-models/` keys in resolver | PDFs via `/static/media/s3/` |
 | **G. Retrofit calculator** | `assets/pdfs/` prefix rules in `contentMediaLocalMap.ts` | `resilience360/retrofit/*` |
 
 **Note:** Embedded portal bundles under `public/material-hubs` and `public/disaster-dashboard` must be rebuilt from source when deploying portal UI changes.
@@ -98,3 +98,4 @@ npm run cms:media:migration-report
 ```
 
 Output: `docs/S3_MEDIA_MIGRATION_REPORT.md`
+

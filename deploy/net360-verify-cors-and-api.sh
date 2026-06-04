@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 # Run on your laptop or EC2 (no secrets). Verifies API DNS, CORS preflight (no redirect), and a sample POST.
 set -euo pipefail
 
@@ -26,6 +26,7 @@ echo ""
 echo ""
 echo "=== Tips ==="
 echo "1) If OPTIONS shows 301/302, fix nginx: do not redirect preflight; proxy OPTIONS to Node."
-echo "2) SPA must use VITE_API_BASE_URL=${API} (or rely on built-in NET360 companion = api subdomain)."
+echo "2) SPA must use VITE_SITE_URL=${API} (or rely on built-in NET360 companion = api subdomain)."
 echo "3) MongoDB URI must include /net360 (or your DB name). Atlas IP Access: allow EC2 public IP."
 echo "4) Register first: curl -X POST ${API}/api/auth/register -H 'Content-Type: application/json' -d '{\"email\":\"you@x.com\",\"password\":\"AtLeast8Chars\",\"name\":\"You\"}'"
+

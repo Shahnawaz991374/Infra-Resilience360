@@ -1,4 +1,4 @@
-# S3 Media Audit Report
+﻿# S3 Media Audit Report
 
 Generated: 2026-06-01T15:33:26.036Z
 
@@ -71,31 +71,32 @@ API proxy: not configured (direct S3 HEAD only)
 
 | Key | Content-Type |
 | --- | --- |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-wooden-plank/durable-wooden-plank-assembly-guide.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-rope-tying/disaster-resilient-rope-tying-methods.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-bamboo-installation/bamboo-installation-guide.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-eps-panel/eps-panel-fitting-guide.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-pallet/pallet-handling-and-storage.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-sukkur/sukkur.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-steel-girder/steel-girder-placement-guide.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-muzaffargarh/muzaffargarh.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-chick-mat/wooden-stick-chick-mat-application.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-wooden-stick-chick-mat/wooden-stick-chick-mat.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-bamboo/bamboo.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-gilgit/gilgit.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-guidance-polythene-sheet/polythene-sheet-installation-guide.png` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-cotton-rope/cotton-rope.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-wooden-plank/wooden-plank.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-polythene-sheet/polythene-sheet.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-pallet/pallet.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-steel-girder/steel-girder.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-cgi-sheet/cgi-sheet.jpg` | binary/octet-stream |
-| `universal-cms/portals/material-hubs/material-hubs-eps-panel/eps-panel.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-wooden-plank/durable-wooden-plank-assembly-guide.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-rope-tying/disaster-resilient-rope-tying-methods.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-bamboo-installation/bamboo-installation-guide.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-eps-panel/eps-panel-fitting-guide.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-pallet/pallet-handling-and-storage.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-sukkur/sukkur.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-steel-girder/steel-girder-placement-guide.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-muzaffargarh/muzaffargarh.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-chick-mat/wooden-stick-chick-mat-application.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-wooden-stick-chick-mat/wooden-stick-chick-mat.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-bamboo/bamboo.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-gilgit/gilgit.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-guidance-polythene-sheet/polythene-sheet-installation-guide.png` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-cotton-rope/cotton-rope.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-wooden-plank/wooden-plank.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-polythene-sheet/polythene-sheet.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-pallet/pallet.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-steel-girder/steel-girder.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-cgi-sheet/cgi-sheet.jpg` | binary/octet-stream |
+| `resilience360-static/portals/material-hubs/material-hubs-eps-panel/eps-panel.jpg` | binary/octet-stream |
 ## Notes
 
 - This script performs read-only HTTP HEAD checks; it does not modify S3.
-- **403 on direct S3 HEAD** is expected for private buckets; staging/production serve media via EC2 `/api/media/s3/*`.
-- All app-facing URLs should resolve through `/api/media/s3/{key}` (see `contentMediaResolver.ts`).
+- **403 on direct S3 HEAD** is expected for private buckets; staging/production serve media via EC2 `/static/media/s3/*`.
+- All app-facing URLs should resolve through `/static/media/s3/{key}` (see `contentMediaResolver.ts`).
 - Learn catalog is bundled in `src/data/static/learn.json` and `src/data/bundled/learnVideoCatalog.json` (no runtime CMS media API).
 - Re-run with `API_BASE=https://your-ec2-host` to validate proxy HEAD in addition to direct S3.
+

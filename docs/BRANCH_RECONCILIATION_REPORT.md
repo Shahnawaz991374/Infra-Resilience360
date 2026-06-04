@@ -1,4 +1,4 @@
-# Branch Reconciliation Report
+﻿# Branch Reconciliation Report
 
 **Generated:** 2026-06-01  
 **Repository:** Resilience360 (`D:\R360 final\Resilience360`)  
@@ -108,7 +108,7 @@ Common ancestor for `main` and `android-production-release`:
 |--------|-----------------|
 | `main` | `bc4c036`, `e655ed2` — `server/routes/media.routes.mjs`, proxy routing |
 | `android-production-release` | `c7ff1af` — `sectionMediaUrl.ts`, `BackgroundMedia.tsx`, `portalDelivery.ts` |
-| Both (after merge) | S3 URLs rewritten to `/api/media/s3/*` on native via `capacitorRuntime` + per-segment encoding |
+| Both (after merge) | S3 URLs rewritten to `/static/media/s3/*` on native via `capacitorRuntime` + per-segment encoding |
 
 ### Capacitor fixes
 
@@ -171,3 +171,4 @@ Proceed on `android-static-reconcile` (or fast-forward `main` after review):
 
 - Merge commit: `52796cf` on branch `android-static-reconcile`
 - Merge details: `docs/ANDROID_BRANCH_MERGE_REPORT.md`
+

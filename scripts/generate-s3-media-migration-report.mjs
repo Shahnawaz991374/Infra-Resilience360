@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Audit local content media under public folders and emit migration mapping report.
  *
  * Usage: node scripts/generate-s3-media-migration-report.mjs
@@ -48,17 +48,17 @@ function inferS3Destination(rel) {
   if (p.includes('/material-hubs/assets/guidance/')) {
     const file = path.basename(posix)
     const slug = file.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    return `universal-cms/portals/material-hubs/material-hubs-guidance-${slug}/${file}`
+    return `resilience360-static/portals/material-hubs/material-hubs-guidance-${slug}/${file}`
   }
   if (p.includes('/material-hubs/assets/hubs/')) {
     const file = path.basename(posix)
     const hub = file.replace(/\.[^.]+$/, '').toLowerCase()
-    return `universal-cms/portals/material-hubs/material-hubs-${hub}/${file}`
+    return `resilience360-static/portals/material-hubs/material-hubs-${hub}/${file}`
   }
   if (p.includes('/material-hubs/assets/materials/')) {
     const file = path.basename(posix)
     const id = file.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
-    return `universal-cms/portals/material-hubs/material-hubs-${id}/${file}`
+    return `resilience360-static/portals/material-hubs/material-hubs-${id}/${file}`
   }
   if (p.includes('/for-disaster-dashboard/') || p.includes('/for disaster dashboard/')) {
     const parts = posix.split(/for-disaster-dashboard|for disaster dashboard/i)
@@ -86,7 +86,7 @@ function inferS3Destination(rel) {
     }
     return `resilience360/infra-models/${sub}`
   }
-  return `universal-cms/migrated/${posix.replace(/^public\//, '')}`
+  return `resilience360-static/migrated/${posix.replace(/^public\//, '')}`
 }
 
 function inferComponent(rel) {
@@ -122,7 +122,7 @@ function replacementUrl(s3Key) {
     .split('/')
     .map((s) => encodeURIComponent(s))
     .join('/')
-  return `/api/media/s3/${encoded}`
+  return `/static/media/s3/${encoded}`
 }
 
 const rows = []
@@ -147,9 +147,9 @@ const lines = [
   '',
   'Bucket: `pak-population-data`',
   '',
-  'Roots: `resilience360/`, `universal-cms/`',
+  'Roots: `resilience360/`, `resilience360-static/`',
   '',
-  'Delivery: all replacement URLs use `/api/media/s3/*` (same-origin proxy).',
+  'Delivery: all replacement URLs use `/static/media/s3/*` (same-origin proxy).',
   '',
   '| Local file | S3 destination | Component | Replacement URL |',
   '| --- | --- | --- | --- |',
@@ -170,3 +170,4 @@ const outPath = path.join(repoRoot, 'docs', 'S3_MEDIA_MIGRATION_REPORT.md')
 fs.mkdirSync(path.dirname(outPath), { recursive: true })
 fs.writeFileSync(outPath, lines.join('\n'), 'utf8')
 console.info(`Wrote ${rows.length} rows to ${outPath}`)
+

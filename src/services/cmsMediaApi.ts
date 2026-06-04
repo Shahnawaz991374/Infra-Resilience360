@@ -1,5 +1,4 @@
-import type { CmsMediaLibraryItem, CmsMediaLibraryRowType } from '../types/cmsMedia'
-import { normalizeCmsMediaLibraryItem } from '../types/cmsMedia'
+﻿import type { CmsMediaLibraryItem, CmsMediaLibraryRowType } from '../types/cmsMedia'
 import type { MediaType } from '../types/media'
 import { fetchApi } from './apiBase'
 import { sameOriginApiBase } from './cmsApiOrigin'
@@ -13,7 +12,7 @@ function adminJsonHeaders(): Record<string, string> {
   }
 }
 
-/** Reconcile S3 `universal-cms/` objects with Mongo `cms_media_library`. */
+/** Reconcile S3 `resilience360-static/` objects with Mongo `cms_media_library`. */
 /** Server-only AI: map S3 objects → Mongo `cms_media_library` (matchedId). */
 export async function postAdminMediaAiMapFromS3(body?: { force?: boolean; maxKeys?: number }): Promise<{
   ok?: boolean
@@ -68,32 +67,15 @@ export async function postAdminCmsSyncS3(): Promise<{
   }
 }
 
-/** Public: media library rows for a section (Mongo; same data embedded in GET /api/page-config). */
+/** Static platform: media library API is disabled. */
 export async function fetchMediaBySection(section: string): Promise<CmsMediaLibraryItem[]> {
-  const q = encodeURIComponent(section.trim())
-  if (!q) return []
-  const url = `${API}/api/media?section=${q}`
-  try {
-    const res = await fetchApi(url, { cache: 'no-store' })
-    if (!res.ok) return []
-    const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
-    return Array.isArray(data.items) ? data.items.map((row) => normalizeCmsMediaLibraryItem(row)) : []
-  } catch {
-    return []
-  }
+  void section
+  return []
 }
 
-/** Public: media library rows across sections (Mongo truth). */
+/** Static platform: media library API is disabled. */
 export async function fetchAllMedia(): Promise<CmsMediaLibraryItem[]> {
-  const url = `${API}/api/media`
-  try {
-    const res = await fetchApi(url, { cache: 'no-store' })
-    if (!res.ok) return []
-    const data = (await res.json()) as { items?: CmsMediaLibraryItem[] }
-    return Array.isArray(data.items) ? data.items.map((row) => normalizeCmsMediaLibraryItem(row)) : []
-  } catch {
-    return []
-  }
+  return []
 }
 
 export type CmsMappingStatus = {
@@ -210,3 +192,4 @@ export async function postAdminDeactivateMedia(body: {
   }
   return true
 }
+

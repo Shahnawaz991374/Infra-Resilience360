@@ -1,4 +1,4 @@
-import { respondPublicDisasterMediaPresign } from '../controllers/cms.controller.mjs'
+﻿import { respondPublicDisasterMediaPresign } from '../controllers/cms.controller.mjs'
 import { isMongoConnected } from '../mongoConnection.mjs'
 import { listAllMedia, listMediaBySection, normalizePageKey, serializeMediaDoc } from '../cmsMediaLibraryHelpers.mjs'
 import { listAllObjectKeysUnderPrefix, normalizeS3ObjectKey, resolvePublicApiBase, streamS3ObjectToResponse } from '../s3CmsHelpers.mjs'
@@ -38,10 +38,10 @@ function mediaKeyCandidates(rawKey) {
   if (/\/audio\.m4a(?:[?#]|$)/i.test(key)) add(key.replace(/\/audio\.m4a(?=([?#].*)?$)/i, '/auio.m4a'))
 
   if (key.startsWith('resilience360/disaster-dashboard/')) {
-    add(key.replace(/^resilience360\/disaster-dashboard\//, 'universal-cms/disaster-dashboard/'))
+    add(key.replace(/^resilience360\/disaster-dashboard\//, 'resilience360-static/disaster-dashboard/'))
   }
-  if (key.startsWith('universal-cms/disaster-dashboard/')) {
-    add(key.replace(/^universal-cms\/disaster-dashboard\//, 'resilience360/disaster-dashboard/'))
+  if (key.startsWith('resilience360-static/disaster-dashboard/')) {
+    add(key.replace(/^resilience360-static\/disaster-dashboard\//, 'resilience360/disaster-dashboard/'))
   }
 
   // Hazard alias fallbacks
@@ -97,7 +97,7 @@ function isDisasterDashboardKey(rawKey) {
 
 function hazardAssetMetaFromKey(rawKey) {
   const key = safeString(rawKey).replace(/^\/+/, '')
-  const m = key.match(/^(?:resilience360|universal-cms)\/disaster-dashboard\/([^/]+)\/([^/?#]+)$/i)
+  const m = key.match(/^(?:resilience360|resilience360-static)\/disaster-dashboard\/([^/]+)\/([^/?#]+)$/i)
   if (!m) return null
   const hazard = safeString(m[1]).toLowerCase()
   const fileName = safeString(m[2]).toLowerCase()
@@ -117,7 +117,7 @@ async function discoverHazardAssetFallbackKeys(rawKey) {
   const caseVariants = [...new Set([meta.hazard, meta.hazard.charAt(0).toUpperCase() + meta.hazard.slice(1)])]
   const prefixes = [
     ...caseVariants.map((h) => `resilience360/disaster-dashboard/${h}`),
-    ...caseVariants.map((h) => `universal-cms/disaster-dashboard/${h}`),
+    ...caseVariants.map((h) => `resilience360-static/disaster-dashboard/${h}`),
     ...caseVariants.map((h) => `disasterdashboard/${h}`),
   ]
   const keys = []
@@ -292,15 +292,15 @@ export function registerMediaRoutes(app, deps = {}) {
 
   /**
    * Same-origin media proxy for S3 objects (GET + HEAD).
-   * Supports legacy and normalized keys under `/api/media/s3/<key...>`.
+   * Supports legacy and normalized keys under `/static/media/s3/<key...>`.
    */
-  app.get('/api/media/s3/*', bindProxy)
-  app.head('/api/media/s3/*', bindProxy)
+  app.get('/static/media/s3/*', bindProxy)
+  app.head('/static/media/s3/*', bindProxy)
 
   /**
    * Public media library JSON — URLs are always EC2 proxy paths (never direct S3).
    */
-  app.get('/api/media', async (req, res) => {
+  app.get('/static/media', async (req, res) => {
     applyCors(req, res)
     res.setHeader('Cache-Control', 'no-store')
     const section = normalizePageKey(req.query?.section ?? '')
@@ -328,10 +328,11 @@ export function registerMediaRoutes(app, deps = {}) {
       const media = rows.map(toMediaRow).filter(Boolean)
       return res.json({ success: true, section, media, items: media })
     } catch (e) {
-      console.error('[media] GET /api/media failed:', e?.message || e)
+      console.error('[media] GET /static/media failed:', e?.message || e)
       return res.status(200).json(section ? { success: false, section, media: [], items: [] } : { success: false, media: [], items: [] })
     }
   })
 
-  app.get('/api/media/:disaster', respondPublicDisasterMediaPresign)
+  app.get('/static/media/:disaster', respondPublicDisasterMediaPresign)
 }
+

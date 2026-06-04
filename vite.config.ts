@@ -9,7 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const configuredBase = process.env.VITE_BASE_PATH ?? '/'
 const base = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
 const isCapacitorBuild = process.env.VITE_CAPACITOR === '1'
-const siteUrl = String(process.env.VITE_SITE_URL ?? 'https://infraresilience.org').replace(/\/+$/, '')
+const siteUrl = String(process.env.VITE_SITE_URL ?? 'https://www.infraresilience.org').replace(/\/+$/, '')
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -138,8 +138,6 @@ export default defineConfig(({ mode }) => ({
           /\/live-earthquake-alerts(?:\.html)?(?:\/|$)/,
           // Standalone portal bundle (iframe); do not serve main SPA fallback here
           /\/disaster-dashboard(?:\/|$)/,
-          /\/content(?:\/|$)/,
-          /\/api\/content(?:\/|$)/,
         ],
         runtimeCaching: [
           {
@@ -160,14 +158,6 @@ export default defineConfig(({ mode }) => ({
                 statuses: [0, 200],
               },
             },
-          },
-          {
-            urlPattern: /\/api\/(homepage-config|page-config|media)(?:\?|$)/i,
-            handler: 'NetworkOnly',
-          },
-          {
-            urlPattern: /\/api\/content\//i,
-            handler: 'NetworkOnly',
           },
           {
             urlPattern: /^https:\/\/tile\.openstreetmap\.org\/.*/i,
@@ -194,10 +184,6 @@ export default defineConfig(({ mode }) => ({
                 statuses: [0, 200],
               },
             },
-          },
-          {
-            urlPattern: /\/api\/media\/s3\//i,
-            handler: 'NetworkOnly',
           },
         ],
       },

@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * Remove invalid `cms_media_library` rows and duplicate `s3Key` entries.
- * Keeps only keys under resilience360/ or universal-cms/ whose `url` resolves to the configured bucket.
+ * Keeps only keys under resilience360/ or resilience360-static/ whose `url` resolves to the configured bucket.
  *
  * Usage (repo root, MONGODB_URI required):
  *   node scripts/clean-invalid-mongo-media.mjs
@@ -100,3 +100,4 @@ main().catch((e) => {
   console.error('[clean-mongo-media] failed:', e)
   process.exit(1)
 })
+

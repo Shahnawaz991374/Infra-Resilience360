@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Best Practices static image -> S3 -> Mongo mapper.
  *
  * Scope:
@@ -63,7 +63,7 @@ async function main() {
     const fileName = path.basename(abs)
     const id = slug(fileName.replace(/\.[^.]+$/, ''))
     if (!id) continue
-    const key = `universal-cms/bestpractices/${id}/${fileName}`
+    const key = `resilience360-static/bestpractices/${id}/${fileName}`
     const url = await uploadBufferToS3({
       key,
       buffer: fs.readFileSync(abs),
@@ -102,3 +102,4 @@ main().catch(async (e) => {
   }
   process.exit(1)
 })
+

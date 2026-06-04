@@ -1,7 +1,6 @@
-import { Capacitor } from '@capacitor/core'
+﻿import { Capacitor } from '@capacitor/core'
 
-import { buildApiTargets, fetchApi } from './apiBase'
-import { fetchAllMedia, fetchMediaBySection } from './cmsMediaApi'
+import { buildApiTargets } from './apiBase'
 import { isExcludedLearnCatalogRow } from '../utils/learnCatalogExclude'
 import type { CmsMediaLibraryItem, MediaType } from '../types/cmsMedia'
 
@@ -23,7 +22,7 @@ export type SectionMediaItem = {
   matchedId?: string
 }
 
-/** Per-folder URLs for disaster-dashboard section (from GET /api/content/disasterdashboard). */
+/** Per-folder URLs for disaster-dashboard section (from GET /static/content/disasterdashboard). */
 export type DisasterFolderMedia = {
   video?: string
   audio?: string
@@ -142,7 +141,7 @@ const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
   const key = String(item.s3Key || '').trim()
   if (key) {
     const parts = key.split('/').filter(Boolean)
-    if (parts[0] === 'universal-cms' && parts.length >= 3) return parts[2]
+    if (parts[0] === 'resilience360-static' && parts.length >= 3) return parts[2]
     if (section === 'learn') {
       if (parts[0] === 'resilience360' && parts[1] === 'learn') {
         if (parts.length >= 4) return folderSlugFromSegment(parts[2])
@@ -161,7 +160,7 @@ const inferFolderFromItem = (item: CmsMediaLibraryItem): string => {
     }
   }
   const url = String(item.url || '')
-  const m = url.match(/\/universal-cms\/[^/]+\/([^/?#]+)/i)
+  const m = url.match(/\/resilience360-static\/[^/]+\/([^/?#]+)/i)
   return m?.[1] ? decodeURIComponent(m[1]) : 'general'
 }
 
@@ -344,7 +343,7 @@ function buildSectionPayloadFromMedia(section: string, rows: CmsMediaLibraryItem
 }
 
 /**
- * Build fetch URLs: canonical `/content/:section` first, then `/api/content/:section`,
+ * Build fetch URLs: canonical `/content/:section` first, then `/static/content/:section`,
  * each expanded via `buildApiTargets` (same-origin + configured API base + mobile fallbacks).
  */
 export function buildSectionContentFetchTargets(section: string): string[] {
@@ -358,7 +357,7 @@ export function buildSectionContentFetchTargets(section: string): string[] {
   /** Native builds: canonical manifest only (live backend); web tries standard content aliases. */
   const paths = Capacitor.isNativePlatform()
     ? [`/content/${enc}`]
-    : [`/content/${enc}`, `/api/content/${enc}`]
+    : [`/content/${enc}`, `/static/content/${enc}`]
   const seen = new Set<string>()
   const out: string[] = []
   for (const p of paths) {
@@ -400,55 +399,7 @@ export async function fetchSectionContent(section: string): Promise<SectionConte
   if (safe === 'disasterdashboard' || safe === 'disaster-dashboard') {
     return emptyPayload('disaster-dashboard')
   }
-
-  /** Preferred: all media from /api/media, then local section/folder filtering + latest-first selection. */
-  try {
-    const all = await fetchAllMedia()
-    if (Array.isArray(all) && all.length > 0) {
-      return buildSectionPayloadFromMedia(safe, all)
-    }
-  } catch {
-    /* fallback paths below */
-  }
-
-  /** Fallback: section-scoped media endpoint (still sorted/latest-filtered locally). */
-  try {
-    const scoped = await fetchMediaBySection(safe)
-    if (Array.isArray(scoped) && scoped.length > 0) {
-      return buildSectionPayloadFromMedia(safe, scoped)
-    }
-  } catch {
-    /* continue to legacy section-content endpoint */
-  }
-
-  const targets = buildSectionContentFetchTargets(safe)
-  for (const url of targets) {
-    try {
-      const res = await fetchApi(url, {
-        cache: 'no-store',
-        headers: {
-          'Cache-Control': 'no-cache',
-        },
-      })
-      if (!res.ok) continue
-      const data = (await res.json()) as Record<string, unknown>
-      return {
-        ...data,
-        section: String(data.section ?? safe),
-        updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : undefined,
-        videos: Array.isArray(data.videos) ? (data.videos as SectionMediaItem[]) : [],
-        images: Array.isArray(data.images) ? (data.images as SectionMediaItem[]) : [],
-        documents: Array.isArray(data.documents) ? (data.documents as SectionMediaItem[]) : [],
-        audio: Array.isArray(data.audio) ? (data.audio as SectionMediaItem[]) : [],
-        groupedByFolder:
-          data.groupedByFolder && typeof data.groupedByFolder === 'object'
-            ? (data.groupedByFolder as SectionContentPayload['groupedByFolder'])
-            : undefined,
-      } as SectionContentPayload
-    } catch {
-      /* try next target */
-    }
-  }
-
+  /** Static S3 architecture: all other sections resolve from local config/constants. */
   return emptyPayload(safe)
 }
+

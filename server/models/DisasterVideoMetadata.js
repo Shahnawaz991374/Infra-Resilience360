@@ -1,8 +1,8 @@
-import mongoose from 'mongoose'
+﻿import mongoose from 'mongoose'
 
 /**
  * Optional per-disaster video metadata (S3 key only; no file bytes in Mongo).
- * When absent, GET /api/media/:disaster falls back to `DisasterDashboardPage` CMS content.
+ * When absent, GET /static/media/:disaster falls back to `DisasterDashboardPage` CMS content.
  */
 const disasterVideoMetadataSchema = new mongoose.Schema(
   {
@@ -19,3 +19,4 @@ disasterVideoMetadataSchema.index({ disaster: 1 }, { unique: true })
 export const DisasterVideoMetadata =
   mongoose.models.DisasterVideoMetadata ||
   mongoose.model('DisasterVideoMetadata', disasterVideoMetadataSchema)
+

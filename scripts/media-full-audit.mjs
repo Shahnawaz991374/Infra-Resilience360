@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Full media delivery audit: static keys, proxy URLs, HEAD/Range against EC2 API.
  *
  * Usage:
@@ -14,7 +14,7 @@ const repoRoot = path.join(__dirname, '..')
 const staticDir = path.join(repoRoot, 'src', 'data', 'static')
 const reportPath = path.join(repoRoot, 'docs', 'MEDIA_VALIDATION_REPORT.md')
 
-const API_BASE = String(process.env.API_BASE || process.env.VITE_API_BASE_URL || process.env.PUBLIC_API_BASE_URL || '')
+const API_BASE = String(process.env.API_BASE || process.env.VITE_SITE_URL || process.env.PUBLIC_API_BASE_URL || '')
   .trim()
   .replace(/\/+$/, '')
 
@@ -52,7 +52,7 @@ function proxyUrl(key) {
     .filter(Boolean)
     .map((s) => encodeURIComponent(s))
     .join('/')
-  const rel = `/api/media/s3/${enc}`
+  const rel = `/static/media/s3/${enc}`
   return API_BASE ? `${API_BASE}${rel}` : rel
 }
 
@@ -64,9 +64,9 @@ function collect(value, section, depth = 0) {
       const m = s.match(/amazonaws\.com\/(.+?)(?:\?|$)/i)
       if (m) addKey(section, decodeURIComponent(m[1]))
     }
-    if (s.includes('/api/media/s3/')) {
-      const i = s.indexOf('/api/media/s3/')
-      const p = s.slice(i + '/api/media/s3/'.length).split('?')[0]
+    if (s.includes('/static/media/s3/')) {
+      const i = s.indexOf('/static/media/s3/')
+      const p = s.slice(i + '/static/media/s3/'.length).split('?')[0]
       try {
         addKey(section, decodeURIComponent(p))
       } catch {
@@ -122,13 +122,13 @@ async function rangeProbe(url) {
 
 async function probeMediaApi(section) {
   if (!API_BASE) return { skipped: true }
-  const url = `${API_BASE}/api/media?section=${encodeURIComponent(section)}`
+  const url = `${API_BASE}/static/media?section=${encodeURIComponent(section)}`
   try {
     const res = await fetch(url, { headers: { Accept: 'application/json' } })
     const data = await res.json()
     const items = Array.isArray(data.media) ? data.media : Array.isArray(data.items) ? data.items : []
     const directS3 = items.filter((i) => String(i?.url || '').includes('amazonaws.com'))
-    const proxy = items.filter((i) => String(i?.url || '').includes('/api/media/s3/'))
+    const proxy = items.filter((i) => String(i?.url || '').includes('/static/media/s3/'))
     return { ok: res.ok, status: res.status, total: items.length, directS3: directS3.length, proxy: proxy.length }
   } catch (e) {
     return { ok: false, error: String(e?.message || e) }
@@ -179,7 +179,7 @@ async function main() {
     `- Video Range 206 OK: **${rangeOk.length}**`,
     `- Slow HEAD (>8s): **${slow.length}**`,
     '',
-    '## GET /api/media (proxy URLs only)',
+    '## GET /static/media (proxy URLs only)',
     '',
     '| Section | HTTP | Items | Proxy URLs | Direct S3 (bad) |',
     '| --- | --- | ---: | ---: | ---: |',
@@ -208,9 +208,9 @@ async function main() {
 
   lines.push('', '## Deployment checklist', '')
   lines.push('1. Set `PUBLIC_API_BASE_URL` on EC2 to the public API origin.')
-  lines.push('2. Set `VITE_API_BASE_URL` on Vercel to the same API origin and rebuild.')
-  lines.push('3. Confirm `curl -I $API/api/media/s3/resilience360/background/home.mp4` returns immediately.')
-  lines.push('4. Confirm no `amazonaws.com` URLs in `GET /api/media?section=learn`.')
+  lines.push('2. Set `VITE_SITE_URL` on Vercel to the same API origin and rebuild.')
+  lines.push('3. Confirm `curl -I $API/static/media/s3/resilience360/background/home.mp4` returns immediately.')
+  lines.push('4. Confirm no `amazonaws.com` URLs in `GET /static/media?section=learn`.')
 
   fs.mkdirSync(path.dirname(reportPath), { recursive: true })
   fs.writeFileSync(reportPath, `${lines.join('\n')}\n`, 'utf8')
@@ -221,3 +221,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

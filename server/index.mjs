@@ -1,4 +1,4 @@
-import './loadEnv.mjs'
+﻿import './loadEnv.mjs'
 import compression from 'compression'
 import cors from 'cors'
 import express from 'express'
@@ -221,7 +221,7 @@ const BREVO_API_KEY = String(process.env.BREVO_API_KEY ?? '').trim()
 const INFRA_MODELS_GIT_SYNC_ENABLED = envFlag(process.env.INFRA_MODELS_GIT_SYNC_ENABLED, 'false')
 const INFRA_MODELS_GIT_SYNC_BRANCH = String(process.env.INFRA_MODELS_GIT_SYNC_BRANCH ?? '').trim()
 const ADMIN_SERVICE_MODE = envFlag(process.env.ADMIN_SERVICE_MODE, 'false')
-/** When false (default), skip S3→Mongo CMS library sync on boot/interval (static platform uses bundled JSON + /api/media/s3). */
+/** When false (default), skip S3→Mongo CMS library sync on boot/interval (static platform uses bundled JSON + /static/media/s3). */
 const CMS_SYNC_ENABLED = envFlag(process.env.CMS_SYNC_ENABLED, 'false')
 const RECOVERY_RATE_LIMIT_WINDOW_MS = Math.max(60_000, Number(process.env.RECOVERY_RATE_LIMIT_WINDOW_MS ?? 15 * 60 * 1000) || 15 * 60 * 1000)
 const RECOVERY_RATE_LIMIT_MAX_REQUESTS = Math.max(1, Number(process.env.RECOVERY_RATE_LIMIT_MAX_REQUESTS ?? 6) || 6)
@@ -381,7 +381,7 @@ const huggingFaceRouterClient =
 registerInstantProbeRoutes(app)
 
 const corsOriginAllowlist = [
-  'https://infraresilience.org',
+  'https://www.infraresilience.org',
   'https://www.infraresilience.org',
   'https://api.infraresilience.org',
   'http://localhost:5173',
@@ -5322,7 +5322,7 @@ app.delete('/api/admin/green-codes/:id', async (req, res) => {
     }
 
     if (existing?.pdfPath) {
-      if (String(existing.pdfPath).includes('/api/media/s3/')) {
+      if (String(existing.pdfPath).includes('/static/media/s3/')) {
         await deleteS3ObjectByPublicUrl(String(existing.pdfPath))
       } else if (/^All Codes\/Uploaded\//i.test(existing.pdfPath)) {
         const absolutePath = path.join(repoRootDir, 'public', 'pgbc', existing.pdfPath)
@@ -5816,3 +5816,5 @@ startServer().catch((err) => {
   console.error('[server] startServer failed:', err)
   process.exit(1)
 })
+
+

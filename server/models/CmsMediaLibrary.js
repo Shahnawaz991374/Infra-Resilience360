@@ -1,14 +1,14 @@
-import mongoose from 'mongoose'
+﻿import mongoose from 'mongoose'
 
 /**
  * Every S3 object used by the universal CMS is registered here (Mongo = index of storage).
- * UI reads URLs from page_config elements + this library via GET /api/page-config & GET /api/media.
+ * UI reads URLs from page_config elements + this library via GET /api/page-config & GET /static/media.
  */
 const cmsMediaLibrarySchema = new mongoose.Schema(
   {
-    /** Logical CMS page (e.g. learn, homepage) — matches first folder under `universal-cms/`. */
+    /** Logical CMS page (e.g. learn, homepage) — matches first folder under `resilience360-static/`. */
     page: { type: String, required: true, index: true, trim: true },
-    /** Sub-area under the page (e.g. card id, `general`) — matches path after `universal-cms/{page}/`. */
+    /** Sub-area under the page (e.g. card id, `general`) — matches path after `resilience360-static/{page}/`. */
     section: { type: String, required: true, index: true, trim: true },
     url: { type: String, required: true },
     s3Key: { type: String, required: true, unique: true, trim: true },
@@ -41,3 +41,4 @@ const cmsMediaLibrarySchema = new mongoose.Schema(
 
 export const CmsMediaLibrary =
   mongoose.models.CmsMediaLibrary || mongoose.model('CmsMediaLibrary', cmsMediaLibrarySchema)
+

@@ -1,7 +1,7 @@
-/**
+﻿/**
  * Lists S3 under both `disaster-dashboard/{folder}/` and `resilience360/disaster-dashboard/{folder}/`,
  * merges + dedupes by key, then writes guidance URLs onto Mongo `DisasterDashboardPage`
- * (content.guidanceMedia + content.media). URLs use /api/media/s3/ proxy (via buildPublicS3Url → media.url).
+ * (content.guidanceMedia + content.media). URLs use /static/media/s3/ proxy (via buildPublicS3Url → media.url).
  */
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { DisasterDashboardPage } from './models/DisasterDashboardPage.js'
@@ -176,3 +176,4 @@ export async function syncDisasterDashboardGuidanceMediaFromS3() {
 
   return { ok: true, hazardsUpdated, objectsSeen }
 }
+

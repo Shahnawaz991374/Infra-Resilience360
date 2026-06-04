@@ -1,4 +1,4 @@
-import { getCmsMappedSection } from './cmsReadAdapter'
+﻿import { getCmsMappedSection } from './cmsReadAdapter'
 
 export type GlobalShellConfig = {
   logoUrl: string
@@ -9,9 +9,9 @@ export type GlobalShellConfig = {
 }
 
 export const DEFAULT_SHELL_LOGO_URL =
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms/homepage/shell/ndma-logo.png'
+  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/homepage/shell/ndma-logo.png'
 
-/** Primary app mark / favicon source (S3 universal-cms homepage). */
+/** Primary app mark / favicon source (S3 resilience360-static homepage). */
 export const APP_BRAND_ICON_URL =
   `${import.meta.env.BASE_URL}icons/app-brand-icon.png`
 
@@ -85,4 +85,5 @@ export async function fetchGlobalShellConfig(): Promise<GlobalShellConfig> {
   }
   return { ...defaults }
 }
+
 

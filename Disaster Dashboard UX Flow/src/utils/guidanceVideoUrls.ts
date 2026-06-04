@@ -1,4 +1,4 @@
-/// <reference path="../../../src/vite-env.d.ts" />
+﻿/// <reference path="../../../src/vite-env.d.ts" />
 
 import { buildPortalApiTargets, buildPortalApiUrl } from '../services/portalApiBase'
 
@@ -39,7 +39,7 @@ function absoluteProxyUrlForS3Key(canonicalKey: string): string {
     .split('/')
     .filter(Boolean)
     .map((s) => encodeURIComponent(s))
-  const rel = `/api/media/s3/${segments.join('/')}`
+  const rel = `/static/media/s3/${segments.join('/')}`
   if (typeof window === 'undefined') return rel
   try {
     return buildPortalApiUrl(rel)
@@ -48,13 +48,13 @@ function absoluteProxyUrlForS3Key(canonicalKey: string): string {
   }
 }
 
-/** Client template when manifest has no row: audio/image still use `/api/media/s3/`; video uses signed S3 via API. */
+/** Client template when manifest has no row: audio/image still use `/static/media/s3/`; video uses signed S3 via API. */
 function templateUrlsForFolderSlug(folderSlug: string): FolderRow {
   const id = folderSlug.trim().toLowerCase()
   if (!id) return {}
   const baseKey = `resilience360/disaster-dashboard/${id}`
   return {
-    /** Video: loaded via GET /api/media/:disaster → presigned S3 URL (no /api/media/s3 proxy). */
+    /** Video: loaded via GET /static/media/:disaster → presigned S3 URL (no /static/media/s3 proxy). */
     video: '',
     audio: absoluteProxyUrlForS3Key(`${baseKey}/audio.m4a`),
     image: absoluteProxyUrlForS3Key(`${baseKey}/image.png`),
@@ -86,7 +86,7 @@ function rewriteDirectHttpsDisasterDashboard(trimmed: string): string | null {
   return absoluteProxyUrlForS3Key(key)
 }
 
-/** Maps normalized UI disaster keys → folder slugs (must match GET /api/content/disasterdashboard keys). */
+/** Maps normalized UI disaster keys → folder slugs (must match GET /static/content/disasterdashboard keys). */
 const DISASTER_TO_FOLDER: Record<string, string> = {
   flood: 'flood',
   earthquake: 'earthquake',
@@ -255,7 +255,7 @@ function clearSignedDisasterPlaybackCaches(): void {
   for (const k of Object.keys(signedPlaybackNegativeAt)) delete signedPlaybackNegativeAt[k]
 }
 
-/** Drop cached signed URL so the next load hits GET /api/media/:disaster again (e.g. after expiry or error). */
+/** Drop cached signed URL so the next load hits GET /static/media/:disaster again (e.g. after expiry or error). */
 export function invalidateDisasterSignedVideoCache(disasterRawKey: string): void {
   const key = normalizeDisasterVideoKey(disasterRawKey)
   const slugs = folderSlugCandidates(key)
@@ -273,7 +273,7 @@ export function resetDisasterDashboardMediaCache(): void {
 }
 
 /**
- * Fetches presigned S3 video URL from GET /api/media/:disaster (Mongo + auth gate on server).
+ * Fetches presigned S3 video URL from GET /static/media/:disaster (Mongo + auth gate on server).
  * Populates an in-memory cache; refresh before URL expiry (~8 min client-side).
  */
 export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): Promise<void> {
@@ -294,7 +294,7 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
     if (negAt && now - negAt < SIGNED_PLAYBACK_NEGATIVE_MS) continue
 
     const enc = encodeURIComponent(slug)
-    const targets = [...new Set(buildPortalApiTargets(`/api/media/${enc}`))]
+    const targets = [...new Set(buildPortalApiTargets(`/static/media/${enc}`))]
     let res: Response | null = null
     for (const url of targets) {
       try {
@@ -333,7 +333,7 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
         import.meta.env.DEV ||
         (typeof localStorage !== 'undefined' && localStorage.getItem('r360ApiDebug') === '1')
       if (dbg) {
-        console.info('[API][disaster-media] /api/media response', {
+        console.info('[API][disaster-media] /static/media response', {
           slug,
           videoUrlLength: videoUrl.length,
           videoUrlHead: videoUrl.slice(0, 96),
@@ -357,16 +357,16 @@ export async function loadDisasterSignedVideoPlayback(disasterRawKey: string): P
 }
 
 /**
- * Loads folder→media URLs from MongoDB via GET /content/disasterdashboard (or /api/content alias).
+ * Loads folder→media URLs from MongoDB via GET /content/disasterdashboard (or /static/content alias).
  */
 export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
   if (disasterLoadPromise) return disasterLoadPromise
   disasterLoadPromise = (async () => {
     try {
       const candidateUrls = [
-        ...buildPortalApiTargets('/api/disaster-dashboard'),
+        ...buildPortalApiTargets('/static/disaster-dashboard'),
         ...buildPortalApiTargets('/content/disasterdashboard'),
-        ...buildPortalApiTargets('/api/content/disasterdashboard'),
+        ...buildPortalApiTargets('/static/content/disasterdashboard'),
       ]
       const seen = new Set<string>()
       let res: Response | null = null
@@ -455,7 +455,7 @@ export async function loadDisasterDashboardMediaFromApi(): Promise<void> {
         }
       }
 
-      // Fallback shape: GET /api/media?section=disaster-dashboard -> { items: CmsMediaLibraryItem[] }.
+      // Fallback shape: GET /static/media?section=disaster-dashboard -> { items: CmsMediaLibraryItem[] }.
       const items = Array.isArray((data as { items?: unknown }).items) ?
         ((data as { items: unknown[] }).items as DisasterMediaRow[])
       : []
@@ -693,7 +693,7 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
   }
 
   const normalizedApiPath =
-    trimmed.startsWith('/api/media/s3/') ? trimmed
+    trimmed.startsWith('/static/media/s3/') ? trimmed
     : trimmed.startsWith('api/media/s3/') ? `/${trimmed}`
     : ''
   if (normalizedApiPath) {
@@ -708,7 +708,7 @@ export const toWebSafeUrl = (value?: string | null): string | undefined => {
     try {
       const parsed = new URL(trimmed)
       const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`
-      if (pathWithQuery.startsWith('/api/media/s3/')) {
+      if (pathWithQuery.startsWith('/static/media/s3/')) {
         try {
           return buildPortalApiUrl(pathWithQuery)
         } catch {
@@ -792,3 +792,4 @@ export const formatGuidanceVideoErrorMessage = (
   _ui: GuidanceVideoErrorUi,
   _mediaErrorCode: number | undefined,
 ): string => MEDIA_UNAVAILABLE_MESSAGE
+

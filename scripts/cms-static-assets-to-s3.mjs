@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Static asset -> S3 -> Mongo media mapping migrator.
  *
  * Non-destructive guarantees:
@@ -112,7 +112,7 @@ function buildTargetKey({ section, matchedId, relPath }) {
   const fileName = path.basename(relPath)
   const hash = crypto.createHash('sha1').update(relPath).digest('hex').slice(0, 10)
   const id = safeSlug(matchedId || 'general')
-  return `universal-cms/${safeSlug(section)}/${id}/${hash}-${safeSlug(fileName) || 'asset'}`
+  return `resilience360-static/${safeSlug(section)}/${id}/${hash}-${safeSlug(fileName) || 'asset'}`
 }
 
 async function main() {
@@ -185,3 +185,4 @@ main().catch(async (e) => {
   }
   process.exit(1)
 })
+

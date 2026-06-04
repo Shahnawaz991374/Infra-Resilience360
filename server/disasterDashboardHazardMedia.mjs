@@ -1,4 +1,4 @@
-import { extractS3KeyFromPublicUrl, buildS3Url } from './s3CmsHelpers.mjs'
+﻿import { extractS3KeyFromPublicUrl, buildS3Url } from './s3CmsHelpers.mjs'
 import { buildPublicS3Url } from './utils/buildPublicS3Url.mjs'
 
 /**
@@ -11,11 +11,11 @@ export const DISASTER_DASHBOARD_S3_MEDIA_BASE =
 
 const safeString = (v) => String(v ?? '').trim()
 
-/** Normalize stored URL to a direct S3 HTTPS URL (never `/api/media/s3/...`). */
+/** Normalize stored URL to a direct S3 HTTPS URL (never `/static/media/s3/...`). */
 function preferDisasterDashboardProxyUrl(url) {
   const s = safeString(url)
   if (!s) return ''
-  if (s.includes('/api/media/s3/')) {
+  if (s.includes('/static/media/s3/')) {
     const key = extractS3KeyFromPublicUrl(s)
     if (key) return buildS3Url(key) || buildPublicS3Url(key) || s
   }
@@ -112,3 +112,4 @@ export function warnDisasterHazardMediaFallback(hazardId, content) {
     `[CMS] disaster-dashboard hazard "${hazardId}" has no CMS media fields in stored content; returning empty until Mongo is populated.`,
   )
 }
+

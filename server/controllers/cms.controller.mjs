@@ -1,4 +1,4 @@
-/**
+﻿/**
  * HTTP handlers for page-level CMS; business logic in `cms.service.mjs` / `media.service.mjs`.
  */
 import express from 'express'
@@ -82,14 +82,14 @@ function candidateDisasterVideoS3Keys(primaryKey, disaster) {
   add(key)
   const keyLower = key.toLowerCase()
   if (keyLower.startsWith('resilience360/disaster-dashboard/')) {
-    add(key.replace(/^resilience360\/disaster-dashboard\//, 'universal-cms/disaster-dashboard/'))
+    add(key.replace(/^resilience360\/disaster-dashboard\//, 'resilience360-static/disaster-dashboard/'))
   }
-  if (keyLower.startsWith('universal-cms/disaster-dashboard/')) {
-    add(key.replace(/^universal-cms\/disaster-dashboard\//, 'resilience360/disaster-dashboard/'))
+  if (keyLower.startsWith('resilience360-static/disaster-dashboard/')) {
+    add(key.replace(/^resilience360-static\/disaster-dashboard\//, 'resilience360/disaster-dashboard/'))
   }
   for (const h of hazardCases) {
     add(`resilience360/disaster-dashboard/${h}/video.mp4`)
-    add(`universal-cms/disaster-dashboard/${h}/video.mp4`)
+    add(`resilience360-static/disaster-dashboard/${h}/video.mp4`)
     add(`disasterdashboard/${h}/video.mp4`)
   }
   return out
@@ -101,7 +101,7 @@ async function discoverDisasterVideoS3Key(disaster) {
   const hazardCases = [...new Set([hazard, hazard.charAt(0).toUpperCase() + hazard.slice(1)])]
   const prefixes = [
     ...hazardCases.map((h) => `resilience360/disaster-dashboard/${h}`),
-    ...hazardCases.map((h) => `universal-cms/disaster-dashboard/${h}`),
+    ...hazardCases.map((h) => `resilience360-static/disaster-dashboard/${h}`),
     ...hazardCases.map((h) => `disasterdashboard/${h}`),
   ]
   const videoRank = ['video.mp4', '.mp4', '.webm', '.mov', '.m4v']
@@ -149,7 +149,7 @@ function buildApiMediaProxyUrl(req, s3Key) {
     .map((seg) => encodeURIComponent(seg))
     .join('/')
   if (!encoded) return ''
-  const rel = `/api/media/s3/${encoded}`
+  const rel = `/static/media/s3/${encoded}`
   const base = buildAbsoluteApiBaseFromRequest(req)
   return base ? `${base}${rel}` : rel
 }
@@ -308,11 +308,11 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
       explicitType === 'background' ?
         `resilience360/${page}/background/${Date.now()}_${sanitizeFilename(originalName)}`
       : ''
-    const managedOk = managedKey && String(managedKey).startsWith('universal-cms/')
+    const managedOk = managedKey && String(managedKey).startsWith('resilience360-static/')
     const key = normalizeS3ObjectKey(
       preferredBackgroundKey ||
         (managedOk ? managedKey : '') ||
-        `universal-cms/${page}/${subsection}/${Date.now()}-${sanitizeFilename(originalName)}`,
+        `resilience360-static/${page}/${subsection}/${Date.now()}-${sanitizeFilename(originalName)}`,
     )
     if (!key) {
       return res.status(400).json({ error: 's3Key is required after key normalization.' })
@@ -379,7 +379,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   }
 
-  /** Same handler as root `app.get('/api/media/:disaster')` — kept for backward compatibility. */
+  /** Same handler as root `app.get('/static/media/:disaster')` — kept for backward compatibility. */
   router.get('/media/:disaster', respondPublicDisasterMediaPresign)
 
   /** Public: media library only (Mongo truth; same data embedded in page-config too). */
@@ -640,7 +640,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
     const s3Key = extractS3KeyFromPublicUrl(url)
     if (!s3Key) {
-      return res.status(400).json({ error: 'URL must be an S3-backed media URL (direct or /api/media/s3/...).' })
+      return res.status(400).json({ error: 'URL must be an S3-backed media URL (direct or /static/media/s3/...).' })
     }
     const folderReg = safeString(body?.folder)
     const matchedIdReg = safeString(body?.matchedId)
@@ -788,7 +788,7 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
     }
   })
 
-  /** Body: `{ "url": "/api/media/s3/..." }` — removes Mongo row and S3 object. */
+  /** Body: `{ "url": "/static/media/s3/..." }` — removes Mongo row and S3 object. */
   router.delete('/admin/media', async (req, res) => {
     const session = requireAdminSession(req, res)
     if (!session) return
@@ -899,3 +899,4 @@ export function registerPageConfigRoutes(app, { requireAdminSession }) {
 
   app.use('/api', router)
 }
+

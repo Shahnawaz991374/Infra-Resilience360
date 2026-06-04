@@ -1,4 +1,4 @@
-import type { CapacitorConfig } from '@capacitor/cli'
+﻿import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'com.resilience360.mobile',
@@ -13,7 +13,7 @@ const config: CapacitorConfig = {
       'https://*.amazonaws.com',
       'https://*.s3.amazonaws.com',
       'https://pak-population-data.s3.amazonaws.com',
-      'https://infraresilience.org',
+      'https://www.infraresilience.org',
       'https://www.infraresilience.org',
       'https://api.infraresilience.org',
       'https://media.infraresilience.org',
@@ -25,3 +25,4 @@ const config: CapacitorConfig = {
 }
 
 export default config
+

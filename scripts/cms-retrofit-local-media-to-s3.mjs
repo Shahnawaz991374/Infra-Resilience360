@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Retrofit section media migrator (local path -> S3 -> Mongo).
  *
  * Scope (Step 2):
@@ -36,7 +36,7 @@ import { registerCmsMediaRecord } from '../server/cmsMediaLibraryHelpers.mjs'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const repoRoot = path.join(__dirname, '..')
 
-const MEDIA_BUCKET_ROOT = 'universal-cms/retrofit'
+const MEDIA_BUCKET_ROOT = 'resilience360-static/retrofit'
 
 const LOCAL_MEDIA_EXT = new Set([
   '.png',
@@ -266,3 +266,4 @@ main().catch(async (e) => {
   }
   process.exit(1)
 })
+

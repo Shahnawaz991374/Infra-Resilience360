@@ -2,10 +2,8 @@ interface ImportMetaEnv {
   readonly BASE_URL: string
   /** When "true", client treats builds as admin service (with /admin.html route). */
   readonly VITE_ADMIN_SERVICE_MODE?: string
-  /** Primary: deployed API origin (no trailing slash), e.g. https://api.infraresilience.org */
-  readonly VITE_API_BASE_URL?: string
-  /** Optional alias; prefer `VITE_API_BASE_URL` for new configs. */
-  readonly VITE_API_URL?: string
+  /** Static site URL for canonical/runtime metadata. */
+  readonly VITE_SITE_URL?: string
   /** When "1" or "true", production builds default the API origin to the Capacitor HTTPS host (see `src/config/api.ts`). */
   readonly VITE_CAPACITOR?: string
   readonly VITE_ADMIN_API_KEY?: string

@@ -1,4 +1,4 @@
-import path from 'node:path'
+﻿import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { ListObjectsV2Command } from '@aws-sdk/client-s3'
 import { Content } from './models/Content.js'
@@ -159,7 +159,7 @@ function resolveDocUrlWithFallback(sectionNorm, doc) {
 }
 
 /**
- * Build GET /api/content/:section payload from media documents.
+ * Build GET /static/content/:section payload from media documents.
  */
 export function buildContentPayloadFromMediaDocs(sectionNorm, docs) {
   const updatedAt = docs.reduce((max, d) => {
@@ -422,7 +422,7 @@ export async function syncS3BucketToContent() {
 }
 
 /**
- * Legacy entry: sync now targets mongoose Content (same as GET /api/content). `db` is ignored.
+ * Legacy entry: sync now targets mongoose Content (same as GET /static/content). `db` is ignored.
  */
 export async function syncS3BucketToMedia(db) {
   void db
@@ -430,3 +430,4 @@ export async function syncS3BucketToMedia(db) {
 }
 
 export { MEDIA_COLLECTION }
+

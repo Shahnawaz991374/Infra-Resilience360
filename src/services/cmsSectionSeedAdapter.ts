@@ -1,4 +1,4 @@
-import { getCmsMappedSection, type CmsMappedSectionDocument } from './cmsReadAdapter'
+﻿import { getCmsMappedSection, type CmsMappedSectionDocument } from './cmsReadAdapter'
 import {
   getStaticInfraSeeds,
   getStaticLearnSeeds,
@@ -129,7 +129,7 @@ function learnSourceRank(item: CmsMediaLibraryItem, resolvedUrl: string): number
   return 1
 }
 
-/** Build Learn & Train catalog rows from `GET /api/media?section=learn` (Mongo + S3). */
+/** Build Learn & Train catalog rows from `GET /static/media?section=learn` (Mongo + S3). */
 export function buildLearnCatalogFromMediaItems(rawItems: CmsMediaLibraryItem[]): LearnVideoSeed[] {
   const items = rawItems.map((r) => normalizeCmsMediaLibraryItem(r))
   const byLogicalKey = new Map<string, { seed: LearnVideoSeed; rank: number }>()
@@ -386,4 +386,5 @@ export async function fetchPortalSeedsWithFallback(
     },
   }
 }
+
 

@@ -1,4 +1,4 @@
-# Static Platform — Production Readiness Report
+﻿# Static Platform — Production Readiness Report
 
 **Branch:** `static-platform-migration`  
 **Date:** 2026-06-01  
@@ -6,7 +6,7 @@
 
 ## Executive summary
 
-The public app no longer calls CMS or admin HTTP APIs for page rendering. Content is served from `src/data/static/*.json` plus existing S3 media delivery (`contentMediaResolver` → `/api/media/s3/*`). Admin UI and CMS route registration are removed from the production shell. `npm run build` passes after the latest validation pass.
+The public app no longer calls CMS or admin HTTP APIs for page rendering. Content is served from `src/data/static/*.json` plus existing S3 media delivery (`contentMediaResolver` → `/static/media/s3/*`). Admin UI and CMS route registration are removed from the production shell. `npm run build` passes after the latest validation pass.
 
 ---
 
@@ -34,7 +34,7 @@ node scripts/validate-static-content.mjs
 
 ### Blocking item before merge
 
-Run export with production `MONGODB_URI` so `learn.json` includes the full video catalog (or accept runtime `GET /api/media?section=learn` as the catalog source — still **not** a CMS API, but not fully offline-static).
+Run export with production `MONGODB_URI` so `learn.json` includes the full video catalog (or accept runtime `GET /static/media?section=learn` as the catalog source — still **not** a CMS API, but not fully offline-static).
 
 ---
 
@@ -42,14 +42,14 @@ Run export with production `MONGODB_URI` so `learn.json` includes the full video
 
 | Check | Result |
 |-------|--------|
-| `contentMediaResolver.ts` | Unchanged — routes to `/api/media/s3/*` |
+| `contentMediaResolver.ts` | Unchanged — routes to `/static/media/s3/*` |
 | `media.routes.mjs` / `dynamicMedia.mjs` / `mediaKeyRouting.mjs` | Not modified |
 | Local branding only | Icons, favicon, manifest, splash remain in `public/` |
 | User-facing error copy | `MEDIA_UNAVAILABLE_MESSAGE` → professional loading message |
 
 **Audit:** `node scripts/verify-s3-media-links.mjs` → `docs/S3_MEDIA_AUDIT_REPORT.md`
 
-- 21/31 keys return 200 on direct HEAD (mostly `universal-cms/...` material hub assets).
+- 21/31 keys return 200 on direct HEAD (mostly `resilience360-static/...` material hub assets).
 - 10 keys return **403** on direct HEAD (homepage backgrounds, PGBC PDFs) — **expected** for a private bucket; production uses the EC2 media proxy, not public S3 URLs.
 
 ---
@@ -61,8 +61,8 @@ Run export with production `MONGODB_URI` so `learn.json` includes the full video
 | `GET /api/cms` | **No** — `cmsService` → `staticContent` |
 | `GET /api/homepage-config` | **No** — `homepageConfig` → `homepage.json` |
 | `GET /api/cms-mapping/*` | **No** — removed from learn seed path |
-| `GET /api/media?section=learn` | **Yes** (fallback when static learn catalog empty) |
-| `GET /api/media/s3/*` | **Yes** (all resolved media) |
+| `GET /static/media?section=learn` | **Yes** (fallback when static learn catalog empty) |
+| `GET /static/media/s3/*` | **Yes** (all resolved media) |
 
 ---
 
@@ -85,8 +85,8 @@ Remaining “admin” strings refer to role labels, Material Hub portal admin UI
 | Use | Runtime required? |
 |-----|-------------------|
 | Page / homepage content | **No** (static JSON) |
-| Learn video catalog | **Optional** — static export or `/api/media` |
-| Media library DB on EC2 | **Yes** for `/api/media` proxy (not CMS page_config) |
+| Learn video catalog | **Optional** — static export or `/static/media` |
+| Media library DB on EC2 | **Yes** for `/static/media` proxy (not CMS page_config) |
 
 ---
 
@@ -108,7 +108,7 @@ npm run build   # PASS (0 TS errors)
 
 ## 8. Remaining risks
 
-1. **Learn catalog** — Export with `MONGODB_URI` or verify `/api/media?section=learn` in staging.
+1. **Learn catalog** — Export with `MONGODB_URI` or verify `/static/media?section=learn` in staging.
 2. **Retrofit copy** — Static retrofit CMS uses empty text overrides; UI copy comes from i18n + merge helpers (same as before offline).
 3. **Direct S3 URLs in homepage.json** — Work through media proxy in app; do not rely on anonymous S3 HEAD.
 4. **Portal iframe pages** — Self-contained HTML bundles; not driven by `page_config` elements.
@@ -142,3 +142,4 @@ git push origin main
 | `scripts/extract-bundled-seeds.mjs` | Infra + risk seeds from App defaults |
 | `scripts/validate-static-content.mjs` | Warn on empty static seeds |
 | `scripts/verify-s3-media-links.mjs` | S3 HEAD audit → `docs/S3_MEDIA_AUDIT_REPORT.md` |
+

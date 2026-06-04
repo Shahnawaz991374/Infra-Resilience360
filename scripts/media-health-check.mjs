@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Probe static content media references → S3 keys → optional EC2 proxy HEAD/GET.
  *
  * Usage:
@@ -18,7 +18,7 @@ const reportPath = path.join(repoRoot, 'docs', 'MEDIA_HEALTH_REPORT.md')
 
 const BUCKET = String(process.env.S3_BUCKET || 'pak-population-data').trim()
 const REGION = String(process.env.S3_REGION || 'eu-north-1').trim()
-const API_BASE = String(process.env.API_BASE || process.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
+const API_BASE = String(process.env.API_BASE || process.env.VITE_SITE_URL || '').trim().replace(/\/+$/, '')
 const S3_HOST = `${BUCKET}.s3.${REGION}.amazonaws.com`
 
 const SECTION_FILES = [
@@ -58,7 +58,7 @@ function encodeProxyPath(key) {
 }
 
 function proxyUrl(key) {
-  const rel = `/api/media/s3/${encodeProxyPath(key)}`
+  const rel = `/static/media/s3/${encodeProxyPath(key)}`
   return API_BASE ? `${API_BASE}${rel}` : rel
 }
 
@@ -70,16 +70,16 @@ function collectFromValue(value, section, depth = 0) {
       const m = s.match(/amazonaws\.com\/(.+?)(?:\?|$)/i)
       if (m) addRef(section, decodeURIComponent(m[1]), s)
     }
-    if (s.includes('/api/media/s3/')) {
-      const idx = s.indexOf('/api/media/s3/')
-      const pathPart = s.slice(idx + '/api/media/s3/'.length).split('?')[0]
+    if (s.includes('/static/media/s3/')) {
+      const idx = s.indexOf('/static/media/s3/')
+      const pathPart = s.slice(idx + '/static/media/s3/'.length).split('?')[0]
       try {
         addRef(section, decodeURIComponent(pathPart), s)
       } catch {
         addRef(section, pathPart, s)
       }
     }
-    if (/^(resilience360|universal-cms|learn-and-train|homepage|pgbc|disaster-dashboard)\//i.test(s)) {
+    if (/^(resilience360|resilience360-static|learn-and-train|homepage|pgbc|disaster-dashboard)\//i.test(s)) {
       addRef(section, s.replace(/^\/+/, ''), proxyUrl(s))
     }
     return
@@ -208,7 +208,7 @@ async function main() {
     `Generated: ${new Date().toISOString()}`,
     '',
     `Bucket: \`${BUCKET}\` (${REGION})`,
-    API_BASE ? `API proxy: \`${API_BASE}\`` : 'API proxy: **not configured** (set `API_BASE` to probe `/api/media/s3/*`)',
+    API_BASE ? `API proxy: \`${API_BASE}\`` : 'API proxy: **not configured** (set `API_BASE` to probe `/static/media/s3/*`)',
     '',
     '## Summary',
     '',
@@ -235,9 +235,9 @@ async function main() {
 
   lines.push('', '## Notes', '')
   lines.push('- **Generated URL** uses the same encoding as `contentMediaResolver.buildS3ProxyMediaUrl`.')
-  lines.push('- Direct S3 **403** is normal for private buckets; production must use EC2 `/api/media/s3/*`.')
+  lines.push('- Direct S3 **403** is normal for private buckets; production must use EC2 `/static/media/s3/*`.')
   lines.push('- Videos require **206 Partial Content** on Range requests (fixed in `streamS3ObjectToResponse`).')
-  lines.push('- Vercel must set `VITE_API_BASE_URL` to your EC2 API host if not using the production default.')
+  lines.push('- Vercel must set `VITE_SITE_URL` to your EC2 API host if not using the production default.')
 
   fs.mkdirSync(path.dirname(reportPath), { recursive: true })
   fs.writeFileSync(reportPath, `${lines.join('\n')}\n`, 'utf8')
@@ -249,3 +249,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

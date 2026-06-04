@@ -1,7 +1,7 @@
-import type { ProvinceRateCard } from './calculator.ts';
+﻿import type { ProvinceRateCard } from './calculator.ts';
 
 const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string> }).env ?? {};
-const API_BASE_URL = String(viteEnv.VITE_API_BASE_URL ?? '')
+const API_BASE_URL = String(viteEnv.VITE_SITE_URL ?? '')
   .trim()
   .replace(/\/+$/, '');
 const API_ENDPOINT = API_BASE_URL
@@ -138,3 +138,4 @@ export function getDefaultProvinceRateCard(province: string): ProvinceRateCard {
     fetchedAt: new Date().toISOString(),
   };
 }
+

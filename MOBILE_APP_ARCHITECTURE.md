@@ -1,4 +1,4 @@
-# Resilience360 Mobile App - Complete Setup & Architecture Guide
+﻿# Resilience360 Mobile App - Complete Setup & Architecture Guide
 
 ## 📱 Mobile App Architecture
 
@@ -70,7 +70,7 @@ Web Browser
     ↓ (Detects web platform)
     ├→ isNativePlatform() = false
     ├→ Can use relative paths
-    ├→ Primary: env var VITE_API_BASE_URL
+    ├→ Primary: env var VITE_SITE_URL
     ├→ Secondary: relative /api/
     ├→ Fallback: localhost:10000
     └→ Last resort: render.com production
@@ -423,3 +423,4 @@ cd android
 **Last Updated:** March 2, 2026
 **Maintainer:** Engineering Team
 **Status:** ✅ Production Ready
+

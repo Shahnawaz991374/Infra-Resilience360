@@ -1,4 +1,4 @@
-import type { CmsMediaLibraryItem } from './cmsMedia'
+﻿import type { CmsMediaLibraryItem } from './cmsMedia'
 import type { BilingualOrString } from '../utils/bilingualText'
 
 /** Where homepage-config background media applies: home grid only, or every app section. */
@@ -76,7 +76,7 @@ export type HomepageConfigPayload = {
   backgroundImage: string
   backgroundVideo: string
   isVideoEnabled: boolean
-  /** Hero shell from Mongo (`cms_media_library`); direct HTTPS URLs (not `/api/media/s3/`). */
+  /** Hero shell from Mongo (`cms_media_library`); direct HTTPS URLs (not `/static/media/s3/`). */
   backgroundMedia?: { video: string | null; image: string | null }
   /** When `global`, homepage background image/video applies on all sections (unless overridden per page). */
   backgroundScope: HomepageBackgroundScope
@@ -93,3 +93,4 @@ export type HomepageConfigPayload = {
   /** S3 assets registered for section `homepage` (Mongo media library). */
   mediaLibrary?: CmsMediaLibraryItem[]
 }
+

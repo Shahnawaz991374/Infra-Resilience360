@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Infra Models local PDF -> S3 -> Mongo mapper.
  *
  * Uploads known static model PDFs (when present locally) and registers them
@@ -60,7 +60,7 @@ async function main() {
       missing.push(seed.fileName)
       continue
     }
-    const key = `universal-cms/infra-models/${seed.matchedId}/${seed.fileName}`
+    const key = `resilience360-static/infra-models/${seed.matchedId}/${seed.fileName}`
     const url = await uploadBufferToS3({
       key,
       buffer: fs.readFileSync(localAbs),
@@ -100,3 +100,4 @@ main().catch(async (e) => {
   }
   process.exit(1)
 })
+

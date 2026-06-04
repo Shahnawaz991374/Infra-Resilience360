@@ -1,5 +1,5 @@
-/**
- * Strict S3 ↔ Mongo sync: only `resilience360/` and `universal-cms/` keys.
+﻿/**
+ * Strict S3 ↔ Mongo sync: only `resilience360/` and `resilience360-static/` keys.
  * Upserts `cms_media_library` from S3 listings; removes Mongo rows for invalid prefixes or missing objects.
  */
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
@@ -106,9 +106,9 @@ export async function runStrictS3MongoAutoSync() {
     keys = []
   }
   try {
-    uniKeys = await listAllObjectKeysUnderPrefix('universal-cms')
+    uniKeys = await listAllObjectKeysUnderPrefix('resilience360-static')
   } catch (e) {
-    console.error('[s3-mongo-auto-sync] list universal-cms failed:', e?.message || e)
+    console.error('[s3-mongo-auto-sync] list resilience360-static failed:', e?.message || e)
     uniKeys = []
   }
 
@@ -174,3 +174,4 @@ export async function runStrictS3MongoAutoSync() {
   console.info('[s3-mongo-auto-sync] complete', out)
   return out
 }
+

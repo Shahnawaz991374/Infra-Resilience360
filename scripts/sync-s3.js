@@ -1,10 +1,10 @@
-/**
+﻿/**
  * One-shot S3 -> Mongo sync for Learn & Train videos.
  *
  * Uses existing server sync pipeline:
- * - runStrictS3MongoAutoSync (resilience360/* + universal-cms/*)
+ * - runStrictS3MongoAutoSync (resilience360/* + resilience360-static/*)
  * - autoSyncLearnVideos (legacy learn-and-train/* + learn/*)
- * - fixMissingUrls (derive canonical /api/media/s3/* from s3Key)
+ * - fixMissingUrls (derive canonical /static/media/s3/* from s3Key)
  *
  * Usage:
  *   node scripts/sync-s3.js
@@ -80,4 +80,5 @@ main()
       /* ignore */
     }
   })
+
 

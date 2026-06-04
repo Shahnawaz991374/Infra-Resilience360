@@ -1,4 +1,4 @@
-import mongoose from 'mongoose'
+﻿import mongoose from 'mongoose'
 import { CmsMediaLibrary } from './models/CmsMediaLibrary.js'
 import {
   buildPublicS3MediaUrl,
@@ -41,12 +41,12 @@ export function inferMediaTypeFromFilename(name) {
 }
 
 /**
- * `universal-cms/{page}/...` → logical CMS page slug (Mongo `page`).
- * Maps universal-cms/learn and learn-and-train folder names → `learn`; homepage stays homepage.
+ * `resilience360-static/{page}/...` → logical CMS page slug (Mongo `page`).
+ * Maps resilience360-static/learn and learn-and-train folder names → `learn`; homepage stays homepage.
  */
 export function inferSectionFromUniversalKey(key) {
   const parts = normalizeS3ObjectKey(key).split('/').filter(Boolean)
-  if (parts[0] !== 'universal-cms' || parts.length < 2) return null
+  if (parts[0] !== 'resilience360-static' || parts.length < 2) return null
   const seg = normalizePageKey(parts[1])
   if (seg === 'learn' || seg === 'learn-and-train' || seg === 'learnandtrain' || seg === 'learntrain') {
     return 'learn'
@@ -143,7 +143,7 @@ export async function registerCmsMediaRecord({
   const pageSlug = normalizePageKey(section)
   const canon = normalizeS3ObjectKey(s3Key)
   if (!isAllowedCmsS3Key(canon)) {
-    console.error('[cms_media_library] registerCmsMediaRecord rejected s3Key (must start with resilience360/ or universal-cms/)', {
+    console.error('[cms_media_library] registerCmsMediaRecord rejected s3Key (must start with resilience360/ or resilience360-static/)', {
       s3Key: canon,
     })
     return null
@@ -152,7 +152,7 @@ export async function registerCmsMediaRecord({
   const folderTrim = safeString(folder)
   const parts = canon.split('/').filter(Boolean)
   let subsection = ''
-  if (parts[0] === 'universal-cms' && parts.length >= 3) {
+  if (parts[0] === 'resilience360-static' && parts.length >= 3) {
     subsection = parts.length > 3 ? parts.slice(2, -1).join('/') : 'general'
   } else if (parts[0] === 'resilience360' && parts.length >= 3) {
     subsection = parts.length > 3 ? parts.slice(2, -1).join('/') : 'general'
@@ -320,10 +320,10 @@ export async function deleteCmsMediaByPublicUrl(url) {
 }
 
 /**
- * List `universal-cms/` in S3 and upsert Mongo rows (always refresh `url` + section + type from key).
+ * List `resilience360-static/` in S3 and upsert Mongo rows (always refresh `url` + section + type from key).
  */
 export async function syncUniversalCmsPrefixFromS3() {
-  const keys = await listAllObjectKeysUnderPrefix('universal-cms')
+  const keys = await listAllObjectKeysUnderPrefix('resilience360-static')
   let upserted = 0
   for (const key of keys) {
     const page = inferSectionFromUniversalKey(key)
@@ -401,3 +401,4 @@ export async function updateCmsMediaRecordFields(rawId, { title, url } = {}) {
   if (!doc) return { ok: false, error: 'Not found.' }
   return { ok: true, item: serializeMediaDoc(doc) }
 }
+

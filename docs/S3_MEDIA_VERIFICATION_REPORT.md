@@ -1,8 +1,8 @@
-# S3 Media Verification Report (Phase 3)
+﻿# S3 Media Verification Report (Phase 3)
 
 Generated: 2026-06-01T15:33:30.869Z
 Bucket: `s3://pak-population-data/`
-Prefixes: `resilience360/`, `universal-cms/`, `resilient-infra-models/`
+Prefixes: `resilience360/`, `resilience360-static/`, `resilient-infra-models/`
 Check method: AWS SDK HeadObject (private bucket; multiple key candidates per file)
 
 ## Summary
@@ -12,10 +12,10 @@ Check method: AWS SDK HeadObject (private bucket; multiple key candidates per fi
 
 | Local File | S3 Key | Exists In S3 | Check | Safe To Remove |
 | --- | --- | --- | --- | --- |
-| public/app-background.png | universal-cms/migrated/app-background.png | No | sdk-missing-all-candidates | No |
-| public/app-background.webp | universal-cms/migrated/app-background.webp | No | sdk-missing-all-candidates | No |
-| public/apple-touch-icon.svg | universal-cms/migrated/apple-touch-icon.svg | No | sdk-missing-all-candidates | No |
-| public/assets/fallback.pdf | universal-cms/migrated/assets/fallback.pdf | No | sdk-missing-all-candidates | No |
+| public/app-background.png | resilience360-static/migrated/app-background.png | No | sdk-missing-all-candidates | No |
+| public/app-background.webp | resilience360-static/migrated/app-background.webp | No | sdk-missing-all-candidates | No |
+| public/apple-touch-icon.svg | resilience360-static/migrated/apple-touch-icon.svg | No | sdk-missing-all-candidates | No |
+| public/assets/fallback.pdf | resilience360-static/migrated/assets/fallback.pdf | No | sdk-missing-all-candidates | No |
 | public/assets/for-disaster-dashboard/Cold wave/Image.png | resilience360/disaster-dashboard/cold-wave/image.png | Yes | sdk-head | No |
 | public/assets/for-disaster-dashboard/Crop Fire/image.png | resilience360/disaster-dashboard/crop-fire/image.png | Yes | sdk-head | No |
 | public/assets/for-disaster-dashboard/Earthquake/image.png | resilience360/disaster-dashboard/earthquake/image.png | No | sdk-missing-all-candidates | No |
@@ -68,7 +68,7 @@ Check method: AWS SDK HeadObject (private bucket; multiple key candidates per fi
 | public/assets/pdfs/timber-frame-with-lath-and-plaster.pdf | resilience360/retrofit/timber-frame-with-lath-and-plaster.pdf | No | sdk-missing-all-candidates | No |
 | public/assets/pdfs/timber-frame-with-lath-plaster.pdf | resilience360/retrofit/timber-frame-with-lath-plaster.pdf | No | sdk-missing-all-candidates | No |
 | public/assets/pdfs/timber-frame.pdf | resilience360/retrofit/timber-frame.pdf | No | sdk-missing-all-candidates | No |
-| public/background-resilience.png | universal-cms/migrated/background-resilience.png | No | sdk-missing-all-candidates | No |
+| public/background-resilience.png | resilience360-static/migrated/background-resilience.png | No | sdk-missing-all-candidates | No |
 | public/disaster-dashboard/assets/for disaster dashboard/Cold wave/Image.png | resilience360/disaster-dashboard/cold-wave/image.png | Yes | sdk-head | No |
 | public/disaster-dashboard/assets/for disaster dashboard/Crop Fire/image.png | resilience360/disaster-dashboard/crop-fire/image.png | Yes | sdk-head | No |
 | public/disaster-dashboard/assets/for disaster dashboard/Earthquake/image.png | resilience360/disaster-dashboard/earthquake/image.png | No | sdk-missing-all-candidates | No |
@@ -79,58 +79,58 @@ Check method: AWS SDK HeadObject (private bucket; multiple key candidates per fi
 | public/disaster-dashboard/assets/for disaster dashboard/Smog/image.png | resilience360/disaster-dashboard/smog/image.png | No | sdk-missing-all-candidates | No |
 | public/disaster-dashboard/assets/for disaster dashboard/Storm Cyclone/image.png | resilience360/disaster-dashboard/storm-cyclone/image.png | Yes | sdk-head | No |
 | public/disaster-dashboard/assets/for disaster dashboard/Urban fire/image.png | resilience360/disaster-dashboard/urban-fire/image.png | Yes | sdk-head | No |
-| public/disaster-dashboard/assets/images/disaster_dashboard_bg.png | universal-cms/migrated/disaster-dashboard/assets/images/disaster_dashboard_bg.png | No | sdk-missing-all-candidates | No |
-| public/icons/app-brand-icon.png | universal-cms/migrated/icons/app-brand-icon.png | No | sdk-missing-all-candidates | No |
-| public/icons/icon-maskable.svg | universal-cms/migrated/icons/icon-maskable.svg | No | sdk-missing-all-candidates | No |
-| public/icons/icon.svg | universal-cms/migrated/icons/icon.svg | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/graphs/ndma-logo.png | universal-cms/migrated/material-hubs/assets/graphs/ndma-logo.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/graphs/pakistan-map.png | universal-cms/migrated/material-hubs/assets/graphs/pakistan-map.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/bamboo-installation-guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-bamboo-installation-guide/bamboo-installation-guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/cgi-sheet-roofing.png | universal-cms/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png | Yes | sdk-head | No |
-| public/material-hubs/assets/guidance/cotton-rope-tying-methods.png | universal-cms/portals/material-hubs/material-hubs-guidance-cotton-rope-tying-methods/cotton-rope-tying-methods.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/disaster-resilient-rope-tying-methods.png | universal-cms/portals/material-hubs/material-hubs-guidance-disaster-resilient-rope-tying-methods/disaster-resilient-rope-tying-methods.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/durable-wooden-plank-assembly-guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-durable-wooden-plank-assembly-guide/durable-wooden-plank-assembly-guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/eps-panel-fitting-guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-eps-panel-fitting-guide/eps-panel-fitting-guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/eps-panel-fitting.png | universal-cms/portals/material-hubs/material-hubs-guidance-eps-panel-fitting/eps-panel-fitting.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/pallet-handling-and-storage.png | universal-cms/portals/material-hubs/material-hubs-guidance-pallet-handling-and-storage/pallet-handling-and-storage.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/polythene-sheet-installation-guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-polythene-sheet-installation-guide/polythene-sheet-installation-guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/polythene-sheet-usage.png | universal-cms/portals/material-hubs/material-hubs-guidance-polythene-sheet-usage/polythene-sheet-usage.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/steel-girder-placement-guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-steel-girder-placement-guide/steel-girder-placement-guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/steel-girder-placement.png | universal-cms/portals/material-hubs/material-hubs-guidance-steel-girder-placement/steel-girder-placement.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/wooden-plank-assembly.png | universal-cms/portals/material-hubs/material-hubs-guidance-wooden-plank-assembly/wooden-plank-assembly.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/guidance/wooden-stick-chick-mat-application.png | universal-cms/portals/material-hubs/material-hubs-guidance-wooden-stick-chick-mat-application/wooden-stick-chick-mat-application.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/hubs/gilgit.jpg | universal-cms/portals/material-hubs/material-hubs-gilgit/gilgit.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/hubs/muzaffargarh.jpg | universal-cms/portals/material-hubs/material-hubs-muzaffargarh/muzaffargarh.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/hubs/sukkur.jpg | universal-cms/portals/material-hubs/material-hubs-sukkur/sukkur.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/images/material_hub_bg.png | universal-cms/migrated/material-hubs/assets/images/material_hub_bg.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/assets/materials/bamboo.jpg | universal-cms/portals/material-hubs/material-hubs-bamboo/bamboo.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/cgi-sheet.jpg | universal-cms/portals/material-hubs/material-hubs-cgi-sheet/cgi-sheet.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/cotton-rope.jpg | universal-cms/portals/material-hubs/material-hubs-cotton-rope/cotton-rope.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/eps-panel.jpg | universal-cms/portals/material-hubs/material-hubs-eps-panel/eps-panel.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/pallet.jpg | universal-cms/portals/material-hubs/material-hubs-pallet/pallet.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/polythene-sheet.jpg | universal-cms/portals/material-hubs/material-hubs-polythene-sheet/polythene-sheet.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/steel-girder.jpg | universal-cms/portals/material-hubs/material-hubs-steel-girder/steel-girder.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/wooden-plank.jpg | universal-cms/portals/material-hubs/material-hubs-wooden-plank/wooden-plank.jpg | Yes | sdk-head | No |
-| public/material-hubs/assets/materials/wooden-stick-chick-mat.jpg | universal-cms/portals/material-hubs/material-hubs-wooden-stick-chick-mat/wooden-stick-chick-mat.jpg | Yes | sdk-head | No |
-| public/material-hubs/Guidance images/Bamboo Installation Guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-bamboo-installation-guide/Bamboo Installation Guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/CGI Sheet Roofing.png | universal-cms/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/CGI Sheet Roofing.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/Disaster-Resilient Rope Tying Methods.png | universal-cms/portals/material-hubs/material-hubs-guidance-disaster-resilient-rope-tying-methods/Disaster-Resilient Rope Tying Methods.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/Durable Wooden Plank Assembly Guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-durable-wooden-plank-assembly-guide/Durable Wooden Plank Assembly Guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/EPS Panel Fitting Guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-eps-panel-fitting-guide/EPS Panel Fitting Guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/Pallet Handling and Storage.png | universal-cms/portals/material-hubs/material-hubs-guidance-pallet-handling-and-storage/Pallet Handling and Storage.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/Polythene Sheet Installation Guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-polythene-sheet-installation-guide/Polythene Sheet Installation Guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/Steel Girder Placement Guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-steel-girder-placement-guide/Steel Girder Placement Guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/Guidance images/Wooden Stick Chick Mat Application.png | universal-cms/portals/material-hubs/material-hubs-guidance-wooden-stick-chick-mat-application/Wooden Stick Chick Mat Application.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/bamboo-installation-guide.png | universal-cms/portals/material-hubs/material-hubs-guidance-bamboo-installation-guide/bamboo-installation-guide.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/cgi-sheet-roofing.png | universal-cms/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png | Yes | sdk-head | No |
-| public/material-hubs/guidance-images/cotton-rope-tying-methods.png | universal-cms/portals/material-hubs/material-hubs-guidance-cotton-rope-tying-methods/cotton-rope-tying-methods.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/eps-panel-fitting.png | universal-cms/portals/material-hubs/material-hubs-guidance-eps-panel-fitting/eps-panel-fitting.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/pallet-handling-and-storage.png | universal-cms/portals/material-hubs/material-hubs-guidance-pallet-handling-and-storage/pallet-handling-and-storage.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/polythene-sheet-usage.png | universal-cms/portals/material-hubs/material-hubs-guidance-polythene-sheet-usage/polythene-sheet-usage.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/steel-girder-placement.png | universal-cms/portals/material-hubs/material-hubs-guidance-steel-girder-placement/steel-girder-placement.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/wooden-plank-assembly.png | universal-cms/portals/material-hubs/material-hubs-guidance-wooden-plank-assembly/wooden-plank-assembly.png | No | sdk-missing-all-candidates | No |
-| public/material-hubs/guidance-images/wooden-stick-chick-mat-application.png | universal-cms/portals/material-hubs/material-hubs-guidance-wooden-stick-chick-mat-application/wooden-stick-chick-mat-application.png | No | sdk-missing-all-candidates | No |
-| public/NDMA-logo.png | universal-cms/migrated/NDMA-logo.png | No | sdk-missing-all-candidates | No |
+| public/disaster-dashboard/assets/images/disaster_dashboard_bg.png | resilience360-static/migrated/disaster-dashboard/assets/images/disaster_dashboard_bg.png | No | sdk-missing-all-candidates | No |
+| public/icons/app-brand-icon.png | resilience360-static/migrated/icons/app-brand-icon.png | No | sdk-missing-all-candidates | No |
+| public/icons/icon-maskable.svg | resilience360-static/migrated/icons/icon-maskable.svg | No | sdk-missing-all-candidates | No |
+| public/icons/icon.svg | resilience360-static/migrated/icons/icon.svg | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/graphs/ndma-logo.png | resilience360-static/migrated/material-hubs/assets/graphs/ndma-logo.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/graphs/pakistan-map.png | resilience360-static/migrated/material-hubs/assets/graphs/pakistan-map.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/bamboo-installation-guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-bamboo-installation-guide/bamboo-installation-guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/cgi-sheet-roofing.png | resilience360-static/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png | Yes | sdk-head | No |
+| public/material-hubs/assets/guidance/cotton-rope-tying-methods.png | resilience360-static/portals/material-hubs/material-hubs-guidance-cotton-rope-tying-methods/cotton-rope-tying-methods.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/disaster-resilient-rope-tying-methods.png | resilience360-static/portals/material-hubs/material-hubs-guidance-disaster-resilient-rope-tying-methods/disaster-resilient-rope-tying-methods.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/durable-wooden-plank-assembly-guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-durable-wooden-plank-assembly-guide/durable-wooden-plank-assembly-guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/eps-panel-fitting-guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-eps-panel-fitting-guide/eps-panel-fitting-guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/eps-panel-fitting.png | resilience360-static/portals/material-hubs/material-hubs-guidance-eps-panel-fitting/eps-panel-fitting.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/pallet-handling-and-storage.png | resilience360-static/portals/material-hubs/material-hubs-guidance-pallet-handling-and-storage/pallet-handling-and-storage.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/polythene-sheet-installation-guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-polythene-sheet-installation-guide/polythene-sheet-installation-guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/polythene-sheet-usage.png | resilience360-static/portals/material-hubs/material-hubs-guidance-polythene-sheet-usage/polythene-sheet-usage.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/steel-girder-placement-guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-steel-girder-placement-guide/steel-girder-placement-guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/steel-girder-placement.png | resilience360-static/portals/material-hubs/material-hubs-guidance-steel-girder-placement/steel-girder-placement.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/wooden-plank-assembly.png | resilience360-static/portals/material-hubs/material-hubs-guidance-wooden-plank-assembly/wooden-plank-assembly.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/guidance/wooden-stick-chick-mat-application.png | resilience360-static/portals/material-hubs/material-hubs-guidance-wooden-stick-chick-mat-application/wooden-stick-chick-mat-application.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/hubs/gilgit.jpg | resilience360-static/portals/material-hubs/material-hubs-gilgit/gilgit.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/hubs/muzaffargarh.jpg | resilience360-static/portals/material-hubs/material-hubs-muzaffargarh/muzaffargarh.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/hubs/sukkur.jpg | resilience360-static/portals/material-hubs/material-hubs-sukkur/sukkur.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/images/material_hub_bg.png | resilience360-static/migrated/material-hubs/assets/images/material_hub_bg.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/assets/materials/bamboo.jpg | resilience360-static/portals/material-hubs/material-hubs-bamboo/bamboo.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/cgi-sheet.jpg | resilience360-static/portals/material-hubs/material-hubs-cgi-sheet/cgi-sheet.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/cotton-rope.jpg | resilience360-static/portals/material-hubs/material-hubs-cotton-rope/cotton-rope.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/eps-panel.jpg | resilience360-static/portals/material-hubs/material-hubs-eps-panel/eps-panel.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/pallet.jpg | resilience360-static/portals/material-hubs/material-hubs-pallet/pallet.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/polythene-sheet.jpg | resilience360-static/portals/material-hubs/material-hubs-polythene-sheet/polythene-sheet.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/steel-girder.jpg | resilience360-static/portals/material-hubs/material-hubs-steel-girder/steel-girder.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/wooden-plank.jpg | resilience360-static/portals/material-hubs/material-hubs-wooden-plank/wooden-plank.jpg | Yes | sdk-head | No |
+| public/material-hubs/assets/materials/wooden-stick-chick-mat.jpg | resilience360-static/portals/material-hubs/material-hubs-wooden-stick-chick-mat/wooden-stick-chick-mat.jpg | Yes | sdk-head | No |
+| public/material-hubs/Guidance images/Bamboo Installation Guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-bamboo-installation-guide/Bamboo Installation Guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/CGI Sheet Roofing.png | resilience360-static/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/CGI Sheet Roofing.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/Disaster-Resilient Rope Tying Methods.png | resilience360-static/portals/material-hubs/material-hubs-guidance-disaster-resilient-rope-tying-methods/Disaster-Resilient Rope Tying Methods.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/Durable Wooden Plank Assembly Guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-durable-wooden-plank-assembly-guide/Durable Wooden Plank Assembly Guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/EPS Panel Fitting Guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-eps-panel-fitting-guide/EPS Panel Fitting Guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/Pallet Handling and Storage.png | resilience360-static/portals/material-hubs/material-hubs-guidance-pallet-handling-and-storage/Pallet Handling and Storage.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/Polythene Sheet Installation Guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-polythene-sheet-installation-guide/Polythene Sheet Installation Guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/Steel Girder Placement Guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-steel-girder-placement-guide/Steel Girder Placement Guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/Guidance images/Wooden Stick Chick Mat Application.png | resilience360-static/portals/material-hubs/material-hubs-guidance-wooden-stick-chick-mat-application/Wooden Stick Chick Mat Application.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/bamboo-installation-guide.png | resilience360-static/portals/material-hubs/material-hubs-guidance-bamboo-installation-guide/bamboo-installation-guide.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/cgi-sheet-roofing.png | resilience360-static/portals/material-hubs/material-hubs-guidance-cgi-sheet-roofing/cgi-sheet-roofing.png | Yes | sdk-head | No |
+| public/material-hubs/guidance-images/cotton-rope-tying-methods.png | resilience360-static/portals/material-hubs/material-hubs-guidance-cotton-rope-tying-methods/cotton-rope-tying-methods.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/eps-panel-fitting.png | resilience360-static/portals/material-hubs/material-hubs-guidance-eps-panel-fitting/eps-panel-fitting.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/pallet-handling-and-storage.png | resilience360-static/portals/material-hubs/material-hubs-guidance-pallet-handling-and-storage/pallet-handling-and-storage.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/polythene-sheet-usage.png | resilience360-static/portals/material-hubs/material-hubs-guidance-polythene-sheet-usage/polythene-sheet-usage.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/steel-girder-placement.png | resilience360-static/portals/material-hubs/material-hubs-guidance-steel-girder-placement/steel-girder-placement.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/wooden-plank-assembly.png | resilience360-static/portals/material-hubs/material-hubs-guidance-wooden-plank-assembly/wooden-plank-assembly.png | No | sdk-missing-all-candidates | No |
+| public/material-hubs/guidance-images/wooden-stick-chick-mat-application.png | resilience360-static/portals/material-hubs/material-hubs-guidance-wooden-stick-chick-mat-application/wooden-stick-chick-mat-application.png | No | sdk-missing-all-candidates | No |
+| public/NDMA-logo.png | resilience360-static/migrated/NDMA-logo.png | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/BCP-Energy-Provisions-2011/BCP-Energy-Provisions-2011.pdf | resilience360/pgbc/All Codes/BCP-Energy-Provisions-2011/BCP-Energy-Provisions-2011.pdf | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/Building Code of Pakistan 2007/BCP_2007_Chapter_10_Deep_Explanation.pdf | resilience360/pgbc/All Codes/Building Code of Pakistan 2007/BCP_2007_Chapter_10_Deep_Explanation.pdf | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/Building Code of Pakistan 2007/BCP_2007_Chapter_11_Deep_Explanation.pdf | resilience360/pgbc/All Codes/Building Code of Pakistan 2007/BCP_2007_Chapter_11_Deep_Explanation.pdf | No | sdk-missing-all-candidates | No |
@@ -147,19 +147,19 @@ Check method: AWS SDK HeadObject (private bucket; multiple key candidates per fi
 | public/pgbc/All Codes/Building Code of Pakistan 2021/Building Code of Pakistan 2021.pdf | resilience360/pgbc/All Codes/Building Code of Pakistan 2021/Building Code of Pakistan 2021.pdf | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/Building-Code-of-Pakistan-Fire-Safety-Provisions-2016/Building-Code-of-Pakistan-Fire-Safety-Provisions-2016.pdf | resilience360/pgbc/All Codes/Building-Code-of-Pakistan-Fire-Safety-Provisions-2016/Building-Code-of-Pakistan-Fire-Safety-Provisions-2016.pdf | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/ecbc23/ecbc23.pdf | resilience360/pgbc/All Codes/ecbc23/ecbc23.pdf | No | sdk-missing-all-candidates | No |
-| public/pgbc/All Codes/Green Building Code of Pakistan 2023/Code Cover page.jpg | universal-cms/migrated/pgbc/All Codes/Green Building Code of Pakistan 2023/Code Cover page.jpg | No | sdk-missing-all-candidates | No |
+| public/pgbc/All Codes/Green Building Code of Pakistan 2023/Code Cover page.jpg | resilience360-static/migrated/pgbc/All Codes/Green Building Code of Pakistan 2023/Code Cover page.jpg | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/Green Building Code of Pakistan 2023/Green Building Code of Pakistan 2023.pdf | resilience360/pgbc/All Codes/Green Building Code of Pakistan 2023/Green Building Code of Pakistan 2023.pdf | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/Pakistan-Electric-Telecommunication-Safety-Code-PETSAC-2014/Pakistan-Electric-Telecommunication-Safety-Code-PETSAC-2014.pdf | resilience360/pgbc/All Codes/Pakistan-Electric-Telecommunication-Safety-Code-PETSAC-2014/Pakistan-Electric-Telecommunication-Safety-Code-PETSAC-2014.pdf | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/RWH-BCP-2023/11_RWHP-BCP-2023.docx Issued to Shahnawaz.pdf | resilience360/pgbc/All Codes/RWH-BCP-2023/11_RWHP-BCP-2023.docx Issued to Shahnawaz.pdf | No | sdk-missing-all-candidates | No |
 | public/pgbc/All Codes/standardization-of-building-codes-standards-and-specifications-for-low-cost-affordable-units-2021/standardization-of-building-codes-standards-and-specifications-for-low-cost-affordable-units-2021.pdf | resilience360/pgbc/All Codes/standardization-of-building-codes-standards-and-specifications-for-low-cost-affordable-units-2021/standardization-of-building-codes-standards-and-specifications-for-low-cost-affordable-units-2021.pdf | No | sdk-missing-all-candidates | No |
-| public/pgbc/background image.png | universal-cms/migrated/pgbc/background image.png | No | sdk-missing-all-candidates | No |
-| public/pgbc/gov of pakistan logo.jpg | universal-cms/migrated/pgbc/gov of pakistan logo.jpg | No | sdk-missing-all-candidates | No |
-| public/pgbc/NDMA Logo.png | universal-cms/migrated/pgbc/NDMA Logo.png | No | sdk-missing-all-candidates | No |
-| public/resilience-background.png | universal-cms/migrated/resilience-background.png | No | sdk-missing-all-candidates | No |
-| public/retrofit-calculator/background.png | universal-cms/migrated/retrofit-calculator/background.png | No | sdk-missing-all-candidates | No |
-| public/retrofit-calculator/retrofit-background.png | universal-cms/migrated/retrofit-calculator/retrofit-background.png | No | sdk-missing-all-candidates | No |
-| public/smart-construction/assets/images/smart_construction_bg.png | universal-cms/migrated/smart-construction/assets/images/smart_construction_bg.png | No | sdk-missing-all-candidates | No |
-| public/vite.svg | universal-cms/migrated/vite.svg | No | sdk-missing-all-candidates | No |
+| public/pgbc/background image.png | resilience360-static/migrated/pgbc/background image.png | No | sdk-missing-all-candidates | No |
+| public/pgbc/gov of pakistan logo.jpg | resilience360-static/migrated/pgbc/gov of pakistan logo.jpg | No | sdk-missing-all-candidates | No |
+| public/pgbc/NDMA Logo.png | resilience360-static/migrated/pgbc/NDMA Logo.png | No | sdk-missing-all-candidates | No |
+| public/resilience-background.png | resilience360-static/migrated/resilience-background.png | No | sdk-missing-all-candidates | No |
+| public/retrofit-calculator/background.png | resilience360-static/migrated/retrofit-calculator/background.png | No | sdk-missing-all-candidates | No |
+| public/retrofit-calculator/retrofit-background.png | resilience360-static/migrated/retrofit-calculator/retrofit-background.png | No | sdk-missing-all-candidates | No |
+| public/smart-construction/assets/images/smart_construction_bg.png | resilience360-static/migrated/smart-construction/assets/images/smart_construction_bg.png | No | sdk-missing-all-candidates | No |
+| public/vite.svg | resilience360-static/migrated/vite.svg | No | sdk-missing-all-candidates | No |
 | src/assets/best-practices/amphibious-foundation-retrofit.jpg | resilience360/assets/best-practices/amphibious-foundation-retrofit.jpg | No | sdk-missing-all-candidates | No |
 | src/assets/best-practices/backflow-prevention-pump-sump.jpg | resilience360/assets/best-practices/backflow-prevention-pump-sump.jpg | No | sdk-missing-all-candidates | No |
 | src/assets/best-practices/base-isolation-for-critical-buildings.jpg | resilience360/assets/best-practices/base-isolation-for-critical-buildings.jpg | No | sdk-missing-all-candidates | No |

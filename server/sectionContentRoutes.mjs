@@ -1,4 +1,4 @@
-import path from 'node:path'
+﻿import path from 'node:path'
 import fs from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import multer from 'multer'
@@ -293,11 +293,11 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
   }
 
   if (!skipManifestGet) {
-    app.get('/api/content/:section', sendManifest)
+    app.get('/static/content/:section', sendManifest)
     app.get('/content/:section', sendManifest)
   }
 
-  app.get('/api/content/media/:section/:fileName', async (req, res) => {
+  app.get('/static/content/media/:section/:fileName', async (req, res) => {
     const section = sanitizeSection(req.params.section)
     const fileName = safeFileSegment(req.params.fileName)
     if (!section || !fileName) {
@@ -388,7 +388,7 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
       fileName = `${Date.now()}-${randomUUID().slice(0, 8)}${path.extname(originalName) || ''}`
       const absolute = path.join(dir, fileName)
       await fs.writeFile(absolute, buffer)
-      publicUrl = `/api/content/media/${encodeURIComponent(section)}/${encodeURIComponent(fileName)}`
+      publicUrl = `/static/content/media/${encodeURIComponent(section)}/${encodeURIComponent(fileName)}`
     }
 
     try {
@@ -587,3 +587,4 @@ export function registerSectionContentRoutes(app, { repoRootDir, requireAdminSes
   app.delete('/api/admin/delete/:id', runDelete)
   }
 }
+

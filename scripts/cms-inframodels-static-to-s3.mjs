@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Infra Models static image -> S3 -> Mongo mapper.
  *
  * Scope (Step 3):
@@ -84,7 +84,7 @@ async function main() {
       missing.push(seed.fileName)
       continue
     }
-    const key = `universal-cms/infra-models/${seed.matchedId}/${seed.fileName}`
+    const key = `resilience360-static/infra-models/${seed.matchedId}/${seed.fileName}`
     const buffer = fs.readFileSync(localAbs)
     const url = await uploadBufferToS3({
       key,
@@ -126,3 +126,4 @@ main().catch(async (e) => {
   }
   process.exit(1)
 })
+

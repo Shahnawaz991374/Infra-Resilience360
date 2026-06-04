@@ -1,4 +1,4 @@
-# Resilience360
+﻿# Resilience360
 
 Resilience360 is an Infrastructure Safety and Disaster Engineering Toolkit focused on district-level planning, hazard overlays, practical engineering guidance, and field-ready outputs.
 
@@ -36,7 +36,7 @@ Resilience360 is an Infrastructure Safety and Disaster Engineering Toolkit focus
 In GitHub repository settings, add:
 
 - Settings -> Secrets and variables -> Actions -> Variables -> New repository variable
-- Name: VITE_API_BASE_URL
+- Name: VITE_SITE_URL
 - Value: `https://<your-aws-api-host>` (no trailing slash)
 
 ## Mobile (PWA + Capacitor)
@@ -52,3 +52,4 @@ For complete store release instructions and signing checklists:
 ## Important deployment note
 
 This app includes server-backed AI features. For production mobile builds, ensure all API endpoints are public HTTPS endpoints (do not use localhost).
+

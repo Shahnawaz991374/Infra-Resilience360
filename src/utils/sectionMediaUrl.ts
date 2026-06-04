@@ -1,7 +1,8 @@
-import { buildApiUrl } from '../services/apiBase'
-import { isCapacitorNativeRuntime } from './capacitorRuntime'
+﻿import { isCapacitorNativeRuntime } from './capacitorRuntime'
 import { fixApiUrl } from './fixApiUrl'
 import { inferS3KeysFromLocalPath, buildS3ProxyMediaUrl } from './contentMediaResolver'
+
+const S3_BASE = 'https://pak-population-data.s3.amazonaws.com'
 
 function decodePathSegment(seg: string): string {
   try {
@@ -55,19 +56,7 @@ function rewriteKnownApiMediaPath(url: string): string | null {
   const raw = String(url ?? '').trim()
   if (!raw) return null
 
-  // Accept both "/api/..." and "api/..." CMS values.
-  const normalizedRaw =
-    raw.startsWith('/api/') || raw.startsWith('/content/') ? raw
-    : raw.startsWith('api/') || raw.startsWith('content/') ? `/${raw}`
-    : raw
-
-  if (normalizedRaw.startsWith('/api/media/s3/') || normalizedRaw.startsWith('/api/content/media')) {
-    try {
-      return buildApiUrl(normalizedRaw)
-    } catch {
-      return normalizedRaw
-    }
-  }
+  const normalizedRaw = raw.startsWith('/') ? raw : `/${raw}`
 
   if (!/^https?:\/\//i.test(normalizedRaw)) return null
 
@@ -79,7 +68,7 @@ function rewriteKnownApiMediaPath(url: string): string | null {
     const isKnownCmsS3 =
       /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i.test(host) &&
       (nativeProxy ||
-        path.startsWith('universal-cms/') ||
+        path.startsWith('resilience360-static/') ||
         path.startsWith('resilience360/') ||
         path.startsWith('resilient-infra-models/') ||
         path.startsWith('resilience360/learn/') ||
@@ -87,39 +76,20 @@ function rewriteKnownApiMediaPath(url: string): string | null {
         path.startsWith('infra-resilience/'))
     if (isKnownCmsS3) {
       const key = nativeProxy ? s3ObjectKeyFromParsedUrl(parsed) ?? path : path
-      const encodedKey = key
+      return `${S3_BASE}/${key
         .split('/')
         .filter(Boolean)
         .map((seg) => encodeURIComponent(seg))
-        .join('/')
-      try {
-        const rel = `/api/media/s3/${encodedKey}`
-        return buildApiUrl(rel)
-      } catch {
-        return `/api/media/s3/${encodedKey}`
-      }
+        .join('/')}`
     }
     if (nativeProxy && /amazonaws\.com/i.test(host)) {
       const key = s3ObjectKeyFromParsedUrl(parsed)
       if (key) {
-        const encodedKey = key
+        return `${S3_BASE}/${key
           .split('/')
           .filter(Boolean)
           .map((seg) => encodeURIComponent(seg))
-          .join('/')
-        try {
-          return buildApiUrl(`/api/media/s3/${encodedKey}`)
-        } catch {
-          return `/api/media/s3/${encodedKey}`
-        }
-      }
-    }
-    const pathWithQuery = `${parsed.pathname}${parsed.search || ''}`
-    if (pathWithQuery.startsWith('/api/media/s3/') || pathWithQuery.startsWith('/api/content/media')) {
-      try {
-        return buildApiUrl(pathWithQuery)
-      } catch {
-        return pathWithQuery
+          .join('/')}`
       }
     }
   } catch {
@@ -129,7 +99,7 @@ function rewriteKnownApiMediaPath(url: string): string | null {
   return null
 }
 
-/** Resolve relative API paths (e.g. `/api/content/media/...`) to absolute URLs on native. */
+/** Resolve relative API paths (e.g. `/static/content/media/...`) to absolute URLs on native. */
 export function resolveSectionMediaUrl(maybeRelative: string): string {
   const u = String(maybeRelative ?? '').trim()
   if (!u) return ''
@@ -143,12 +113,8 @@ export function resolveSectionMediaUrl(maybeRelative: string): string {
   if (/^https?:\/\//i.test(u)) return enforceHttpsOnSecurePage(u)
   const fixed = fixApiUrl(u)
   if (fixed) return enforceHttpsOnSecurePage(fixed)
-  const path = u.startsWith('/') ? u : `/${u}`
-  try {
-    return enforceHttpsOnSecurePage(buildApiUrl(path))
-  } catch {
-    return enforceHttpsOnSecurePage(path)
-  }
+  const path = u.startsWith('/') ? u.slice(1) : u
+  return enforceHttpsOnSecurePage(`${S3_BASE}/${path}`)
 }
 
 /**
@@ -189,16 +155,11 @@ export function finalizeRemoteMediaUrl(
   let u = String(url ?? '').trim()
   if (!u) return u
 
-  /** App-owned S3 proxy: keep URL stable so browsers can cache segments and use HTTP Range correctly. */
-  if (u.includes('/api/media/s3/')) {
-    return u.split('?')[0].split('#')[0]
-  }
-
   if (isLikelySignedOrAuthenticatedMediaUrl(u)) {
     return u
   }
 
-  if (contentUpdatedAt && u.includes('/api/content/media')) {
+  if (contentUpdatedAt) {
     const sep = u.includes('?') ? '&' : '?'
     u = `${u}${sep}cv=${encodeURIComponent(contentUpdatedAt)}`
   }
@@ -208,3 +169,4 @@ export function finalizeRemoteMediaUrl(
   }
   return u
 }
+

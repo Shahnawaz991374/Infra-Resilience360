@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Homepage-only static media -> S3 -> Mongo migrator.
  *
  * Scope (Step 1):
@@ -32,14 +32,14 @@ const repoRoot = path.join(__dirname, '..')
 const HOMEPAGE_STATIC_ASSETS = [
   {
     relPath: 'public/NDMA-logo.png',
-    key: 'universal-cms/homepage/shell/ndma-logo.png',
+    key: 'resilience360-static/homepage/shell/ndma-logo.png',
     type: 'image',
     matchedId: 'shell',
     folder: 'shell',
   },
   {
     relPath: 'public/app-background.webp',
-    key: 'universal-cms/homepage/background/app-background.webp',
+    key: 'resilience360-static/homepage/background/app-background.webp',
     type: 'image',
     matchedId: 'background',
     folder: 'background',
@@ -103,3 +103,4 @@ main().catch(async (e) => {
   }
   process.exit(1)
 })
+

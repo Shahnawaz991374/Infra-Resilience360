@@ -1,4 +1,4 @@
-# CMS Auto-Sync Audit
+﻿# CMS Auto-Sync Audit
 
 **Date:** 2026-06-01  
 **Branch:** `main`  
@@ -13,9 +13,9 @@
 Pipeline (in order):
 
 1. **`runStrictS3MongoAutoSync()`** (`server/s3MongoAutoSync.mjs`)
-   - Lists S3 objects under prefixes `resilience360/` and `universal-cms/`
+   - Lists S3 objects under prefixes `resilience360/` and `resilience360-static/`
    - Upserts Mongo collection **`cms_media_library`** (`CmsMediaLibrary` model)
-   - Calls **`syncUniversalCmsPrefixFromS3()`** (`server/cmsMediaLibraryHelpers.mjs`) for `universal-cms/` keys
+   - Calls **`syncUniversalCmsPrefixFromS3()`** (`server/cmsMediaLibraryHelpers.mjs`) for `resilience360-static/` keys
    - **Prunes** Mongo rows whose `s3Key` is invalid or no longer present in S3
 
 2. **`autoSyncLearnVideos()`** — legacy `learn-and-train/` and `learn/` video keys → `cms_media_library` (`section: learn`)
@@ -62,12 +62,12 @@ Related startup jobs (also gated by `CMS_SYNC_ENABLED` on `main`):
 
 | Capability | Needs auto-sync? | Why |
 | --- | --- | --- |
-| **Media playback** (`/api/media/s3/*`) | **No** | `server/routes/media.routes.mjs` streams objects directly from S3 by key |
+| **Media playback** (`/static/media/s3/*`) | **No** | `server/routes/media.routes.mjs` streams objects directly from S3 by key |
 | **Homepage** | **No** | `src/services/homepageConfig.ts` → `getStaticHomepageConfig()`; cards/media via `contentMediaResolver` + proxy URLs |
 | **Learn** | **No** | `src/data/static/learn.json` + `learnStaticCatalog.ts`; no Mongo media query |
-| **Portals** (PGBC, Material Hubs, Disaster Dashboard shells) | **No** | Static JSON + embedded portal assets + `/api/media/s3/` |
+| **Portals** (PGBC, Material Hubs, Disaster Dashboard shells) | **No** | Static JSON + embedded portal assets + `/static/media/s3/` |
 | **Infra / Retrofit / Readiness** | **No** | Bundled static JSON + S3 keys in content |
-| **Legacy GET `/api/media`** (Mongo list) | N/A | Route **not registered** on current `server/index.mjs` (CMS routes removed) |
+| **Legacy GET `/static/media`** (Mongo list) | N/A | Route **not registered** on current `server/index.mjs` (CMS routes removed) |
 | **Legacy GET `/api/cms`**, `/api/homepage-config` | N/A | **Not registered** on current `server/index.mjs` |
 
 **Conclusion:** For the current static public app, `runCmsMediaLibraryAutoSync()` is **maintenance-only**. It keeps Mongo `cms_media_library` aligned with S3 for admin/legacy tooling, not for runtime delivery.
@@ -77,7 +77,7 @@ Related startup jobs (also gated by `CMS_SYNC_ENABLED` on `main`):
 ## Risk if disabled (default)
 
 - Mongo media index may drift from S3 until an operator runs `CMS_SYNC_ENABLED=true` or `node scripts/sync-s3.js`
-- **No impact** on `/api/media/s3/*`, bundled JSON, or Vercel/Capacitor clients
+- **No impact** on `/static/media/s3/*`, bundled JSON, or Vercel/Capacitor clients
 - Re-enable with `CMS_SYNC_ENABLED=true` when using admin CMS or re-export scripts that read `cms_media_library`
 
 ---
@@ -87,3 +87,4 @@ Related startup jobs (also gated by `CMS_SYNC_ENABLED` on `main`):
 - **Obsolete for runtime:** yes (static platform)
 - **Action:** disable automatic execution by default; preserve all code
 - **Flag:** `CMS_SYNC_ENABLED=false` (default); set `true` only when Mongo CMS index maintenance is needed
+

@@ -7,10 +7,7 @@ const LOCAL_DIRECT = 'http://localhost:10000'
 
 const envApiBase = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
 
-/**
- * When the SPA is hosted on the production web domain but `VITE_API_BASE_URL` was not baked,
- * use the API subdomain to avoid preflight redirects and mixed host drift.
- */
+/** Production host companion API fallback (legacy; retained for non-content endpoints). */
 function infraCompanionApiOrigin(): string {
   if (typeof window === 'undefined') return ''
   const h = window.location.hostname.toLowerCase()
@@ -34,7 +31,7 @@ function isNativeRuntime(): boolean {
 
 /**
  * API origin: baked `RESOLVED_API_ORIGIN` when set; otherwise same-origin in the browser.
- * Capacitor builds must bake a non-empty origin (`npm run build:capacitor`).
+ * Static S3 architecture keeps this empty for content/media paths.
  */
 export const API_BASE =
   typeof window !== 'undefined'
@@ -108,9 +105,7 @@ export const buildApiTargets = (path: string): string[] => {
   if (useRemoteOnly) {
     if (!envApiBase) {
       if (typeof window !== 'undefined') {
-        console.error(
-          '[API] Capacitor requires VITE_API_BASE_URL (or run `npm run build:capacitor` to bake the default HTTPS API).',
-        )
+        console.error('[API] Capacitor backend origin is not configured.')
       }
       return preferred && preferred.startsWith('http') ? [preferred] : []
     }

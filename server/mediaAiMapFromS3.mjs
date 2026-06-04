@@ -1,4 +1,4 @@
-/**
+﻿/**
  * One-time / admin-triggered: list S3 objects, call AI to suggest section + matchedId,
  * upsert Mongo `cms_media_library` (never deletes S3 objects).
  * Not used during public page loads or UI rendering.
@@ -14,7 +14,7 @@ import { listAllObjectKeysUnderPrefix, buildApiMediaProxyUrl, normalizeS3ObjectK
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 const PREFIXES = [
-  'universal-cms',
+  'resilience360-static',
   'learn-and-train',
   'learn',
   'resilient-infra-models',
@@ -116,7 +116,7 @@ Known ids per section: ${JSON.stringify(known)}
 Rules:
 - section must be exactly one of: learn, infra-models, disaster-dashboard, homepage, pgbc
 - matchedId MUST be one of the ids listed for that section in known ids
-- Infer section from key path prefix (learn-and-train, resilient-infra-models, disaster-dashboard, homepage, pgbc, universal-cms/{section}/...)
+- Infer section from key path prefix (learn-and-train, resilient-infra-models, disaster-dashboard, homepage, pgbc, resilience360-static/{section}/...)
 - For infra-models PDFs/images under resilient-infra-models/{folder}/ use matchedId = one of infra-models ids that best fits folder name, or "layout" for generic layout media
 - For learn videos use matchedId = folder slug under learn-and-train/{matchedId}/ or best title match from filename
 Keys to map:
@@ -168,3 +168,4 @@ ${needAi.map((k) => `- ${k}`).join('\n')}`
 
   return { ok: true, scanned: allKeys.length, mapped, message: 'AI mapping pass complete (Mongo upserts only; S3 unchanged).' }
 }
+

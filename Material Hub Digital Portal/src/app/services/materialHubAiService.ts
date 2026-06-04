@@ -1,4 +1,4 @@
-import type { HubInventory, MaterialHub } from '../data/types';
+﻿import type { HubInventory, MaterialHub } from '../data/types';
 
 export type AiHubOperation = {
   action: 'create' | 'update' | 'delete';
@@ -41,7 +41,7 @@ export type AiMaterialHubResponse = {
 const stripTrailingSlash = (value: string): string => value.replace(/\/+$/, '');
 
 const getPortalApiBaseUrl = () => {
-  const envBase = String(import.meta.env.VITE_PORTAL_API_BASE_URL ?? import.meta.env.VITE_API_BASE_URL ?? '').trim();
+  const envBase = String(import.meta.env.VITE_PORTAL_STATIC_BASE_URL ?? import.meta.env.VITE_SITE_URL ?? '').trim();
 
   if (envBase) {
     return stripTrailingSlash(envBase);
@@ -143,3 +143,4 @@ export async function requestAiMaterialHubPlan(params: {
 
   throw new Error(`AI agent request failed. ${failures.join(' | ')}`);
 }
+

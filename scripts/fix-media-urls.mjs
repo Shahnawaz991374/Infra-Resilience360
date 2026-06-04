@@ -1,6 +1,6 @@
-/**
+﻿/**
  * Repair `cms_media_library`: every document must have a usable `url` derived only from `s3Key`
- * (no filename guessing). Canonical form: `/api/media/s3/{encodedKey}` via buildPublicS3MediaUrl.
+ * (no filename guessing). Canonical form: `/static/media/s3/{encodedKey}` via buildPublicS3MediaUrl.
  *
  * Usage (repo root, MONGODB_URI in .env or environment):
  *   node scripts/fix-media-urls.mjs
@@ -72,3 +72,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

@@ -1,10 +1,10 @@
-/**
+﻿/**
  * Audit S3 media keys referenced by static content and contentMediaLocalMap.
  * Read-only HEAD requests — does not modify bucket data.
  *
  * Usage: node scripts/verify-s3-media-links.mjs
  * Env: S3_BUCKET (default pak-population-data), S3_REGION (default eu-north-1)
- *      API_BASE — optional; also probes /api/media/s3/{key} when set
+ *      API_BASE — optional; also probes /static/media/s3/{key} when set
  *
  * Output: docs/S3_MEDIA_AUDIT_REPORT.md
  */
@@ -19,7 +19,7 @@ const reportPath = path.join(repoRoot, 'docs', 'S3_MEDIA_AUDIT_REPORT.md')
 
 const BUCKET = String(process.env.S3_BUCKET || 'pak-population-data').trim()
 const REGION = String(process.env.S3_REGION || 'eu-north-1').trim()
-const API_BASE = String(process.env.API_BASE || process.env.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '')
+const API_BASE = String(process.env.API_BASE || process.env.VITE_SITE_URL || '').trim().replace(/\/+$/, '')
 
 const S3_HOST = `${BUCKET}.s3.${REGION}.amazonaws.com`
 
@@ -58,7 +58,7 @@ function collectFromUnknown(value, source, depth = 0) {
       const m = s.match(/amazonaws\.com\/(.+?)(?:\?|$)/i)
       if (m) addKey(decodeURIComponent(m[1]), source, s)
     }
-    if (s.startsWith('resilience360/') || s.startsWith('universal-cms/') || s.startsWith('learn-and-train/')) {
+    if (s.startsWith('resilience360/') || s.startsWith('resilience360-static/') || s.startsWith('learn-and-train/')) {
       addKey(s, source, `https://${S3_HOST}/${s}`)
     }
     return
@@ -135,7 +135,7 @@ async function main() {
         const directHead = await headUrl(direct)
         let proxyHead = null
         if (API_BASE) {
-          proxyHead = await headUrl(`${API_BASE}/api/media/s3/${key.split('/').map(encodeURIComponent).join('/')}`)
+          proxyHead = await headUrl(`${API_BASE}/static/media/s3/${key.split('/').map(encodeURIComponent).join('/')}`)
         }
         results.push({
           key,
@@ -193,7 +193,7 @@ async function main() {
   const proxyOk = results.filter((r) => r.proxyHead?.ok)
   const proxyFail = results.filter((r) => r.proxyHead && !r.proxyHead.ok)
   if (API_BASE) {
-    lines.push('## EC2 proxy (`/api/media/s3/*`)', '')
+    lines.push('## EC2 proxy (`/static/media/s3/*`)', '')
     lines.push(`- Proxy OK: **${proxyOk.length}**`)
     lines.push(`- Proxy missing / error: **${proxyFail.length}**`)
     lines.push('')
@@ -201,8 +201,8 @@ async function main() {
 
   lines.push('## Notes', '')
   lines.push('- This script performs read-only HTTP HEAD checks; it does not modify S3.')
-  lines.push('- **403 on direct S3 HEAD** is expected for private buckets; staging/production serve media via EC2 `/api/media/s3/*`.')
-  lines.push('- All app-facing URLs should resolve through `/api/media/s3/{key}` (see `contentMediaResolver.ts`).')
+  lines.push('- **403 on direct S3 HEAD** is expected for private buckets; staging/production serve media via EC2 `/static/media/s3/*`.')
+  lines.push('- All app-facing URLs should resolve through `/static/media/s3/{key}` (see `contentMediaResolver.ts`).')
   lines.push('- Learn catalog is bundled in `src/data/static/learn.json` and `src/data/bundled/learnVideoCatalog.json` (no runtime CMS media API).')
   lines.push('- Re-run with `API_BASE=https://your-ec2-host` to validate proxy HEAD in addition to direct S3.')
 
@@ -216,3 +216,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

@@ -1,5 +1,5 @@
-/**
- * POST /api/admin/sync-s3 — indexes universal-cms/* from S3 into Mongo `cms_media_library`.
+﻿/**
+ * POST /api/admin/sync-s3 — indexes resilience360-static/* from S3 into Mongo `cms_media_library`.
  * Usage: CMS_API_URL=http://127.0.0.1:8787 ADMIN_API_KEY=... node scripts/run-sync-s3.mjs
  */
 const base = String(process.env.CMS_API_URL || process.env.API_URL || 'http://127.0.0.1:8787').replace(/\/$/, '')
@@ -22,3 +22,4 @@ if (!res.ok) {
   process.exit(1)
 }
 console.log('sync-s3 ok:', json)
+

@@ -1,7 +1,7 @@
-/**
+﻿/**
  * Priority media remediation: Disaster Dashboard + PGBC only.
  * - Copies/uploads canonical S3 keys expected by production UI
- * - Validates /api/media/s3/* (HEAD, GET, Range)
+ * - Validates /static/media/s3/* (HEAD, GET, Range)
  *
  * Usage:
  *   node scripts/remediate-priority-media.mjs disaster
@@ -29,7 +29,7 @@ dotenv.config({ path: path.join(repoRoot, '.env') })
 const BUCKET = process.env.S3_BUCKET || process.env.S3_MEDIA_BUCKET || 'pak-population-data'
 const REGION = process.env.S3_REGION || process.env.AWS_REGION || 'eu-north-1'
 const API_BASE = String(
-  process.env.API_BASE || process.env.VITE_API_BASE_URL || 'https://api.infraresilience.org',
+  process.env.API_BASE || process.env.VITE_SITE_URL || 'https://api.infraresilience.org',
 )
   .trim()
   .replace(/\/+$/, '')
@@ -80,7 +80,7 @@ const PGBC_EXACT_KEYS = {
 
 function proxyUrl(s3Key) {
   const enc = s3Key.split('/').filter(Boolean).map((s) => encodeURIComponent(s)).join('/')
-  return `${API_BASE}/api/media/s3/${enc}`
+  return `${API_BASE}/static/media/s3/${enc}`
 }
 
 async function headKey(key) {
@@ -480,3 +480,4 @@ main().catch((e) => {
   console.error(e)
   process.exit(1)
 })
+

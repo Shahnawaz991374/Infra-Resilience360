@@ -1,4 +1,3 @@
-import { buildApiUrl } from '../services/apiBase'
 import { MEDIA_PLACEHOLDER_DATA_URL, MEDIA_UNAVAILABLE_MESSAGE } from './contentMediaConstants'
 import { EXACT_LOCAL_TO_S3_KEY, LOCAL_PREFIX_RULES } from './contentMediaLocalMap'
 import { resolveSectionMediaUrl } from './sectionMediaUrl'
@@ -6,7 +5,7 @@ import { resolveSectionMediaUrl } from './sectionMediaUrl'
 export { MEDIA_UNAVAILABLE_MESSAGE, MEDIA_PLACEHOLDER_DATA_URL } from './contentMediaConstants'
 
 const S3_HOST_RE = /(?:^|\.)(?:s3|s3-[a-z0-9-]+)\.[a-z0-9.-]*amazonaws\.com$/i
-const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.eu-north-1.amazonaws.com'
+const DEFAULT_S3_PUBLIC_BASE = 'https://pak-population-data.s3.amazonaws.com'
 
 const AUDITED_LOCAL_ROOTS = [
   'public/pgbc/',
@@ -35,7 +34,7 @@ function uniqueStrings(values: string[]): string[] {
   return out
 }
 
-function encodeS3KeyForProxy(key: string): string {
+function encodeS3KeyForUrl(key: string): string {
   return key
     .replace(/^\/+/, '')
     .split('/')
@@ -43,20 +42,11 @@ function encodeS3KeyForProxy(key: string): string {
     .join('/')
 }
 
-/** Build same-origin `/api/media/s3/...` URL (primary delivery path). */
-export function buildS3ProxyMediaUrl(s3Key: string, apiBaseHint?: string): string {
+/** Build direct public S3 URL from object key. */
+export function buildS3ProxyMediaUrl(s3Key: string, _apiBaseHint?: string): string {
   const key = String(s3Key ?? '').trim().replace(/^\/+/, '')
   if (!key) return ''
-  const rel = `/api/media/s3/${encodeS3KeyForProxy(key)}`
-  if (apiBaseHint) {
-    const base = String(apiBaseHint).trim().replace(/\/+$/, '')
-    if (base) return `${base}${rel}`
-  }
-  try {
-    return buildApiUrl(rel)
-  } catch {
-    return rel
-  }
+  return `${DEFAULT_S3_PUBLIC_BASE}/${encodeS3KeyForUrl(key)}`
 }
 
 function extractKeyFromDirectS3Url(url: string): string | null {
@@ -137,16 +127,6 @@ export function inferS3KeysFromMediaInput(input: string | MediaLike | null | und
   if (typeof input === 'string') {
     const trimmed = input.trim()
     if (!trimmed) return []
-    if (trimmed.startsWith('/api/media/s3/') || trimmed.includes('/api/media/s3/')) {
-      const path = trimmed.includes('/api/media/s3/')
-        ? trimmed.slice(trimmed.indexOf('/api/media/s3/') + '/api/media/s3/'.length).split('?')[0]
-        : trimmed.replace(/^\/api\/media\/s3\//, '').split('?')[0]
-      try {
-        return uniqueStrings([decodeURIComponent(path)])
-      } catch {
-        return uniqueStrings([path])
-      }
-    }
     const fromS3Url = extractKeyFromDirectS3Url(trimmed)
     if (fromS3Url) return uniqueStrings([fromS3Url])
     return inferS3KeysFromLocalPath(trimmed)
@@ -162,18 +142,14 @@ export function inferS3KeysFromMediaInput(input: string | MediaLike | null | und
   if (!url) return []
   const fromS3Url = extractKeyFromDirectS3Url(url)
   if (fromS3Url) return uniqueStrings([fromS3Url])
-  if (url.startsWith('/api/media/s3/')) {
-    return inferS3KeysFromMediaInput(url)
-  }
   return inferS3KeysFromLocalPath(url)
 }
 
 /**
  * Resolve media URL candidates in priority order:
- * 1) S3 via `/api/media/s3/*`
- * 2) CMS/API proxy paths (`/api/content/media`, rewritten HTTPS)
- * 3) Legacy same-origin local path (still routed through API when possible)
- * 4) Placeholder (images only — caller may omit)
+ * 1) Direct S3 URLs from resolved object keys
+ * 2) Legacy/local references mapped to S3 keys
+ * 3) Placeholder (images only — caller may omit)
  */
 export function resolveContentMediaCandidates(
   input: string | MediaLike | null | undefined,
@@ -203,20 +179,14 @@ export function resolveContentMediaCandidates(
       if (key) add(buildS3ProxyMediaUrl(key, options?.apiBaseHint))
       const proxied = rewritePakPopulationDataUrl(raw, options?.apiBaseHint)
       if (proxied) add(proxied)
-    } else if (raw.startsWith('/api/') || raw.startsWith('api/')) {
-      add(resolveSectionMediaUrl(raw))
     } else {
       const localKeys = inferS3KeysFromLocalPath(raw)
       for (const key of localKeys) {
         add(buildS3ProxyMediaUrl(key, options?.apiBaseHint))
       }
       if (typeof window !== 'undefined') {
-        const rel = raw.startsWith('/') ? raw : `/${raw}`
-        try {
-          add(new URL(rel, window.location.origin).toString())
-        } catch {
-          /* ignore */
-        }
+        const rel = raw.startsWith('/') ? raw.slice(1) : raw
+        if (rel) add(`${DEFAULT_S3_PUBLIC_BASE}/${rel}`)
       }
     }
   }
