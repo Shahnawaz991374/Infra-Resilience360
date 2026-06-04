@@ -200,10 +200,12 @@ const InfraModelHeroImage = memo(function InfraModelHeroImage({
   const [index, setIndex] = useState(0)
   const [isImageLoading, setIsImageLoading] = useState(true)
   const [imageError, setImageError] = useState(false)
+  const [isImageVisible, setIsImageVisible] = useState(false)
   useEffect(() => {
     setIndex(0)
     setIsImageLoading(true)
     setImageError(false)
+    setIsImageVisible(false)
   }, [candidates.join('|')])
   if (candidates.length === 0) return null
   if (index >= candidates.length || imageError) {
@@ -211,25 +213,32 @@ const InfraModelHeroImage = memo(function InfraModelHeroImage({
   }
   return (
     <div className="infra-model-image-wrap">
-      {isImageLoading && <p className="infra-model-media-status">Loading image...</p>}
-      <img
-        src={candidates[index]}
-        alt={alt}
-        className={className}
-        loading="lazy"
-        decoding="async"
-        sizes="(max-width: 700px) 100vw, min(560px, 45vw)"
-        onLoad={() => setIsImageLoading(false)}
-        onError={() => {
-          if (index < candidates.length - 1) {
-            setIndex((i) => i + 1)
-            setIsImageLoading(true)
-          } else {
-            setImageError(true)
+      <div className={`infra-model-image-frame ${isImageLoading ? 'is-loading' : ''}`}>
+        <div className="infra-model-image-skeleton" aria-hidden="true" />
+        <img
+          src={candidates[index]}
+          alt={alt}
+          className={`${className ?? ''} ${isImageVisible ? 'is-loaded' : ''}`.trim()}
+          loading="lazy"
+          decoding="async"
+          sizes="(max-width: 700px) 100vw, min(560px, 45vw)"
+          onLoad={() => {
             setIsImageLoading(false)
-          }
-        }}
-      />
+            setIsImageVisible(true)
+          }}
+          onError={() => {
+            if (index < candidates.length - 1) {
+              setIndex((i) => i + 1)
+              setIsImageLoading(true)
+              setIsImageVisible(false)
+            } else {
+              setImageError(true)
+              setIsImageLoading(false)
+              setIsImageVisible(false)
+            }
+          }}
+        />
+      </div>
     </div>
   )
 })
