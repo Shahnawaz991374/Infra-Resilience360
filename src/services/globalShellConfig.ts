@@ -8,12 +8,11 @@ export type GlobalShellConfig = {
   adminSyncLabel: string
 }
 
-export const DEFAULT_SHELL_LOGO_URL =
-  'https://pak-population-data.s3.eu-north-1.amazonaws.com/resilience360-static/homepage/shell/ndma-logo.png'
+export const DEFAULT_SHELL_LOGO_URL = `${import.meta.env.BASE_URL}assets/branding/ndma-logo.png`
 
-/** Primary app mark / favicon source (S3 resilience360-static homepage). */
+/** Primary app mark / favicon source (bundled local branding asset). */
 export const APP_BRAND_ICON_URL =
-  `${import.meta.env.BASE_URL}icons/app-brand-icon.png`
+  `${import.meta.env.BASE_URL}assets/branding/app-logo.png`
 
 /** Ordered fallbacks for app icon keys used across older/newer uploads. */
 export const APP_BRAND_ICON_URL_CANDIDATES = [
@@ -58,7 +57,7 @@ function selectShellFromMappedDoc(doc: {
 
 function normalizeGlobalShellFromCms(raw: Record<string, unknown>): GlobalShellConfig {
   return {
-    logoUrl: safeString(raw.logoUrl),
+    logoUrl: DEFAULT_SHELL_LOGO_URL,
     adminTitle: safeString(raw.adminTitle),
     adminNavigationModeLabel: safeString(raw.adminNavigationModeLabel),
     adminEditModeLabel: safeString(raw.adminEditModeLabel),
@@ -69,7 +68,6 @@ function normalizeGlobalShellFromCms(raw: Record<string, unknown>): GlobalShellC
 export function validateGlobalShellForCmsPriority(raw: Record<string, unknown>): boolean {
   if (!raw || typeof raw !== 'object') return false
   return (
-    safeString(raw.logoUrl).length > 0 &&
     safeString(raw.adminTitle).length > 0 &&
     safeString(raw.adminNavigationModeLabel).length > 0 &&
     safeString(raw.adminEditModeLabel).length > 0 &&

@@ -38,7 +38,6 @@ export type HomePageViewProps = {
   onAdminFooterClick?: () => void
   onAdminBackgroundClick?: () => void
   onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
-  logoUrl?: string
 }
 
 /**
@@ -68,7 +67,6 @@ export function HomePageView({
     onAdminFooterClick,
     onAdminBackgroundClick,
     onAdminCardClick,
-    logoUrl,
   } = props
   const adminEdit = Boolean(editMode ?? isEditMode)
   const [appBrandIconIndex, setAppBrandIconIndex] = useState(0)
@@ -99,7 +97,7 @@ export function HomePageView({
           <div className="navbar-start">
             <div className="brand">
               <img
-                src={logoUrl || DEFAULT_SHELL_LOGO_URL}
+                src={DEFAULT_SHELL_LOGO_URL}
                 alt={t.ndmaLogoAlt}
                 className="ndma-logo"
                 width={120}

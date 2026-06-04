@@ -58,7 +58,7 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon.svg', 'icons/icon-maskable.svg', 'icons/app-brand-icon.png', 'apple-touch-icon.svg'],
+      includeAssets: ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Infra Resilience360',
         short_name: 'InfraR360',
@@ -93,22 +93,16 @@ export default defineConfig(({ mode }) => ({
         },
         icons: [
           {
-            src: `${base}icons/app-brand-icon.png`,
-            sizes: '512x512',
+            src: `${base}icon-192.png`,
+            sizes: '192x192',
             type: 'image/png',
             purpose: 'any',
           },
           {
-            src: `${base}icons/icon.svg`,
-            sizes: 'any',
-            type: 'image/svg+xml',
+            src: `${base}icon-512.png`,
+            sizes: '512x512',
+            type: 'image/png',
             purpose: 'any',
-          },
-          {
-            src: `${base}icons/icon-maskable.svg`,
-            sizes: 'any',
-            type: 'image/svg+xml',
-            purpose: 'maskable',
           },
         ],
       },

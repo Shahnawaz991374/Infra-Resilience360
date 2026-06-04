@@ -53,5 +53,5 @@ export const MATERIAL_HUB_GUIDES: MaterialHubAsset[] = [
 export const MATERIAL_HUB_BRAND_ASSETS = {
   backgroundImageUrl: s3MaterialHubUrl('assets/images/material_hub_bg.png'),
   mapUrl: s3MaterialHubUrl('assets/graphs/pakistan-map.png'),
-  logoUrl: s3MaterialHubUrl('assets/graphs/ndma-logo.png'),
+  logoUrl: '/assets/branding/ndma-logo.png',
 }

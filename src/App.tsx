@@ -94,8 +94,6 @@ import {
   APP_BRAND_ICON_URL,
   APP_BRAND_ICON_URL_CANDIDATES,
   DEFAULT_SHELL_LOGO_URL,
-  fetchGlobalShellConfig,
-  type GlobalShellConfig,
 } from './services/globalShellConfig'
 import { LEARN_VIDEO_BASE, LEARN_TRAIN_VIDEOS, learnTrainVideoUrl } from './config/learnTrainVideos'
 import { INFRA_MODELS, INFRA_MODELS_OFFICIAL_VIDEO_URL } from './config/infraModels'
@@ -1344,7 +1342,6 @@ function App(_props: AppProps = {}) {
     disasterDashboardCandidates: string[]
     visibility: Record<string, boolean>
   } | null>(null)
-  const [globalShellConfig, setGlobalShellConfig] = useState<GlobalShellConfig | null>(null)
   const learnVideoRef = useRef<HTMLVideoElement | null>(null)
   const retrofitSectionRef = useRef<HTMLDivElement | null>(null)
 
@@ -1448,20 +1445,12 @@ function App(_props: AppProps = {}) {
             disasterDashboard: true,
           },
         }
-        const shellFallback: GlobalShellConfig = {
-          logoUrl: DEFAULT_SHELL_LOGO_URL,
-          adminTitle: 'Infra Resilience360 Admin',
-          adminNavigationModeLabel: 'Navigation mode',
-          adminEditModeLabel: 'Edit mode',
-          adminSyncLabel: 'Sync',
-        }
         const timeoutMs = 12_000
-        const [learnResult, riskResult, portalResult, shellResult, mappingResult] =
+        const [learnResult, riskResult, portalResult, mappingResult] =
           await Promise.allSettled([
             withTimeout(fetchLearnSeedsWithFallback({ videos: [], iconMap: {} }), timeoutMs, 'learn seeds'),
             withTimeout(fetchRiskSeedsWithFallback({ provinceRisk, districtCenters }), timeoutMs, 'risk seeds'),
             withTimeout(fetchPortalSeedsWithFallback(portalFallback), timeoutMs, 'portal seeds'),
-            withTimeout(fetchGlobalShellConfig(), timeoutMs, 'global shell'),
             withTimeout(fetchCmsMappingStatus(), timeoutMs, 'mapping status'),
           ])
         if (!alive) return
@@ -1472,7 +1461,6 @@ function App(_props: AppProps = {}) {
             riskResult.value
           : { provinceRisk: { ...provinceRisk }, districtCenters: { ...districtCenters } }
         const portals = portalResult.status === 'fulfilled' ? portalResult.value : portalFallback
-        const shell = shellResult.status === 'fulfilled' ? shellResult.value : shellFallback
         const mappingStatus =
           mappingResult.status === 'fulfilled' ? mappingResult.value : { isCmsFullyMapped: false, sections: {} }
 
@@ -1500,7 +1488,6 @@ function App(_props: AppProps = {}) {
             disasterDashboard: portals.visibility?.disasterDashboard !== false,
           },
         })
-        setGlobalShellConfig(shell)
         setCmsMappingStatus({
           isCmsFullyMapped: Boolean(mappingStatus?.isCmsFullyMapped),
           sections: mappingStatus?.sections || {},
@@ -7180,7 +7167,7 @@ function App(_props: AppProps = {}) {
         <div className="navbar-top-strip">
           <div className="navbar-top-strip__logo-wrap">
             <img
-              src={globalShellConfig?.logoUrl ?? DEFAULT_SHELL_LOGO_URL}
+              src={DEFAULT_SHELL_LOGO_URL}
               alt={t.ndmaLogoAlt}
               className="ndma-logo ndma-logo--top-strip"
               width={40}
