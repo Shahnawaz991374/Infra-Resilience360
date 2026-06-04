@@ -16,6 +16,8 @@ export default defineConfig({
     alias: {
       // Alias @ to the src directory
       '@': path.resolve(__dirname, './src'),
+      // Reuse the main shell API resolver as a single source of truth.
+      '@resilience/api-base': path.resolve(__dirname, '../src/services/apiBase.ts'),
     },
   },
 

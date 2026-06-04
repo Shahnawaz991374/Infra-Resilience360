@@ -1,4 +1,5 @@
 ﻿import type { HubInventory, MaterialHub } from '../data/types';
+import { buildApiTargets } from '@resilience/api-base';
 
 export type AiHubOperation = {
   action: 'create' | 'update' | 'delete';
@@ -38,45 +39,8 @@ export type AiMaterialHubResponse = {
   entryOperations: AiEntryOperation[];
 };
 
-const stripTrailingSlash = (value: string): string => value.replace(/\/+$/, '');
-
-const getPortalApiBaseUrl = () => {
-  const envBase = String(import.meta.env.VITE_PORTAL_STATIC_BASE_URL ?? import.meta.env.VITE_SITE_URL ?? '').trim();
-
-  if (envBase) {
-    return stripTrailingSlash(envBase);
-  }
-
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') {
-      return 'http://localhost:10000';
-    }
-  }
-
-  return '';
-};
-
 const buildAiApiTargets = (path: string) => {
-  const configuredBase = getPortalApiBaseUrl();
-  const targets = new Set<string>();
-
-  if (configuredBase) {
-    targets.add(`${configuredBase}${path}`);
-  }
-
-  targets.add(path);
-
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    const isLocalhost = host === 'localhost' || host === '127.0.0.1';
-
-    if (isLocalhost) {
-      targets.add(`http://localhost:10000${path}`);
-    }
-  }
-
-  return Array.from(targets);
+  return buildApiTargets(path);
 };
 
 const parseErrorMessage = async (response: Response) => {
