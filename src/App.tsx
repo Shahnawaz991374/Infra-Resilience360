@@ -1819,6 +1819,15 @@ function App(_props: AppProps = {}) {
       ),
     [resolvePortalSource, language, cmsPortalOverrides?.pgbcSrc, portalIframeApiHint],
   )
+  const materialHubsPortalSrcBase = useMemo(
+    () =>
+      appendPortalLangAndApiHint(
+        resolvePortalSource(cmsPortalOverrides?.materialHubsSrc, 'material-hubs/index.html'),
+        language,
+        portalIframeApiHint,
+      ),
+    [resolvePortalSource, language, cmsPortalOverrides?.materialHubsSrc, portalIframeApiHint],
+  )
   const retrofitCalculatorPortalSrcBase = useMemo(
     () =>
       appendPortalLangAndApiHint(
@@ -6983,6 +6992,8 @@ function App(_props: AppProps = {}) {
           <CmsText id="sectionIntro" fallback={t.homeCards.materialHubs.subtitle} className="section-lead" />
           <Suspense fallback={null}>
           <MaterialHubsPage
+            src={materialHubsPortalSrcBase}
+            title={t.portals.materialHubsFrameTitle}
             language={language}
             isAdminMode={isAdminMode}
             isEditMode={isEditMode}
