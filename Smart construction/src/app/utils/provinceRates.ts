@@ -1,12 +1,7 @@
 ﻿import type { ProvinceRateCard } from './calculator.ts';
+import { buildApiTargets } from '@resilience/api-base';
 
-const viteEnv = (import.meta as ImportMeta & { env?: Record<string, string> }).env ?? {};
-const API_BASE_URL = String(viteEnv.VITE_SITE_URL ?? '')
-  .trim()
-  .replace(/\/+$/, '');
-const API_ENDPOINT = API_BASE_URL
-  ? `${API_BASE_URL}/api/smart-construction/province-rates`
-  : '/api/smart-construction/province-rates';
+const API_PATH = '/api/smart-construction/province-rates';
 
 const DEFAULT_RATE_CARD: ProvinceRateCard = {
   province: 'Punjab',
@@ -108,20 +103,33 @@ export async function fetchProvinceRates(province: string, materials?: Record<st
   const selectedProvince = String(province || 'Punjab').trim();
 
   try {
-    const response = await fetch(API_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({ province: selectedProvince, materials: materials ?? {} }),
-    });
+    const targets = buildApiTargets(API_PATH);
+    let lastError: Error | null = null;
 
-    if (!response.ok) {
-      throw new Error(`Rate API returned ${response.status}`);
+    for (const target of targets) {
+      try {
+        const response = await fetch(target, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ province: selectedProvince, materials: materials ?? {} }),
+        });
+
+        if (!response.ok) {
+          lastError = new Error(`Rate API returned ${response.status}`);
+          continue;
+        }
+
+        const payload = await response.json();
+        return normalizeRateCard(payload, selectedProvince);
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error('Province rates API request failed');
+      }
     }
-
-    const payload = await response.json();
-    return normalizeRateCard(payload, selectedProvince);
+    if (lastError) {
+      throw lastError;
+    }
   } catch {
     return {
       ...DEFAULT_RATE_CARD,
