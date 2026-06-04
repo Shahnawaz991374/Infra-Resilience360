@@ -1,5 +1,5 @@
 ﻿/**
- * PGBC portal — resolve legacy `All Codes/...pdf` paths to `/static/media/s3/...`.
+ * PGBC portal — resolve legacy `All Codes/...pdf` paths to direct public S3 URLs.
  */
 (function initR360PgbcContentMedia(global) {
   const MEDIA_UNAVAILABLE_MESSAGE =
@@ -23,17 +23,6 @@
       'resilience360/pgbc/All Codes/standardization-of-building-codes-standards-and-specifications-for-low-cost-affordable-units-2021/standardization-of-building-codes-standards-and-specifications-for-low-cost-affordable-units-2021.pdf',
   };
 
-  function readApiBaseHint() {
-    try {
-      const p = new URLSearchParams(global.location.search);
-      const raw = String(p.get('r360_api_base') || '').trim().replace(/\/+$/, '');
-      if (!raw || !/^https?:\/\//i.test(raw)) return '';
-      return raw;
-    } catch {
-      return '';
-    }
-  }
-
   function buildS3ProxyUrl(s3Key) {
     const segments = String(s3Key || '')
       .replace(/^\/+/, '')
@@ -42,14 +31,8 @@
         return encodeURIComponent(seg);
       })
       .join('/');
-    const rel = '/static/media/s3/' + segments;
-    const hint = readApiBaseHint();
-    if (hint) return hint + rel;
-    try {
-      return new URL(rel, global.location.origin).toString();
-    } catch {
-      return rel;
-    }
+    if (!segments) return '';
+    return 'https://pak-population-data.s3.amazonaws.com/' + segments;
   }
 
   function inferS3Key(localPath) {
