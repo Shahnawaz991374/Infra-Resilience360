@@ -1514,43 +1514,10 @@
       const TRACKED_COUNTRIES = COUNTRY_BOUNDS.map((item) => item.name);
       const USGS_QUERY_BASE = 'https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson';
       const ALL_ORIGINS = 'https://api.allorigins.win/raw?url=';
-      /** Match `src/config/api.ts` DEFAULT_PRODUCTION_WEB_API_ORIGIN when the page is static HTML (no Vite env). */
-      const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'https://api.infraresilience.org';
-
-      function resolveApiBaseUrl() {
-        if (typeof window === 'undefined') return '';
-        if (window.__R360_API_URL__ != null && String(window.__R360_API_URL__).trim()) {
-          return String(window.__R360_API_URL__).trim().replace(/\/+$/, '');
-        }
-        try {
-          const qs = new URLSearchParams(window.location.search);
-          const hinted = String(qs.get('r360_api_base') || '').trim();
-          if (hinted) return hinted.replace(/\/+$/, '');
-        } catch (e) {
-          /* ignore */
-        }
-        try {
-          const meta = document.querySelector('meta[name="r360-api-base"]');
-          const fromMeta = meta && String(meta.getAttribute('content') || '').trim();
-          if (fromMeta) return fromMeta.replace(/\/+$/, '');
-        } catch {
-          /* ignore */
-        }
-        const host = String(window.location?.hostname || '');
-        if (/\.vercel\.app$/i.test(host)) {
-          return DEFAULT_PRODUCTION_WEB_API_ORIGIN;
-        }
-        const o = window.location && window.location.origin;
-        if (o && !/^file:/i.test(o) && o !== 'null') {
-          return o.replace(/\/+$/, '');
-        }
-        return '';
-      }
-      const API_BASE_URL = resolveApiBaseUrl();
-      if (typeof window !== 'undefined' && API_BASE_URL) {
-        window.__R360_API_URL__ = API_BASE_URL;
-      }
-      const EARTHQUAKE_ALERT_PATH = `${API_BASE_URL}/api/earthquake-alerts`;
+      const RESILIENCE360_S3_BASE = 'https://pak-population-data.s3.amazonaws.com/resilience360';
+      const EARTHQUAKE_ALERTS_S3_BASE = `${RESILIENCE360_S3_BASE}/live-earthquake-alerts`;
+      const EARTHQUAKE_SUBSCRIBERS_SEED_URL = `${EARTHQUAKE_ALERTS_S3_BASE}/subscriptions.json`;
+      const EARTHQUAKE_SUBSCRIBERS_STORAGE_KEY = 'r360-live-earthquake-subscribers-v1';
       const GLOBE_TEXTURES = {
         default: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',
         heatmap: 'https://unpkg.com/three-globe/example/img/earth-night.jpg',
@@ -1790,44 +1757,67 @@
         if (fds) fds.textContent = eqT('formulaWaitOsm');
       }
 
-      function stripTrailingSlash(value) {
-        return String(value || '').replace(/\/+$/, '');
+      function normalizeSubscriberRecord(candidate) {
+        const email = String(candidate?.email || '').trim().toLowerCase();
+        if (!email) return null;
+        return {
+          email,
+          subscribedAt: String(candidate?.subscribedAt || new Date().toISOString()),
+        };
       }
 
-      function buildApiTargets(path) {
-        const targets = new Set([path]);
-        const host = window.location.hostname;
-        const isLocalhost = host === 'localhost' || host === '127.0.0.1';
-
-        if (isLocalhost) {
-          targets.add(`http://localhost:10000${path}`);
-        }
-
-        return Array.from(targets).map((item) => {
-          if (/^https?:\/\//i.test(item)) return item;
-          return stripTrailingSlash(item);
-        });
+      function normalizeSubscriberPayload(candidate) {
+        const source = candidate && typeof candidate === 'object' ? candidate : {};
+        const subscribers = Array.isArray(source.subscribers) ? source.subscribers : [];
+        const normalizedSubscribers = subscribers
+          .map((item) => normalizeSubscriberRecord(item))
+          .filter(Boolean);
+        const thresholdRaw = Number(source.threshold ?? 5);
+        return {
+          subscribers: normalizedSubscribers,
+          threshold: Number.isFinite(thresholdRaw) && thresholdRaw > 0 ? thresholdRaw : 5,
+        };
       }
 
-      async function requestJsonWithFallback(path, options = {}) {
-        const targets = buildApiTargets(path);
-        let lastError = null;
-
-        for (const target of targets) {
-          try {
-            const response = await fetch(target, options);
-            const payload = await response.json().catch(() => null);
-            if (!response.ok) {
-              lastError = new Error(String(payload?.error || `Request failed (${response.status})`));
-              continue;
-            }
-            return payload;
-          } catch (error) {
-            lastError = error;
-          }
+      function readStoredSubscribersPayload() {
+        try {
+          const raw = window.localStorage.getItem(EARTHQUAKE_SUBSCRIBERS_STORAGE_KEY);
+          if (!raw) return null;
+          return normalizeSubscriberPayload(JSON.parse(raw));
+        } catch {
+          return null;
         }
+      }
 
-        throw lastError || new Error('Network request failed.');
+      function writeStoredSubscribersPayload(payload) {
+        try {
+          const normalized = normalizeSubscriberPayload(payload);
+          window.localStorage.setItem(EARTHQUAKE_SUBSCRIBERS_STORAGE_KEY, JSON.stringify(normalized));
+          return normalized;
+        } catch {
+          return normalizeSubscriberPayload(payload);
+        }
+      }
+
+      let subscribersSeedPromise = null;
+      async function fetchSubscribersSeed() {
+        if (subscribersSeedPromise) return subscribersSeedPromise;
+        subscribersSeedPromise = fetch(EARTHQUAKE_SUBSCRIBERS_SEED_URL, { cache: 'no-store' })
+          .then((response) => {
+            if (!response.ok) throw new Error(`Seed unavailable (${response.status})`);
+            return response.json();
+          })
+          .then((payload) => normalizeSubscriberPayload(payload))
+          .catch(() => null);
+        return subscribersSeedPromise;
+      }
+
+      async function loadSubscribersState() {
+        const fromLocal = readStoredSubscribersPayload();
+        if (fromLocal) return fromLocal;
+        const fromS3Seed = await fetchSubscribersSeed();
+        if (fromS3Seed) return writeStoredSubscribersPayload(fromS3Seed);
+        return writeStoredSubscribersPayload({ subscribers: [], threshold: 5 });
       }
 
       function normalizeBuildingHeight(tags) {
@@ -2709,10 +2699,10 @@
             if (!email) return;
 
             try {
-              await requestJsonWithFallback(`${EARTHQUAKE_ALERT_PATH}/subscriptions/remove`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email }),
+              emailSubscribers = emailSubscribers.filter((entry) => String(entry?.email || '').toLowerCase() !== email);
+              writeStoredSubscribersPayload({
+                subscribers: emailSubscribers,
+                threshold: earthquakeAlertThreshold,
               });
               setEmailStatus(`Removed ${email}`);
               await loadSubscribers();
@@ -2739,7 +2729,7 @@
 
       async function loadSubscribers() {
         try {
-          const payload = await requestJsonWithFallback(`${EARTHQUAKE_ALERT_PATH}/subscriptions`, { method: 'GET' });
+          const payload = await loadSubscribersState();
           emailSubscribers = Array.isArray(payload?.subscribers) ? payload.subscribers : [];
           earthquakeAlertThreshold = Number(payload?.threshold ?? 5) || 5;
           renderSubscribersList();
@@ -2757,12 +2747,27 @@
           setEmailStatus('Please enter a Gmail address.', true);
           return;
         }
+        if (!/^[^\s@]+@gmail\.com$/i.test(email)) {
+          setEmailStatus('Only Gmail addresses are supported.', true);
+          return;
+        }
 
         try {
-          await requestJsonWithFallback(`${EARTHQUAKE_ALERT_PATH}/subscriptions`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ email }),
+          const alreadySubscribed = emailSubscribers.some((entry) => String(entry?.email || '').toLowerCase() === email);
+          if (alreadySubscribed) {
+            setEmailStatus(`${email} is already subscribed.`);
+            return;
+          }
+          const nextSubscribers = [
+            ...emailSubscribers,
+            {
+              email,
+              subscribedAt: new Date().toISOString(),
+            },
+          ];
+          writeStoredSubscribersPayload({
+            subscribers: nextSubscribers,
+            threshold: earthquakeAlertThreshold,
           });
           input.value = '';
           setEmailStatus(`Subscribed ${email} for live M > ${earthquakeAlertThreshold} alerts.`);
@@ -2773,14 +2778,7 @@
       }
 
       async function triggerAlertDispatch() {
-        try {
-          await requestJsonWithFallback(`${EARTHQUAKE_ALERT_PATH}/dispatch`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ trigger: 'live-monitor' }),
-          });
-        } catch {
-        }
+        return Promise.resolve();
       }
 
       async function fetchEarth3DArcGisSource() {
