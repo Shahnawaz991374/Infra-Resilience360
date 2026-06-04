@@ -48,9 +48,8 @@ import { fetchCmsMappingStatus } from './services/cmsMediaApi'
 import { mergeHomepagePublicPayload } from './utils/homepageConfigMerge'
 import {
   computeHomePresentation,
-  homepageBackgroundSeedMedia,
 } from './utils/homepagePresentation'
-import { BackgroundMedia } from './components/BackgroundMedia'
+import { GlobalBackgroundVideo } from './components/GlobalBackgroundVideo'
 import { HomePageHomeBody } from './components/home/HomePageHomeBody'
 import { HomePageCarouselBody } from './components/home/HomePageCarouselBody'
 import { NdmaAuthorityBadge } from './components/home/NdmaAuthorityBadge'
@@ -1621,7 +1620,6 @@ function App(_props: AppProps = {}) {
     homeShellThemeVars,
   } = homePresentation
 
-  const homepageBgSeed = useMemo(() => homepageBackgroundSeedMedia(homepageConfig), [homepageConfig])
 
   const isApplyRegionView = activeSection === 'applyRegion'
   const isLearnView = activeSection === 'learn'
@@ -7150,11 +7148,7 @@ function App(_props: AppProps = {}) {
     {!isAdminMode ?
       <PublicPageConfigHydration activeSection={activeSection} uiLanguage={language === 'ur' ? 'ur' : 'en'} />
     : null}
-    <BackgroundMedia
-      pageSlug={pageSlugForCms}
-      disabled={false}
-      homepageSeed={pageSlugForCms === 'homepage' ? homepageBgSeed : undefined}
-    />
+    <GlobalBackgroundVideo />
     <div className="r360-app-stack">
     <div
       className={`page-wrapper ${isHomeView ? 'page-home' : 'page-section'}`}

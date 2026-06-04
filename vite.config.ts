@@ -88,17 +88,19 @@ export default defineConfig(({ mode }) => ({
         ],
         runtimeCaching: [
           {
-            urlPattern: /^https:\/\/pak-population-data\.s3\.amazonaws\.com\/resilience360\/homepage\/.*/i,
-            handler: 'NetworkFirst',
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' &&
+              request.destination === 'video' &&
+              /\/assets\/backgrounds\/background-video\.mp4$/i.test(url.pathname),
+            handler: 'CacheFirst',
             options: {
               cacheName: 'global-background-media',
-              networkTimeoutSeconds: 5,
               expiration: {
-                maxEntries: 8,
-                maxAgeSeconds: 60 * 60 * 6,
+                maxEntries: 2,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
               },
               cacheableResponse: {
-                statuses: [200],
+                statuses: [0, 200],
               },
             },
           },
