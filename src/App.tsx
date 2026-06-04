@@ -1190,8 +1190,6 @@ function App(_props: AppProps = {}) {
   const [activeSection, setActiveSection] = useState<SectionKey | null>(() => readInitialSectionFromUrl())
   const [homeLayoutMode, setHomeLayoutMode] = useState<'grid' | 'carousel'>(() => readHomeLayoutMode())
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() => 'Admin (Full Access)')
-  const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false)
-  const topbarMenuRef = useRef<HTMLDivElement | null>(null)
   const [, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() =>
     mergeHomepagePublicPayload(null),
@@ -1554,26 +1552,6 @@ function App(_props: AppProps = {}) {
     document.documentElement.dir = language === 'ur' ? 'rtl' : 'ltr'
   }, [language])
 
-  useEffect(() => {
-    if (!isTopbarMenuOpen) return
-    const onPointerDown = (event: MouseEvent | TouchEvent) => {
-      const target = event.target as Node | null
-      if (!target) return
-      if (topbarMenuRef.current?.contains(target)) return
-      setIsTopbarMenuOpen(false)
-    }
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setIsTopbarMenuOpen(false)
-    }
-    document.addEventListener('mousedown', onPointerDown)
-    document.addEventListener('touchstart', onPointerDown)
-    window.addEventListener('keydown', onKeyDown)
-    return () => {
-      document.removeEventListener('mousedown', onPointerDown)
-      document.removeEventListener('touchstart', onPointerDown)
-      window.removeEventListener('keydown', onKeyDown)
-    }
-  }, [isTopbarMenuOpen])
 
   const riskMapUiLabels = useMemo(
     () => ({
@@ -2002,7 +1980,6 @@ function App(_props: AppProps = {}) {
       } catch {
         /* ignore invalid history / file URLs */
       }
-      setIsTopbarMenuOpen(false)
       setActiveSection(nextSection)
     },
     [activeSection, isAdminMode, isEditMode],
@@ -7185,14 +7162,11 @@ function App(_props: AppProps = {}) {
           </div>
           <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
           <TopBarQuickControls
-            shellRef={topbarMenuRef}
             t={t}
             language={language}
             setLanguage={setLanguage}
             selectedRole={selectedRole}
             setSelectedRole={setSelectedRole}
-            isMenuOpen={isTopbarMenuOpen}
-            onToggleMenu={() => setIsTopbarMenuOpen((v) => !v)}
             interfaceToggleLabel={interfaceToggleLabel}
             onHome={() => navigateToSection(null)}
             homeLabel={isHomeView ? t.pakistanHome : `🏠 ${t.home}`}

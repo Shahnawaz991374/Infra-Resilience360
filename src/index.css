@@ -7979,3 +7979,202 @@ embed {
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
 }
 
+/* -------------------------------------------------------------------------- */
+/* Final responsive hardening (web + Capacitor shells)                         */
+/* -------------------------------------------------------------------------- */
+
+/* Hamburger menu was removed; keep legacy popover hidden in all viewports. */
+.nav-toolbar-unified-card.r360-topbar-popover {
+  display: none !important;
+}
+
+/* Ensure all top controls remain visible and non-overlapping. */
+.nav-toolbar-field--inline,
+.nav-toolbar-field--inline select,
+.nav-toolbar-action--inline,
+.nav-toolbar-home-btn {
+  min-width: 0;
+}
+
+.nav-toolbar-field--inline select {
+  width: 100%;
+}
+
+.nav-toolbar-inline-controls > * {
+  min-width: 0;
+}
+
+@media (min-width: 1025px) {
+  .navbar-top-strip {
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, auto);
+    align-items: center;
+  }
+
+  .navbar-top-strip__menu {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .nav-toolbar-inline-controls {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, auto));
+    gap: 10px;
+    align-items: end;
+    justify-content: end;
+  }
+}
+
+@media (max-width: 1024px) {
+  .navbar-top-strip {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    row-gap: 8px;
+  }
+
+  .ndma-authority-badge-container--topbar {
+    grid-column: 1 / -1;
+    justify-self: start;
+    margin-inline-start: 0;
+  }
+
+  .navbar-top-strip__menu {
+    grid-column: 1 / -1;
+    width: 100%;
+    justify-self: stretch;
+    justify-content: stretch;
+  }
+
+  .nav-toolbar-menu {
+    width: 100%;
+    justify-content: stretch;
+  }
+
+  .nav-toolbar-inline-controls {
+    width: 100%;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: stretch;
+  }
+
+  .nav-toolbar-field--inline {
+    display: flex !important;
+  }
+
+  .nav-toolbar-action--inline {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .nav-toolbar-field--inline,
+  .nav-toolbar-action--inline,
+  .nav-toolbar-home-btn {
+    width: 100%;
+  }
+}
+
+@media (max-width: 640px) {
+  .navbar {
+    padding-top: calc(10px + env(safe-area-inset-top, 0px));
+    padding-left: calc(8px + env(safe-area-inset-left, 0px));
+    padding-right: calc(8px + env(safe-area-inset-right, 0px));
+  }
+
+  .navbar-top-strip {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .navbar-top-strip__logo-wrap {
+    justify-self: start;
+  }
+
+  .ndma-authority-badge-container--topbar,
+  .navbar-top-strip__menu {
+    grid-column: 1 / -1;
+  }
+
+  .nav-toolbar-inline-controls {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 8px;
+  }
+}
+
+/* Card layouts: desktop 3-4, tablet 2, mobile 1. */
+.card-grid,
+.home-card-grid,
+.design-toolkit-grid,
+.learn-video-grid,
+.retrofit-upload-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+@media (max-width: 1024px) {
+  .card-grid,
+  .home-card-grid,
+  .design-toolkit-grid,
+  .learn-video-grid,
+  .retrofit-upload-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 767px) {
+  .card-grid,
+  .home-card-grid,
+  .design-toolkit-grid,
+  .learn-video-grid,
+  .retrofit-upload-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}
+
+/* Forms and controls: never clip on narrow screens. */
+@media (max-width: 768px) {
+  .section-panel form,
+  .section-panel .inline-controls,
+  .section-panel .retrofit-action-row,
+  .section-panel .apply-region-guidance-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .section-panel form > *,
+  .section-panel .inline-controls > *,
+  .section-panel .retrofit-action-row > *,
+  .section-panel .apply-region-guidance-actions > * {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+/* Table responsiveness on mobile widths. */
+@media (max-width: 900px) {
+  .section-panel table {
+    display: block;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Modal/dialog fit for phones and landscape. */
+.learn-video-modal-dialog,
+[role='dialog'] {
+  max-width: min(96vw, 980px);
+  max-height: min(92vh, 1000px);
+}
+
+@media (max-width: 768px) {
+  .learn-video-modal-dialog,
+  [role='dialog'] {
+    width: min(96vw, 640px);
+    max-width: 96vw;
+    max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - 16px);
+    margin: 8px auto;
+  }
+}
+

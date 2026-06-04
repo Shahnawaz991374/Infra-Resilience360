@@ -1,4 +1,3 @@
-import type { RefObject } from 'react'
 import type { AppLocaleStrings } from '../../i18n/appLocale'
 import type { Language } from '../../types/sectionKeys'
 import { roleOptions } from '../../constants/homepageGrid'
@@ -6,14 +5,11 @@ import { roleOptions } from '../../constants/homepageGrid'
 export type ToolbarRole = (typeof roleOptions)[number]
 
 export type TopBarQuickControlsProps = {
-  shellRef: RefObject<HTMLDivElement | null>
   t: AppLocaleStrings
   language: Language
   setLanguage: (value: Language) => void
   selectedRole: ToolbarRole
   setSelectedRole: (value: ToolbarRole) => void
-  isMenuOpen: boolean
-  onToggleMenu: () => void
   onNewInterface: () => void
   interfaceToggleLabel: string
   onHome: () => void
@@ -21,24 +17,18 @@ export type TopBarQuickControlsProps = {
 }
 
 export function TopBarQuickControls({
-  shellRef,
   t,
   language,
   setLanguage,
   selectedRole,
   setSelectedRole,
-  isMenuOpen,
-  onToggleMenu,
   onNewInterface,
   interfaceToggleLabel,
   onHome,
   homeLabel,
 }: TopBarQuickControlsProps) {
   return (
-    <div
-      ref={shellRef}
-      className={`navbar-top-strip__menu nav-toolbar-menu nav-toolbar-shell ${isMenuOpen ? 'is-open' : ''}`}
-    >
+    <div className="navbar-top-strip__menu nav-toolbar-menu nav-toolbar-shell">
       <div className="nav-toolbar-inline-controls" role="toolbar" aria-label="Top bar quick controls">
         <label className="nav-toolbar-field nav-toolbar-field--inline" htmlFor="toolbar-lang-select-inline">
           <span className="nav-toolbar-label-text">{t.language}</span>
@@ -74,18 +64,6 @@ export function TopBarQuickControls({
           {homeLabel}
         </button>
       </div>
-      <button
-        type="button"
-        className={`nav-toolbar-menu-trigger ${isMenuOpen ? 'is-open' : ''}`}
-        aria-expanded={isMenuOpen}
-        aria-controls="r360-topbar-quick-controls"
-        aria-label={isMenuOpen ? 'Close top bar controls' : 'Open top bar controls'}
-        onClick={onToggleMenu}
-      >
-        <span className="nav-toolbar-menu-trigger__icon" aria-hidden="true">
-          ☰
-        </span>
-      </button>
       <div
         id="r360-topbar-quick-controls"
         className="nav-toolbar-unified-card r360-topbar-popover"
