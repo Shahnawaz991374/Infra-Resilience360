@@ -8,20 +8,17 @@ const LOCAL_DIRECT = 'http://localhost:10000'
 const envApiBase = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
 
 /**
- * When the SPA is hosted on NET360 domains but `VITE_API_BASE_URL` was not baked, use the API subdomain.
- * Use `https://api.net360preparation.com` (not the apex `net360preparation.com`): pages are often served on
- * `www`, and calling the apex from `www` can hit an HTTP→HTTPS or www→apex redirect on OPTIONS preflight —
- * browsers reject "Redirect is not allowed for a preflight request".
+ * When the SPA is hosted on the production web domain but `VITE_API_BASE_URL` was not baked,
+ * use the API subdomain to avoid preflight redirects and mixed host drift.
  */
-function net360CompanionApiOrigin(): string {
+function infraCompanionApiOrigin(): string {
   if (typeof window === 'undefined') return ''
   const h = window.location.hostname.toLowerCase()
   if (
-    h === 'net-360-preparation.vercel.app' ||
-    h === 'net360preparation.com' ||
-    h === 'www.net360preparation.com'
+    h === 'infraresilience.org' ||
+    h === 'www.infraresilience.org'
   ) {
-    return 'https://api.net360preparation.com'
+    return 'https://api.infraresilience.org'
   }
   return ''
 }
@@ -42,7 +39,7 @@ function isNativeRuntime(): boolean {
 export const API_BASE =
   typeof window !== 'undefined'
     ? envApiBase ||
-        stripTrailingSlash(net360CompanionApiOrigin()) ||
+        stripTrailingSlash(infraCompanionApiOrigin()) ||
         (isNativeRuntime() ? '' : stripTrailingSlash(String(window.location?.origin ?? '').trim()))
     : envApiBase
 

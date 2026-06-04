@@ -2,8 +2,8 @@
 # Run on your laptop or EC2 (no secrets). Verifies API DNS, CORS preflight (no redirect), and a sample POST.
 set -euo pipefail
 
-API="${1:-https://api.net360preparation.com}"
-ORIGIN="${2:-https://www.net360preparation.com}"
+API="${1:-https://api.infraresilience.org}"
+ORIGIN="${2:-https://www.infraresilience.org}"
 
 echo "=== DNS A/AAAA for API host ==="
 getent ahosts "$(echo "$API" | sed -E 's#^https?://##; s#/.*##')" 2>/dev/null || true

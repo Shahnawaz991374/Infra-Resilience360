@@ -13,10 +13,10 @@ const raw = String(import.meta.env.VITE_API_BASE_URL ?? import.meta.env.VITE_API
   .replace(/\/+$/, '')
 
 /** Default HTTPS API when building the Android/iOS shell without an explicit env URL. */
-export const DEFAULT_CAPACITOR_API_ORIGIN = 'https://api.resilience360.com'
+export const DEFAULT_CAPACITOR_API_ORIGIN = 'https://api.infraresilience.org'
 
 /** Default API when `VITE_API_BASE_URL` is unset in production web builds (HTTPS; set `VITE_API_BASE_URL` to override). */
-export const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'https://api.sustainablesolution360.com'
+export const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'https://api.infraresilience.org'
 
 const isCapacitorBuild =
   String(import.meta.env.VITE_CAPACITOR ?? '').toLowerCase() === 'true' ||

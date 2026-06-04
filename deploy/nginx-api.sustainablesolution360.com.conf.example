@@ -1,10 +1,10 @@
-# Example site config for api.sustainablesolution360.com → Node on 127.0.0.1:10000
+# Example site config for api.infraresilience.org → Node on 127.0.0.1:10000
 # Copy to the server (e.g. /etc/nginx/sites-available/) and enable with a symlink under sites-enabled.
 # Then: sudo nginx -t && sudo systemctl reload nginx
 
 server {
     listen 80;
-    server_name api.sustainablesolution360.com;
+    server_name api.infraresilience.org;
 
     location / {
         proxy_pass http://127.0.0.1:10000;

@@ -4,7 +4,7 @@ let rasterSource = 'Failed';
 
 const S3_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/pak_cog.tif';
 const LOCAL_URL = '/data/pak_cog.tif';
-const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'https://api.sustainablesolution360.com';
+const DEFAULT_PRODUCTION_WEB_API_ORIGIN = 'https://api.infraresilience.org';
 
 function getPakCogRasterUrls() {
   const urls = [];

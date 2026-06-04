@@ -119,7 +119,7 @@ For production deployment of the main Node API (e.g. on AWS):
    OPENAI_VISION_MODEL=gpt-4o-mini
    AI_PROVIDER=openai
    OPENAI_FALLBACK_TO_HUGGINGFACE=false
-   CORS_ORIGIN=https://resilience360.vercel.app
+   CORS_ORIGIN=https://www.infraresilience.org
    ```
 
 ## API Key Quota Management

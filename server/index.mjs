@@ -381,13 +381,9 @@ const huggingFaceRouterClient =
 registerInstantProbeRoutes(app)
 
 const corsOriginAllowlist = [
-  'https://resilience360.vercel.app',
-  'https://www.resilience360.vercel.app',
-  'https://net-360-preparation.vercel.app',
-  'https://net360preparation.com',
-  'https://www.net360preparation.com',
-  'https://api.resilience360.com',
-  'https://api.sustainablesolution360.com',
+  'https://infraresilience.org',
+  'https://www.infraresilience.org',
+  'https://api.infraresilience.org',
   'http://localhost:5173',
   'http://localhost:3000',
   'http://localhost:10000',

@@ -9,6 +9,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const configuredBase = process.env.VITE_BASE_PATH ?? '/'
 const base = configuredBase.endsWith('/') ? configuredBase : `${configuredBase}/`
 const isCapacitorBuild = process.env.VITE_CAPACITOR === '1'
+const siteUrl = String(process.env.VITE_SITE_URL ?? 'https://infraresilience.org').replace(/\/+$/, '')
 
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
@@ -66,8 +67,30 @@ export default defineConfig(({ mode }) => ({
         background_color: '#f4f7fb',
         display: 'standalone',
         orientation: 'portrait',
-        scope: base,
-        start_url: base,
+        id: `${siteUrl}${base}`,
+        scope: `${siteUrl}${base}`,
+        start_url: `${siteUrl}${base}`,
+        shortcuts: [
+          {
+            name: 'Learn & Train',
+            short_name: 'Learn',
+            url: `${siteUrl}${base}?view=learn`,
+          },
+          {
+            name: 'Disaster Dashboard',
+            short_name: 'Dashboard',
+            url: `${siteUrl}${base}?view=disasterDashboard`,
+          },
+        ],
+        share_target: {
+          action: `${siteUrl}${base}`,
+          method: 'GET',
+          params: {
+            title: 'title',
+            text: 'text',
+            url: 'url',
+          },
+        },
         icons: [
           {
             src: `${base}icons/app-brand-icon.png`,

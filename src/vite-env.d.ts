@@ -2,7 +2,7 @@ interface ImportMetaEnv {
   readonly BASE_URL: string
   /** When "true", client treats builds as admin service (with /admin.html route). */
   readonly VITE_ADMIN_SERVICE_MODE?: string
-  /** Primary: deployed API origin (no trailing slash), e.g. https://api.resilience360.com */
+  /** Primary: deployed API origin (no trailing slash), e.g. https://api.infraresilience.org */
   readonly VITE_API_BASE_URL?: string
   /** Optional alias; prefer `VITE_API_BASE_URL` for new configs. */
   readonly VITE_API_URL?: string

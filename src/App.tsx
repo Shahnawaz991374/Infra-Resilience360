@@ -2034,7 +2034,7 @@ function App(_props: AppProps = {}) {
 
   const isCapacitorBuild = String(import.meta.env.VITE_CAPACITOR ?? '').trim() === '1'
   const mobilePortalBaseUrl = normalizeBaseUrl(
-    String(import.meta.env.VITE_PORTAL_BASE_URL ?? 'https://resilience360.vercel.app'),
+    String(import.meta.env.VITE_PORTAL_BASE_URL ?? 'https://infraresilience.org'),
   )
 
   useEffect(() => {
