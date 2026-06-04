@@ -7139,7 +7139,7 @@ function App(_props: AppProps = {}) {
     : null}
     <BackgroundMedia
       pageSlug={pageSlugForCms}
-      disabled={isEmbeddedPortalSection}
+      disabled={false}
       homepageSeed={pageSlugForCms === 'homepage' ? homepageBgSeed : undefined}
     />
     <div className="r360-app-stack">
@@ -7205,8 +7205,8 @@ function App(_props: AppProps = {}) {
                   src={appBrandIconSrc}
                   alt=""
                   className="app-main-brand__icon app-brand-mark__icon"
-                  width={44}
-                  height={44}
+                  width={55}
+                  height={55}
                   decoding="async"
                   fetchPriority="high"
                   onError={() => {

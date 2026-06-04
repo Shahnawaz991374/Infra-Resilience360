@@ -58,6 +58,97 @@ export default defineConfig(({ mode }) => ({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      workbox: {
+        cleanupOutdatedCaches: true,
+        // Keep precache lean: portal trees ship huge PNG/PDF copies under public/. Those paths are
+        // excluded here so SW install/update stays fast; portals still load from network and can use
+        // runtime caching below on repeat visits.
+        globPatterns: ['**/*.{js,css,html,svg,webp,json,woff2}'],
+        globIgnores: [
+          '**/node_modules/**/*',
+          '**/pgbc/**',
+          '**/material-hubs/**',
+          '**/disaster-dashboard/**',
+          '**/assets/for-disaster-dashboard/**',
+          '**/retrofit-calculator/**',
+          '**/smart-construction/**',
+        ],
+        // Skip any individual build artifact larger than this (defense in depth vs glob mistakes).
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
+        navigateFallbackDenylist: [
+          // Match with or without Vite base (e.g. /pgbc/ and /Resilience360/pgbc/)
+          /\/material-hubs(?:\/|$)/,
+          /\/retrofit-calculator(?:\/|$)/,
+          /\/smart-construction(?:\/|$)/,
+          /\/pgbc(?:\/|$)/,
+          // Static embedded page; must never be rewritten to SPA index fallback.
+          /\/live-earthquake-alerts(?:\.html)?(?:\/|$)/,
+          // Standalone portal bundle (iframe); do not serve main SPA fallback here
+          /\/disaster-dashboard(?:\/|$)/,
+        ],
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/pak-population-data\.s3\.amazonaws\.com\/resilience360\/homepage\/.*/i,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'global-background-media',
+              networkTimeoutSeconds: 5,
+              expiration: {
+                maxEntries: 8,
+                maxAgeSeconds: 60 * 60 * 6,
+              },
+              cacheableResponse: {
+                statuses: [200],
+              },
+            },
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' &&
+              !url.pathname.includes('/api/') &&
+              /\/(pgbc|material-hubs|disaster-dashboard|retrofit-calculator|smart-construction)(?:\/|$)/i.test(
+                url.pathname,
+              ),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'portal-static',
+              expiration: {
+                maxEntries: 120,
+                maxAgeSeconds: 60 * 60 * 24 * 14,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /^https:\/\/tile\.openstreetmap\.org\/.*/i,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'osm-tiles',
+              expiration: {
+                maxEntries: 220,
+                maxAgeSeconds: 60 * 60 * 24 * 14,
+              },
+            },
+          },
+          {
+            urlPattern: ({ url, request }) =>
+              request.method === 'GET' && /\.geojson$/i.test(url.pathname),
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'geojson-assets',
+              expiration: {
+                maxEntries: 4,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
+      },
       includeAssets: ['favicon.ico', 'favicon.png', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
       manifest: {
         name: 'Infra Resilience360',
@@ -103,81 +194,6 @@ export default defineConfig(({ mode }) => ({
             sizes: '512x512',
             type: 'image/png',
             purpose: 'any',
-          },
-        ],
-      },
-      workbox: {
-        // Keep precache lean: portal trees ship huge PNG/PDF copies under public/. Those paths are
-        // excluded here so SW install/update stays fast; portals still load from network and can use
-        // runtime caching below on repeat visits.
-        globPatterns: ['**/*.{js,css,html,svg,webp,json,woff2}'],
-        globIgnores: [
-          '**/node_modules/**/*',
-          '**/pgbc/**',
-          '**/material-hubs/**',
-          '**/disaster-dashboard/**',
-          '**/assets/for-disaster-dashboard/**',
-          '**/retrofit-calculator/**',
-          '**/smart-construction/**',
-        ],
-        // Skip any individual build artifact larger than this (defense in depth vs glob mistakes).
-        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
-        navigateFallbackDenylist: [
-          // Match with or without Vite base (e.g. /pgbc/ and /Resilience360/pgbc/)
-          /\/material-hubs(?:\/|$)/,
-          /\/retrofit-calculator(?:\/|$)/,
-          /\/smart-construction(?:\/|$)/,
-          /\/pgbc(?:\/|$)/,
-          // Static embedded page; must never be rewritten to SPA index fallback.
-          /\/live-earthquake-alerts(?:\.html)?(?:\/|$)/,
-          // Standalone portal bundle (iframe); do not serve main SPA fallback here
-          /\/disaster-dashboard(?:\/|$)/,
-        ],
-        runtimeCaching: [
-          {
-            urlPattern: ({ url, request }) =>
-              request.method === 'GET' &&
-              !url.pathname.includes('/api/') &&
-              /\/(pgbc|material-hubs|disaster-dashboard|retrofit-calculator|smart-construction)(?:\/|$)/i.test(
-                url.pathname,
-              ),
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'portal-static',
-              expiration: {
-                maxEntries: 120,
-                maxAgeSeconds: 60 * 60 * 24 * 14,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
-          },
-          {
-            urlPattern: /^https:\/\/tile\.openstreetmap\.org\/.*/i,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'osm-tiles',
-              expiration: {
-                maxEntries: 220,
-                maxAgeSeconds: 60 * 60 * 24 * 14,
-              },
-            },
-          },
-          {
-            urlPattern: ({ url, request }) =>
-              request.method === 'GET' && /\.geojson$/i.test(url.pathname),
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'geojson-assets',
-              expiration: {
-                maxEntries: 4,
-                maxAgeSeconds: 60 * 60 * 24 * 30,
-              },
-              cacheableResponse: {
-                statuses: [0, 200],
-              },
-            },
           },
         ],
       },

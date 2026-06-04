@@ -110,8 +110,8 @@ export function HomePageView({
                   src={appBrandIconSrc}
                   alt=""
                   className="app-brand-mark__icon"
-                  width={44}
-                  height={44}
+                  width={55}
+                  height={55}
                   decoding="async"
                   fetchPriority="high"
                   onError={() => {
