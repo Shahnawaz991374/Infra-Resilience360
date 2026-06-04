@@ -1637,6 +1637,10 @@ function App(_props: AppProps = {}) {
     : 'default'
   const useCarouselHomeLayout =
     isHomeView && homeLayoutMode === 'carousel' && !(isAdminMode && isEditMode)
+  const interfaceToggleLabel = useMemo(
+    () => (homeLayoutMode === 'carousel' ? 'Original Interface' : 'New Interface'),
+    [homeLayoutMode],
+  )
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
     activeSection === 'materialHubs' ||
@@ -7195,12 +7199,14 @@ function App(_props: AppProps = {}) {
             setSelectedRole={setSelectedRole}
             isMenuOpen={isTopbarMenuOpen}
             onToggleMenu={() => setIsTopbarMenuOpen((v) => !v)}
+            interfaceToggleLabel={interfaceToggleLabel}
             onHome={() => navigateToSection(null)}
             homeLabel={isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
             onNewInterface={() => {
-              setHomeLayoutMode('carousel')
+              const next = homeLayoutMode === 'carousel' ? 'grid' : 'carousel'
+              setHomeLayoutMode(next)
               try {
-                localStorage.setItem(HOME_LAYOUT_LS_KEY, 'carousel')
+                localStorage.setItem(HOME_LAYOUT_LS_KEY, next)
               } catch {
                 /* ignore */
               }

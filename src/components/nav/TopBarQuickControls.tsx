@@ -15,6 +15,7 @@ export type TopBarQuickControlsProps = {
   isMenuOpen: boolean
   onToggleMenu: () => void
   onNewInterface: () => void
+  interfaceToggleLabel: string
   onHome: () => void
   homeLabel: string
 }
@@ -29,6 +30,7 @@ export function TopBarQuickControls({
   isMenuOpen,
   onToggleMenu,
   onNewInterface,
+  interfaceToggleLabel,
   onHome,
   homeLabel,
 }: TopBarQuickControlsProps) {
@@ -66,7 +68,7 @@ export function TopBarQuickControls({
           </select>
         </label>
         <button type="button" className="nav-toolbar-action nav-toolbar-action--inline" onClick={onNewInterface}>
-          {t.settings.homeLayoutCarouselToggle}
+          {interfaceToggleLabel}
         </button>
         <button type="button" className="nav-toolbar-home-btn" onClick={onHome}>
           {homeLabel}
@@ -120,7 +122,7 @@ export function TopBarQuickControls({
           </label>
           <div className="nav-toolbar-field nav-toolbar-field--action">
             <button type="button" className="nav-toolbar-action" onClick={onNewInterface}>
-              {t.settings.homeLayoutCarouselToggle}
+              {interfaceToggleLabel}
             </button>
           </div>
         </div>
