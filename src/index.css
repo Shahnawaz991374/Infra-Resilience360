@@ -8178,3 +8178,37 @@ embed {
   }
 }
 
+/* -------------------------------------------------------------------------- */
+/* Home dashboard vertical space utilization                                   */
+/* -------------------------------------------------------------------------- */
+
+/* Root cause fix:
+   - `.app-shell` inherits `min-height: 100%`, which can leave a large empty tail
+     inside home on tall viewports after the card grid renders.
+   - Global rhythm rules also add extra bottom spacing on `.home-bottom-strip`.
+*/
+.page-home .app-shell.home-shell {
+  min-height: auto;
+  height: auto;
+}
+
+.page-home .app-shell.home-shell > main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: var(--space-3);
+}
+
+.page-home .home-card-grid {
+  margin-bottom: 0;
+  align-content: start;
+}
+
+.page-home .home-carousel {
+  margin-bottom: 0;
+}
+
+.page-home .home-bottom-strip {
+  margin-bottom: 0;
+}
+
