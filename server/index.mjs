@@ -382,10 +382,11 @@ registerInstantProbeRoutes(app)
 
 const corsOriginAllowlist = [
   'https://www.infraresilience.org',
-  'https://www.infraresilience.org',
+  'https://infraresilience.org',
   'https://api.infraresilience.org',
   'http://localhost:5173',
   'http://localhost:3000',
+  'http://localhost:5000',
   'http://localhost:10000',
   'capacitor://localhost',
   'http://localhost',

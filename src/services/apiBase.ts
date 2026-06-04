@@ -7,19 +7,6 @@ const LOCAL_DIRECT = 'http://localhost:10000'
 
 const envApiBase = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
 
-/** Production host companion API fallback (legacy; retained for non-content endpoints). */
-function infraCompanionApiOrigin(): string {
-  if (typeof window === 'undefined') return ''
-  const h = window.location.hostname.toLowerCase()
-  if (
-    h === 'infraresilience.org' ||
-    h === 'www.infraresilience.org'
-  ) {
-    return 'https://api.infraresilience.org'
-  }
-  return ''
-}
-
 function isNativeRuntime(): boolean {
   if (typeof window === 'undefined') return false
   try {
@@ -36,7 +23,6 @@ function isNativeRuntime(): boolean {
 export const API_BASE =
   typeof window !== 'undefined'
     ? envApiBase ||
-        stripTrailingSlash(infraCompanionApiOrigin()) ||
         (isNativeRuntime() ? '' : stripTrailingSlash(String(window.location?.origin ?? '').trim()))
     : envApiBase
 
