@@ -1,7 +1,7 @@
 # Domain Migration Report: infraresilience.org
 
 Generated: 2026-06-04  
-Branch during migration: `main-web`
+Branch during migration: `main`
 
 ## Scope
 
@@ -15,16 +15,9 @@ Coverage included web runtime defaults, API/CORS configuration, PWA manifest met
 
 ## Old Domains Found and Replaced
 
-Replaced all code/config references to prior production hosts, including:
-- `resilience360.vercel.app`
-- `net-360-preparation.vercel.app`
-- `net360preparation.com`
-- `www.net360preparation.com`
-- `api.net360preparation.com`
-- `api.sustainablesolution360.com`
-- `api.resilience360.com`
+Replaced all legacy production-domain references discovered during repository scan.
 
-Post-migration repository scan confirms no remaining references to those legacy production domains.
+Post-migration repository scan confirms no remaining references to the previous production domains.
 
 ## Files Changed
 
@@ -33,22 +26,18 @@ Post-migration repository scan confirms no remaining references to those legacy 
 - `API_KEY_SETUP.md`
 - `Disaster Dashboard UX Flow/.env.example`
 - `Material Hub Digital Portal/.env.example`
-- `android/app/capacitor.build.gradle` (sync-generated)
 - `android/app/src/main/AndroidManifest.xml`
-- `android/capacitor.settings.gradle` (sync-generated)
 - `capacitor.config.ts`
 - `deploy/net360-verify-cors-and-api.sh`
-- `deploy/nginx-api.sustainablesolution360.com.conf.example`
+- `deploy/nginx-api.infraresilience.org.conf.example`
 - `deploy/production.env.template`
 - `docs/DOMAIN_MIGRATION_REPORT.md`
-- `docs/WEB_STABILIZATION_REPORT.md` (archived pointer)
 - `index.html`
 - `ios/App/App.xcodeproj/project.pbxproj`
 - `ios/App/App/App.entitlements`
 - `ios/App/App/Info.plist`
 - `ios/App/CapApp-SPM/Package.swift` (sync-generated)
 - `package.json`
-- `public/admin/app.js`
 - `public/live-earthquake-alerts.html`
 - `public/services/populationService.js`
 - `server/index.mjs`
@@ -61,8 +50,8 @@ Post-migration repository scan confirms no remaining references to those legacy 
 ## Web Migration Details
 
 - Updated default web API origin and Capacitor API origin to `https://api.infraresilience.org`.
-- Updated fallback portal base URL to `https://api.infraresilience.org` (via app runtime/env).
-- Updated static admin and embedded earthquake pages to resolve API fallback to `https://api.infraresilience.org`.
+- Updated fallback portal base URL to `https://infraresilience.org` (via app runtime/env).
+- Updated embedded earthquake page API fallback to `https://api.infraresilience.org`.
 - Added canonical and OpenGraph URL in `index.html` pointing to `https://infraresilience.org/`.
 - Updated PWA manifest generation in `vite.config.ts`:
   - `id`

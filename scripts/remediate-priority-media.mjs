@@ -29,7 +29,7 @@ dotenv.config({ path: path.join(repoRoot, '.env') })
 const BUCKET = process.env.S3_BUCKET || process.env.S3_MEDIA_BUCKET || 'pak-population-data'
 const REGION = process.env.S3_REGION || process.env.AWS_REGION || 'eu-north-1'
 const API_BASE = String(
-  process.env.API_BASE || process.env.VITE_API_BASE_URL || 'https://api.sustainablesolution360.com',
+  process.env.API_BASE || process.env.VITE_API_BASE_URL || 'https://api.infraresilience.org',
 )
   .trim()
   .replace(/\/+$/, '')

@@ -8,7 +8,7 @@
  * Env (optional):
  *   S3_BUCKET=pak-population-data
  *   S3_REGION=eu-north-1
- *   API_BASE=https://api.sustainablesolution360.com
+ *   API_BASE=https://api.infraresilience.org
  *   AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY — enables S3 HeadObject + upload missing
  *   UPLOAD_MISSING=1 — upload local files missing from S3 (requires AWS creds)
  *   PROXY_SAMPLE_LIMIT=200 — max proxy HEAD probes (0 = all)
@@ -49,7 +49,7 @@ const SCAN_ROOTS = [
 
 const BUCKET = String(process.env.S3_BUCKET || 'pak-population-data').trim()
 const REGION = String(process.env.S3_REGION || process.env.AWS_REGION || 'eu-north-1').trim()
-const API_BASE = String(process.env.API_BASE || process.env.VITE_API_BASE_URL || 'https://api.sustainablesolution360.com')
+const API_BASE = String(process.env.API_BASE || process.env.VITE_API_BASE_URL || 'https://api.infraresilience.org')
   .trim()
   .replace(/\/+$/, '')
 const UPLOAD_MISSING = process.env.UPLOAD_MISSING === '1'
