@@ -4637,12 +4637,13 @@ summary {
 
 @media (min-width: 720px) {
   .section-best-practices .best-practice-item-content {
-    grid-template-columns: minmax(0, min(280px, 36vw)) minmax(0, 1fr);
+    grid-template-columns: 1fr;
   }
 }
 
 .section-best-practices .best-practice-media-col {
   min-width: 0;
+  margin: 10px 0;
 }
 
 .section-best-practices .best-practice-figure {
@@ -4688,6 +4689,16 @@ summary {
   border: none;
   margin: 0;
   background: rgba(20, 16, 58, 0.9);
+}
+
+.section-best-practices .best-practice-image-wrap {
+  width: 100%;
+}
+
+.section-best-practices .best-practice-image-status {
+  margin: 0 0 8px;
+  color: #ddd6fe;
+  font-size: 0.9rem;
 }
 
 .section-best-practices .best-practice-thumb-overlay {
@@ -4763,6 +4774,14 @@ summary {
 .section-best-practices .best-practice-item-text ol {
   margin: 0.5rem 0 0.75rem;
   padding-inline-start: 1.25rem;
+}
+
+.section-best-practices .best-practice-tech-heading {
+  margin-bottom: 0.3rem;
+}
+
+.section-best-practices .best-practice-tech-notes {
+  margin-top: 0.35rem;
 }
 
 .section-best-practices .best-practice-item-text .best-practice-action {

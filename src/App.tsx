@@ -82,7 +82,6 @@ import { learnRowDisplayTitle } from './utils/learnMediaTitle'
 import { isExcludedLearnCatalogRow } from './utils/learnCatalogExclude'
 import { isAwsPresignedUrl, isValidS3VideoSource } from './utils/videoSourceValidation'
 import { MEDIA_UNAVAILABLE_MESSAGE } from './utils/contentMediaConstants'
-import { resolveSectionMediaUrl } from './utils/sectionMediaUrl'
 import { isCapacitorNativeRuntime } from './utils/capacitorRuntime'
 import { inferVideoMime } from './utils/mediaMime'
 import { invalidateCmsMappingCache } from './services/cmsReadAdapter'
@@ -100,6 +99,7 @@ import {
 } from './services/globalShellConfig'
 import { LEARN_VIDEO_BASE, LEARN_TRAIN_VIDEOS, learnTrainVideoUrl } from './config/learnTrainVideos'
 import { INFRA_MODELS, INFRA_MODELS_OFFICIAL_VIDEO_URL } from './config/infraModels'
+import { BEST_PRACTICE_IMAGE_BY_ID, BEST_PRACTICES_IMAGE_CONFIG } from './config/bestPractices'
 
 const UserLocationMiniMap = lazy(() => import('./components/UserLocationMiniMap'))
 const FireSafetyCalculator = lazy(() => import('./components/fire-safety/FireSafetyCalculator'))
@@ -229,6 +229,54 @@ const InfraModelHeroImage = memo(function InfraModelHeroImage({
           } else {
             setImageError(true)
             setIsImageLoading(false)
+          }
+        }}
+      />
+    </div>
+  )
+})
+
+const BestPracticeImage = memo(function BestPracticeImage({
+  imageCandidates,
+  title,
+  className,
+}: {
+  imageCandidates: string[]
+  title: string
+  className?: string
+}) {
+  const [candidateIndex, setCandidateIndex] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
+  const [hasError, setHasError] = useState(false)
+  const activeImage = imageCandidates[candidateIndex] ?? ''
+
+  useEffect(() => {
+    setCandidateIndex(0)
+    setIsLoading(true)
+    setHasError(false)
+  }, [imageCandidates.join('|')])
+
+  if (!activeImage || hasError) {
+    return <p className="best-practice-image-status">Image unavailable</p>
+  }
+
+  return (
+    <div className="best-practice-image-wrap">
+      {isLoading && <p className="best-practice-image-status">Loading image...</p>}
+      <img
+        className={className}
+        src={activeImage}
+        alt={title}
+        loading="lazy"
+        decoding="async"
+        onLoad={() => setIsLoading(false)}
+        onError={() => {
+          if (candidateIndex < imageCandidates.length - 1) {
+            setCandidateIndex((value) => value + 1)
+            setIsLoading(true)
+          } else {
+            setHasError(true)
+            setIsLoading(false)
           }
         }}
       />
@@ -843,14 +891,12 @@ const resolveBestPracticeView = (
   practice: (typeof globalPracticeLibrary)['flood'][number],
   useUrdu: boolean,
 ) => {
-  const imageTitle = practice.title
   if (!useUrdu) {
     return {
       title: practice.title,
       region: practice.region,
       summary: practice.summary,
       steps: practice.steps,
-      imageTitle,
     }
   }
   const ur = bestPracticeUr[practice.id]
@@ -860,7 +906,6 @@ const resolveBestPracticeView = (
       region: practice.region,
       summary: practice.summary,
       steps: practice.steps,
-      imageTitle,
     }
   }
   return {
@@ -868,12 +913,9 @@ const resolveBestPracticeView = (
     region: ur.region,
     summary: ur.summary,
     steps: ur.steps,
-    imageTitle,
   }
 }
 
-const CMS_MEDIA_BASE_URL = 'https://pak-population-data.s3.eu-north-1.amazonaws.com/universal-cms'
-const BEST_PRACTICES_MEDIA_BASE_URL = `${CMS_MEDIA_BASE_URL}/bestpractices`
 const INFRA_MODELS_CACHE_KEY = 'r360-infra-models-cache-v1'
 
 const INFRA_MODEL_VISUAL_PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(
@@ -889,38 +931,6 @@ const INFRA_MODEL_VISUAL_PLACEHOLDER = `data:image/svg+xml,${encodeURIComponent(
   <text x="480" y="286" text-anchor="middle" fill="#475569" font-family="system-ui,Segoe UI,sans-serif" font-size="15">Add an image to S3 for this model folder, or open the PDF board.</text>
 </svg>`,
 )}`
-
-const toBestPracticeSlug = (value: string) => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
-
-const getBestPracticeImage = (practiceId: string, title?: string) => {
-  const key = toBestPracticeSlug(practiceId) || toBestPracticeSlug(title ?? '')
-  if (!key) return ''
-  return `${BEST_PRACTICES_MEDIA_BASE_URL}/${key}/${key}.jpg`
-}
-
-const toBestPracticeTokens = (value: string): string[] =>
-  String(value || '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-
-const scoreBestPracticeKeyMatch = (target: string, candidate: string): number => {
-  const targetTokens = toBestPracticeTokens(target)
-  const candidateTokens = toBestPracticeTokens(candidate)
-  if (targetTokens.length === 0 || candidateTokens.length === 0) return 0
-  const candidateSet = new Set(candidateTokens)
-  let score = 0
-  for (const token of targetTokens) {
-    if (candidateSet.has(token)) {
-      score += 3
-    } else if (candidateTokens.some((c) => c.includes(token) || token.includes(c))) {
-      score += 1
-    }
-  }
-  return score
-}
 
 const getVideoFailureMessage = (): string => MEDIA_UNAVAILABLE_MESSAGE
 
@@ -1176,7 +1186,7 @@ function App(_props: AppProps = {}) {
   const [selectedRole, setSelectedRole] = useState<(typeof roleOptions)[number]>(() => 'Admin (Full Access)')
   const [isTopbarMenuOpen, setIsTopbarMenuOpen] = useState(false)
   const topbarMenuRef = useRef<HTMLDivElement | null>(null)
-  const [sectionContentBySection, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
+  const [, setSectionContentBySection] = useState<Record<string, SectionContentPayload>>({})
   const [homepageConfig, setHomepageConfig] = useState<HomepageConfigPayload>(() =>
     mergeHomepagePublicPayload(null),
   )
@@ -1263,7 +1273,6 @@ function App(_props: AppProps = {}) {
   const globalEarthquakeRequestInFlightRef = useRef(false)
   const globalEarthquakeAbortRef = useRef<AbortController | null>(null)
   const [bestPracticeHazard, setBestPracticeHazard] = useState<'flood' | 'earthquake'>('flood')
-  const [bestPracticeVisibleCount, setBestPracticeVisibleCount] = useState(2)
   const [bestPracticeImageLightbox, setBestPracticeImageLightbox] = useState<{ src: string; title: string } | null>(
     null,
   )
@@ -1313,7 +1322,7 @@ function App(_props: AppProps = {}) {
   const [infraLayoutVideoError, setInfraLayoutVideoError] = useState<string | null>(null)
   const [isLearnVideoLoading, setIsLearnVideoLoading] = useState(false)
   const [isInfraLayoutVideoLoading, setIsInfraLayoutVideoLoading] = useState(false)
-  const [cmsMappingStatus, setCmsMappingStatus] = useState<{ isCmsFullyMapped: boolean; sections?: Record<string, { isFullyMapped?: boolean }> }>({
+  const [, setCmsMappingStatus] = useState<{ isCmsFullyMapped: boolean; sections?: Record<string, { isFullyMapped?: boolean }> }>({
     isCmsFullyMapped: false,
     sections: {},
   })
@@ -1632,7 +1641,6 @@ function App(_props: AppProps = {}) {
     : 'default'
   const useCarouselHomeLayout =
     isHomeView && homeLayoutMode === 'carousel' && !(isAdminMode && isEditMode)
-  const isBestPracticesFullyMapped = cmsMappingStatus.sections?.['best-practices']?.isFullyMapped === true
   const isEmbeddedPortalSection =
     activeSection === 'pgbc' ||
     activeSection === 'materialHubs' ||
@@ -1658,53 +1666,24 @@ function App(_props: AppProps = {}) {
     [filteredInfraModels, selectedInfraModelId],
   )
 
-  const bestPracticeCmsImageByKey = useMemo(() => {
-    const rows = sectionContentBySection.bestPractices?.images ?? []
-    const out = new Map<string, string>()
-    for (const row of rows) {
-      const url = String(row?.url || '').trim()
-      if (!url) continue
-      const keys = [
-        toBestPracticeSlug(String(row?.matchedId || '')),
-        toBestPracticeSlug(String(row?.externalKey || '')),
-        toBestPracticeSlug(String(row?.folder || '')),
-        toBestPracticeSlug(String(row?.id || '')),
-        toBestPracticeSlug(String(row?.title || '')),
-        toBestPracticeSlug(String(row?.fileName || '').replace(/\.[^.]+$/, '')),
-      ].filter(Boolean)
-      for (const key of keys) {
-        if (!out.has(key)) out.set(key, url)
+  const bestPracticeImageById = BEST_PRACTICE_IMAGE_BY_ID
+  const hasBestPracticeImageCatalogMismatch = useMemo(() => {
+    if (BEST_PRACTICES_IMAGE_CONFIG.length !== 24) return true
+    const uniqueIds = new Set(BEST_PRACTICES_IMAGE_CONFIG.map((item) => item.id))
+    if (uniqueIds.size !== 24) return true
+    const expectedPracticeIds = new Set([
+      ...globalPracticeLibrary.flood.map((item) => item.id),
+      ...globalPracticeLibrary.earthquake.map((item) => item.id),
+    ])
+    if (expectedPracticeIds.size !== 24) return true
+    for (const id of expectedPracticeIds) {
+      if (!bestPracticeImageById[id]?.imageUrl) return true
+      if (!Array.isArray(bestPracticeImageById[id]?.imageCandidates) || bestPracticeImageById[id].imageCandidates.length === 0) {
+        return true
       }
     }
-    return out
-  }, [sectionContentBySection.bestPractices?.images, sectionContentBySection.bestPractices?.updatedAt])
-
-  const resolveBestPracticeImage = useCallback(
-    (practiceId: string, imageTitle: string): string => {
-      const keys = [toBestPracticeSlug(practiceId), toBestPracticeSlug(imageTitle)].filter(Boolean)
-      for (const key of keys) {
-        const hit = bestPracticeCmsImageByKey.get(key)
-        if (hit) return resolveSectionMediaUrl(hit)
-      }
-      let bestUrl = ''
-      let bestScore = 0
-      const target = `${practiceId} ${imageTitle}`.trim()
-      for (const [candidateKey, candidateUrl] of bestPracticeCmsImageByKey.entries()) {
-        const score = scoreBestPracticeKeyMatch(target, candidateKey)
-        if (score > bestScore) {
-          bestScore = score
-          bestUrl = candidateUrl
-        }
-      }
-      if (bestUrl && bestScore > 0) return resolveSectionMediaUrl(bestUrl)
-      if (isBestPracticesFullyMapped && bestPracticeCmsImageByKey.size > 0) {
-        const first = Array.from(bestPracticeCmsImageByKey.values())[0] || getBestPracticeImage(practiceId, imageTitle)
-        return resolveSectionMediaUrl(first)
-      }
-      return resolveSectionMediaUrl(getBestPracticeImage(practiceId, imageTitle))
-    },
-    [bestPracticeCmsImageByKey, isBestPracticesFullyMapped],
-  )
+    return false
+  }, [])
 
   const selectedInfraModelPdfSrc = useMemo(() => {
     if (!selectedInfraModel) return undefined
@@ -2422,10 +2401,7 @@ function App(_props: AppProps = {}) {
   const availableApplyCities = useMemo(() => pakistanCitiesByProvince[applyProvince] ?? [], [applyProvince])
   const availableApplyBestPractices = useMemo(() => globalPracticeLibrary[applyHazard], [applyHazard])
   const availableDesignCities = useMemo(() => pakistanCitiesByProvince[designProvince] ?? [], [designProvince])
-  const visibleGlobalPractices = useMemo(
-    () => globalPracticeLibrary[bestPracticeHazard].slice(0, bestPracticeVisibleCount),
-    [bestPracticeHazard, bestPracticeVisibleCount],
-  )
+  const visibleGlobalPractices = useMemo(() => globalPracticeLibrary[bestPracticeHazard], [bestPracticeHazard])
 
   useEffect(() => {
     if (!availableRetrofitCities.includes(retrofitCity)) {
@@ -2497,7 +2473,6 @@ function App(_props: AppProps = {}) {
   }, [selectedDistrict, mapLayer])
 
   useEffect(() => {
-    setBestPracticeVisibleCount(2)
     setBestPracticeImageLightbox(null)
   }, [bestPracticeHazard])
 
@@ -4394,16 +4369,20 @@ function App(_props: AppProps = {}) {
 
             {visibleGlobalPractices.map((practice) => {
               const view = resolveBestPracticeView(practice, isUrdu)
-              const practiceImage = resolveBestPracticeImage(practice.id, view.imageTitle)
+              const practiceImage = bestPracticeImageById[practice.id]
+              const practiceImageUrl = practiceImage?.imageUrl ?? ''
+              const practiceImageCandidates = practiceImage?.imageCandidates ?? []
               const openPracticeLightbox = () => {
-                if (practiceImage) setBestPracticeImageLightbox({ src: practiceImage, title: view.title })
+                if (practiceImageUrl) setBestPracticeImageLightbox({ src: practiceImageUrl, title: view.title })
               }
 
               return (
                 <details key={practice.id} className="best-practice-item">
                   <summary>{view.title}</summary>
                   <div className="best-practice-item-content">
-                    {practiceImage ? (
+                    <div className="best-practice-item-text">
+                      <p>{view.summary}</p>
+
                       <div className="best-practice-media-col">
                         <figure className="best-practice-figure">
                           <button
@@ -4412,13 +4391,7 @@ function App(_props: AppProps = {}) {
                             onClick={openPracticeLightbox}
                             aria-label={`${t.bestPractices.openFullScreen}: ${view.title}`}
                           >
-                            <img
-                              className="practice-image-thumb"
-                              src={practiceImage}
-                              alt=""
-                              loading="lazy"
-                              decoding="async"
-                            />
+                            <BestPracticeImage className="practice-image-thumb" imageCandidates={practiceImageCandidates} title={view.title} />
                             <span className="best-practice-thumb-overlay" aria-hidden="true">
                               <span className="best-practice-expand-glyph">⤢</span>
                             </span>
@@ -4431,17 +4404,18 @@ function App(_props: AppProps = {}) {
                           </figcaption>
                         </figure>
                       </div>
-                    ) : null}
-                    <div className="best-practice-item-text">
-                      <p>
-                        <strong>{t.bestPractices.globalReference}</strong> {view.region}
+
+                      <p className="best-practice-tech-heading">
+                        <strong>Technical Notes</strong>
                       </p>
-                      <p>{view.summary}</p>
-                      <ol>
+                      <ul className="best-practice-tech-notes">
                         {view.steps.map((step) => (
                           <li key={step}>{step}</li>
                         ))}
-                      </ol>
+                      </ul>
+                      <p>
+                        <strong>{t.bestPractices.globalReference}</strong> {view.region}
+                      </p>
                       <p>
                         <strong>{t.bestPractices.benefitCostRatio}</strong> {practice.bcr}
                       </p>
@@ -4461,11 +4435,7 @@ function App(_props: AppProps = {}) {
               )
             })}
 
-            {bestPracticeVisibleCount < globalPracticeLibrary[bestPracticeHazard].length && (
-              <button className="best-practices-load-more" onClick={() => setBestPracticeVisibleCount((value) => value + 2)}>
-                <CmsText as="span" id="block.bestPracticesLoadMore" fallback={t.bestPractices.loadMore} />
-              </button>
-            )}
+            {hasBestPracticeImageCatalogMismatch && <p role="alert">Best Practices catalog mismatch. Expected 24 image mappings.</p>}
           </div>
 
           {bestPracticeImageLightbox ? (

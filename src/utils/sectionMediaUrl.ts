@@ -82,8 +82,6 @@ function rewriteKnownApiMediaPath(url: string): string | null {
         path.startsWith('universal-cms/') ||
         path.startsWith('resilience360/') ||
         path.startsWith('resilient-infra-models/') ||
-        path.startsWith('bestpractices/') ||
-        path.startsWith('best-practices/') ||
         path.startsWith('resilience360/learn/') ||
         path.startsWith('infra-models/') ||
         path.startsWith('infra-resilience/'))
