@@ -7186,6 +7186,8 @@ function App(_props: AppProps = {}) {
             setSelectedRole={setSelectedRole}
             isMenuOpen={isTopbarMenuOpen}
             onToggleMenu={() => setIsTopbarMenuOpen((v) => !v)}
+            onHome={() => navigateToSection(null)}
+            homeLabel={isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
             onNewInterface={() => {
               setHomeLayoutMode('carousel')
               try {
@@ -7245,17 +7247,7 @@ function App(_props: AppProps = {}) {
               </div>
             </div>
           </div>
-          <div className="navbar-end">
-            <div className="nav-controls nav-main-controls" role="toolbar" aria-label={t.home}>
-              <button
-                type="button"
-                className="nav-toolbar-home-btn"
-                onClick={() => navigateToSection(null)}
-              >
-                {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
-              </button>
-            </div>
-          </div>
+          <div className="navbar-end" />
         </div>
       </header>
 
