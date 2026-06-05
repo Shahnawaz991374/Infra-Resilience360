@@ -1,55 +1,112 @@
-﻿# Resilience360
+﻿# Infra Resilience360
 
-Resilience360 is an Infrastructure Safety and Disaster Engineering Toolkit focused on district-level planning, hazard overlays, practical engineering guidance, and field-ready outputs.
+Infrastructure safety and disaster engineering toolkit for Pakistan: district planning, hazard overlays, NDMA-aligned guidance, AI-assisted tools, and field-ready outputs (web PWA + Android + iOS).
 
-## Tech stack
+**Production:** [www.infraresilience.org](https://www.infraresilience.org) · API [api.infraresilience.org](https://api.infraresilience.org)
 
-- React + TypeScript + Vite
-- Express backend for AI/guidance routes
-- Leaflet map UI with district/province overlays
-- PWA support via vite-plugin-pwa
-- Capacitor mobile shells for Android and iOS
+## Architecture
 
-## Local development
+```text
+┌─────────────────┐     HTTPS      ┌──────────────────┐
+│  Web / Capacitor │ ──────────────► │  Express API      │
+│  (Vite + React)  │   /api/*       │  server/index.mjs │
+└────────┬────────┘                 └────────┬─────────┘
+         │ direct GET (static media)          │ MongoDB, AI, S3 sync
+         ▼                                    ▼
+┌─────────────────┐                 ┌──────────────────┐
+│  S3 public media │                 │  MongoDB Atlas   │
+│  pak-population- │                 │  (CMS / config)  │
+│  data/resilience360/               └──────────────────┘
+└─────────────────┘
+```
 
-- Frontend only: npm run dev
-- Full stack (frontend + backend): npm run dev:full
-- Backend only: npm run server
+| Layer | Location |
+|-------|----------|
+| Frontend | `src/`, `public/`, `index.html` |
+| Portals (in-repo) | `src/disaster-dashboard-portal/`, `src/material-hubs-portal/` |
+| Backend | `server/` |
+| Android | `android/` |
+| iOS | `ios/` |
+| Media config | `src/config/disasterDashboardMedia.ts`, S3 |
 
-## Production build
+## Technology stack
 
-- npm run build
+- **UI:** React 19, TypeScript, Vite 7, Tailwind CSS 4, Leaflet
+- **Mobile:** Capacitor 6 (Android + iOS)
+- **API:** Express, MongoDB/Mongoose, Socket.IO
+- **AI:** OpenAI (with optional Hugging Face / Gemini / Azure)
+- **Media:** AWS S3 (`pak-population-data` / `resilience360/`)
+- **PWA:** vite-plugin-pwa
 
-## GitHub auto-deploy
+## Quick start (new developer)
 
-- Frontend auto-deploy workflow: [.github/workflows/deploy-pages.yml](.github/workflows/deploy-pages.yml)
-- Backend auto-deploy instructions: [docs/BACKEND_DEPLOY_INSTRUCTIONS.md](docs/BACKEND_DEPLOY_INSTRUCTIONS.md)
+```bash
+git clone https://github.com/shanu222/Resilience360.git
+cd Resilience360
+npm install
+cp .env.example .env
+# Edit .env — at minimum MONGODB_URI, OPENAI_API_KEY, ADMIN_API_KEY, AWS_* for S3 features
+npm run dev:full
+```
 
-### One-time GitHub Pages setup
+- Web UI: Vite dev server (default port **5173**)
+- API: **http://localhost:10000** (proxied as `/api` from Vite)
 
-1. Open repository Settings -> Pages
-2. Set Source to GitHub Actions
-3. Push to main (workflow auto-deploys frontend)
+## Scripts
 
-### Required repo variable for backend API
+| Command | Purpose |
+|---------|---------|
+| `npm run dev` | Frontend only |
+| `npm run server` | Backend only |
+| `npm run dev:full` | Frontend + backend |
+| `npm run build` | Production web build → `dist/` |
+| `npm run build:capacitor` | Mobile production web build |
+| `npm run mobile:prepare` | Build + Capacitor sync (Android + iOS) |
+| `npm run cap:open:android` | Open Android Studio |
+| `npm run cap:open:ios` | Open Xcode (macOS) |
 
-In GitHub repository settings, add:
+## Build & deploy documentation
 
-- Settings -> Secrets and variables -> Actions -> Variables -> New repository variable
-- Name: VITE_SITE_URL
-- Value: `https://<your-aws-api-host>` (no trailing slash)
+| Topic | Doc |
+|-------|-----|
+| Environment variables | [.env.example](./.env.example) |
+| AWS / S3 | [docs/AWS_SETUP.md](./docs/AWS_SETUP.md) |
+| Web / Vercel | [docs/WEB_DEPLOYMENT.md](./docs/WEB_DEPLOYMENT.md) |
+| Backend / PM2 | [docs/BACKEND_DEPLOYMENT.md](./docs/BACKEND_DEPLOYMENT.md) |
+| Android APK / AAB | [docs/ANDROID_BUILD.md](./docs/ANDROID_BUILD.md) |
+| iOS / Xcode | [docs/IOS_BUILD.md](./docs/IOS_BUILD.md) |
+| Store release checklist | [docs/MOBILE_RELEASE_GUIDE.md](./docs/MOBILE_RELEASE_GUIDE.md) |
+| Repository audit | [docs/REPOSITORY_COMPLETENESS_AUDIT.md](./docs/REPOSITORY_COMPLETENESS_AUDIT.md) |
 
-## Mobile (PWA + Capacitor)
+## Android & iOS (summary)
 
-- Build and sync native projects: npm run mobile:prepare
-- Open Android project: npm run cap:open:android
-- Open iOS project: npm run cap:open:ios
+```bash
+npm run mobile:prepare
+npm run cap:open:android   # or cap:open:ios on macOS
+```
 
-For complete store release instructions and signing checklists:
+Release signing: copy `android/keystore.properties.template` → `android/keystore.properties` (local only, gitignored). See [docs/ANDROID_BUILD.md](./docs/ANDROID_BUILD.md).
 
-- [docs/MOBILE_RELEASE_GUIDE.md](docs/MOBILE_RELEASE_GUIDE.md)
+## What is intentionally not in Git
 
-## Important deployment note
+| Item | Reason |
+|------|--------|
+| `.env` | Secrets |
+| `node_modules/`, `dist/` | Generated |
+| `*.keystore`, `keystore.properties` | Signing secrets |
+| Large GeoTIFF rasters | Served from S3 / external; see `.gitignore` |
+| `server/data/earthquake-alerts/sent-alerts.json` | Runtime state (may change locally) |
 
-This app includes server-backed AI features. For production mobile builds, ensure all API endpoints are public HTTPS endpoints (do not use localhost).
+## Troubleshooting
 
+| Problem | Check |
+|---------|--------|
+| API 404 on localhost | Server running on port **10000**; use `npm run dev:full` |
+| AI routes fail | `OPENAI_API_KEY` in `.env`; `ALLOW_MISSING_OPENAI_KEY` only for local smoke tests |
+| S3 media 403/404 | Folder **case** on S3 (`Flood` not `flood`); [docs/AWS_SETUP.md](./docs/AWS_SETUP.md) |
+| Capacitor blank WebView | Run `npm run build:capacitor` then `npx cap sync` |
+| Type errors | `npx tsc --noEmit` |
+
+## License / contributions
+
+Private production repository. Open issues on GitHub for defects and deployment questions.

@@ -14,7 +14,7 @@ import { Capacitor } from '@capacitor/core'
  */
 
 export const PRODUCTION_API_BASE_URL = 'https://api.infraresilience.org'
-export const DEVELOPMENT_API_BASE_URL = 'http://localhost:5000'
+export const DEVELOPMENT_API_BASE_URL = 'http://localhost:10000'
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1'])
 

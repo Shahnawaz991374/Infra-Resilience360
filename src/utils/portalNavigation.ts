@@ -14,42 +14,14 @@ declare global {
   }
 }
 
-const DEFAULT_DISASTER_DASHBOARD_LOCAL_PATH = 'F:\\Resilience360\\Disaster Dashboard UX Flow\\index.html'
-const toFileUrl = (rawPath: string): string => {
-  if (rawPath.startsWith('file://')) {
-    return rawPath
-  }
-
-  const normalizedPath = rawPath.replace(/\\/g, '/')
-
-  if (/^[A-Za-z]:\//.test(normalizedPath)) {
-    return `file:///${encodeURI(normalizedPath)}`
-  }
-
-  if (normalizedPath.startsWith('/')) {
-    return `file://${encodeURI(normalizedPath)}`
-  }
-
-  return `file://${encodeURI(`/${normalizedPath}`)}`
-}
-
 export const buildDisasterDashboardPortalCandidates = (): string[] => {
   const basePath = import.meta.env.BASE_URL
   const normalizedBasePath = basePath.endsWith('/') ? basePath : `${basePath}/`
 
   // Only same-origin paths under Vite base (e.g. /Resilience360/). Do not use leading "/"-only
   // paths: they resolve to the host root and load the wrong document (often the main SPA).
-  const packagedCandidates = [`${normalizedBasePath}disaster-dashboard/index.html`]
-
-  // file:// fallbacks only for local file:// debugging; never use on https (production iframe would fail)
-  const localFileCandidates =
-    typeof window !== 'undefined' && window.location.protocol === 'file:'
-      ? [DEFAULT_DISASTER_DASHBOARD_LOCAL_PATH, 'F:/Resilience360/Disaster Dashboard UX Flow/index.html'].map(
-          toFileUrl,
-        )
-      : []
-
-  return [...new Set([...packagedCandidates, ...localFileCandidates])]
+  // Production uses the in-app React portal (`DisasterDashboardPage`); this list supports legacy iframe fallbacks.
+  return [`${normalizedBasePath}disaster-dashboard/index.html`]
 }
 
 export const openInSystemBrowser = async (url: string): Promise<boolean> => {

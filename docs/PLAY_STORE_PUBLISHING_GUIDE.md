@@ -47,7 +47,7 @@ $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
 
 1. Copy the template:
 ```powershell
-Copy-Item "f:\Resilience360\android\keystore.properties.template" "f:\Resilience360\android\keystore.properties"
+Copy-Item "android\keystore.properties.template" "android\keystore.properties"
 ```
 
 2. Edit `android/keystore.properties` and fill in your actual passwords:
