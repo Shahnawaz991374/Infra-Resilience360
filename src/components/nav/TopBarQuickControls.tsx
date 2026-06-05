@@ -92,6 +92,7 @@ export function TopBarQuickControls({
         <span className="nav-toolbar-label-text">{t.language}</span>
         <select
           id="toolbar-lang-select-drawer"
+          className="nav-toolbar-select nav-toolbar-select--drawer"
           value={language}
           onChange={(event) => setLanguage(event.target.value as Language)}
           aria-label={t.language}
@@ -104,6 +105,7 @@ export function TopBarQuickControls({
         <span className="nav-toolbar-label-text">{t.navbarRole}</span>
         <select
           id="toolbar-role-select-drawer"
+          className="nav-toolbar-select nav-toolbar-select--drawer"
           value={selectedRole}
           onChange={(event) => setSelectedRole(event.target.value as ToolbarRole)}
           aria-label={t.navbarRole}

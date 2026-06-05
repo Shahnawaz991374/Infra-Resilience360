@@ -10,9 +10,9 @@ export function PublicLayout() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-emerald-50 via-white to-blue-50">
+    <div className="min-h-screen w-full max-w-full overflow-x-hidden bg-gradient-to-br from-emerald-50 via-white to-blue-50">
       {/* Header */}
-      <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50">
+      <header className="bg-white border-b border-gray-200 shadow-sm sticky top-0 z-50 pt-[env(safe-area-inset-top,0px)]">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-16">
             <Link to="/" className="flex items-center space-x-3 min-w-0">
@@ -95,7 +95,7 @@ export function PublicLayout() {
         </div>
 
         {/* Mobile Navigation */}
-        <nav className="md:hidden border-t border-gray-200 px-4 py-2 flex overflow-x-auto space-x-2">
+        <nav className="md:hidden border-t border-gray-200 px-3 py-2 flex flex-wrap gap-2 max-w-full">
           <Link
             to="/"
             className={`flex items-center space-x-2 px-3 py-2 rounded-lg whitespace-nowrap ${

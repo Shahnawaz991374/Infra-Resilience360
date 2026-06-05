@@ -1,6 +1,34 @@
 @import 'tailwindcss' source(none);
 @source '../**/*.{ts,tsx}';
 
+.material-hubs-portal-root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+.material-hubs-portal-root .max-w-7xl {
+  max-width: 100%;
+  width: 100%;
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+@media (max-width: 1023px) {
+  .material-hubs-portal-root table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .material-hubs-portal-root .overflow-x-auto {
+    max-width: 100%;
+  }
+}
+
 /* —— Material Hub network map —— */
 .mh-locations-layout {
   display: grid;

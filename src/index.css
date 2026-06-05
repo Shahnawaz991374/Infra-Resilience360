@@ -1,3 +1,5 @@
+@import './styles/r360-mobile-hardening.css';
+
 :root {
   font-family: Inter, Segoe UI, Tahoma, sans-serif;
   line-height: 1.5;
@@ -7882,9 +7884,7 @@ p {
   box-sizing: border-box;
 }
 
-@media (max-width: 900px) {
-  /* Do not apply horizontal scroll clipping to embedded portal sections: `overflow-x: auto`
-     makes `overflow-y: visible` compute to `auto`, which clips tall iframes (Disaster Dashboard, PGBC, …). */
+@media (min-width: 1024px) and (max-width: 1200px) {
   .content-layer .panel.section-panel:not(:has(.r360-embedded-portal-frame)) {
     overflow-x: auto;
     overflow-y: visible;
@@ -8436,16 +8436,23 @@ embed {
     visibility: visible;
   }
 
-  .r360-nav-drawer .nav-toolbar-unified-controls select,
   .r360-nav-drawer .nav-toolbar-unified-controls .nav-toolbar-action,
   .r360-nav-drawer .nav-toolbar-home-btn,
-  .r360-nav-drawer-portal-root .nav-toolbar-unified-controls select,
   .r360-nav-drawer-portal-root .nav-toolbar-unified-controls .nav-toolbar-action,
   .r360-nav-drawer-portal-root .nav-toolbar-home-btn {
     width: 100%;
     min-height: 44px;
     font-size: clamp(0.86rem, 3.2vw, 1rem);
     color: #f0f7ff;
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .r360-nav-drawer .nav-toolbar-unified-controls select,
+  .r360-nav-drawer-portal-root .nav-toolbar-unified-controls select {
+    width: 100%;
+    min-height: 44px;
+    font-size: clamp(0.86rem, 3.2vw, 1rem);
     opacity: 1;
     visibility: visible;
   }
@@ -8578,9 +8585,22 @@ embed {
 
   .page-home .home-card-grid,
   .home-card-grid {
-    grid-template-columns: minmax(0, 1fr) !important;
     gap: 12px !important;
     margin-top: 12px !important;
+  }
+
+  @media (min-width: 768px) {
+    .page-home .home-card-grid,
+    .home-card-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .page-home .home-card-grid,
+    .home-card-grid {
+      grid-template-columns: minmax(0, 1fr) !important;
+    }
   }
 
   .home-card {

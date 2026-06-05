@@ -1,6 +1,28 @@
 @import 'tailwindcss' source(none);
 @source '../**/*.{ts,tsx}';
 
+.disaster-dashboard-portal-root {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+@media (max-width: 1023px) {
+  .disaster-dashboard-portal-root .max-w-4xl,
+  .disaster-dashboard-portal-root .max-w-7xl {
+    max-width: 100%;
+    width: 100%;
+    padding-left: max(1rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  }
+
+  .dd-media-lightbox {
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+}
+
 /* —— Multimedia guidance (S3 direct) —— */
 .dd-multimedia__label {
   display: flex;

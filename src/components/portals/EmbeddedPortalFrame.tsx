@@ -20,12 +20,12 @@ export function EmbeddedPortalFrame({
   /** `eager` avoids deferred iframe loads when a section mounts off-screen (portal sections). */
   loading?: 'eager' | 'lazy'
 }) {
-  const removeIframeStaticBackgroundImages = (iframe: HTMLIFrameElement, key: string) => {
+  const injectIframeHostStyles = (iframe: HTMLIFrameElement, key: string) => {
     const targetKeys = new Set(['material-hubs', 'disaster-dashboard', 'pgbc', 'smart-construction'])
     if (!targetKeys.has(key)) return
     const doc = iframe.contentDocument
     if (!doc?.head) return
-    const styleId = 'r360-portal-bg-image-override'
+    const styleId = 'r360-portal-host-overrides'
     if (doc.getElementById(styleId)) return
     const style = doc.createElement('style')
     style.id = styleId
@@ -33,6 +33,37 @@ export function EmbeddedPortalFrame({
       html, body, #root {
         background-image: none !important;
         background-color: transparent !important;
+        overflow-x: hidden !important;
+        max-width: 100% !important;
+        width: 100% !important;
+        box-sizing: border-box;
+      }
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+      img, video, iframe, table, svg, canvas {
+        max-width: 100% !important;
+      }
+      input, select, textarea, button {
+        max-width: 100%;
+      }
+      @media (max-width: 1023px) {
+        body {
+          overflow-x: hidden !important;
+        }
+        [class*="grid"],
+        .grid {
+          grid-template-columns: minmax(0, 1fr) !important;
+        }
+        .container,
+        main,
+        section,
+        article {
+          max-width: 100% !important;
+          min-width: 0 !important;
+          padding-left: max(12px, env(safe-area-inset-left, 0px));
+          padding-right: max(12px, env(safe-area-inset-right, 0px));
+        }
       }
     `
     doc.head.appendChild(style)
@@ -50,7 +81,7 @@ export function EmbeddedPortalFrame({
       loading={loading}
       referrerPolicy="no-referrer"
       onLoad={(e) => {
-        removeIframeStaticBackgroundImages(e.currentTarget, frameKey)
+        injectIframeHostStyles(e.currentTarget, frameKey)
       }}
       onError={onError}
     />
