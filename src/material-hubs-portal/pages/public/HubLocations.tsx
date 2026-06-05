@@ -29,17 +29,20 @@ export function HubLocations() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="text-center mb-10">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Network</h1>
-        <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+      <div className="mh-map-title-card text-center mb-6 px-6 py-8">
+        <h1 className="text-4xl font-bold mb-4">Material Hub Network</h1>
+      </div>
+
+      <div className="mh-map-desc-card text-center mb-8 px-6 py-6">
+        <p className="text-xl max-w-3xl mx-auto">
           Explore Pakistan&apos;s national material hub locations — where supplies are staged and dispatched for
           disaster reconstruction.
         </p>
       </div>
 
-      <div className="mh-glass-panel rounded-2xl overflow-hidden mb-6">
-        <div className="px-4 sm:px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-emerald-50 to-sky-50">
-          <p className="text-sm font-semibold text-gray-700 mb-3">Select hub</p>
+      <div className="mh-map-glass-container mb-6">
+        <div className="mh-map-selector-card mx-4 sm:mx-6 mt-4 sm:mt-6 px-4 sm:px-6 py-4">
+          <p className="mh-map-selector-label text-sm font-semibold mb-3">Select hub</p>
           <div className="flex flex-wrap gap-2 sm:gap-3" role="tablist" aria-label="Material hub locations">
             {mockHubs.map((hub) => (
               <button
@@ -50,8 +53,8 @@ export function HubLocations() {
                 onClick={() => selectHub(hub.id)}
                 className={`min-h-[44px] px-5 py-2.5 rounded-lg font-semibold text-sm sm:text-base transition-all ${
                   selectedHubId === hub.id
-                    ? 'bg-emerald-600 text-white shadow-md ring-2 ring-emerald-300'
-                    : 'bg-white text-gray-700 border border-gray-200 hover:border-emerald-300 hover:text-emerald-700'
+                    ? 'mh-hub-tab--active shadow-md ring-2 ring-emerald-300'
+                    : 'mh-hub-tab--inactive hover:border-emerald-300'
                 }`}
               >
                 {hub.location}
@@ -62,9 +65,9 @@ export function HubLocations() {
 
         <div className="mh-locations-layout">
           <div className="mh-locations-map-col">
-            <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100">
-              <MapPin className="h-5 w-5 text-emerald-600 shrink-0" aria-hidden />
-              <span className="text-sm font-medium text-gray-700">National logistics map</span>
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-white/10">
+              <MapPin className="h-5 w-5 text-emerald-400 shrink-0" aria-hidden />
+              <span className="text-sm font-medium text-gray-200">National logistics map</span>
             </div>
             <MaterialHubPakistanMap
               hubs={mockHubs}
@@ -99,7 +102,7 @@ export function HubLocations() {
         ) : null}
 
         {!panelOpen ? (
-          <div className="lg:hidden px-4 py-3 border-t border-gray-100">
+          <div className="lg:hidden px-4 py-3 border-t border-white/10">
             <button
               type="button"
               className="w-full min-h-[44px] rounded-lg bg-emerald-600 text-white font-semibold"
@@ -111,7 +114,7 @@ export function HubLocations() {
         ) : null}
       </div>
 
-      <p className="text-center text-sm text-gray-500 max-w-2xl mx-auto">
+      <p className="mh-map-footnote text-center text-sm max-w-2xl mx-auto px-4 py-4 mh-map-desc-card">
         Tap a hub marker or use the selector above to zoom to a location and open operational details, materials, and
         guidance resources served from NDMA S3 storage.
       </p>

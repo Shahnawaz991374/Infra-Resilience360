@@ -5,15 +5,15 @@ export function AboutPage() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
       {/* Hero Section */}
-      <div className="text-center mb-16">
-        <div className="inline-flex items-center space-x-2 bg-emerald-100 px-4 py-2 rounded-full mb-6">
-          <Shield className="h-5 w-5 text-emerald-600" />
-          <span className="text-sm font-semibold text-emerald-700">About NMHDP</span>
+      <div className="mh-page-header-glass text-center mb-16">
+        <div className="inline-flex items-center space-x-2 mh-hero-glass__badge px-4 py-2 rounded-full mb-6">
+          <Shield className="h-5 w-5 text-emerald-400" />
+          <span className="text-sm font-semibold">About NMHDP</span>
         </div>
-        <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">
+        <h1 className="text-4xl md:text-5xl font-bold mb-6">
           National Material Hub Digital Portal
         </h1>
-        <p className="text-xl text-gray-600 max-w-3xl mx-auto">
+        <p className="text-xl max-w-3xl mx-auto">
           A comprehensive platform for transparent disaster material management, 
           community resilience building, and rapid emergency response across Pakistan.
         </p>
@@ -21,7 +21,7 @@ export function AboutPage() {
 
       {/* Mission & Vision */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-16">
-        <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-2xl p-8 text-white shadow-xl">
+        <div className="mh-mission-card--emerald rounded-2xl p-8 text-white">
           <Target className="h-12 w-12 mb-4 opacity-80" />
           <h2 className="text-2xl font-bold mb-4">Our Mission</h2>
           <p className="text-emerald-50 leading-relaxed">
@@ -31,7 +31,7 @@ export function AboutPage() {
           </p>
         </div>
 
-        <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-2xl p-8 text-white shadow-xl">
+        <div className="mh-mission-card--blue rounded-2xl p-8 text-white">
           <Globe className="h-12 w-12 mb-4 opacity-80" />
           <h2 className="text-2xl font-bold mb-4">Our Vision</h2>
           <p className="text-blue-50 leading-relaxed">
@@ -44,7 +44,9 @@ export function AboutPage() {
 
       {/* Core Objectives */}
       <div className="mb-16">
-        <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">Core Objectives</h2>
+        <div className="mh-section-header-glass text-center mb-12">
+          <h2 className="text-3xl font-bold">Core Objectives</h2>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {[
             {
@@ -86,7 +88,7 @@ export function AboutPage() {
           ].map((objective, idx) => {
             const Icon = objective.icon;
             return (
-              <div key={idx} className="bg-white rounded-xl p-6 shadow-md border border-gray-200 hover:shadow-xl transition-shadow">
+              <div key={idx} className="mh-content-card rounded-xl p-6 hover:shadow-xl transition-shadow">
                 <div className={`bg-${objective.color}-100 w-14 h-14 rounded-lg flex items-center justify-center mb-4`}>
                   <Icon className={`h-7 w-7 text-${objective.color}-600`} />
                 </div>
@@ -99,8 +101,8 @@ export function AboutPage() {
       </div>
 
       {/* How It Works */}
-      <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-2xl p-8 md:p-12 mb-16 border border-gray-200">
-        <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">How NMHDP Works</h2>
+      <div className="mh-content-card rounded-2xl p-8 md:p-12 mb-16">
+        <h2 className="text-3xl font-bold text-center mb-12">How NMHDP Works</h2>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
           {[
             {
@@ -137,7 +139,9 @@ export function AboutPage() {
 
       {/* Key Features */}
       <div className="mb-16">
-        <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">Platform Features</h2>
+        <div className="mh-section-header-glass text-center mb-12">
+          <h2 className="text-3xl font-bold">Platform Features</h2>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {[
             {
@@ -177,7 +181,7 @@ export function AboutPage() {
               ],
             },
           ].map((section, idx) => (
-            <div key={idx} className="bg-white rounded-xl p-6 shadow-md border border-gray-200">
+            <div key={idx} className="mh-content-card rounded-xl p-6">
               <h3 className="text-xl font-bold text-gray-900 mb-4">{section.title}</h3>
               <ul className="space-y-3">
                 {section.features.map((feature, fIdx) => (
@@ -194,10 +198,12 @@ export function AboutPage() {
 
       {/* Partners Section */}
       <div className="mb-16">
-        <h2 className="text-3xl font-bold text-gray-900 text-center mb-12">Our Partners</h2>
+        <div className="mh-section-header-glass text-center mb-12">
+          <h2 className="text-3xl font-bold">Our Partners</h2>
+        </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {mockPartners.map((partner) => (
-            <div key={partner.id} className="bg-white rounded-xl p-6 shadow-md border border-gray-200 hover:shadow-xl transition-shadow">
+            <div key={partner.id} className="mh-content-card rounded-xl p-6 hover:shadow-xl transition-shadow">
               <div className={`inline-flex px-3 py-1 rounded-full text-xs font-semibold mb-4 ${
                 partner.type === 'Government' ? 'bg-emerald-100 text-emerald-700' :
                 partner.type === 'International' ? 'bg-blue-100 text-blue-700' :
@@ -214,7 +220,7 @@ export function AboutPage() {
       </div>
 
       {/* Impact Stats */}
-      <div className="bg-gradient-to-br from-emerald-600 to-blue-600 rounded-2xl p-8 md:p-12 text-white mb-16">
+      <div className="mh-impact-banner rounded-2xl p-8 md:p-12 text-white mb-16">
         <h2 className="text-3xl font-bold text-center mb-12">Our Impact</h2>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
           <div>
@@ -237,7 +243,7 @@ export function AboutPage() {
       </div>
 
       {/* Contact Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-8 text-center">
+      <div className="mh-content-card rounded-xl p-8 text-center">
         <h2 className="text-2xl font-bold text-gray-900 mb-4">Get In Touch</h2>
         <p className="text-gray-600 mb-6">
           For inquiries, partnerships, or emergency assistance, contact NDMA Pakistan

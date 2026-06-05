@@ -4,44 +4,6 @@ import { MATERIAL_HUB_GUIDANCE_COUNT, MATERIAL_HUB_GUIDANCE_ITEMS } from '@/conf
 import { mockHubs } from '@/config/materialHubCatalog'
 import { MaterialHubMediaImage, MaterialHubMediaVideo } from '../../components/MaterialHubMedia'
 
-const galleryCardThemes = [
-  {
-    shell: 'from-emerald-50/95 via-teal-50/90 to-sky-100/75',
-    border: 'border-emerald-200/85',
-    imageBorder: 'border-emerald-300/70',
-    title: 'text-emerald-950',
-    hoverGlow: 'hover:shadow-emerald-200/80',
-  },
-  {
-    shell: 'from-slate-50/95 via-blue-50/90 to-sky-100/75',
-    border: 'border-blue-200/85',
-    imageBorder: 'border-blue-300/70',
-    title: 'text-slate-900',
-    hoverGlow: 'hover:shadow-blue-200/80',
-  },
-  {
-    shell: 'from-amber-50/95 via-orange-50/85 to-stone-100/75',
-    border: 'border-amber-200/85',
-    imageBorder: 'border-amber-300/70',
-    title: 'text-amber-950',
-    hoverGlow: 'hover:shadow-amber-200/80',
-  },
-  {
-    shell: 'from-cyan-50/95 via-teal-50/90 to-emerald-100/75',
-    border: 'border-teal-200/85',
-    imageBorder: 'border-teal-300/70',
-    title: 'text-teal-950',
-    hoverGlow: 'hover:shadow-teal-200/80',
-  },
-  {
-    shell: 'from-slate-100/95 via-zinc-50/90 to-stone-100/80',
-    border: 'border-slate-300/75',
-    imageBorder: 'border-slate-300/70',
-    title: 'text-slate-900',
-    hoverGlow: 'hover:shadow-slate-300/80',
-  },
-] as const
-
 export function TrainingPortal() {
   const guidanceItems = MATERIAL_HUB_GUIDANCE_ITEMS
   const [lightboxOpen, setLightboxOpen] = useState(false)
@@ -118,42 +80,41 @@ export function TrainingPortal() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Guidance Gallery</h1>
-        <p className="text-xl text-gray-600">
+      <div className="mh-page-header-glass text-center mb-12">
+        <h1 className="text-4xl font-bold mb-4">Material Hub Guidance Gallery</h1>
+        <p className="text-xl">
           Image-first guidance resources served from NDMA Material Hub S3 storage
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
-        <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-xl p-6 text-white shadow-lg">
+        <div className="mh-stat-card mh-stat-card--green rounded-xl p-6">
           <GraduationCap className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">{mockHubs.length}</div>
-          <div className="text-emerald-100">Active Material Hubs</div>
+          <div className="mh-stat-number text-3xl mb-2">{mockHubs.length}</div>
+          <div>Active Material Hubs</div>
         </div>
 
-        <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
+        <div className="mh-stat-card mh-stat-card--blue rounded-xl p-6">
           <Images className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">{MATERIAL_HUB_GUIDANCE_COUNT}</div>
-          <div className="text-blue-100">Guidance Resources</div>
+          <div className="mh-stat-number text-3xl mb-2">{MATERIAL_HUB_GUIDANCE_COUNT}</div>
+          <div>Guidance Resources</div>
         </div>
 
-        <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white shadow-lg">
+        <div className="mh-stat-card mh-stat-card--purple rounded-xl p-6">
           <Images className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">{guidanceItems.filter((g) => g.media.video).length}</div>
-          <div className="text-purple-100">Video Guides Available</div>
+          <div className="mh-stat-number text-3xl mb-2">{guidanceItems.filter((g) => g.media.video).length}</div>
+          <div>Video Guides Available</div>
         </div>
       </div>
 
-      <div className="bg-gradient-to-br from-slate-50 via-cyan-50 to-emerald-50/90 rounded-2xl p-8 mb-12 border border-slate-200/80 shadow-sm shadow-slate-200/70">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-          <Images className="h-7 w-7 mr-3 text-emerald-600" />
+      <div className="mh-guidance-library rounded-2xl p-8 mb-12">
+        <h2 className="text-2xl font-bold mb-6 flex items-center">
+          <Images className="h-7 w-7 mr-3 text-emerald-400" />
           Guidance Library
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {guidanceItems.map((item, idx) => {
-            const theme = galleryCardThemes[idx % galleryCardThemes.length]
             const previewSrc = item.media.preview ?? item.media.image
 
             return (
@@ -161,14 +122,9 @@ export function TrainingPortal() {
                 key={item.id}
                 type="button"
                 onClick={() => openLightbox(idx)}
-                className={`
-                  mh-guidance-card group w-full min-w-0 max-w-full text-left rounded-2xl border ${theme.border}
-                  bg-gradient-to-br ${theme.shell} p-4 shadow-md shadow-slate-200/65
-                  transition-all duration-300 cursor-pointer
-                  hover:-translate-y-1 hover:shadow-xl ${theme.hoverGlow}
-                `}
+                className="mh-guidance-card group w-full min-w-0 max-w-full text-left rounded-2xl p-4 transition-all duration-300 cursor-pointer hover:-translate-y-1"
               >
-                <div className={`rounded-xl h-40 mb-4 overflow-hidden border ${theme.imageBorder} bg-white/70`}>
+                <div className="rounded-xl h-40 mb-4 overflow-hidden border border-white/15 bg-black/20">
                   <MaterialHubMediaImage
                     src={previewSrc}
                     alt={item.title}
@@ -176,8 +132,8 @@ export function TrainingPortal() {
                     wrapperClassName="h-40 w-full"
                   />
                 </div>
-                <h3 className={`font-bold mb-2 ${theme.title}`}>{item.title}</h3>
-                <p className="text-sm text-gray-600 line-clamp-2">{item.description}</p>
+                <h3 className="font-bold mb-2">{item.title}</h3>
+                <p className="text-sm line-clamp-2">{item.description}</p>
               </button>
             )
           })}
