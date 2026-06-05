@@ -1,6 +1,7 @@
+import { memo, useCallback, useMemo } from 'react'
 import { Link } from 'react-router'
 import { ChevronRight } from 'lucide-react'
-import { disasterDashboardGuidanceMedia } from '@/config/disasterDashboardMedia'
+import { disasterDashboardGuidanceMedia, preloadDisasterMedia } from '@/config/disasterDashboardMedia'
 import { resolveLucideIcon } from '../utils/lucideIcon'
 import { useMediaCandidates } from '../hooks/useMediaCandidates'
 import { DisasterMediaSkeleton } from './DisasterMediaSkeleton'
@@ -13,13 +14,23 @@ interface DisasterCardProps {
   color: string
 }
 
-export function DisasterCard({ id, name, description, icon, color }: DisasterCardProps) {
+export const DisasterCard = memo(function DisasterCard({ id, name, description, icon, color }: DisasterCardProps) {
   const IconComponent = resolveLucideIcon(icon)
-  const { imageCandidates } = disasterDashboardGuidanceMedia(id)
+  const imageCandidates = useMemo(() => disasterDashboardGuidanceMedia(id).imageCandidates, [id])
   const { src, loaded, failed, pending, onLoad, onError } = useMediaCandidates(imageCandidates)
 
+  const warmMedia = useCallback(() => {
+    preloadDisasterMedia(id)
+  }, [id])
+
   return (
-    <Link to={`/disaster/${id}`} className="dd-hazard-card group">
+    <Link
+      to={`/disaster/${id}`}
+      className="dd-hazard-card group"
+      onPointerEnter={warmMedia}
+      onFocus={warmMedia}
+      onClick={warmMedia}
+    >
       <div className="dd-hazard-card__glow" aria-hidden />
       <div className="dd-hazard-card__media">
         {pending ? <DisasterMediaSkeleton variant="image" className="dd-skeleton--fill" /> : null}
@@ -53,4 +64,4 @@ export function DisasterCard({ id, name, description, icon, color }: DisasterCar
       </div>
     </Link>
   )
-}
+})

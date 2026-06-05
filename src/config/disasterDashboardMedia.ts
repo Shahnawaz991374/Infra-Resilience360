@@ -1,4 +1,8 @@
 import { s3DisasterDashboardUrl } from './disasterDashboard'
+import {
+  preloadDisasterImageUrl,
+  preloadDisasterVideoUrl,
+} from '../disaster-dashboard-portal/utils/disasterMediaCache'
 
 /**
  * Verified S3 keys under `resilience360/disaster-dashboard/{folder}/`.
@@ -148,14 +152,6 @@ export function disasterDashboardCardImageUrl(disasterId: string): string {
 
 export function preloadDisasterMedia(disasterId: string): void {
   const { imageUrl, videoUrl } = disasterDashboardGuidanceMedia(disasterId)
-  if (imageUrl) {
-    const img = new Image()
-    img.src = imageUrl
-  }
-  if (videoUrl && typeof document !== 'undefined') {
-    const link = document.createElement('link')
-    link.rel = 'prefetch'
-    link.href = videoUrl
-    document.head.appendChild(link)
-  }
+  if (imageUrl) preloadDisasterImageUrl(imageUrl)
+  if (videoUrl) preloadDisasterVideoUrl(videoUrl)
 }

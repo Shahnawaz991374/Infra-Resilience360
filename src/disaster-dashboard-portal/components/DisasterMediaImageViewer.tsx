@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ImageIcon, Minus, Plus, RotateCcw, X, ZoomIn } from 'lucide-react'
 import { useMediaCandidates } from '../hooks/useMediaCandidates'
@@ -9,7 +9,10 @@ type DisasterMediaImageViewerProps = {
   alt: string
 }
 
-export function DisasterMediaImageViewer({ candidates, alt }: DisasterMediaImageViewerProps) {
+export const DisasterMediaImageViewer = memo(function DisasterMediaImageViewer({
+  candidates,
+  alt,
+}: DisasterMediaImageViewerProps) {
   const { src, loaded, failed, pending, onLoad, onError } = useMediaCandidates(candidates)
   const [modalOpen, setModalOpen] = useState(false)
   const [modalFailed, setModalFailed] = useState(false)
@@ -129,8 +132,9 @@ export function DisasterMediaImageViewer({ candidates, alt }: DisasterMediaImage
             src={src}
             alt={alt}
             className={`dd-media-image-thumb__img${loaded ? ' is-loaded' : ''}`}
-            loading="lazy"
+            loading="eager"
             decoding="async"
+            fetchPriority="high"
             onLoad={onLoad}
             onError={onError}
           />
@@ -191,6 +195,7 @@ export function DisasterMediaImageViewer({ candidates, alt }: DisasterMediaImage
                     alt={alt}
                     className="dd-media-lightbox__img"
                     draggable={false}
+                    decoding="async"
                     style={{ transform: `translate(${pan.x}px, ${pan.y}px) scale(${scale})` }}
                     onError={() => setModalFailed(true)}
                   />
@@ -202,4 +207,4 @@ export function DisasterMediaImageViewer({ candidates, alt }: DisasterMediaImage
         )}
     </>
   )
-}
+})

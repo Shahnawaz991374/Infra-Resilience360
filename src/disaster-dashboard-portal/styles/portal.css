@@ -560,7 +560,7 @@
 .dd-glass-media-card {
   border-radius: 0.85rem;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.45);
+  background: rgba(15, 23, 42, 0.04);
   border: 1px solid rgba(226, 232, 240, 0.7);
 }
 
@@ -647,15 +647,44 @@
   font-size: 0.75rem;
 }
 
+.dd-media-video__stage {
+  position: relative;
+  min-height: 12rem;
+  background: rgba(15, 23, 42, 0.08);
+  overflow: hidden;
+}
+
+.dd-media-video__poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+  transition: opacity 0.35s ease;
+  z-index: 1;
+}
+
+.dd-media-video__stage:has(.dd-media-video__el.is-loaded) .dd-media-video__poster {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.dd-skeleton--overlay {
+  z-index: 2;
+}
+
 .dd-media-video__el,
 .dd-media-audio__el {
   width: 100%;
   max-width: 100%;
   opacity: 0;
-  transition: opacity 0.35s ease;
+  transition: opacity 0.4s ease;
 }
 
 .dd-media-video__el {
+  position: relative;
+  z-index: 3;
   max-height: min(50vh, 20rem);
   background: #000;
 }
@@ -663,6 +692,20 @@
 .dd-media-video__el.is-loaded,
 .dd-media-audio__el.is-loaded {
   opacity: 1;
+}
+
+.dd-media-audio__track {
+  position: relative;
+  min-height: 3.25rem;
+}
+
+.dd-media-audio__track-skeleton {
+  min-height: 3.25rem;
+  border-radius: 0.5rem;
+}
+
+.dd-multimedia-tile {
+  min-height: 0;
 }
 
 .dd-media-controls-row {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import {
   AlertTriangle,
@@ -42,7 +42,7 @@ export function DisasterDetail() {
   const media = disaster ? disasterDashboardGuidanceMedia(disaster.id) : null
   const heroImage = useMediaCandidates(media?.imageCandidates ?? [])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (disaster?.id) preloadDisasterMedia(disaster.id)
   }, [disaster?.id])
 
@@ -81,6 +81,7 @@ export function DisasterDetail() {
                 className={`dd-hero-banner__img${heroImage.loaded ? ' is-loaded' : ''}`}
                 loading="eager"
                 decoding="async"
+                fetchPriority="high"
                 onLoad={heroImage.onLoad}
                 onError={heroImage.onError}
               />

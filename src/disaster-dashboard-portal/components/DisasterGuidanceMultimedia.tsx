@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { memo, useLayoutEffect, useMemo } from 'react'
 import { Film, ImageIcon, Volume2 } from 'lucide-react'
 import { disasterDashboardGuidanceMedia, preloadDisasterMedia } from '@/config/disasterDashboardMedia'
 import { DisasterMediaAudioPlayer } from './DisasterMediaAudioPlayer'
@@ -10,14 +10,16 @@ type DisasterGuidanceMultimediaProps = {
   disasterName: string
 }
 
-export function DisasterGuidanceMultimedia({ disasterId, disasterName }: DisasterGuidanceMultimediaProps) {
-  const media = disasterDashboardGuidanceMedia(disasterId)
+export const DisasterGuidanceMultimedia = memo(function DisasterGuidanceMultimedia({
+  disasterId,
+  disasterName,
+}: DisasterGuidanceMultimediaProps) {
+  const media = useMemo(() => disasterDashboardGuidanceMedia(disasterId), [disasterId])
+  const poster = media.imageCandidates[0] ?? ''
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     preloadDisasterMedia(disasterId)
   }, [disasterId])
-
-  const poster = media.imageCandidates[0] ?? ''
 
   return (
     <section className="dd-section dd-section--multimedia dd-animate-in" aria-labelledby="dd-multimedia-heading">
@@ -47,11 +49,7 @@ export function DisasterGuidanceMultimedia({ disasterId, disasterName }: Disaste
             <Film className="w-4 h-4" aria-hidden />
             Guidance video
           </h3>
-          <DisasterMediaVideoPlayer
-            candidates={media.videoCandidates}
-            poster={poster}
-            title={disasterName}
-          />
+          <DisasterMediaVideoPlayer candidates={media.videoCandidates} poster={poster} title={disasterName} />
         </article>
 
         <article className="dd-glass-panel dd-multimedia-tile dd-multimedia-tile--full">
@@ -64,4 +62,4 @@ export function DisasterGuidanceMultimedia({ disasterId, disasterName }: Disaste
       </div>
     </section>
   )
-}
+})
