@@ -37,7 +37,7 @@ export function HubLocations() {
         </p>
       </div>
 
-      <div className="bg-white rounded-2xl border border-gray-200 shadow-lg overflow-hidden mb-6">
+      <div className="mh-glass-panel rounded-2xl overflow-hidden mb-6">
         <div className="px-4 sm:px-6 py-4 border-b border-gray-100 bg-gradient-to-r from-emerald-50 to-sky-50">
           <p className="text-sm font-semibold text-gray-700 mb-3">Select hub</p>
           <div className="flex flex-wrap gap-2 sm:gap-3" role="tablist" aria-label="Material hub locations">

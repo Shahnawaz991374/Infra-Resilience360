@@ -8644,6 +8644,7 @@ embed {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
+  background: transparent;
 }
 
 .material-hubs-page-host .material-hubs-portal-root {
@@ -8665,6 +8666,7 @@ embed {
   margin: 0;
   padding: 0;
   overflow-x: hidden;
+  background: transparent;
 }
 
 .disaster-dashboard-page-host .disaster-dashboard-portal-root {

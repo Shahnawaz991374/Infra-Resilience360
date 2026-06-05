@@ -6,6 +6,213 @@
   max-width: 100%;
   min-width: 0;
   overflow-x: hidden;
+  --mh-glass: rgba(255, 255, 255, 0.08);
+  --mh-glass-border: rgba(255, 255, 255, 0.15);
+  --mh-blur: blur(12px);
+  --mh-shadow: 0 8px 20px rgba(0, 0, 0, 0.15), 0 20px 40px rgba(0, 0, 0, 0.2);
+  --mh-shadow-hover: 0 10px 30px rgba(0, 0, 0, 0.25);
+  --mh-text: #0f172a;
+  --mh-muted: #1e293b;
+}
+
+/* Transparent shell — platform background video shows through */
+.material-hubs-portal-root .mh-portal-shell {
+  background: transparent !important;
+}
+
+.material-hubs-portal-root .mh-glass-header {
+  background: var(--mh-glass) !important;
+  border-bottom: 1px solid var(--mh-glass-border) !important;
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+}
+
+.material-hubs-portal-root .mh-glass-header h1,
+.material-hubs-portal-root .mh-glass-header p,
+.material-hubs-portal-root .mh-glass-header a,
+.material-hubs-portal-root .mh-glass-header span {
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.85);
+}
+
+.material-hubs-portal-root .mh-glass-footer {
+  background: rgba(15, 23, 42, 0.55) !important;
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+  border-top: 1px solid var(--mh-glass-border);
+}
+
+/* Glass surfaces (cards, panels, sections) */
+.material-hubs-portal-root .mh-glass-card,
+.material-hubs-portal-root .mh-glass-panel {
+  background: var(--mh-glass) !important;
+  border: 1px solid var(--mh-glass-border) !important;
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+  box-shadow: var(--mh-shadow);
+  border-radius: 1rem;
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease;
+}
+
+.material-hubs-portal-root .mh-glass-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--mh-shadow-hover);
+}
+
+.material-hubs-portal-root .mh-glass-section {
+  background: transparent !important;
+}
+
+.material-hubs-portal-root .mh-hero-glass {
+  background: var(--mh-glass) !important;
+  border-bottom: 1px solid var(--mh-glass-border);
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+}
+
+.material-hubs-portal-root .mh-hero-glass h1,
+.material-hubs-portal-root .mh-hero-glass p {
+  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.5), 0 0 24px rgba(0, 0, 0, 0.25);
+}
+
+.material-hubs-portal-root .mh-hero-glass__badge {
+  background: rgba(255, 255, 255, 0.12) !important;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  backdrop-filter: var(--mh-blur);
+}
+
+.material-hubs-portal-root .mh-cta-glass {
+  background: var(--mh-glass) !important;
+  border: 1px solid var(--mh-glass-border) !important;
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+  box-shadow: var(--mh-shadow);
+}
+
+.material-hubs-portal-root .mh-glass-alert {
+  background: rgba(255, 251, 235, 0.12) !important;
+  border: 1px solid rgba(251, 191, 36, 0.35) !important;
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+}
+
+/* Override opaque Tailwind utilities inside the portal */
+.material-hubs-portal-root .bg-white:not(.mh-btn-3d):not(.mh-keep-opaque) {
+  background: var(--mh-glass) !important;
+  border-color: var(--mh-glass-border) !important;
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+  box-shadow: var(--mh-shadow);
+}
+
+.material-hubs-portal-root .bg-gray-50,
+.material-hubs-portal-root .bg-slate-50 {
+  background: transparent !important;
+}
+
+.material-hubs-portal-root section.bg-gradient-to-br.from-emerald-600,
+.material-hubs-portal-root .bg-gradient-to-br.from-emerald-600,
+.material-hubs-portal-root .bg-gradient-to-r.from-emerald-600 {
+  background: var(--mh-glass) !important;
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
+  border: 1px solid var(--mh-glass-border);
+  color: #fff;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.4);
+}
+
+.material-hubs-portal-root .from-slate-50,
+.material-hubs-portal-root .via-emerald-50,
+.material-hubs-portal-root .to-sky-50 {
+  --tw-gradient-from: transparent !important;
+  --tw-gradient-via: transparent !important;
+  --tw-gradient-to: transparent !important;
+  background: var(--mh-glass) !important;
+}
+
+.material-hubs-portal-root .text-gray-900,
+.material-hubs-portal-root .text-gray-800 {
+  color: var(--mh-text);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.75);
+}
+
+.material-hubs-portal-root .text-gray-600,
+.material-hubs-portal-root .text-gray-700 {
+  color: var(--mh-muted);
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.65);
+}
+
+/* 3D action buttons */
+.material-hubs-portal-root .mh-btn-3d {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.65rem 1.5rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  text-decoration: none;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.2);
+}
+
+.material-hubs-portal-root .mh-btn-3d:hover {
+  transform: translateY(-2px);
+}
+
+.material-hubs-portal-root .mh-btn-3d:active {
+  transform: translateY(1px);
+}
+
+.material-hubs-portal-root .mh-btn-3d--green {
+  color: #fff;
+  background: linear-gradient(180deg, #34d399 0%, #059669 52%, #047857 100%);
+  box-shadow: 0 4px 0 #065f46, 0 8px 20px rgba(5, 150, 105, 0.35);
+}
+
+.material-hubs-portal-root .mh-btn-3d--green:hover {
+  box-shadow: 0 5px 0 #065f46, 0 12px 28px rgba(5, 150, 105, 0.4);
+}
+
+.material-hubs-portal-root .mh-btn-3d--green:active {
+  box-shadow: 0 2px 0 #065f46, 0 6px 14px rgba(5, 150, 105, 0.3);
+}
+
+.material-hubs-portal-root .mh-btn-3d--blue {
+  color: #fff;
+  background: linear-gradient(180deg, #60a5fa 0%, #2563eb 52%, #1d4ed8 100%);
+  box-shadow: 0 4px 0 #1e3a8a, 0 8px 20px rgba(37, 99, 235, 0.35);
+}
+
+.material-hubs-portal-root .mh-btn-3d--blue:hover {
+  box-shadow: 0 5px 0 #1e3a8a, 0 12px 28px rgba(37, 99, 235, 0.4);
+}
+
+.material-hubs-portal-root .mh-btn-3d--blue:active {
+  box-shadow: 0 2px 0 #1e3a8a, 0 6px 14px rgba(37, 99, 235, 0.3);
+}
+
+.material-hubs-portal-root .mh-btn-3d--purple {
+  color: #fff;
+  background: linear-gradient(180deg, #c084fc 0%, #9333ea 52%, #7e22ce 100%);
+  box-shadow: 0 4px 0 #581c87, 0 8px 20px rgba(147, 51, 234, 0.35);
+}
+
+.material-hubs-portal-root .mh-btn-3d--purple:hover {
+  box-shadow: 0 5px 0 #581c87, 0 12px 28px rgba(147, 51, 234, 0.4);
+}
+
+.material-hubs-portal-root .mh-btn-3d--purple:active {
+  box-shadow: 0 2px 0 #581c87, 0 6px 14px rgba(147, 51, 234, 0.3);
+}
+
+.material-hubs-portal-root .mh-map-container {
+  background: rgba(224, 242, 254, 0.35) !important;
 }
 
 .material-hubs-portal-root .max-w-7xl {
@@ -234,7 +441,10 @@
 .mh-hub-panel {
   display: flex;
   flex-direction: column;
-  background: #fff;
+  background: var(--mh-glass);
+  border: 1px solid var(--mh-glass-border);
+  backdrop-filter: var(--mh-blur);
+  -webkit-backdrop-filter: var(--mh-blur);
   height: 100%;
 }
 

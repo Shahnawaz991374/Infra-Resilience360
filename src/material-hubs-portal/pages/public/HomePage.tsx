@@ -6,10 +6,10 @@ export function HomePage() {
   return (
     <div>
       {/* Hero Section */}
-      <section className="bg-gradient-to-br from-emerald-600 via-emerald-500 to-blue-600 text-white">
+      <section className="mh-hero-glass text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
           <div className="text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center space-x-2 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full mb-6">
+            <div className="inline-flex items-center space-x-2 mh-hero-glass__badge px-4 py-2 rounded-full mb-6">
               <Shield className="h-5 w-5" />
               <span className="text-sm">Pakistan Disaster Reconstruction Support Platform</span>
             </div>
@@ -26,13 +26,13 @@ export function HomePage() {
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 to="/locations"
-                className="px-8 py-4 bg-white text-emerald-600 rounded-lg hover:shadow-xl transition-all text-lg font-semibold"
+                className="mh-btn-3d mh-btn-3d--green text-lg"
               >
                 View Hub Locations
               </Link>
               <Link
                 to="/inventory"
-                className="px-8 py-4 bg-emerald-700 text-white rounded-lg hover:bg-emerald-800 transition-all text-lg font-semibold"
+                className="mh-btn-3d mh-btn-3d--blue text-lg"
               >
                 Check Live Inventory
               </Link>
@@ -44,7 +44,7 @@ export function HomePage() {
       {/* Key Stats */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+          <div className="mh-glass-card p-6">
             <div className="flex items-center justify-between mb-4">
               <Building2 className="h-10 w-10 text-emerald-600" />
               <span className="text-3xl font-bold text-gray-900">{mockHubs.length}</span>
@@ -52,7 +52,7 @@ export function HomePage() {
             <p className="text-sm text-gray-600">Active Material Hubs</p>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100 md:col-span-2">
+          <div className="mh-glass-card p-6 md:col-span-2">
             <div className="flex items-center justify-between mb-4">
               <MapPin className="h-10 w-10 text-blue-600" />
               <span className="text-3xl font-bold text-gray-900">3</span>
@@ -60,7 +60,7 @@ export function HomePage() {
             <p className="text-sm text-gray-600">Strategic hub regions (Gilgit, Muzaffargarh, Sukkur)</p>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+          <div className="mh-glass-card p-6">
             <div className="flex items-center justify-between mb-4">
               <Shield className="h-10 w-10 text-orange-600" />
               <span className="text-3xl font-bold text-gray-900">24/7</span>
@@ -72,7 +72,7 @@ export function HomePage() {
 
       {/* Hub network CTA */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="bg-gradient-to-br from-slate-50 via-emerald-50/80 to-sky-50 rounded-2xl border border-emerald-100 p-8 md:p-12 text-center">
+        <div className="mh-cta-glass rounded-2xl p-8 md:p-12 text-center">
           <h2 className="text-3xl font-bold text-gray-900 mb-4">National Hub Network Map</h2>
           <p className="text-lg text-gray-600 max-w-2xl mx-auto mb-8">
             View all three material hubs on an interactive Pakistan map with hub imagery, materials, and guidance
@@ -80,7 +80,7 @@ export function HomePage() {
           </p>
           <Link
             to="/locations"
-            className="inline-flex items-center justify-center min-h-[44px] px-8 py-3 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 transition-colors shadow-md"
+            className="mh-btn-3d mh-btn-3d--green"
           >
             Open interactive map
           </Link>
@@ -88,7 +88,7 @@ export function HomePage() {
       </section>
 
       {/* Features */}
-      <section className="bg-gray-50 py-16">
+      <section className="mh-glass-section py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
             <h2 className="text-3xl font-bold text-gray-900 mb-4">What We Offer</h2>
@@ -96,7 +96,7 @@ export function HomePage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-white rounded-xl p-8 shadow-md hover:shadow-xl transition-shadow">
+            <div className="mh-glass-card p-8">
               <div className="bg-emerald-100 w-14 h-14 rounded-lg flex items-center justify-center mb-6">
                 <Package className="h-7 w-7 text-emerald-600" />
               </div>
@@ -110,7 +110,7 @@ export function HomePage() {
               </Link>
             </div>
 
-            <div className="bg-white rounded-xl p-8 shadow-md hover:shadow-xl transition-shadow">
+            <div className="mh-glass-card p-8">
               <div className="bg-blue-100 w-14 h-14 rounded-lg flex items-center justify-center mb-6">
                 <GraduationCap className="h-7 w-7 text-blue-600" />
               </div>
@@ -119,12 +119,12 @@ export function HomePage() {
                 Professional training programs on disaster-resilient construction techniques, 
                 including bamboo frame installation and EPS panel fitting.
               </p>
-              <Link to="/training" className="text-blue-600 hover:text-blue-700 font-semibold">
-                Explore Training →
+              <Link to="/training" className="mh-btn-3d mh-btn-3d--purple inline-block mt-2">
+                Explore Training
               </Link>
             </div>
 
-            <div className="bg-white rounded-xl p-8 shadow-md hover:shadow-xl transition-shadow">
+            <div className="mh-glass-card p-8">
               <div className="bg-purple-100 w-14 h-14 rounded-lg flex items-center justify-center mb-6">
                 <MapPin className="h-7 w-7 text-purple-600" />
               </div>
@@ -143,7 +143,7 @@ export function HomePage() {
 
       {/* CTA Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="bg-gradient-to-br from-emerald-600 to-blue-600 rounded-2xl p-8 md:p-12 text-white">
+        <div className="mh-cta-glass rounded-2xl p-8 md:p-12 text-white">
           <div className="flex flex-col md:flex-row items-center justify-between">
             <div className="mb-6 md:mb-0 md:pr-8">
               <h2 className="text-3xl font-bold mb-4">Need Disaster Relief Materials?</h2>
@@ -154,7 +154,7 @@ export function HomePage() {
             <div className="flex-shrink-0">
               <Link
                 to="/inventory"
-                className="px-8 py-4 bg-white text-emerald-600 rounded-lg hover:shadow-xl transition-all text-lg font-semibold inline-block"
+                className="mh-btn-3d mh-btn-3d--blue text-lg inline-block"
               >
                 View Live Inventory
               </Link>
@@ -165,7 +165,7 @@ export function HomePage() {
 
       {/* Alert Section */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <div className="bg-amber-50 border border-amber-200 rounded-xl p-6">
+        <div className="mh-glass-alert rounded-xl p-6">
           <div className="flex items-start space-x-4">
             <AlertCircle className="h-6 w-6 text-amber-600 flex-shrink-0 mt-1" />
             <div>
