@@ -2,7 +2,7 @@
  * Static Disaster Dashboard UX Flow catalog — source of truth for UI data.
  * Media URLs point at resilience360 S3 (no CMS / Mongo / proxy).
  */
-import { s3DisasterDashboardUrl } from './disasterDashboard'
+import { disasterDashboardCardImageUrl } from './disasterDashboardMedia'
 
 export interface TimelineEvent {
   year: number
@@ -28,9 +28,6 @@ export interface Disaster {
   /** S3 card/detail media (direct URL, no CMS resolver). */
   imageUrl: string
 }
-
-const hazardImage = (folder: string) =>
-  s3DisasterDashboardUrl(`for disaster dashboard/${folder}/image.png`)
 
 export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
   {
@@ -70,7 +67,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-blue-500',
-    imageUrl: hazardImage('Flood'),
+    imageUrl: disasterDashboardCardImageUrl('flood'),
   },
   {
     id: 'earthquake',
@@ -109,7 +106,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-amber-600',
-    imageUrl: hazardImage('Earthquake'),
+    imageUrl: disasterDashboardCardImageUrl('earthquake'),
   },
   {
     id: 'urban-fire',
@@ -148,7 +145,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-red-500',
-    imageUrl: hazardImage('Urban fire'),
+    imageUrl: disasterDashboardCardImageUrl('urban-fire'),
   },
   {
     id: 'crop-fire',
@@ -187,7 +184,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-orange-500',
-    imageUrl: hazardImage('Crop Fire'),
+    imageUrl: disasterDashboardCardImageUrl('crop-fire'),
   },
   {
     id: 'heatwave',
@@ -226,7 +223,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-yellow-500',
-    imageUrl: hazardImage('Heatwave'),
+    imageUrl: disasterDashboardCardImageUrl('heatwave'),
   },
   {
     id: 'load-shedding',
@@ -265,7 +262,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-purple-500',
-    imageUrl: hazardImage('Loadshedding'),
+    imageUrl: disasterDashboardCardImageUrl('load-shedding'),
   },
   {
     id: 'storm-cyclone',
@@ -304,7 +301,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-indigo-500',
-    imageUrl: hazardImage('Storm Cyclone'),
+    imageUrl: disasterDashboardCardImageUrl('storm-cyclone'),
   },
   {
     id: 'landslide',
@@ -343,7 +340,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-stone-600',
-    imageUrl: hazardImage('Landslide'),
+    imageUrl: disasterDashboardCardImageUrl('landslide'),
   },
   {
     id: 'cold-wave',
@@ -382,7 +379,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-cyan-500',
-    imageUrl: s3DisasterDashboardUrl('for disaster dashboard/Cold wave/Image.png'),
+    imageUrl: disasterDashboardCardImageUrl('cold-wave'),
   },
   {
     id: 'smog',
@@ -421,7 +418,7 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
       ],
     },
     color: 'bg-gray-500',
-    imageUrl: hazardImage('Smog'),
+    imageUrl: disasterDashboardCardImageUrl('smog'),
   },
 ]
 

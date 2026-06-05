@@ -1,5 +1,6 @@
+import { useEffect } from 'react'
 import { Film, ImageIcon, Volume2 } from 'lucide-react'
-import { disasterDashboardGuidanceMedia } from '@/config/disasterDashboardMedia'
+import { disasterDashboardGuidanceMedia, preloadDisasterMedia } from '@/config/disasterDashboardMedia'
 import { DisasterMediaAudioPlayer } from './DisasterMediaAudioPlayer'
 import { DisasterMediaImageViewer } from './DisasterMediaImageViewer'
 import { DisasterMediaVideoPlayer } from './DisasterMediaVideoPlayer'
@@ -12,44 +13,55 @@ type DisasterGuidanceMultimediaProps = {
 export function DisasterGuidanceMultimedia({ disasterId, disasterName }: DisasterGuidanceMultimediaProps) {
   const media = disasterDashboardGuidanceMedia(disasterId)
 
+  useEffect(() => {
+    preloadDisasterMedia(disasterId)
+  }, [disasterId])
+
+  const poster = media.imageCandidates[0] ?? ''
+
   return (
-    <div className="border-t pt-6 dd-multimedia">
-      <div className="flex items-center gap-3 mb-5">
-        <div className="bg-indigo-100 p-2 rounded-lg shrink-0">
-          <Film className="w-5 h-5 text-indigo-600" />
+    <section className="dd-section dd-section--multimedia dd-animate-in" aria-labelledby="dd-multimedia-heading">
+      <header className="dd-section__head">
+        <div className="dd-section__icon dd-section__icon--indigo">
+          <Film className="w-5 h-5" aria-hidden />
         </div>
-        <h3 className="font-semibold text-gray-900">Multimedia Guidance</h3>
-      </div>
+        <div>
+          <h2 id="dd-multimedia-heading" className="dd-section__title">
+            Multimedia Guidance
+          </h2>
+          <p className="dd-section__subtitle">Direct NDMA S3 media — image, video, and audio briefings</p>
+        </div>
+      </header>
 
-      <div className="space-y-8">
-        <section>
-          <h4 className="dd-multimedia__label">
-            <ImageIcon className="w-4 h-4 shrink-0" aria-hidden />
+      <div className="dd-multimedia-grid">
+        <article className="dd-glass-panel dd-multimedia-tile">
+          <h3 className="dd-multimedia-tile__label">
+            <ImageIcon className="w-4 h-4" aria-hidden />
             Guidance image
-          </h4>
-          <DisasterMediaImageViewer src={media.imageUrl} alt={`${disasterName} guidance`} />
-        </section>
+          </h3>
+          <DisasterMediaImageViewer candidates={media.imageCandidates} alt={`${disasterName} guidance`} />
+        </article>
 
-        <section>
-          <h4 className="dd-multimedia__label">
-            <Film className="w-4 h-4 shrink-0" aria-hidden />
+        <article className="dd-glass-panel dd-multimedia-tile">
+          <h3 className="dd-multimedia-tile__label">
+            <Film className="w-4 h-4" aria-hidden />
             Guidance video
-          </h4>
+          </h3>
           <DisasterMediaVideoPlayer
-            src={media.videoUrl}
-            poster={media.imageUrl}
+            candidates={media.videoCandidates}
+            poster={poster}
             title={disasterName}
           />
-        </section>
+        </article>
 
-        <section>
-          <h4 className="dd-multimedia__label">
-            <Volume2 className="w-4 h-4 shrink-0" aria-hidden />
+        <article className="dd-glass-panel dd-multimedia-tile dd-multimedia-tile--full">
+          <h3 className="dd-multimedia-tile__label">
+            <Volume2 className="w-4 h-4" aria-hidden />
             Guidance audio
-          </h4>
-          <DisasterMediaAudioPlayer src={media.audioUrl} title={disasterName} />
-        </section>
+          </h3>
+          <DisasterMediaAudioPlayer candidates={media.audioCandidates} title={disasterName} />
+        </article>
       </div>
-    </div>
+    </section>
   )
 }

@@ -1,25 +1,55 @@
 import { Link } from 'react-router'
+import { ChevronRight } from 'lucide-react'
+import { disasterDashboardGuidanceMedia } from '@/config/disasterDashboardMedia'
 import { resolveLucideIcon } from '../utils/lucideIcon'
+import { useMediaCandidates } from '../hooks/useMediaCandidates'
+import { DisasterMediaSkeleton } from './DisasterMediaSkeleton'
 
 interface DisasterCardProps {
   id: string
   name: string
+  description: string
   icon: string
   color: string
 }
 
-export function DisasterCard({ id, name, icon, color }: DisasterCardProps) {
+export function DisasterCard({ id, name, description, icon, color }: DisasterCardProps) {
   const IconComponent = resolveLucideIcon(icon)
+  const { imageCandidates } = disasterDashboardGuidanceMedia(id)
+  const { src, loaded, failed, pending, onLoad, onError } = useMediaCandidates(imageCandidates)
 
   return (
-    <Link to={`/disaster/${id}`} className="block group">
-      <div className="bg-white rounded-xl shadow-md hover:shadow-xl transition-all duration-300 p-6 h-full border border-gray-100 hover:border-gray-200 hover:-translate-y-1">
-        <div
-          className={`${color} w-16 h-16 rounded-lg flex items-center justify-center mb-4 group-hover:scale-110 transition-transform duration-300`}
-        >
-          <IconComponent className="w-8 h-8 text-white" />
+    <Link to={`/disaster/${id}`} className="dd-hazard-card group">
+      <div className="dd-hazard-card__glow" aria-hidden />
+      <div className="dd-hazard-card__media">
+        {pending ? <DisasterMediaSkeleton variant="image" className="dd-skeleton--fill" /> : null}
+        {src && !failed ? (
+          <img
+            src={src}
+            alt=""
+            className={`dd-hazard-card__img${loaded ? ' is-loaded' : ''}`}
+            loading="lazy"
+            decoding="async"
+            onLoad={onLoad}
+            onError={onError}
+          />
+        ) : (
+          <div className={`dd-hazard-card__icon-badge ${color}`}>
+            <IconComponent className="w-10 h-10 text-white" aria-hidden />
+          </div>
+        )}
+        <div className="dd-hazard-card__media-fade" aria-hidden />
+      </div>
+      <div className="dd-hazard-card__body">
+        <div className="dd-hazard-card__icon-chip">
+          <IconComponent className="w-4 h-4 text-white" aria-hidden />
         </div>
-        <h3 className="text-gray-900">{name}</h3>
+        <h3 className="dd-hazard-card__title">{name}</h3>
+        <p className="dd-hazard-card__desc">{description}</p>
+        <span className="dd-hazard-card__cta">
+          View guidance
+          <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" aria-hidden />
+        </span>
       </div>
     </Link>
   )
