@@ -393,7 +393,6 @@ export function AIDetectionResult() {
     <div 
       className="min-h-screen bg-transparent relative"
       style={{
-        backgroundImage: 'url(/retrofit-background.png)',
         backgroundSize: 'cover',
         backgroundPosition: 'center',
         backgroundAttachment: 'fixed',

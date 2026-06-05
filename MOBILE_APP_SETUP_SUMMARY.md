@@ -38,7 +38,7 @@ Created production-grade SSL/TLS setup:
 Already configured in codebase:
 - Automatic Capacitor platform detection
 - Native mobile uses absolute URLs only
-- Production backend fallback (render.com)
+- Production API: https://api.infraresilience.org
 - Graceful error handling with retry logic
 
 **File:** `src/services/apiBase.ts`

@@ -1,5 +1,9 @@
 import { Capacitor } from '@capacitor/core'
+import { PRODUCTION_API_BASE_URL } from '../config/apiBase'
 import { RESOLVED_API_ORIGIN } from '../config/api'
+import { AI_ANALYSIS_UNAVAILABLE, LOCATION_UNAVAILABLE, formatApiErrorMessage } from '../utils/apiErrorMessage'
+
+export { AI_ANALYSIS_UNAVAILABLE, LOCATION_UNAVAILABLE, formatApiErrorMessage }
 
 const stripTrailingSlash = (value: string) => value.replace(/\/+$/, '')
 
@@ -16,27 +20,42 @@ function isNativeRuntime(): boolean {
   }
 }
 
+function isLocalDevHost(): boolean {
+  if (typeof window === 'undefined') return false
+  const host = window.location.hostname.toLowerCase()
+  return host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0' || host === '::1' || host.endsWith('.local')
+}
+
 /**
- * API origin: baked `RESOLVED_API_ORIGIN` when set; otherwise same-origin in the browser.
- * Static S3 architecture keeps this empty for content/media paths.
+ * Effective API origin for outbound requests.
+ * Production web (Vercel/static) always targets the dedicated API host — never same-origin `/api/*`.
+ */
+function resolveEffectiveApiOrigin(): string {
+  if (envApiBase) return envApiBase
+  if (isNativeRuntime()) return PRODUCTION_API_BASE_URL
+  if (typeof window !== 'undefined' && isLocalDevHost()) return ''
+  return PRODUCTION_API_BASE_URL
+}
+
+/**
+ * API origin: configured override, or production API on deployed web, or same-origin in local dev.
  */
 export const API_BASE =
   typeof window !== 'undefined'
-    ? envApiBase ||
-        (isNativeRuntime() ? '' : stripTrailingSlash(String(window.location?.origin ?? '').trim()))
-    : envApiBase
+    ? resolveEffectiveApiOrigin() ||
+        (isNativeRuntime() ? PRODUCTION_API_BASE_URL : stripTrailingSlash(String(window.location?.origin ?? '').trim()))
+    : resolveEffectiveApiOrigin() || PRODUCTION_API_BASE_URL
 
 let apiBackendLogged = false
 if (typeof window !== 'undefined' && !apiBackendLogged) {
   apiBackendLogged = true
-  const baked = stripTrailingSlash(String(RESOLVED_API_ORIGIN ?? '').trim())
   const effective = stripTrailingSlash(String(API_BASE ?? '').trim())
-  console.info('[API] Resolved API origin (env):', baked || '(none)')
+  console.info('[API] Configured API origin (env):', envApiBase || '(none)')
   console.info('[API] Effective API_BASE (requests):', effective || '(same-origin / relative)')
 }
 
 /**
- * Build API URL for a path. When `RESOLVED_API_ORIGIN` is set, always returns an absolute HTTPS URL.
+ * Build API URL for a path. When a remote API origin is configured, returns an absolute URL.
  */
 export const buildApiUrl = (path: string): string => {
   if (!path.startsWith('/')) {
@@ -79,40 +98,25 @@ export async function fetchApi(input: RequestInfo | URL, init?: RequestInit): Pr
 
 /**
  * Ordered URL candidates for API paths.
- * When a remote API origin is configured (or the app runs in Capacitor), only that absolute origin is used.
+ * Deployed web and native builds use the dedicated API origin only (no Vercel same-origin 404s).
  */
 export const buildApiTargets = (path: string): string[] => {
   if (!path.startsWith('/')) {
     throw new Error(`API path must start with '/': ${path}`)
   }
-  const preferred = buildApiUrl(path)
-  const useRemoteOnly = Boolean(envApiBase) || isNativeRuntime()
 
-  if (useRemoteOnly) {
-    if (!envApiBase) {
-      if (typeof window !== 'undefined') {
-        console.error('[API] Capacitor backend origin is not configured.')
-      }
-      return preferred && preferred.startsWith('http') ? [preferred] : []
-    }
-    const absolute = `${stripTrailingSlash(envApiBase)}${path}`
-    return [absolute]
+  const remoteOrigin = resolveEffectiveApiOrigin()
+
+  if (remoteOrigin) {
+    return [`${stripTrailingSlash(remoteOrigin)}${path}`]
   }
 
-  const targets: string[] = []
-  if (typeof window !== 'undefined') {
-    targets.push(path)
-    if (preferred !== path && !targets.includes(preferred)) {
-      targets.push(preferred)
-    }
-    const host = window.location.hostname
-    const isLocal = host === 'localhost' || host === '127.0.0.1'
+  const targets: string[] = [path]
+  if (typeof window !== 'undefined' && isLocalDevHost()) {
     const directLocal = `${LOCAL_DIRECT}${path}`
-    if (isLocal && !targets.includes(directLocal)) {
+    if (!targets.includes(directLocal)) {
       targets.push(directLocal)
     }
-  } else {
-    targets.push(preferred)
   }
 
   return [...new Set(targets)]

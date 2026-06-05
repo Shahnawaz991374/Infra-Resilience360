@@ -253,9 +253,12 @@ export const analyzeBuildingWithVision = async (payload: {
 
   if (lastError) {
     console.warn('[vision] using offline fallback after errors:', lastError.message)
+    if (import.meta.env.DEV) {
+      console.error('[vision] all targets failed; using offline fallback', lastError)
+    }
+  } else {
+    console.warn('[vision] all targets failed; using offline fallback')
   }
-
-  console.error('[vision] all targets failed; using offline fallback', lastError)
 
   return buildVisionOfflineFallback({
     structureType: payload.structureType,

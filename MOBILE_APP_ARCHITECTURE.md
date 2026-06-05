@@ -73,7 +73,7 @@ Web Browser
     ├→ Primary: env var VITE_SITE_URL
     ├→ Secondary: relative /api/
     ├→ Fallback: localhost:10000
-    └→ Last resort: render.com production
+    └→ Production: https://api.infraresilience.org
 ```
 
 ### API Endpoints

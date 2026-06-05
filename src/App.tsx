@@ -16,6 +16,7 @@ import { buildUrduAdvisoryAnswerElement, buildUrduRetrofitEstimateElement } from
 import ResponsiveQa from './components/ResponsiveQa'
 import { fetchLiveAlerts, type LiveAlert } from './services/alerts'
 import { buildApiTargets } from './services/apiBase'
+import { formatApiErrorMessage } from './utils/apiErrorMessage'
 import { loadSharedAppState, saveSharedAppState } from './services/appStateSync'
 import {
   normalizeBaseUrl,
@@ -3371,7 +3372,7 @@ function App(_props: AppProps = {}) {
               : imageResults.flatMap((item) => [`${item.fileName}: ${item.summary}`]),
       })
     } catch (error) {
-      const message = error instanceof Error ? error.message : t.errors.retrofitEstimateFailed
+      const message = formatApiErrorMessage(error, t.errors.retrofitEstimateFailed)
       setRetrofitError(message)
       setRetrofitImageSeriesResults([])
       setRetrofitFinalEstimate(null)
@@ -3962,7 +3963,7 @@ function App(_props: AppProps = {}) {
       setStructureReviewResult(result)
     } catch (error) {
       setStructureReviewResult(null)
-      setStructureReviewError(error instanceof Error ? error.message : t.errors.structureReviewFailed)
+      setStructureReviewError(formatApiErrorMessage(error, t.errors.structureReviewFailed))
     } finally {
       setIsSubmittingStructureReview(false)
     }

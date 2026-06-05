@@ -37,7 +37,7 @@ export type MlRetrofitEstimate = {
   guidance: string[]
 }
 
-import { buildApiTargets } from '@resilience/api-base'
+import { buildApiTargets, fetchApi, formatApiErrorMessage, AI_ANALYSIS_UNAVAILABLE } from '@resilience/api-base'
 
 const buildVisionFormData = (payload: {
   image: File
@@ -55,40 +55,6 @@ const buildVisionFormData = (payload: {
   return fd
 }
 
-const visionOfflineFallback = (payload: {
-  structureType: string
-  province: string
-  location: string
-}): VisionAnalysisResult => ({
-  model: 'offline-estimate',
-  analyzedAt: new Date().toISOString(),
-  summary:
-    'Vision API unreachable. Placeholder result so you can continue — check backend URL, CORS, and API keys, then retry.',
-  imageQuality: {
-    visibility: 'fair',
-    notes: 'Offline fallback — image not processed by cloud models.',
-  },
-  defects: [
-    {
-      type: 'crack',
-      severity: 'medium',
-      confidence: 0.42,
-      location: String(payload.location || 'Structural surface').slice(0, 220),
-      evidence: 'Connectivity fallback only.',
-      retrofitAction: 'Arrange site inspection and crack assessment before repair.',
-    },
-  ],
-  costSignals: {
-    assessedDamageLevel: 'medium',
-    recommendedScope: 'standard',
-    estimatedAffectedAreaPercent: 28,
-    severityScore: 52,
-    urgencyLevel: 'priority',
-  },
-  priorityActions: ['Restore API connectivity and retry analysis for engineering-grade output.'],
-  safetyNote: 'Placeholder mode — do not rely on numeric estimates until analysis succeeds.',
-})
-
 export const analyzeBuildingWithVision = async (payload: {
   image: File
   structureType: string
@@ -103,7 +69,7 @@ export const analyzeBuildingWithVision = async (payload: {
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method: 'POST',
         body: buildVisionFormData(payload),
       })
@@ -132,12 +98,8 @@ export const analyzeBuildingWithVision = async (payload: {
     throw lastError
   }
 
-  console.error('[retrofit vision] using offline fallback', lastError)
-  return visionOfflineFallback({
-    structureType: payload.structureType,
-    province: payload.province,
-    location: payload.location,
-  })
+  console.error('[retrofit vision] analysis unavailable', lastError)
+  throw new Error(formatApiErrorMessage(lastError, AI_ANALYSIS_UNAVAILABLE))
 }
 
 export const getMlRetrofitEstimate = async (payload: {
@@ -158,7 +120,7 @@ export const getMlRetrofitEstimate = async (payload: {
 
   for (const target of targets) {
     try {
-      const response = await fetch(target, {
+      const response = await fetchApi(target, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

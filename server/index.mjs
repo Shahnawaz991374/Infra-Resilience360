@@ -3241,6 +3241,44 @@ app.get('/api/climate/live', async (req, res) => {
   }
 })
 
+app.get('/api/location', async (req, res) => {
+  try {
+    const forwarded = String(req.headers['x-forwarded-for'] ?? '').split(',')[0]?.trim()
+    const remote = String(req.socket?.remoteAddress ?? '').trim()
+    const clientIp = forwarded || remote
+    const useIpLookup =
+      clientIp &&
+      clientIp !== '127.0.0.1' &&
+      clientIp !== '::1' &&
+      !clientIp.startsWith('::ffff:127.')
+    const lookupUrl = useIpLookup
+      ? `https://ipapi.co/${encodeURIComponent(clientIp)}/json/`
+      : 'https://ipapi.co/json/'
+
+    const response = await fetch(lookupUrl, {
+      headers: { 'User-Agent': 'InfraResilience360/1.0 (+https://www.infraresilience.org)' },
+      signal: AbortSignal.timeout(8000),
+    })
+
+    if (!response.ok) {
+      res.status(502).json({ error: 'Location service unavailable' })
+      return
+    }
+
+    const data = await response.json()
+    res.setHeader('Cache-Control', 'private, max-age=300')
+    res.json({
+      city: data.city || 'Lahore',
+      country: data.country_name || 'Pakistan',
+      latitude: Number(data.latitude) || 31.5204,
+      longitude: Number(data.longitude) || 74.3587,
+    })
+  } catch (error) {
+    console.error('[location]', error)
+    res.status(502).json({ error: 'Location service unavailable' })
+  }
+})
+
 app.get('/api/global-earthquakes', async (_req, res) => {
   try {
     // Fetch from both USGS and EMSC, merge and deduplicate

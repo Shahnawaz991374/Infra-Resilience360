@@ -1,4 +1,5 @@
 import type { CityRateConfiguration } from "../context/AppContext"
+import { buildApiUrl, fetchApi, LOCATION_UNAVAILABLE } from '@resilience/api-base'
 
 export type GeolocationResult = {
   city: string
@@ -165,32 +166,31 @@ async function reverseGeocode(latitude: number, longitude: number): Promise<Geol
 }
 
 /**
- * Get approximate location from IP address (fallback method)
+ * Get approximate location from IP via same-origin API (avoids browser CORS to ipapi.co).
  */
 export async function getLocationFromIP(): Promise<GeolocationResult> {
   try {
-    // Using ipapi.co (free tier, no key required for basic usage)
-    const response = await fetch('https://ipapi.co/json/')
-    
+    const response = await fetchApi(buildApiUrl('/api/location'))
+
     if (!response.ok) {
-      throw new Error('IP geolocation failed')
+      throw new Error(LOCATION_UNAVAILABLE)
     }
 
-    const data = await response.json()
-    
+    const data = (await response.json()) as GeolocationResult
+
     return {
       city: data.city || 'Lahore',
-      country: data.country_name || 'Pakistan',
+      country: data.country || 'Pakistan',
       latitude: data.latitude || 31.5204,
-      longitude: data.longitude || 74.3587
+      longitude: data.longitude || 74.3587,
     }
   } catch (error) {
-    // Fallback to Lahore if IP detection fails
+    console.warn('[geolocation] IP lookup failed, using Lahore default:', error)
     return {
       city: 'Lahore',
       country: 'Pakistan',
       latitude: 31.5204,
-      longitude: 74.3587
+      longitude: 74.3587,
     }
   }
 }

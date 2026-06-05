@@ -3,7 +3,7 @@
  *
  * The production app does not require interactive authentication for core flows.
  * This module exists so the backend entry can safely import and register routes
- * without failing at startup on hosts like Render.
+ * without failing at startup when optional auth modules are absent.
  */
 
 export function registerAuthRoutes(app) {

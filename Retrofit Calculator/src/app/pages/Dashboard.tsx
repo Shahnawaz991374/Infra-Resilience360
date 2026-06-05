@@ -4,6 +4,7 @@ import { Upload, Camera, MapPin, Zap, Shield, TrendingUp, Clock, Edit2, CheckCir
 import { motion } from "motion/react"
 import { useAppContext, type CityRateConfiguration } from "../context/AppContext"
 import { analyzeBuildingWithVision } from "../services/retrofitApi"
+import { formatApiErrorMessage } from '@resilience/api-base'
 import { getCurrentPosition, getLocationFromIP, getCityRates, pakistaniCities } from "../services/geolocationService"
 import { useRetrofitStrings } from "../../i18n/retrofitStrings"
 
@@ -193,7 +194,7 @@ export function Dashboard() {
 
       navigate("/detection")
     } catch (error) {
-      const message = error instanceof Error ? error.message : r.dash_errAnalysis
+      const message = formatApiErrorMessage(error, r.dash_errAnalysis)
       setAnalysisError(message)
     } finally {
       setIsAnalyzing(false)
@@ -215,7 +216,6 @@ export function Dashboard() {
       <div 
         className="min-h-screen bg-transparent relative"
         style={{
-          backgroundImage: 'url(/retrofit-background.png)',
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundAttachment: 'fixed',

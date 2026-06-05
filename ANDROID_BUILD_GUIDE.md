@@ -267,7 +267,7 @@ Users **DO NOT** need to reinstall APK when you:
 - ❌ Update Capacitor plugins
 
 ### Verify Dynamic Updates
-1. Deploy API change to backend (render.com)
+1. Deploy API change to backend (https://api.infraresilience.org)
 2. Wait 5 minutes for propagation
 3. Restart app or clear cache
 4. Changes appear automatically
@@ -301,7 +301,7 @@ Share APK file directly:
 adb logcat | grep -E "resilience360|error|Exception"
 
 # Collect crash reports (enable in app)
-# Monitor API usage via render.com dashboard
+# Monitor API usage via your AWS/hosting dashboard
 # Track user feedback from Google Play Store
 ```
 
