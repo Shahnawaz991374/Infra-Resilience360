@@ -414,16 +414,7 @@ export function Dashboard() {
 
   // STAGE 2: Image Upload (after rates confirmed)
   return (
-    <div 
-      className="min-h-screen bg-transparent relative"
-      style={{
-        backgroundImage: 'url(/retrofit-background.png)',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundAttachment: 'fixed',
-        backgroundRepeat: 'no-repeat'
-      }}
-    >
+    <div className="min-h-screen bg-transparent relative">
       <div className="absolute inset-0 bg-black/5 backdrop-blur-[1px]" style={{ zIndex: 0 }} />
       
       <div className="relative" style={{ zIndex: 1 }}>
