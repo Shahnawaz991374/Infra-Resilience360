@@ -1,6 +1,5 @@
 ﻿import './loadEnv.mjs'
 import compression from 'compression'
-import cors from 'cors'
 import express from 'express'
 import { createServer } from 'node:http'
 import { execFile } from 'node:child_process'
@@ -51,6 +50,11 @@ import {
 import { assertAdminApiKey } from './adminApiKey.mjs'
 import { readOnlyModeMiddleware } from './middleware/readOnlyMode.mjs'
 import {
+  applyApiCorsHeaders,
+  createCorsMiddleware,
+  apiCorsEnforcementMiddleware,
+} from './middleware/corsConfig.mjs'
+import {
   buildPublicS3MediaUrl,
   deleteS3ObjectByPublicUrl,
   isS3CmsConfigured,
@@ -79,6 +83,10 @@ app.use((req, _res, next) => {
   req.requestId = randomUUID()
   next()
 })
+
+const corsMiddleware = createCorsMiddleware()
+app.use(corsMiddleware)
+app.options(/.*/, corsMiddleware)
 const httpServer = createServer(app)
 /** Align with common reverse-proxy defaults so connections stay warm for repeat navigations. */
 httpServer.keepAliveTimeout = 75_000
@@ -380,74 +388,7 @@ const huggingFaceRouterClient =
 
 registerInstantProbeRoutes(app)
 
-const corsOriginAllowlist = [
-  'https://www.infraresilience.org',
-  'https://infraresilience.org',
-  'https://api.infraresilience.org',
-  'http://localhost:5173',
-  'http://localhost:3000',
-  'http://localhost:5000',
-  'http://localhost:10000',
-  'capacitor://localhost',
-  'http://localhost',
-  'ionic://localhost',
-  ...String(process.env.CORS_ORIGINS || process.env.CORS_ORIGIN || '')
-    .split(/[,;\s]+/)
-    .map((v) => String(v ?? '').trim())
-    .filter(Boolean),
-]
-
-function isAllowedCorsOrigin(origin) {
-  const o = String(origin ?? '').trim()
-  if (!o) return true
-  if (corsOriginAllowlist.includes(o)) return true
-  if (/^https:\/\/[a-z0-9-]+-[a-z0-9-]+\.vercel\.app$/i.test(o)) return true
-  if (/^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(o)) return true
-  return false
-}
-
-app.use(
-  cors({
-    origin(origin, callback) {
-      if (!origin) return callback(null, true)
-      if (isAllowedCorsOrigin(origin)) return callback(null, true)
-      console.error('Blocked by CORS:', origin)
-      return callback(null, false)
-    },
-
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS', 'HEAD'],
-
-    allowedHeaders: [
-      'Origin',
-      'X-Requested-With',
-      'Content-Type',
-      'Accept',
-      'Authorization',
-      'Cache-Control',
-      'cache-control',
-      'Range',
-    ],
-
-    exposedHeaders: ['Content-Length', 'Content-Range', 'Accept-Ranges', 'Content-Type'],
-
-    credentials: true,
-    optionsSuccessStatus: 200,
-  }),
-)
-
-app.options("*", cors());
-
 const truthyEnv = (v) => ['1', 'true', 'yes'].includes(String(v ?? '').trim().toLowerCase())
-
-function applyApiCorsHeaders(req, res) {
-  const origin = req?.headers?.origin
-  if (!origin) return
-  if (!isAllowedCorsOrigin(origin)) return
-  res.setHeader('Access-Control-Allow-Origin', origin)
-  res.setHeader('Access-Control-Allow-Credentials', 'true')
-  res.setHeader('Access-Control-Expose-Headers', 'Content-Length, Content-Range, Accept-Ranges, Content-Type')
-  res.setHeader('Vary', 'Origin')
-}
 
 /** One-line request log for ops (`R360_REQUEST_LOG=1`). Does not replace `R360_VERBOSE_HTTP`. */
 if (truthyEnv(process.env.R360_REQUEST_LOG)) {
@@ -472,6 +413,9 @@ if (process.env.R360_VERBOSE_HTTP === '1') {
 }
 
 app.use(express.json({ limit: '2mb' }))
+
+/** Every /api route inherits credentialed CORS + explicit OPTIONS preflight handling. */
+app.use('/api', apiCorsEnforcementMiddleware)
 
 /** Block CMS/admin mutations; public GET APIs and S3 media remain available. */
 app.use(readOnlyModeMiddleware)

@@ -2,6 +2,10 @@
 # Copy to the server (e.g. /etc/nginx/sites-available/) and enable with a symlink under sites-enabled.
 # Then: sudo nginx -t && sudo systemctl reload nginx
 
+# CORS: let Node (server/middleware/corsConfig.mjs) set credentialed headers.
+# Do NOT add `add_header Access-Control-Allow-Origin *` here — browsers reject `*`
+# when the SPA uses credentialed fetch. Proxy OPTIONS to Node (no redirect on preflight).
+
 server {
     listen 80;
     server_name api.infraresilience.org;
