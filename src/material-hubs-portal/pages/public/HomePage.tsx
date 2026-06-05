@@ -9,9 +9,9 @@ export function HomePage() {
       <section className="mh-hero-glass text-white">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
           <div className="text-center max-w-3xl mx-auto">
-            <div className="inline-flex items-center space-x-2 mh-hero-glass__badge px-4 py-2 rounded-full mb-6">
-              <Shield className="h-5 w-5" />
-              <span className="text-sm">Pakistan Disaster Reconstruction Support Platform</span>
+            <div className="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 max-w-full mh-hero-glass__badge px-4 py-2 rounded-full mb-6">
+              <Shield className="h-5 w-5 shrink-0" />
+              <span className="text-sm text-center max-w-full">Pakistan Disaster Reconstruction Support Platform</span>
             </div>
             
             <h1 className="text-4xl md:text-6xl font-bold mb-6">
@@ -45,25 +45,25 @@ export function HomePage() {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <div className="mh-glass-card p-6">
-            <div className="flex items-center justify-between mb-4">
-              <Building2 className="h-10 w-10 text-emerald-600" />
-              <span className="text-3xl font-bold text-gray-900">{mockHubs.length}</span>
+            <div className="mh-stat-row flex items-center justify-between mb-4">
+              <Building2 className="h-10 w-10 shrink-0 text-emerald-600" />
+              <span className="text-3xl font-bold text-gray-900 shrink-0">{mockHubs.length}</span>
             </div>
             <p className="text-sm text-gray-600">Active Material Hubs</p>
           </div>
           
           <div className="mh-glass-card p-6 md:col-span-2">
-            <div className="flex items-center justify-between mb-4">
-              <MapPin className="h-10 w-10 text-blue-600" />
-              <span className="text-3xl font-bold text-gray-900">3</span>
+            <div className="mh-stat-row flex items-center justify-between mb-4">
+              <MapPin className="h-10 w-10 shrink-0 text-blue-600" />
+              <span className="text-3xl font-bold text-gray-900 shrink-0">3</span>
             </div>
             <p className="text-sm text-gray-600">Strategic hub regions (Gilgit, Muzaffargarh, Sukkur)</p>
           </div>
           
           <div className="mh-glass-card p-6">
-            <div className="flex items-center justify-between mb-4">
-              <Shield className="h-10 w-10 text-orange-600" />
-              <span className="text-3xl font-bold text-gray-900">24/7</span>
+            <div className="mh-stat-row flex items-center justify-between mb-4">
+              <Shield className="h-10 w-10 shrink-0 text-orange-600" />
+              <span className="text-3xl font-bold text-gray-900 shrink-0">24/7</span>
             </div>
             <p className="text-sm text-gray-600">Emergency Response Ready</p>
           </div>

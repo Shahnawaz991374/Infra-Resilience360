@@ -601,3 +601,285 @@
 .mh-hub-panel__contact-row:hover {
   text-decoration: underline;
 }
+
+/* =============================================================================
+   Material Hub — mobile / tablet responsiveness (max-width: 1023px)
+   Desktop (min-width: 1024px): layout unchanged except inherited fixes above.
+   ============================================================================= */
+
+.material-hubs-portal-root :where(h1, h2, h3, h4, p, li, label, th, td, button, a) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  white-space: normal;
+}
+
+.material-hubs-portal-root img,
+.material-hubs-portal-root video,
+.material-hubs-portal-root picture {
+  max-width: 100%;
+  height: auto;
+}
+
+.material-hubs-portal-root .grid > *,
+.material-hubs-portal-root .flex > * {
+  min-width: 0;
+}
+
+.material-hubs-portal-root .max-w-7xl,
+.material-hubs-portal-root main,
+.material-hubs-portal-root .mh-portal-shell {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 1023px) {
+  .material-hubs-portal-root .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .material-hubs-portal-root .md\:grid-cols-2,
+  .material-hubs-portal-root .md\:grid-cols-3,
+  .material-hubs-portal-root .md\:grid-cols-4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .material-hubs-portal-root .flex {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .material-hubs-portal-root .inline-flex {
+    flex-wrap: wrap;
+    max-width: 100%;
+    justify-content: center;
+  }
+
+  .material-hubs-portal-root .mh-hero-glass__badge {
+    max-width: 100%;
+    text-align: center;
+    padding-inline: 1rem;
+  }
+
+  .material-hubs-portal-root .mh-hero-glass__badge span {
+    text-align: center;
+    line-height: 1.45;
+  }
+
+  .material-hubs-portal-root .mh-hero-glass h1 {
+    font-size: clamp(1.65rem, 7vw, 2.5rem);
+    line-height: 1.15;
+    padding-inline: 0.25rem;
+  }
+
+  .material-hubs-portal-root .mh-hero-glass p {
+    font-size: clamp(1rem, 4vw, 1.25rem);
+    line-height: 1.5;
+  }
+
+  .material-hubs-portal-root .mh-stat-row {
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+  }
+
+  .material-hubs-portal-root .mh-stat-row > * {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .material-hubs-portal-root .mh-glass-card,
+  .material-hubs-portal-root .mh-glass-panel,
+  .material-hubs-portal-root .mh-cta-glass,
+  .material-hubs-portal-root .bg-white {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .material-hubs-portal-root .mh-glass-card p,
+  .material-hubs-portal-root .mh-glass-panel p {
+    line-height: 1.5;
+  }
+
+  .material-hubs-portal-root .mh-inventory-hub-head {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 1rem;
+  }
+
+  .material-hubs-portal-root .mh-inventory-hub-head > .text-right {
+    text-align: left !important;
+  }
+
+  .material-hubs-portal-root .mh-inventory-hub-head .flex.items-center.space-x-3 {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .material-hubs-portal-root .mh-inventory-hub-head h2 {
+    font-size: clamp(1.15rem, 5vw, 1.5rem);
+    line-height: 1.25;
+  }
+
+  .material-hubs-portal-root .flex.flex-wrap.gap-3 button {
+    flex: 1 1 auto;
+    min-width: min(100%, 9rem);
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.3;
+    padding-inline: 0.75rem;
+  }
+
+  .material-hubs-portal-root table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .material-hubs-portal-root table thead,
+  .material-hubs-portal-root table tbody,
+  .material-hubs-portal-root table tr {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  .material-hubs-portal-root table th,
+  .material-hubs-portal-root table td {
+    white-space: nowrap;
+    word-break: normal;
+    overflow-wrap: normal;
+  }
+
+  .material-hubs-portal-root .overflow-x-auto {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .material-hubs-portal-root .mh-hub-panel__header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .material-hubs-portal-root .mh-hub-panel__title {
+    font-size: clamp(1rem, 4.5vw, 1.125rem);
+    line-height: 1.3;
+    word-break: normal;
+  }
+
+  .material-hubs-portal-root .mh-hub-panel__meta {
+    flex-wrap: wrap;
+  }
+
+  .material-hubs-portal-root .mh-guidance-card {
+    min-width: 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .material-hubs-portal-root .mh-guidance-card h3,
+  .material-hubs-portal-root .mh-guidance-card p {
+    word-break: normal;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  .material-hubs-portal-root .mh-btn-3d {
+    width: 100%;
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+    padding-inline: 1rem;
+  }
+
+  .material-hubs-portal-root .flex.flex-col.sm\:flex-row .mh-btn-3d {
+    width: 100%;
+    max-width: 20rem;
+  }
+
+  .material-hubs-portal-root .mh-glass-header .flex.justify-between {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    min-height: auto;
+    height: auto;
+    padding-block: 0.5rem;
+  }
+
+  .material-hubs-portal-root .mh-glass-header .hidden.sm\:flex {
+    max-width: 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .material-hubs-portal-root .mh-glass-footer .grid {
+    gap: 1.5rem;
+  }
+
+  /* Training / guidance lightbox */
+  .material-hubs-portal-root [role='dialog'].fixed.inset-0 {
+    padding: max(0.5rem, env(safe-area-inset-left, 0px)) max(0.5rem, env(safe-area-inset-right, 0px));
+  }
+
+  .material-hubs-portal-root [role='dialog'].fixed.inset-0 .max-w-5xl,
+  .material-hubs-portal-root [role='dialog'].fixed.inset-0 .max-w-6xl {
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .material-hubs-portal-root [role='dialog'].fixed.inset-0 .border-t p,
+  .material-hubs-portal-root [role='dialog'].fixed.inset-0 .border-t div {
+    word-break: normal;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .material-hubs-portal-root .sm\:grid-cols-2,
+  .material-hubs-portal-root .md\:grid-cols-2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .material-hubs-portal-root .md\:grid-cols-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .material-hubs-portal-root .md\:grid-cols-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .material-hubs-portal-root .flex.flex-col.sm\:flex-row .mh-btn-3d {
+    width: auto;
+    flex: 1 1 12rem;
+  }
+}
+
+@media (max-width: 430px) {
+  .material-hubs-portal-root .text-4xl {
+    font-size: clamp(1.5rem, 8vw, 2.25rem);
+  }
+
+  .material-hubs-portal-root .text-3xl {
+    font-size: clamp(1.35rem, 7vw, 1.875rem);
+  }
+
+  .material-hubs-portal-root .text-2xl {
+    font-size: clamp(1.15rem, 6vw, 1.5rem);
+  }
+
+  .material-hubs-portal-root .text-xl {
+    font-size: clamp(1rem, 4.5vw, 1.25rem);
+  }
+
+  .material-hubs-portal-root .px-6 {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+
+  .material-hubs-portal-root .mh-locations-sheet .mh-hub-panel--sheet {
+    max-height: min(88dvh, 720px);
+  }
+}

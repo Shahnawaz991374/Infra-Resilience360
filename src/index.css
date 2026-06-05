@@ -8658,6 +8658,38 @@ embed {
   box-sizing: border-box;
 }
 
+/* Material Hub: override global overflow-wrap:anywhere / break-word that causes per-letter stacking in narrow flex. */
+.material-hubs-page-host .material-hubs-portal-root :where(
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  label,
+  th,
+  td,
+  blockquote
+) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  white-space: normal;
+  hyphens: auto;
+}
+
+.material-hubs-page-host .material-hubs-portal-root span:not(.whitespace-nowrap) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.material-hubs-page-host .material-hubs-portal-root img,
+.material-hubs-page-host .material-hubs-portal-root video {
+  max-width: 100%;
+  height: auto;
+}
+
 /* Native Disaster Dashboard UX Flow host (full original layout inside app shell). */
 .disaster-dashboard-page-host {
   width: 100%;

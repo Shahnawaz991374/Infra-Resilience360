@@ -57,7 +57,7 @@ export function LiveInventory() {
           <div key={hubInventory.hubId} className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden">
             {/* Hub Header */}
             <div className="bg-gradient-to-r from-emerald-600 to-blue-600 p-6 text-white">
-              <div className="flex items-center justify-between">
+              <div className="mh-inventory-hub-head flex items-center justify-between">
                 <div className="flex items-center space-x-3">
                   <Building2 className="h-8 w-8" />
                   <div>

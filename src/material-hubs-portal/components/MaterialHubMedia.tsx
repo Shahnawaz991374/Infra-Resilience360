@@ -35,7 +35,7 @@ export function MaterialHubMediaImage({
     <img
       src={src}
       alt={alt}
-      className={className}
+      className={`max-w-full ${className}`}
       loading={loading}
       decoding="async"
       onError={() => setFailed(true)}

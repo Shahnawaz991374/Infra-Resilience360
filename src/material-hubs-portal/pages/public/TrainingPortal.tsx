@@ -162,7 +162,7 @@ export function TrainingPortal() {
                 type="button"
                 onClick={() => openLightbox(idx)}
                 className={`
-                  group w-full text-left rounded-2xl border ${theme.border}
+                  mh-guidance-card group w-full min-w-0 max-w-full text-left rounded-2xl border ${theme.border}
                   bg-gradient-to-br ${theme.shell} p-4 shadow-md shadow-slate-200/65
                   transition-all duration-300 cursor-pointer
                   hover:-translate-y-1 hover:shadow-xl ${theme.hoverGlow}

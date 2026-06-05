@@ -82,6 +82,18 @@
     min-width: 0;
   }
 
+  .material-hubs-page-host .material-hubs-portal-root :where(h1, h2, h3, h4, p, span, li, label, td, th) {
+    word-break: normal;
+    overflow-wrap: break-word;
+    white-space: normal;
+  }
+
+  .material-hubs-page-host .material-hubs-portal-root .flex > *,
+  .material-hubs-page-host .material-hubs-portal-root .grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   /* Module grids: 1 col phone, 2 col tablet (768–1023) */
   .card-grid,
   .design-toolkit-grid,
