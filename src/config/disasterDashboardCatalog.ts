@@ -424,3 +424,20 @@ export const DISASTER_DASHBOARD_DISASTERS: Disaster[] = [
     imageUrl: hazardImage('Smog'),
   },
 ]
+
+export type DisasterDashboardHazard = {
+  id: string
+  title: string
+  summary: string
+  imageUrl: string
+}
+
+/** Legacy hazard list shape — derived from static catalog (no CMS). */
+export const DISASTER_DASHBOARD_HAZARDS: DisasterDashboardHazard[] = DISASTER_DASHBOARD_DISASTERS.map(
+  (d) => ({
+    id: d.id,
+    title: d.name,
+    summary: d.description,
+    imageUrl: d.imageUrl,
+  }),
+)

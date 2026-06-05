@@ -1,273 +1,263 @@
-import { useState } from "react";
-import { GraduationCap, Calendar, MapPin, Users, Clock, CheckCircle, PlayCircle } from "lucide-react";
-import { MATERIAL_HUB_VIDEO_TUTORIALS, mockTrainingPrograms } from '@/config/materialHubCatalog'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronLeft, ChevronRight, GraduationCap, Images, X } from 'lucide-react'
+import { MATERIAL_HUB_GUIDANCE_COUNT, MATERIAL_HUB_GUIDANCE_ITEMS } from '@/config/materialHubGuidance'
+import { mockHubs } from '@/config/materialHubCatalog'
+import { MaterialHubMediaImage, MaterialHubMediaVideo } from '../../components/MaterialHubMedia'
+
+const galleryCardThemes = [
+  {
+    shell: 'from-emerald-50/95 via-teal-50/90 to-sky-100/75',
+    border: 'border-emerald-200/85',
+    imageBorder: 'border-emerald-300/70',
+    title: 'text-emerald-950',
+    hoverGlow: 'hover:shadow-emerald-200/80',
+  },
+  {
+    shell: 'from-slate-50/95 via-blue-50/90 to-sky-100/75',
+    border: 'border-blue-200/85',
+    imageBorder: 'border-blue-300/70',
+    title: 'text-slate-900',
+    hoverGlow: 'hover:shadow-blue-200/80',
+  },
+  {
+    shell: 'from-amber-50/95 via-orange-50/85 to-stone-100/75',
+    border: 'border-amber-200/85',
+    imageBorder: 'border-amber-300/70',
+    title: 'text-amber-950',
+    hoverGlow: 'hover:shadow-amber-200/80',
+  },
+  {
+    shell: 'from-cyan-50/95 via-teal-50/90 to-emerald-100/75',
+    border: 'border-teal-200/85',
+    imageBorder: 'border-teal-300/70',
+    title: 'text-teal-950',
+    hoverGlow: 'hover:shadow-teal-200/80',
+  },
+  {
+    shell: 'from-slate-100/95 via-zinc-50/90 to-stone-100/80',
+    border: 'border-slate-300/75',
+    imageBorder: 'border-slate-300/70',
+    title: 'text-slate-900',
+    hoverGlow: 'hover:shadow-slate-300/80',
+  },
+] as const
 
 export function TrainingPortal() {
-  const [selectedProgram, setSelectedProgram] = useState<string | null>(null);
+  const guidanceItems = MATERIAL_HUB_GUIDANCE_ITEMS
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
+  const [touchStartX, setTouchStartX] = useState<number | null>(null)
+  const [touchEndX, setTouchEndX] = useState<number | null>(null)
 
-  const selectedDetails = mockTrainingPrograms.find(p => p.id === selectedProgram);
+  const activeItem = guidanceItems[activeIndex]
+
+  const openLightbox = (index: number) => {
+    setActiveIndex(index)
+    setLightboxOpen(true)
+  }
+
+  const closeLightbox = () => setLightboxOpen(false)
+
+  const goNext = () => {
+    setActiveIndex((prev) => (prev + 1) % guidanceItems.length)
+  }
+
+  const goPrev = () => {
+    setActiveIndex((prev) => (prev - 1 + guidanceItems.length) % guidanceItems.length)
+  }
+
+  useEffect(() => {
+    if (!lightboxOpen) return
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeLightbox()
+      if (event.key === 'ArrowRight') goNext()
+      if (event.key === 'ArrowLeft') goPrev()
+    }
+
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [lightboxOpen, guidanceItems.length])
+
+  useEffect(() => {
+    if (!lightboxOpen || !activeItem) return
+
+    const neighbors = [
+      guidanceItems[activeIndex]?.media.preview,
+      guidanceItems[(activeIndex - 1 + guidanceItems.length) % guidanceItems.length]?.media.preview,
+      guidanceItems[(activeIndex + 1) % guidanceItems.length]?.media.preview,
+    ]
+
+    neighbors.forEach((src) => {
+      if (!src) return
+      const img = new Image()
+      img.src = src
+    })
+  }, [activeIndex, lightboxOpen, activeItem, guidanceItems])
+
+  const onTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+    setTouchStartX(event.changedTouches[0]?.clientX ?? null)
+    setTouchEndX(null)
+  }
+
+  const onTouchMove = (event: React.TouchEvent<HTMLDivElement>) => {
+    setTouchEndX(event.changedTouches[0]?.clientX ?? null)
+  }
+
+  const onTouchEnd = () => {
+    if (touchStartX === null || touchEndX === null) return
+    const swipeDistance = touchStartX - touchEndX
+    if (swipeDistance > 45) goNext()
+    else if (swipeDistance < -45) goPrev()
+  }
+
+  const lightboxPreview = useMemo(
+    () => activeItem?.media.preview ?? activeItem?.media.image,
+    [activeItem],
+  )
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-      {/* Header */}
       <div className="text-center mb-12">
-        <h1 className="text-4xl font-bold text-gray-900 mb-4">Training & Certification Portal</h1>
+        <h1 className="text-4xl font-bold text-gray-900 mb-4">Material Hub Guidance Gallery</h1>
         <p className="text-xl text-gray-600">
-          Build skills in disaster-resilient construction techniques
+          Image-first guidance resources served from NDMA Material Hub S3 storage
         </p>
       </div>
 
-      {/* Overview Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-12">
         <div className="bg-gradient-to-br from-emerald-600 to-emerald-700 rounded-xl p-6 text-white shadow-lg">
           <GraduationCap className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">{mockTrainingPrograms.length}</div>
-          <div className="text-emerald-100">Active Programs</div>
+          <div className="text-3xl font-bold mb-2">{mockHubs.length}</div>
+          <div className="text-emerald-100">Active Material Hubs</div>
         </div>
 
         <div className="bg-gradient-to-br from-blue-600 to-blue-700 rounded-xl p-6 text-white shadow-lg">
-          <Users className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">
-            {mockTrainingPrograms.reduce((sum, p) => sum + p.enrolled, 0)}
-          </div>
-          <div className="text-blue-100">Total Enrolled</div>
+          <Images className="h-10 w-10 mb-3 opacity-80" />
+          <div className="text-3xl font-bold mb-2">{MATERIAL_HUB_GUIDANCE_COUNT}</div>
+          <div className="text-blue-100">Guidance Resources</div>
         </div>
 
         <div className="bg-gradient-to-br from-purple-600 to-purple-700 rounded-xl p-6 text-white shadow-lg">
-          <CheckCircle className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">
-            {mockTrainingPrograms.reduce((sum, p) => sum + p.capacity, 0)}
-          </div>
-          <div className="text-purple-100">Total Capacity</div>
-        </div>
-
-        <div className="bg-gradient-to-br from-orange-600 to-orange-700 rounded-xl p-6 text-white shadow-lg">
-          <PlayCircle className="h-10 w-10 mb-3 opacity-80" />
-          <div className="text-3xl font-bold mb-2">12+</div>
-          <div className="text-orange-100">Video Tutorials</div>
+          <Images className="h-10 w-10 mb-3 opacity-80" />
+          <div className="text-3xl font-bold mb-2">{guidanceItems.filter((g) => g.media.video).length}</div>
+          <div className="text-purple-100">Video Guides Available</div>
         </div>
       </div>
 
-      {/* Training Programs Grid */}
-      <div className="mb-12">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">Available Training Programs</h2>
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {mockTrainingPrograms.map((program) => {
-            const spotsLeft = program.capacity - program.enrolled;
-            const enrollmentPercentage = (program.enrolled / program.capacity) * 100;
+      <div className="bg-gradient-to-br from-slate-50 via-cyan-50 to-emerald-50/90 rounded-2xl p-8 mb-12 border border-slate-200/80 shadow-sm shadow-slate-200/70">
+        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
+          <Images className="h-7 w-7 mr-3 text-emerald-600" />
+          Guidance Library
+        </h2>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {guidanceItems.map((item, idx) => {
+            const theme = galleryCardThemes[idx % galleryCardThemes.length]
+            const previewSrc = item.media.preview ?? item.media.image
 
             return (
-              <div 
-                key={program.id} 
-                className="bg-white rounded-xl shadow-md border border-gray-200 overflow-hidden hover:shadow-xl transition-all"
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => openLightbox(idx)}
+                className={`
+                  group w-full text-left rounded-2xl border ${theme.border}
+                  bg-gradient-to-br ${theme.shell} p-4 shadow-md shadow-slate-200/65
+                  transition-all duration-300 cursor-pointer
+                  hover:-translate-y-1 hover:shadow-xl ${theme.hoverGlow}
+                `}
               >
-                <div className="p-6">
-                  <div className="flex items-start justify-between mb-4">
-                    <div className="flex-1">
-                      <h3 className="text-xl font-bold text-gray-900 mb-2">{program.title}</h3>
-                      <p className="text-gray-600 text-sm">{program.description}</p>
-                    </div>
-                    <div className={`flex-shrink-0 ml-4 px-3 py-1 rounded-lg text-xs font-semibold ${
-                      spotsLeft > 10 ? 'bg-green-100 text-green-700' :
-                      spotsLeft > 0 ? 'bg-yellow-100 text-yellow-700' :
-                      'bg-red-100 text-red-700'
-                    }`}>
-                      {spotsLeft > 0 ? `${spotsLeft} spots left` : 'Full'}
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-4 mb-4">
-                    <div className="flex items-center text-sm text-gray-600">
-                      <Clock className="h-4 w-4 mr-2 text-gray-400" />
-                      {program.duration}
-                    </div>
-                    <div className="flex items-center text-sm text-gray-600">
-                      <MapPin className="h-4 w-4 mr-2 text-gray-400" />
-                      {program.location}
-                    </div>
-                    <div className="flex items-center text-sm text-gray-600 col-span-2">
-                      <Calendar className="h-4 w-4 mr-2 text-gray-400" />
-                      Starts: {new Date(program.startDate).toLocaleDateString('en-US', {
-                        month: 'long',
-                        day: 'numeric',
-                        year: 'numeric'
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Enrollment Progress */}
-                  <div className="mb-4">
-                    <div className="flex justify-between text-sm text-gray-600 mb-2">
-                      <span>Enrollment</span>
-                      <span className="font-semibold">{program.enrolled}/{program.capacity}</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div 
-                        className={`h-2 rounded-full transition-all ${
-                          enrollmentPercentage >= 90 ? 'bg-red-500' :
-                          enrollmentPercentage >= 70 ? 'bg-yellow-500' :
-                          'bg-green-500'
-                        }`}
-                        style={{ width: `${enrollmentPercentage}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Topics */}
-                  <div className="mb-4">
-                    <p className="text-sm font-semibold text-gray-700 mb-2">Topics Covered:</p>
-                    <div className="flex flex-wrap gap-2">
-                      {program.topics.map((topic, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full text-xs">
-                          {topic}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  <button
-                    onClick={() => setSelectedProgram(program.id)}
-                    disabled={spotsLeft === 0}
-                    className={`w-full py-3 rounded-lg font-semibold transition-all ${
-                      spotsLeft > 0
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-700 hover:shadow-md'
-                        : 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                    }`}
-                  >
-                    {spotsLeft > 0 ? 'Register Now' : 'Registration Full'}
-                  </button>
+                <div className={`rounded-xl h-40 mb-4 overflow-hidden border ${theme.imageBorder} bg-white/70`}>
+                  <MaterialHubMediaImage
+                    src={previewSrc}
+                    alt={item.title}
+                    className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
+                    wrapperClassName="h-40 w-full"
+                  />
                 </div>
-              </div>
-            );
+                <h3 className={`font-bold mb-2 ${theme.title}`}>{item.title}</h3>
+                <p className="text-sm text-gray-600 line-clamp-2">{item.description}</p>
+              </button>
+            )
           })}
         </div>
       </div>
 
-      {/* Video Tutorials Section */}
-      <div className="bg-gradient-to-br from-emerald-50 to-blue-50 rounded-2xl p-8 mb-12 border border-gray-200">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6 flex items-center">
-          <PlayCircle className="h-7 w-7 mr-3 text-emerald-600" />
-          Video Tutorials Library
-        </h2>
-        
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {MATERIAL_HUB_VIDEO_TUTORIALS.map((video) => (
-            <div key={video.id} className="bg-white rounded-xl p-6 shadow-md hover:shadow-xl transition-shadow">
-              <div className="rounded-lg h-32 overflow-hidden mb-4 relative bg-gray-100">
-                <img
-                  src={video.posterUrl}
-                  alt={video.title}
-                  className="w-full h-full object-cover"
-                  loading="lazy"
-                  decoding="async"
-                />
-                <div className="absolute inset-0 flex items-center justify-center bg-black/25">
-                  <PlayCircle className="h-12 w-12 text-white drop-shadow" />
-                </div>
-              </div>
-              <h3 className="font-bold text-gray-900 mb-2">{video.title}</h3>
-              <div className="flex items-center justify-between text-sm text-gray-600">
-                <span className="flex items-center">
-                  <Clock className="h-4 w-4 mr-1" />
-                  {video.duration}
-                </span>
-                <span>{video.views.toLocaleString()} views</span>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
+      {lightboxOpen && activeItem && (
+        <div
+          className="fixed inset-0 z-[100] bg-black/85 backdrop-blur-sm p-3 sm:p-6"
+          onClick={closeLightbox}
+          aria-modal="true"
+          role="dialog"
+        >
+          <div
+            className="relative mx-auto flex h-full w-full max-w-6xl items-center justify-center"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={closeLightbox}
+              className="absolute right-2 top-2 z-20 rounded-full bg-white/12 p-2 text-white hover:bg-white/20 transition-colors sm:right-4 sm:top-4"
+              aria-label="Close gallery"
+            >
+              <X className="h-6 w-6" />
+            </button>
 
-      {/* Certification Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-8">
-        <div className="flex items-start space-x-6">
-          <div className="flex-shrink-0 bg-emerald-100 p-4 rounded-xl">
-            <GraduationCap className="h-12 w-12 text-emerald-600" />
-          </div>
-          <div className="flex-1">
-            <h2 className="text-2xl font-bold text-gray-900 mb-3">Earn Your Certification</h2>
-            <p className="text-gray-600 mb-4">
-              Complete training programs and receive official certification from NDMA Pakistan. 
-              Certified builders are prioritized for reconstruction projects and community training roles.
-            </p>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex items-start space-x-3">
-                <CheckCircle className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-1" />
-                <div>
-                  <p className="font-semibold text-gray-900">Official Recognition</p>
-                  <p className="text-sm text-gray-600">NDMA certified credentials</p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3">
-                <CheckCircle className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-1" />
-                <div>
-                  <p className="font-semibold text-gray-900">Job Opportunities</p>
-                  <p className="text-sm text-gray-600">Priority in reconstruction projects</p>
-                </div>
-              </div>
-              <div className="flex items-start space-x-3">
-                <CheckCircle className="h-5 w-5 text-emerald-600 flex-shrink-0 mt-1" />
-                <div>
-                  <p className="font-semibold text-gray-900">Skill Development</p>
-                  <p className="text-sm text-gray-600">Continuous learning support</p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+            <button
+              type="button"
+              onClick={goPrev}
+              className="absolute left-1 z-20 rounded-full bg-white/12 p-2 text-white hover:bg-white/20 transition-colors sm:left-4"
+              aria-label="Previous image"
+            >
+              <ChevronLeft className="h-7 w-7" />
+            </button>
 
-      {/* Registration Modal (Simple) */}
-      {selectedProgram && selectedDetails && (
-        <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-8">
-            <h3 className="text-2xl font-bold text-gray-900 mb-4">Register for Training</h3>
-            <p className="text-gray-600 mb-6">{selectedDetails.title}</p>
-            
-            <div className="space-y-4 mb-6">
-              <input
-                type="text"
-                placeholder="Full Name"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
-              />
-              <input
-                type="email"
-                placeholder="Email Address"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
-              />
-              <input
-                type="tel"
-                placeholder="Phone Number"
-                className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none"
-              />
-              <select className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none">
-                <option value="">Select Experience Level</option>
-                <option value="beginner">Beginner</option>
-                <option value="intermediate">Intermediate</option>
-                <option value="advanced">Advanced</option>
-              </select>
-            </div>
+            <button
+              type="button"
+              onClick={goNext}
+              className="absolute right-1 z-20 rounded-full bg-white/12 p-2 text-white hover:bg-white/20 transition-colors sm:right-4"
+              aria-label="Next image"
+            >
+              <ChevronRight className="h-7 w-7" />
+            </button>
 
-            <div className="flex space-x-3">
-              <button
-                onClick={() => setSelectedProgram(null)}
-                className="flex-1 px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 font-semibold transition-colors"
+            <div className="w-full max-w-5xl overflow-hidden rounded-2xl bg-slate-950/60 shadow-2xl ring-1 ring-white/15">
+              <div
+                className="relative flex items-center justify-center bg-black/50 px-2 py-4 sm:px-6 sm:py-6 min-h-[200px]"
+                onTouchStart={onTouchStart}
+                onTouchMove={onTouchMove}
+                onTouchEnd={onTouchEnd}
               >
-                Cancel
-              </button>
-              <button
-                onClick={() => {
-                  alert('Registration submitted! You will receive a confirmation email shortly.');
-                  setSelectedProgram(null);
-                }}
-                className="flex-1 px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 font-semibold transition-colors"
-              >
-                Submit Registration
-              </button>
+                {activeItem.media.video ? (
+                  <MaterialHubMediaVideo
+                    src={activeItem.media.video}
+                    poster={lightboxPreview}
+                    className="max-h-[62vh] w-full rounded-lg object-contain"
+                    wrapperClassName="max-h-[62vh] w-full min-h-[200px]"
+                  />
+                ) : (
+                  <MaterialHubMediaImage
+                    src={lightboxPreview}
+                    alt={activeItem.title}
+                    className="max-h-[62vh] w-full rounded-lg object-contain"
+                    wrapperClassName="max-h-[62vh] w-full min-h-[200px]"
+                    loading="eager"
+                  />
+                )}
+              </div>
+
+              <div className="border-t border-white/10 bg-slate-900/80 px-4 py-4 sm:px-6">
+                <div className="mb-1 text-base font-semibold text-white sm:text-lg">{activeItem.title}</div>
+                <p className="text-sm text-slate-200 sm:text-base">{activeItem.description}</p>
+                <div className="mt-2 text-xs text-slate-400 sm:text-sm">
+                  {activeIndex + 1} / {guidanceItems.length}
+                </div>
+              </div>
             </div>
           </div>
         </div>
       )}
     </div>
-  );
+  )
 }

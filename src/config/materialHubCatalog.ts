@@ -2,7 +2,13 @@
  * Static Material Hub Digital Portal catalog — source of truth for UI data.
  * Media URLs point at resilience360 S3 (no CMS / Mongo / proxy).
  */
-import { MATERIAL_HUBS_BASE, s3MaterialHubUrl } from './materialHubs'
+import {
+  MATERIAL_HUBS_PORTAL_S3_PREFIX,
+  s3MaterialHubAssetFolderUrl,
+  s3MaterialHubGuidanceUrl,
+  s3MaterialHubPortalUrl,
+} from './materialHubs'
+import { MATERIAL_HUB_GUIDANCE_ITEMS } from './materialHubGuidance'
 
 export type MaterialHub = {
   id: string
@@ -86,20 +92,14 @@ export type Partner = {
   logoUrl?: string
 }
 
-export type VideoTutorial = {
-  id: string
-  title: string
-  duration: string
-  views: number
-  posterUrl: string
-}
-
 export const MATERIAL_HUB_BRAND = {
   logoUrl: '/assets/branding/ndma-logo.png',
-  backgroundImageUrl: s3MaterialHubUrl('assets/images/material_hub_bg.png'),
-  mapImageUrl: s3MaterialHubUrl('assets/graphs/pakistan-map.png'),
-  portalBase: MATERIAL_HUBS_BASE,
+  backgroundImageUrl: s3MaterialHubPortalUrl('assets/images/material_hub_bg.png'),
+  mapImageUrl: s3MaterialHubPortalUrl('assets/graphs/pakistan-map.png'),
+  portalBase: MATERIAL_HUBS_PORTAL_S3_PREFIX,
 }
+
+export { MATERIAL_HUB_GUIDANCE_ITEMS }
 
 export const mockHubs: MaterialHub[] = [
   {
@@ -112,7 +112,7 @@ export const mockHubs: MaterialHub[] = [
     status: 'ready',
     stockPercentage: 92,
     damagePercentage: 2,
-    imageUrl: s3MaterialHubUrl('assets/hubs/gilgit.jpg'),
+    imageUrl: s3MaterialHubAssetFolderUrl('gilgit', 'gilgit.jpg'),
   },
   {
     id: 'mzg1',
@@ -124,7 +124,7 @@ export const mockHubs: MaterialHub[] = [
     status: 'moderate',
     stockPercentage: 68,
     damagePercentage: 12,
-    imageUrl: s3MaterialHubUrl('assets/hubs/muzaffargarh.jpg'),
+    imageUrl: s3MaterialHubAssetFolderUrl('muzaffargarh', 'muzaffargarh.jpg'),
   },
   {
     id: 'sukkur1',
@@ -136,7 +136,7 @@ export const mockHubs: MaterialHub[] = [
     status: 'critical',
     stockPercentage: 54,
     damagePercentage: 18,
-    imageUrl: s3MaterialHubUrl('assets/hubs/sukkur.jpg'),
+    imageUrl: s3MaterialHubAssetFolderUrl('sukkur', 'sukkur.jpg'),
   },
 ]
 
@@ -280,7 +280,7 @@ export const mockTrainingPrograms: TrainingProgram[] = [
     capacity: 30,
     enrolled: 18,
     topics: ['Bamboo selection', 'Frame assembly', 'Foundation preparation', 'Structural integrity'],
-    imageUrl: s3MaterialHubUrl('assets/guidance/bamboo-installation-guide.png'),
+    imageUrl: s3MaterialHubGuidanceUrl('bamboo-installation', 'bamboo-installation-guide.png'),
   },
   {
     id: 'tr2',
@@ -292,7 +292,7 @@ export const mockTrainingPrograms: TrainingProgram[] = [
     capacity: 25,
     enrolled: 22,
     topics: ['Panel sizing', 'Installation methods', 'Insulation techniques', 'Quality control'],
-    imageUrl: s3MaterialHubUrl('assets/guidance/eps-panel-fitting-guide.png'),
+    imageUrl: s3MaterialHubGuidanceUrl('eps-panel', 'eps-panel-fitting-guide.png'),
   },
   {
     id: 'tr3',
@@ -304,7 +304,7 @@ export const mockTrainingPrograms: TrainingProgram[] = [
     capacity: 20,
     enrolled: 15,
     topics: ['Roof design', 'Sheet installation', 'Weatherproofing', 'Safety measures'],
-    imageUrl: s3MaterialHubUrl('assets/guidance/cgi-sheet-roofing.png'),
+    imageUrl: s3MaterialHubGuidanceUrl('cgi-sheet-roofing', 'cgi-sheet-roofing.png'),
   },
   {
     id: 'tr4',
@@ -316,7 +316,7 @@ export const mockTrainingPrograms: TrainingProgram[] = [
     capacity: 50,
     enrolled: 12,
     topics: ['Site assessment', 'Material selection', 'Construction techniques', 'Maintenance'],
-    imageUrl: s3MaterialHubUrl('assets/guidance/durable-wooden-plank-assembly-guide.png'),
+    imageUrl: s3MaterialHubGuidanceUrl('wooden-plank', 'durable-wooden-plank-assembly-guide.png'),
   },
 ]
 
@@ -328,11 +328,3 @@ export const mockPartners: Partner[] = [
   { id: 'p5', name: 'Local CSR Partners', type: 'CSR', contribution: 'Material donations and logistics support' },
 ]
 
-export const MATERIAL_HUB_VIDEO_TUTORIALS: VideoTutorial[] = [
-  { id: 'v1', title: 'Bamboo Frame Installation', duration: '15 min', views: 1234, posterUrl: s3MaterialHubUrl('assets/guidance/bamboo-installation-guide.png') },
-  { id: 'v2', title: 'EPS Panel Fitting Basics', duration: '12 min', views: 987, posterUrl: s3MaterialHubUrl('assets/guidance/eps-panel-fitting-guide.png') },
-  { id: 'v3', title: 'CGI Sheet Roofing Complete Guide', duration: '20 min', views: 2341, posterUrl: s3MaterialHubUrl('assets/guidance/cgi-sheet-roofing.png') },
-  { id: 'v4', title: 'Foundation Preparation', duration: '18 min', views: 876, posterUrl: s3MaterialHubUrl('assets/guidance/steel-girder-placement-guide.png') },
-  { id: 'v5', title: 'Weatherproofing Techniques', duration: '14 min', views: 1543, posterUrl: s3MaterialHubUrl('assets/guidance/polythene-sheet-installation-guide.png') },
-  { id: 'v6', title: 'Quality Control & Inspection', duration: '16 min', views: 765, posterUrl: s3MaterialHubUrl('assets/guidance/pallet-handling-and-storage.png') },
-]

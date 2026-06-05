@@ -13,6 +13,7 @@ import {
   Shield,
 } from 'lucide-react'
 import { DISASTER_DASHBOARD_DISASTERS } from '@/config/disasterDashboardCatalog'
+import { DisasterGuidanceMultimedia } from '../components/DisasterGuidanceMultimedia'
 import { resolveLucideIcon } from '../utils/lucideIcon'
 
 const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -184,6 +185,8 @@ export function DisasterDetail() {
                   ))}
                 </ul>
               </div>
+
+              <DisasterGuidanceMultimedia disasterId={disaster.id} disasterName={disaster.name} />
             </div>
           )}
         </div>

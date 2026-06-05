@@ -1,13 +1,8 @@
 import { Link } from "react-router";
-import { MapPin, Package, TrendingUp, Users, Shield, GraduationCap, Building2, AlertCircle } from "lucide-react";
+import { MapPin, Package, Shield, GraduationCap, Building2, AlertCircle } from "lucide-react";
 import { mockHubs } from '@/config/materialHubCatalog'
 
 export function HomePage() {
-  const totalCapacity = mockHubs.reduce((sum, hub) => sum + hub.capacity, 0);
-  const avgStockPercentage = Math.round(
-    mockHubs.reduce((sum, hub) => sum + hub.stockPercentage, 0) / mockHubs.length
-  );
-
   return (
     <div>
       {/* Hero Section */}
@@ -57,20 +52,12 @@ export function HomePage() {
             <p className="text-sm text-gray-600">Active Material Hubs</p>
           </div>
           
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
+          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100 md:col-span-2">
             <div className="flex items-center justify-between mb-4">
-              <Users className="h-10 w-10 text-blue-600" />
-              <span className="text-3xl font-bold text-gray-900">{totalCapacity}</span>
+              <MapPin className="h-10 w-10 text-blue-600" />
+              <span className="text-3xl font-bold text-gray-900">3</span>
             </div>
-            <p className="text-sm text-gray-600">Homes Reconstruction Capacity</p>
-          </div>
-          
-          <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
-            <div className="flex items-center justify-between mb-4">
-              <TrendingUp className="h-10 w-10 text-purple-600" />
-              <span className="text-3xl font-bold text-gray-900">{avgStockPercentage}%</span>
-            </div>
-            <p className="text-sm text-gray-600">Average Stock Level</p>
+            <p className="text-sm text-gray-600">Strategic hub regions (Gilgit, Muzaffargarh, Sukkur)</p>
           </div>
           
           <div className="bg-white rounded-xl shadow-lg p-6 border border-gray-100">
@@ -83,72 +70,20 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Disaster Readiness Index */}
+      {/* Hub network CTA */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl font-bold text-gray-900 mb-4">Disaster Readiness Index</h2>
-          <p className="text-lg text-gray-600">Real-time status of material hubs across Pakistan</p>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {mockHubs.map((hub) => (
-            <div key={hub.id} className="bg-white rounded-xl shadow-md border border-gray-200 p-6 hover:shadow-xl transition-shadow">
-              <div className="flex items-start justify-between mb-4">
-                <div>
-                  <h3 className="text-xl font-bold text-gray-900">{hub.name}</h3>
-                  <p className="text-sm text-gray-600">{hub.district}</p>
-                </div>
-                <div className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                  hub.status === 'ready' ? 'bg-green-100 text-green-700' :
-                  hub.status === 'moderate' ? 'bg-yellow-100 text-yellow-700' :
-                  'bg-red-100 text-red-700'
-                }`}>
-                  {hub.status === 'ready' ? '🟢 Ready' :
-                   hub.status === 'moderate' ? '🟡 Moderate' :
-                   '🔴 Critical'}
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <div>
-                  <div className="flex justify-between text-sm mb-2">
-                    <span className="text-gray-600">Stock Level</span>
-                    <span className="font-semibold text-gray-900">{hub.stockPercentage}%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className={`h-2 rounded-full transition-all ${
-                        hub.stockPercentage >= 75 ? 'bg-green-500' :
-                        hub.stockPercentage >= 50 ? 'bg-yellow-500' :
-                        'bg-red-500'
-                      }`}
-                      style={{ width: `${hub.stockPercentage}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex justify-between text-sm mb-2">
-                    <span className="text-gray-600">Damage Level</span>
-                    <span className="font-semibold text-gray-900">{hub.damagePercentage}%</span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className="h-2 rounded-full bg-red-500 transition-all"
-                      style={{ width: `${hub.damagePercentage}%` }}
-                    />
-                  </div>
-                </div>
-
-                <div className="pt-4 border-t border-gray-200">
-                  <div className="flex items-center text-sm text-gray-600">
-                    <Users className="h-4 w-4 mr-2" />
-                    <span>Capacity: {hub.capacity} homes</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          ))}
+        <div className="bg-gradient-to-br from-slate-50 via-emerald-50/80 to-sky-50 rounded-2xl border border-emerald-100 p-8 md:p-12 text-center">
+          <h2 className="text-3xl font-bold text-gray-900 mb-4">National Hub Network Map</h2>
+          <p className="text-lg text-gray-600 max-w-2xl mx-auto mb-8">
+            View all three material hubs on an interactive Pakistan map with hub imagery, materials, and guidance
+            from S3 — no placeholder utilization dashboards.
+          </p>
+          <Link
+            to="/locations"
+            className="inline-flex items-center justify-center min-h-[44px] px-8 py-3 bg-emerald-600 text-white rounded-lg font-semibold hover:bg-emerald-700 transition-colors shadow-md"
+          >
+            Open interactive map
+          </Link>
         </div>
       </section>
 
