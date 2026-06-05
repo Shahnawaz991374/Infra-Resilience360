@@ -116,13 +116,21 @@ export function TrainingPortal() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {guidanceItems.map((item, idx) => {
             const previewSrc = item.media.preview ?? item.media.image
+            const trainingThemes = [
+              'mh-training-card--emerald',
+              'mh-training-card--blue',
+              'mh-training-card--amber',
+              'mh-training-card--teal',
+              'mh-training-card--slate',
+            ] as const
+            const themeClass = trainingThemes[idx % trainingThemes.length]
 
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => openLightbox(idx)}
-                className="mh-guidance-card group w-full min-w-0 max-w-full text-left rounded-2xl p-4 transition-all duration-300 cursor-pointer hover:-translate-y-1"
+                className={`mh-training-card ${themeClass} group w-full min-w-0 max-w-full text-left p-4 transition-all duration-300 cursor-pointer hover:-translate-y-1`}
               >
                 <div className="rounded-xl h-40 mb-4 overflow-hidden border border-white/15 bg-black/20">
                   <MaterialHubMediaImage

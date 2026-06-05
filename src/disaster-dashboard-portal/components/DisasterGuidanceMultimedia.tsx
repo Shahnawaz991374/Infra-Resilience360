@@ -36,7 +36,7 @@ export const DisasterGuidanceMultimedia = memo(function DisasterGuidanceMultimed
       </header>
 
       <div className="dd-multimedia-grid">
-        <article className="dd-glass-panel dd-multimedia-tile">
+        <article className="dd-glass-panel dd-multimedia-tile dd-multimedia-tile--image">
           <h3 className="dd-multimedia-tile__label">
             <ImageIcon className="w-4 h-4" aria-hidden />
             Guidance image
@@ -44,7 +44,7 @@ export const DisasterGuidanceMultimedia = memo(function DisasterGuidanceMultimed
           <DisasterMediaImageViewer candidates={media.imageCandidates} alt={`${disasterName} guidance`} />
         </article>
 
-        <article className="dd-glass-panel dd-multimedia-tile">
+        <article className="dd-glass-panel dd-multimedia-tile dd-multimedia-tile--video">
           <h3 className="dd-multimedia-tile__label">
             <Film className="w-4 h-4" aria-hidden />
             Guidance video
@@ -52,7 +52,7 @@ export const DisasterGuidanceMultimedia = memo(function DisasterGuidanceMultimed
           <DisasterMediaVideoPlayer candidates={media.videoCandidates} poster={poster} title={disasterName} />
         </article>
 
-        <article className="dd-glass-panel dd-multimedia-tile dd-multimedia-tile--full">
+        <article className="dd-glass-panel dd-multimedia-tile dd-multimedia-tile--audio dd-multimedia-tile--full">
           <h3 className="dd-multimedia-tile__label">
             <Volume2 className="w-4 h-4" aria-hidden />
             Guidance audio

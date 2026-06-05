@@ -50,7 +50,7 @@ export function DisasterDetail() {
     return (
       <div className="dd-page dd-page--detail flex items-center justify-center px-4">
         <div className="dd-glass-panel p-8 text-center">
-          <h2 className="text-lg font-semibold text-slate-900 mb-2">Disaster Not Found</h2>
+          <h2 className="text-lg font-semibold mb-2">Disaster Not Found</h2>
           <button type="button" onClick={() => navigate('/')} className="dd-btn dd-btn--primary">
             Return to Dashboard
           </button>

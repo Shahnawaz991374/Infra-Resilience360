@@ -44,22 +44,27 @@ export function HubLocations() {
         <div className="mh-map-selector-card mx-4 sm:mx-6 mt-4 sm:mt-6 px-4 sm:px-6 py-4">
           <p className="mh-map-selector-label text-sm font-semibold mb-3">Select hub</p>
           <div className="flex flex-wrap gap-2 sm:gap-3" role="tablist" aria-label="Material hub locations">
-            {mockHubs.map((hub) => (
+            {mockHubs.map((hub) => {
+              const hubTheme =
+                hub.id === 'gb1' ? 'mh-hub-tab--gilgit' :
+                hub.id === 'mzg1' ? 'mh-hub-tab--muzaffargarh' :
+                'mh-hub-tab--sukkur'
+              return (
               <button
                 key={hub.id}
                 type="button"
                 role="tab"
                 aria-selected={selectedHubId === hub.id}
                 onClick={() => selectHub(hub.id)}
-                className={`min-h-[44px] px-5 py-2.5 rounded-lg font-semibold text-sm sm:text-base transition-all ${
+                className={`min-h-[44px] px-5 py-2.5 rounded-lg font-semibold text-sm sm:text-base transition-all ${hubTheme} ${
                   selectedHubId === hub.id
-                    ? 'mh-hub-tab--active shadow-md ring-2 ring-emerald-300'
-                    : 'mh-hub-tab--inactive hover:border-emerald-300'
+                    ? 'mh-hub-tab--active shadow-md'
+                    : 'mh-hub-tab--inactive'
                 }`}
               >
                 {hub.location}
               </button>
-            ))}
+            )})}
           </div>
         </div>
 

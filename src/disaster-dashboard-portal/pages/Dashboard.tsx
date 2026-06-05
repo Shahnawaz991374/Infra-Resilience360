@@ -9,15 +9,17 @@ export function Dashboard() {
       <div className="dd-page__bg" aria-hidden />
       <div className="dd-container">
         <header className="dd-hero dd-animate-in">
-          <div className="dd-hero__badge">
-            <ShieldAlert className="w-6 h-6" aria-hidden />
-            <span>NDMA Pakistan</span>
+          <div className="dd-hero__panel">
+            <div className="dd-hero__badge">
+              <ShieldAlert className="w-6 h-6" aria-hidden />
+              <span>NDMA Pakistan</span>
+            </div>
+            <h1 className="dd-hero__title">Disaster Dashboard</h1>
+            <p className="dd-hero__lead">
+              National hazard intelligence for preparedness, response, and recovery. Select a disaster to
+              explore history, seasonal risk, safety guidance, and multimedia briefings from S3.
+            </p>
           </div>
-          <h1 className="dd-hero__title">Disaster Dashboard</h1>
-          <p className="dd-hero__lead">
-            National hazard intelligence for preparedness, response, and recovery. Select a disaster to
-            explore history, seasonal risk, safety guidance, and multimedia briefings from S3.
-          </p>
         </header>
 
         <div className="dd-hazard-grid">

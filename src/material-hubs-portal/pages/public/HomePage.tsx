@@ -44,7 +44,7 @@ export function HomePage() {
       {/* Key Stats */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-          <div className="mh-stat-card mh-stat-card--blue p-6">
+          <div className="mh-stat-card mh-stat-card--green p-6">
             <div className="mh-stat-row flex items-center justify-between mb-4">
               <Building2 className="h-10 w-10 shrink-0" />
               <span className="mh-stat-number text-3xl shrink-0">{mockHubs.length}</span>
@@ -52,7 +52,7 @@ export function HomePage() {
             <p className="text-sm">Active Material Hubs</p>
           </div>
           
-          <div className="mh-stat-card mh-stat-card--green p-6 md:col-span-2">
+          <div className="mh-stat-card mh-stat-card--blue p-6 md:col-span-2">
             <div className="mh-stat-row flex items-center justify-between mb-4">
               <MapPin className="h-10 w-10 shrink-0" />
               <span className="mh-stat-number text-3xl shrink-0">3</span>

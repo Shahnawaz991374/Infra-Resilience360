@@ -26,7 +26,7 @@ export const DisasterCard = memo(function DisasterCard({ id, name, description, 
   return (
     <Link
       to={`/disaster/${id}`}
-      className="dd-hazard-card group"
+      className={`dd-hazard-card dd-hazard-card--${id} group`}
       onPointerEnter={warmMedia}
       onFocus={warmMedia}
       onClick={warmMedia}
