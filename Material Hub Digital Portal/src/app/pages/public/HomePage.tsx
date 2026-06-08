@@ -6,7 +6,7 @@ import { HubCarousel } from "../../components/home/HubCarousel";
 import { MaterialsGrid } from "../../components/home/MaterialsGrid";
 import { InventoryChart } from "../../components/home/InventoryChart";
 import { MATERIAL_HUB_SEED_ROWS, mapHubLocationToMaterialKey } from "../../data/materialHubCatalog";
-import { resolvePortalAssetUrl } from "../../utils/portalContentMedia";
+import { resolvePortalAssetUrl } from "../../../utils/portalContentMedia";
 
 const portalAsset = (relativePath: string) => resolvePortalAssetUrl(`assets/${relativePath.replace(/^assets\//, "")}`);
 
@@ -84,7 +84,7 @@ export function HomePage() {
     return {
       id: normalizedName,
       material: row.item_name,
-      imageUrl: materialImageByName[normalizedName] ?? assetUrl("materials/bamboo.jpg"),
+      imageUrl: materialImageByName[normalizedName] ?? portalAsset("materials/bamboo.jpg"),
       totalQty: row.total_quantity,
       gilgitQty: resolveHubValue("git"),
       muzaffargarhQty: resolveHubValue("mzf"),
@@ -97,7 +97,7 @@ export function HomePage() {
     return {
       id: key,
       name: row.item_name,
-      imageUrl: materialImageByName[key] ?? assetUrl("materials/bamboo.jpg"),
+      imageUrl: materialImageByName[key] ?? portalAsset("materials/bamboo.jpg"),
       quantity: row.total_quantity,
     };
   });
@@ -117,7 +117,7 @@ export function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16 md:py-24">
           <div className="text-center max-w-3xl mx-auto">
             <div className="inline-flex items-center space-x-2 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full mb-6">
-              <img src={assetUrl("graphs/ndma-logo.png")} alt="NDMA" className="h-5 w-5 rounded-full" loading="lazy" decoding="async" />
+              <img src={portalAsset("graphs/ndma-logo.png")} alt="NDMA" className="h-5 w-5 rounded-full" loading="lazy" decoding="async" />
               <span className="text-sm">{t.heroBadge}</span>
             </div>
             
@@ -200,7 +200,7 @@ export function HomePage() {
             <h2 className="mb-3 text-2xl font-bold text-slate-900">{t.mapTitle}</h2>
             <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
               <img
-                src={assetUrl("graphs/pakistan-map.png")}
+                src={portalAsset("graphs/pakistan-map.png")}
                 alt={t.mapAlt}
                 className="h-[320px] w-full object-cover sm:h-[360px]"
                 loading="lazy"

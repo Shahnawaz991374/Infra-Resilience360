@@ -76,6 +76,11 @@ npm run dev:full
 | Android APK / AAB | [docs/ANDROID_BUILD.md](./docs/ANDROID_BUILD.md) |
 | iOS / Xcode | [docs/IOS_BUILD.md](./docs/IOS_BUILD.md) |
 | Store release checklist | [docs/MOBILE_RELEASE_GUIDE.md](./docs/MOBILE_RELEASE_GUIDE.md) |
+| Release consolidation | [docs/RELEASE_CONSOLIDATION_REPORT.md](./docs/RELEASE_CONSOLIDATION_REPORT.md) |
+| Android readiness | [docs/ANDROID_RELEASE_READINESS.md](./docs/ANDROID_RELEASE_READINESS.md) |
+| iOS readiness | [docs/IOS_RELEASE_READINESS.md](./docs/IOS_RELEASE_READINESS.md) |
+| Web readiness | [docs/WEB_RELEASE_READINESS.md](./docs/WEB_RELEASE_READINESS.md) |
+| Android signing | [docs/SIGNING_SETUP_GUIDE.md](./docs/SIGNING_SETUP_GUIDE.md) |
 | Repository audit | [docs/REPOSITORY_COMPLETENESS_AUDIT.md](./docs/REPOSITORY_COMPLETENESS_AUDIT.md) |
 
 ## Android & iOS (summary)
