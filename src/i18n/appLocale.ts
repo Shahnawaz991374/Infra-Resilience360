@@ -38,7 +38,7 @@ const en = {
   buildVersion: 'Build Version: NDMA Official Release v1.0',
   commonBack: '⬅ Back',
   commonBackToHome: '⬅ Back to Home',
-  pakistanHome: '🏠 Pakistan Home',
+  pakistanHome: '🏠 Home',
   ndmaLogoAlt: 'NDMA Logo',
   /** `{NDMA}` marks where the emphasized agency label is inserted. */
   ndmaAuthorityBadgeText: 'Powered by {NDMA} for Disaster Preparedness & Resilience',

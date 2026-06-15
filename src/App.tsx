@@ -1595,6 +1595,12 @@ function App(_props: AppProps = {}) {
     homeShellThemeVars,
   } = homePresentation
 
+  /** Home page: Live Earthquake Alerts tile hidden from UI; route/API code retained. */
+  const homeCardRowsForDisplay = useMemo(
+    () => homeCardRows.filter((row) => row.key !== 'riskMaps'),
+    [homeCardRows],
+  )
+
 
   const isApplyRegionView = activeSection === 'applyRegion'
   const isLearnView = activeSection === 'learn'
@@ -7086,6 +7092,7 @@ function App(_props: AppProps = {}) {
             selectedRole={selectedRole}
             setSelectedRole={setSelectedRole}
             interfaceToggleLabel={interfaceToggleLabel}
+            showInterfaceToggle={false}
             onHome={() => navigateToSection(null)}
             homeLabel={isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
             onSettings={() => navigateToSection('settings')}
@@ -7169,7 +7176,7 @@ function App(_props: AppProps = {}) {
             <HomePageCarouselBody
               t={t}
               language={language}
-              homeCardRows={homeCardRows}
+              homeCardRows={homeCardRowsForDisplay}
               navigateToSection={navigateToSection}
               editMode={false}
               onAdminCardClick={undefined}
@@ -7179,7 +7186,7 @@ function App(_props: AppProps = {}) {
           : <HomePageHomeBody
             t={t}
             language={language}
-            homeCardRows={homeCardRows}
+            homeCardRows={homeCardRowsForDisplay}
             navigateToSection={navigateToSection}
             editMode={false}
             onAdminCardClick={undefined}

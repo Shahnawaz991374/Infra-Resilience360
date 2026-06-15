@@ -14,6 +14,8 @@ export type TopBarQuickControlsProps = {
   setSelectedRole: (value: ToolbarRole) => void
   onNewInterface: () => void
   interfaceToggleLabel: string
+  /** When false, hides carousel/grid interface switcher (feature code retained). */
+  showInterfaceToggle?: boolean
   onHome: () => void
   homeLabel: string
   onSettings: () => void
@@ -30,6 +32,7 @@ export function TopBarQuickControls({
   setSelectedRole,
   onNewInterface,
   interfaceToggleLabel,
+  showInterfaceToggle = true,
   onHome,
   homeLabel,
   onSettings,
@@ -117,11 +120,13 @@ export function TopBarQuickControls({
           ))}
         </select>
       </label>
-      <div className="nav-toolbar-field nav-toolbar-field--action">
-        <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onNewInterface)}>
-          {interfaceToggleLabel}
-        </button>
-      </div>
+      {showInterfaceToggle ?
+        <div className="nav-toolbar-field nav-toolbar-field--action">
+          <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onNewInterface)}>
+            {interfaceToggleLabel}
+          </button>
+        </div>
+      : null}
       <div className="nav-toolbar-field nav-toolbar-field--action">
         <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onSettings)}>
           {settingsLabel}
@@ -207,9 +212,11 @@ export function TopBarQuickControls({
             ))}
           </select>
         </label>
-        <button type="button" className="nav-toolbar-action nav-toolbar-action--inline" onClick={onNewInterface}>
-          {interfaceToggleLabel}
-        </button>
+        {showInterfaceToggle ?
+          <button type="button" className="nav-toolbar-action nav-toolbar-action--inline" onClick={onNewInterface}>
+            {interfaceToggleLabel}
+          </button>
+        : null}
         <button type="button" className="nav-toolbar-home-btn" onClick={onHome}>
           {homeLabel}
         </button>
