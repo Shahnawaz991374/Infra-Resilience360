@@ -36,6 +36,7 @@ export function HomeBottomStrip({
   return (
     <section
       className={`home-bottom-strip${editMode ? ' hp-edit-target' : ''}`}
+      hidden={!showSettingsButton}
       role={editMode ? 'button' : undefined}
       tabIndex={editMode ? 0 : undefined}
       onClick={
