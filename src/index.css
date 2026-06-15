@@ -8712,3 +8712,105 @@ embed {
   box-sizing: border-box;
 }
 
+/* Web-only single-row header: brand (left) | NDMA badge (center) | controls (right) */
+.navbar--web-single-row.navbar {
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+
+.navbar--web-single-row .navbar-top-strip--web-unified {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: clamp(8px, 1.2vw, 14px);
+  margin-bottom: 0;
+  padding: 4px clamp(4px, 1.2vw, 10px);
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.navbar--web-single-row .navbar-top-strip__brand {
+  grid-column: 1;
+  justify-self: start;
+  align-self: center;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.navbar--web-single-row .navbar-top-strip__brand .navbar-start {
+  flex: 0 1 auto;
+  min-width: 0;
+  width: auto;
+  max-width: 100%;
+}
+
+.navbar--web-single-row .navbar-top-strip__brand .brand,
+.navbar--web-single-row .navbar-top-strip__brand .app-main-brand {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.navbar--web-single-row .ndma-authority-badge-container--topbar {
+  grid-column: 2;
+  justify-self: center;
+  align-self: center;
+  width: auto;
+  max-width: min(46vw, 36rem);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.navbar--web-single-row .navbar-top-strip__menu {
+  grid-column: 3;
+  justify-self: end;
+  align-self: center;
+  width: auto;
+  min-width: 0;
+}
+
+.navbar--web-single-row .nav-toolbar-inline-controls {
+  grid-template-columns: repeat(2, minmax(0, auto));
+  justify-content: end;
+}
+
+@media (max-width: 1023px) {
+  .navbar--web-single-row {
+    gap: 0;
+  }
+
+  .navbar--web-single-row .navbar-top-strip--web-unified {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto !important;
+    column-gap: clamp(6px, 2vw, 10px) !important;
+    padding: 4px 2px !important;
+    margin-bottom: 0 !important;
+  }
+
+  .navbar--web-single-row .navbar-top-strip__brand .app-main-brand.app-brand-mark {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    width: auto;
+    max-width: 100%;
+    padding: 2px 8px 2px 2px;
+  }
+
+  .navbar--web-single-row .navbar-top-strip__brand .app-main-brand__icon {
+    width: clamp(36px, 9vw, 44px);
+    height: clamp(36px, 9vw, 44px);
+  }
+
+  .navbar--web-single-row .navbar-top-strip__brand .hero-title-wrap {
+    padding: 6px 8px;
+    min-width: 0;
+  }
+
+  .navbar--web-single-row .ndma-authority-badge-container--topbar {
+    max-width: min(38vw, 14rem);
+  }
+
+  .navbar--web-single-row .ndma-authority-badge-container--topbar .ndma-authority-badge {
+    max-width: 100%;
+  }
+}
+

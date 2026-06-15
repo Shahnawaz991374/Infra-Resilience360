@@ -7043,6 +7043,82 @@ function App(_props: AppProps = {}) {
     )
   }
 
+  const useWebSingleRowHeader = !isCapacitorNativeRuntime()
+
+  const navbarBrandContent = (
+    <div className="brand">
+      <div className="app-main-brand app-brand-mark" aria-label={t.appTitle}>
+        <img
+          src={appBrandIconSrc}
+          alt=""
+          className="app-main-brand__icon app-brand-mark__icon"
+          width={55}
+          height={55}
+          decoding="async"
+          fetchPriority="high"
+          onError={() => {
+            setAppBrandIconIndex((i) => (i + 1 < APP_BRAND_ICON_URL_CANDIDATES.length ? i + 1 : i))
+          }}
+        />
+        {isHomeView ||
+        isBestPracticesView ||
+        isLearnView ||
+        isRiskMapsView ||
+        isLiveEarthquakeMapView ||
+        isReadinessView ? (
+          <div className="hero-title-wrap">
+            <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
+              <CmsText
+                as="span"
+                id={isHomeView ? 'hero.title' : 'hero.navbarTitle'}
+                fallback={isHomeView ? homeHeroTitleDisplay : t.heroTitle}
+              />
+            </h1>
+            <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
+              <CmsText
+                as="span"
+                id={isHomeView ? 'hero.subtitle' : 'hero.navbarSubtitle'}
+                fallback={isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
+              />
+            </p>
+          </div>
+        ) : (
+          <h1 dir={isUrdu ? 'rtl' : 'ltr'}>
+            <CmsText as="span" id="hero.appTitle" fallback={t.appTitle} />
+          </h1>
+        )}
+      </div>
+    </div>
+  )
+
+  const topBarQuickControls = (
+    <TopBarQuickControls
+      t={t}
+      language={language}
+      setLanguage={setLanguage}
+      showLanguageToggle={isCapacitorNativeRuntime()}
+      showSettingsToggle={isCapacitorNativeRuntime()}
+      selectedRole={selectedRole}
+      setSelectedRole={setSelectedRole}
+      interfaceToggleLabel={interfaceToggleLabel}
+      showInterfaceToggle={false}
+      onHome={() => navigateToSection(null)}
+      homeLabel={isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
+      onSettings={() => navigateToSection('settings')}
+      settingsLabel={t.sections.settings}
+      onNewInterface={() => {
+        const next = homeLayoutMode === 'carousel' ? 'grid' : 'carousel'
+        setHomeLayoutMode(next)
+        try {
+          localStorage.setItem(HOME_LAYOUT_LS_KEY, next)
+        } catch {
+          /* ignore */
+        }
+        navigateToSection(null)
+      }}
+    />
+  )
+
   return (
     <PageConfigElementsProvider value={pageConfigContextValue}>
     <>
@@ -7071,105 +7147,48 @@ function App(_props: AppProps = {}) {
           Page BG
         </button>
       : null}
-      <header className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}`}>
-        <div className="navbar-top-strip">
-          <div className="navbar-top-strip__logo-wrap">
-            <img
-              src={DEFAULT_SHELL_LOGO_URL}
-              alt={t.ndmaLogoAlt}
-              className="ndma-logo ndma-logo--top-strip"
-              width={40}
-              height={40}
-              decoding="async"
-              fetchPriority="high"
-            />
+      <header
+        className={`navbar ${isHomeView ? 'home-navbar' : ''} ${isBestPracticesView || isLearnView ? 'best-practices-navbar' : ''} ${isRiskMapsView || isLiveEarthquakeMapView ? 'risk-maps-navbar' : ''} ${isReadinessView ? 'readiness-navbar' : ''}${useWebSingleRowHeader ? ' navbar--web-single-row' : ''}`}
+      >
+        {useWebSingleRowHeader ?
+          <div className="navbar-top-strip navbar-top-strip--web-unified">
+            <div className="navbar-top-strip__brand">
+              <div className="navbar-start">{navbarBrandContent}</div>
+            </div>
+            <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
+            {topBarQuickControls}
           </div>
-          <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
-          <TopBarQuickControls
-            t={t}
-            language={language}
-            setLanguage={setLanguage}
-            showLanguageToggle={isCapacitorNativeRuntime()}
-            showSettingsToggle={isCapacitorNativeRuntime()}
-            selectedRole={selectedRole}
-            setSelectedRole={setSelectedRole}
-            interfaceToggleLabel={interfaceToggleLabel}
-            showInterfaceToggle={false}
-            onHome={() => navigateToSection(null)}
-            homeLabel={isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
-            onSettings={() => navigateToSection('settings')}
-            settingsLabel={t.sections.settings}
-            onNewInterface={() => {
-              const next = homeLayoutMode === 'carousel' ? 'grid' : 'carousel'
-              setHomeLayoutMode(next)
-              try {
-                localStorage.setItem(HOME_LAYOUT_LS_KEY, next)
-              } catch {
-                /* ignore */
-              }
-              navigateToSection(null)
-            }}
-          />
-        </div>
-        <div className="navbar-top navbar-main">
-          <div className="navbar-start">
-            <div className="brand">
-              <div className="app-main-brand app-brand-mark" aria-label={t.appTitle}>
+        : <>
+            <div className="navbar-top-strip">
+              <div className="navbar-top-strip__logo-wrap">
                 <img
-                  src={appBrandIconSrc}
-                  alt=""
-                  className="app-main-brand__icon app-brand-mark__icon"
-                  width={55}
-                  height={55}
+                  src={DEFAULT_SHELL_LOGO_URL}
+                  alt={t.ndmaLogoAlt}
+                  className="ndma-logo ndma-logo--top-strip"
+                  width={40}
+                  height={40}
                   decoding="async"
                   fetchPriority="high"
-                  onError={() => {
-                    setAppBrandIconIndex((i) =>
-                      i + 1 < APP_BRAND_ICON_URL_CANDIDATES.length ? i + 1 : i,
-                    )
-                  }}
                 />
-                {isHomeView ||
-                isBestPracticesView ||
-                isLearnView ||
-                isRiskMapsView ||
-                isLiveEarthquakeMapView ||
-                isReadinessView ? (
-                  <div className="hero-title-wrap">
-                    <h1 className="hero-title" dir={isUrdu ? 'rtl' : 'ltr'} style={isHomeView ? homeHeroColorStyle : undefined}>
-                      <CmsText
-                        as="span"
-                        id={isHomeView ? 'hero.title' : 'hero.navbarTitle'}
-                        fallback={isHomeView ? homeHeroTitleDisplay : t.heroTitle}
-                      />
-                    </h1>
-                    <p className="hero-subtitle" style={isHomeView ? homeHeroColorStyle : undefined}>
-                      <CmsText
-                        as="span"
-                        id={isHomeView ? 'hero.subtitle' : 'hero.navbarSubtitle'}
-                        fallback={isHomeView ? homeHeroSubtitleDisplay : t.heroSubtitle}
-                      />
-                    </p>
-                  </div>
-                ) : (
-                  <h1 dir={isUrdu ? 'rtl' : 'ltr'}>
-                    <CmsText as="span" id="hero.appTitle" fallback={t.appTitle} />
-                  </h1>
-                )}
               </div>
+              <NdmaAuthorityBadge t={t} isUrdu={isUrdu} variant="topbar" tone={ndmaBadgeTone} />
+              {topBarQuickControls}
             </div>
-          </div>
-          <div className="navbar-end" />
-        </div>
-        <div className="navbar-mobile-home-row">
-          <button
-            type="button"
-            className="nav-toolbar-home-btn navbar-mobile-home-btn"
-            onClick={() => navigateToSection(null)}
-          >
-            {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
-          </button>
-        </div>
+            <div className="navbar-top navbar-main">
+              <div className="navbar-start">{navbarBrandContent}</div>
+              <div className="navbar-end" />
+            </div>
+            <div className="navbar-mobile-home-row">
+              <button
+                type="button"
+                className="nav-toolbar-home-btn navbar-mobile-home-btn"
+                onClick={() => navigateToSection(null)}
+              >
+                {isHomeView ? t.pakistanHome : `🏠 ${t.home}`}
+              </button>
+            </div>
+          </>
+        }
       </header>
 
       <main>
