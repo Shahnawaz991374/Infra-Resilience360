@@ -16,6 +16,7 @@ export type HomePageHomeBodyProps = {
   editMode?: boolean
   onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
   onAdminFooterClick?: () => void
+  showSettingsButton?: boolean
 }
 
 /** Home card grid + bottom strip only (used inside App shell when `activeSection === null`). */
@@ -28,6 +29,7 @@ export function HomePageHomeBody({
   editMode,
   onAdminCardClick,
   onAdminFooterClick,
+  showSettingsButton,
 }: HomePageHomeBodyProps) {
   return (
     <>
@@ -54,6 +56,7 @@ export function HomePageHomeBody({
         editMode={editMode}
         onAdminFooterClick={onAdminFooterClick}
         navigateToSection={navigateToSection}
+        showSettingsButton={showSettingsButton}
       />
     </>
   )

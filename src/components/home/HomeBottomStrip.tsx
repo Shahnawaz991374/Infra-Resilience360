@@ -19,6 +19,8 @@ export type HomeBottomStripProps = {
   editMode?: boolean
   onAdminFooterClick?: () => void
   navigateToSection: (key: SectionKey | null) => void
+  /** When false, hides settings button (feature code retained). */
+  showSettingsButton?: boolean
 }
 
 export function HomeBottomStrip({
@@ -28,6 +30,7 @@ export function HomeBottomStrip({
   editMode,
   onAdminFooterClick,
   navigateToSection,
+  showSettingsButton = true,
 }: HomeBottomStripProps) {
   const isUrdu = language === 'ur'
   return (
@@ -67,18 +70,20 @@ export function HomeBottomStrip({
       >
         {pickFooterLine(footerCms, language, 'versionLine')}
       </p>
-      <button
-        type="button"
-        onClick={(e) => {
-          if (editMode) {
-            e.preventDefault()
-            e.stopPropagation()
-          }
-          navigateToSection('settings')
-        }}
-      >
-        {t.sections.settings}
-      </button>
+      {showSettingsButton ?
+        <button
+          type="button"
+          onClick={(e) => {
+            if (editMode) {
+              e.preventDefault()
+              e.stopPropagation()
+            }
+            navigateToSection('settings')
+          }}
+        >
+          {t.sections.settings}
+        </button>
+      : null}
     </section>
   )
 }

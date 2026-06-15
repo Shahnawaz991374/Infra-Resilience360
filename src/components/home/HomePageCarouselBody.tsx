@@ -26,6 +26,7 @@ export type HomePageCarouselBodyProps = {
   editMode?: boolean
   onAdminCardClick?: (key: SectionKey, row: HomeCardRow, anchor: HTMLElement) => void
   onAdminFooterClick?: () => void
+  showSettingsButton?: boolean
 }
 
 export function HomePageCarouselBody({
@@ -37,6 +38,7 @@ export function HomePageCarouselBody({
   editMode,
   onAdminCardClick,
   onAdminFooterClick,
+  showSettingsButton,
 }: HomePageCarouselBodyProps) {
   const [activeIndex, setActiveIndex] = useState(0)
   const [dragDx, setDragDx] = useState(0)
@@ -264,6 +266,7 @@ export function HomePageCarouselBody({
         editMode={editMode}
         onAdminFooterClick={onAdminFooterClick}
         navigateToSection={navigateToSection}
+        showSettingsButton={showSettingsButton}
       />
     </>
   )

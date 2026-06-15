@@ -7089,6 +7089,8 @@ function App(_props: AppProps = {}) {
             t={t}
             language={language}
             setLanguage={setLanguage}
+            showLanguageToggle={isCapacitorNativeRuntime()}
+            showSettingsToggle={isCapacitorNativeRuntime()}
             selectedRole={selectedRole}
             setSelectedRole={setSelectedRole}
             interfaceToggleLabel={interfaceToggleLabel}
@@ -7182,6 +7184,7 @@ function App(_props: AppProps = {}) {
               onAdminCardClick={undefined}
               onAdminFooterClick={undefined}
               footerCms={homepageConfig.footer}
+              showSettingsButton={isCapacitorNativeRuntime()}
             />
           : <HomePageHomeBody
             t={t}
@@ -7192,6 +7195,7 @@ function App(_props: AppProps = {}) {
             onAdminCardClick={undefined}
             onAdminFooterClick={undefined}
             footerCms={homepageConfig.footer}
+            showSettingsButton={isCapacitorNativeRuntime()}
           />)}
         {renderSection()}
       </main>

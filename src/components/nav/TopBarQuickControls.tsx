@@ -10,6 +10,8 @@ export type TopBarQuickControlsProps = {
   t: AppLocaleStrings
   language: Language
   setLanguage: (value: Language) => void
+  /** When false, hides language selector (feature code retained). */
+  showLanguageToggle?: boolean
   selectedRole: ToolbarRole
   setSelectedRole: (value: ToolbarRole) => void
   onNewInterface: () => void
@@ -20,6 +22,8 @@ export type TopBarQuickControlsProps = {
   homeLabel: string
   onSettings: () => void
   settingsLabel: string
+  /** When false, hides settings entry (feature code retained). */
+  showSettingsToggle?: boolean
 }
 
 const MOBILE_NAV_MQ = '(max-width: 1023px)'
@@ -28,6 +32,7 @@ export function TopBarQuickControls({
   t,
   language,
   setLanguage,
+  showLanguageToggle = true,
   selectedRole,
   setSelectedRole,
   onNewInterface,
@@ -37,6 +42,7 @@ export function TopBarQuickControls({
   homeLabel,
   onSettings,
   settingsLabel,
+  showSettingsToggle = true,
 }: TopBarQuickControlsProps) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [useMobileDrawer, setUseMobileDrawer] = useState(false)
@@ -91,19 +97,21 @@ export function TopBarQuickControls({
 
   const drawerControls = (
     <div className="r360-topbar-panel-body nav-toolbar-unified-controls nav-toolbar-menu-only-controls">
-      <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-drawer">
-        <span className="nav-toolbar-label-text">{t.language}</span>
-        <select
-          id="toolbar-lang-select-drawer"
-          className="nav-toolbar-select nav-toolbar-select--drawer"
-          value={language}
-          onChange={(event) => setLanguage(event.target.value as Language)}
-          aria-label={t.language}
-        >
-          <option value="ur">{t.langOptionPkUrdu}</option>
-          <option value="en">{t.langOptionGbEnglish}</option>
-        </select>
-      </label>
+      {showLanguageToggle ?
+        <label className="nav-toolbar-field" htmlFor="toolbar-lang-select-drawer">
+          <span className="nav-toolbar-label-text">{t.language}</span>
+          <select
+            id="toolbar-lang-select-drawer"
+            className="nav-toolbar-select nav-toolbar-select--drawer"
+            value={language}
+            onChange={(event) => setLanguage(event.target.value as Language)}
+            aria-label={t.language}
+          >
+            <option value="ur">{t.langOptionPkUrdu}</option>
+            <option value="en">{t.langOptionGbEnglish}</option>
+          </select>
+        </label>
+      : null}
       <label className="nav-toolbar-field" htmlFor="toolbar-role-select-drawer">
         <span className="nav-toolbar-label-text">{t.navbarRole}</span>
         <select
@@ -127,11 +135,13 @@ export function TopBarQuickControls({
           </button>
         </div>
       : null}
-      <div className="nav-toolbar-field nav-toolbar-field--action">
-        <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onSettings)}>
-          {settingsLabel}
-        </button>
-      </div>
+      {showSettingsToggle ?
+        <div className="nav-toolbar-field nav-toolbar-field--action">
+          <button type="button" className="nav-toolbar-action" onClick={() => runAndClose(onSettings)}>
+            {settingsLabel}
+          </button>
+        </div>
+      : null}
       <div className="nav-toolbar-field nav-toolbar-field--action">
         <button type="button" className="nav-toolbar-home-btn" onClick={() => runAndClose(onHome)}>
           {homeLabel}
@@ -185,18 +195,20 @@ export function TopBarQuickControls({
       </button>
 
       <div className="nav-toolbar-inline-controls r360-nav-toolbar-desktop" role="toolbar" aria-label="Top bar quick controls">
-        <label className="nav-toolbar-field nav-toolbar-field--inline" htmlFor="toolbar-lang-select-inline">
-          <span className="nav-toolbar-label-text">{t.language}</span>
-          <select
-            id="toolbar-lang-select-inline"
-            value={language}
-            onChange={(event) => setLanguage(event.target.value as Language)}
-            aria-label={t.language}
-          >
-            <option value="ur">{t.langOptionPkUrdu}</option>
-            <option value="en">{t.langOptionGbEnglish}</option>
-          </select>
-        </label>
+        {showLanguageToggle ?
+          <label className="nav-toolbar-field nav-toolbar-field--inline" htmlFor="toolbar-lang-select-inline">
+            <span className="nav-toolbar-label-text">{t.language}</span>
+            <select
+              id="toolbar-lang-select-inline"
+              value={language}
+              onChange={(event) => setLanguage(event.target.value as Language)}
+              aria-label={t.language}
+            >
+              <option value="ur">{t.langOptionPkUrdu}</option>
+              <option value="en">{t.langOptionGbEnglish}</option>
+            </select>
+          </label>
+        : null}
         <label className="nav-toolbar-field nav-toolbar-field--inline" htmlFor="toolbar-role-select-inline">
           <span className="nav-toolbar-label-text">{t.navbarRole}</span>
           <select
