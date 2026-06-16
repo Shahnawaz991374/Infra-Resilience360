@@ -4322,6 +4322,15 @@ h4 {
   background: #eff6fd;
 }
 
+/* Infra models use the same base class; keep the image filling its frame cleanly. */
+.infra-model-image-frame .infra-model-preview-image.retrofit-preview {
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  object-position: center;
+  background: transparent;
+}
+
 .retrofit-insights-grid {
   margin-top: var(--space-2);
   display: grid;
