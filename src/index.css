@@ -8129,6 +8129,10 @@ embed {
   padding-bottom: calc(clamp(16px, 2vw, 32px) + env(safe-area-inset-bottom, 0px));
 }
 
+.page-home .content-layer {
+  min-height: auto;
+}
+
 .page-home .app-shell.home-shell > main {
   display: flex;
   flex-direction: column;
