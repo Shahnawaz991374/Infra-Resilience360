@@ -9,6 +9,10 @@ import {
   s3MaterialHubPortalUrl,
 } from './materialHubs'
 import { MATERIAL_HUB_GUIDANCE_ITEMS } from './materialHubGuidance'
+import {
+  buildHubStockMaterials,
+  MATERIAL_HUB_STOCK_BY_HUB,
+} from './materialHubStockQuantities'
 
 export type MaterialHub = {
   id: string
@@ -110,8 +114,8 @@ export const mockHubs: MaterialHub[] = [
     coordinates: [35.9208, 74.308],
     capacity: 200,
     status: 'ready',
-    stockPercentage: 92,
-    damagePercentage: 2,
+    stockPercentage: 100,
+    damagePercentage: 0,
     imageUrl: s3MaterialHubAssetFolderUrl('gilgit', 'gilgit.jpg'),
   },
   {
@@ -121,9 +125,9 @@ export const mockHubs: MaterialHub[] = [
     district: 'Muzaffargarh',
     coordinates: [30.0704, 71.1932],
     capacity: 200,
-    status: 'moderate',
-    stockPercentage: 68,
-    damagePercentage: 12,
+    status: 'ready',
+    stockPercentage: 100,
+    damagePercentage: 0,
     imageUrl: s3MaterialHubAssetFolderUrl('muzaffargarh', 'muzaffargarh.jpg'),
   },
   {
@@ -133,10 +137,22 @@ export const mockHubs: MaterialHub[] = [
     district: 'Sukkur',
     coordinates: [27.7052, 68.8574],
     capacity: 200,
-    status: 'critical',
-    stockPercentage: 54,
-    damagePercentage: 18,
+    status: 'ready',
+    stockPercentage: 100,
+    damagePercentage: 0,
     imageUrl: s3MaterialHubAssetFolderUrl('sukkur', 'sukkur.jpg'),
+  },
+  {
+    id: 'jalozai1',
+    name: 'Jalozai Material Hub',
+    location: 'Jalozai',
+    district: 'Nowshera',
+    coordinates: [34.0311, 71.775],
+    capacity: 200,
+    status: 'ready',
+    stockPercentage: 100,
+    damagePercentage: 0,
+    imageUrl: '',
   },
 ]
 
@@ -144,38 +160,26 @@ export const mockInventory: HubInventory[] = [
   {
     hubId: 'gb1',
     hubName: 'Gilgit Material Hub',
-    lastUpdated: '2026-02-15',
-    materials: [
-      { id: 'm1', name: 'Bamboo Poles', unit: 'pieces', opening: 5000, received: 1000, issued: 800, closing: 5200, damaged: 100, percentageRemaining: 92 },
-      { id: 'm2', name: 'EPS Panels', unit: 'panels', opening: 3000, received: 500, issued: 300, closing: 3200, damaged: 50, percentageRemaining: 94 },
-      { id: 'm3', name: 'CGI Sheets', unit: 'sheets', opening: 4000, received: 800, issued: 600, closing: 4200, damaged: 80, percentageRemaining: 93 },
-      { id: 'm4', name: 'Chick Mats', unit: 'mats', opening: 2500, received: 400, issued: 250, closing: 2650, damaged: 60, percentageRemaining: 95 },
-      { id: 'm5', name: 'Tarpaulin', unit: 'rolls', opening: 1800, received: 300, issued: 200, closing: 1900, damaged: 40, percentageRemaining: 93 },
-    ],
+    lastUpdated: '2026-06-01',
+    materials: buildHubStockMaterials('gb1', MATERIAL_HUB_STOCK_BY_HUB.gb1),
   },
   {
     hubId: 'mzg1',
     hubName: 'Muzaffargarh Material Hub',
-    lastUpdated: '2026-02-15',
-    materials: [
-      { id: 'm1', name: 'Bamboo Poles', unit: 'pieces', opening: 4500, received: 500, issued: 1200, closing: 3800, damaged: 450, percentageRemaining: 68 },
-      { id: 'm2', name: 'EPS Panels', unit: 'panels', opening: 2800, received: 300, issued: 800, closing: 2300, damaged: 200, percentageRemaining: 70 },
-      { id: 'm3', name: 'CGI Sheets', unit: 'sheets', opening: 3800, received: 400, issued: 900, closing: 3300, damaged: 250, percentageRemaining: 72 },
-      { id: 'm4', name: 'Chick Mats', unit: 'mats', opening: 2200, received: 200, issued: 600, closing: 1800, damaged: 150, percentageRemaining: 69 },
-      { id: 'm5', name: 'Tarpaulin', unit: 'rolls', opening: 1600, received: 150, issued: 450, closing: 1300, damaged: 100, percentageRemaining: 65 },
-    ],
+    lastUpdated: '2026-06-01',
+    materials: buildHubStockMaterials('mzg1', MATERIAL_HUB_STOCK_BY_HUB.mzg1),
   },
   {
     hubId: 'sukkur1',
     hubName: 'Sukkur Material Hub',
-    lastUpdated: '2026-02-15',
-    materials: [
-      { id: 'm1', name: 'Bamboo Poles', unit: 'pieces', opening: 4000, received: 300, issued: 1500, closing: 2800, damaged: 600, percentageRemaining: 54 },
-      { id: 'm2', name: 'EPS Panels', unit: 'panels', opening: 2500, received: 200, issued: 1000, closing: 1700, damaged: 400, percentageRemaining: 56 },
-      { id: 'm3', name: 'CGI Sheets', unit: 'sheets', opening: 3500, received: 250, issued: 1200, closing: 2550, damaged: 500, percentageRemaining: 58 },
-      { id: 'm4', name: 'Chick Mats', unit: 'mats', opening: 2000, received: 150, issued: 800, closing: 1350, damaged: 350, percentageRemaining: 52 },
-      { id: 'm5', name: 'Tarpaulin', unit: 'rolls', opening: 1500, received: 100, issued: 600, closing: 1000, damaged: 200, percentageRemaining: 50 },
-    ],
+    lastUpdated: '2026-06-01',
+    materials: buildHubStockMaterials('sukkur1', MATERIAL_HUB_STOCK_BY_HUB.sukkur1),
+  },
+  {
+    hubId: 'jalozai1',
+    hubName: 'Jalozai Material Hub',
+    lastUpdated: '2026-06-01',
+    materials: buildHubStockMaterials('jalozai1', MATERIAL_HUB_STOCK_BY_HUB.jalozai1),
   },
 ]
 

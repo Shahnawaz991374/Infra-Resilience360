@@ -17,6 +17,7 @@ const HUB_MARKER_COLORS: Record<string, string> = {
   gb1: '#059669',
   mzg1: '#2563eb',
   sukkur1: '#7c3aed',
+  jalozai1: '#dc2626',
 }
 
 function createHubIcon(hubId: string, active: boolean) {
@@ -133,14 +134,16 @@ export function MaterialHubPakistanMap({
             >
               <Popup className="mh-map-popup" closeButton>
                 <div className="mh-map-popup__inner">
-                  <div className="mh-map-popup__thumb">
-                    <MaterialHubMediaImage
-                      src={hub.imageUrl}
-                      alt={hub.name}
-                      className="w-full h-full object-cover"
-                      wrapperClassName="w-full h-20"
-                    />
-                  </div>
+                  {hub.imageUrl?.trim() ?
+                    <div className="mh-map-popup__thumb">
+                      <MaterialHubMediaImage
+                        src={hub.imageUrl}
+                        alt={hub.name}
+                        className="w-full h-full object-cover"
+                        wrapperClassName="w-full h-20"
+                      />
+                    </div>
+                  : null}
                   <p className="mh-map-popup__name">{hub.name}</p>
                   <p className="mh-map-popup__loc">
                     {hub.location} · {detail.province}

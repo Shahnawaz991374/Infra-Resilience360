@@ -32,6 +32,13 @@ export const MATERIAL_HUB_LOCATION_DETAILS: Record<string, MaterialHubLocationDe
     coverageAreas: ['Sukkur City', 'Rohri', 'Pano Aqil', 'New Sukkur'],
     contact: { phone: '+92-71-0000000', email: 'sukkur.hub@ndma.gov.pk' },
   },
+  jalozai1: {
+    province: 'Khyber Pakhtunkhwa',
+    description:
+      'KPK-region material staging hub supporting rapid shelter reconstruction and relief dispatch across northern and central districts.',
+    coverageAreas: ['Nowshera', 'Charsadda', 'Peshawar', 'Mardan'],
+    contact: { phone: '+92-91-0000000', email: 'jalozai.hub@ndma.gov.pk' },
+  },
 }
 
 export function getMaterialHubLocationDetail(hub: MaterialHub): MaterialHubLocationDetail {

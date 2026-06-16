@@ -1,9 +1,9 @@
 import { BookOpen, Mail, MapPin, Package, Phone, X } from 'lucide-react'
 import { Link } from 'react-router'
-import type { MaterialHub } from '@/config/materialHubCatalog'
+import type { HubInventory, MaterialHub } from '@/config/materialHubCatalog'
 import { MATERIAL_HUB_GUIDANCE_ITEMS } from '@/config/materialHubGuidance'
 import { getMaterialHubLocationDetail } from '@/config/materialHubLocationDetails'
-import type { HubInventory } from '@/config/materialHubCatalog'
+import { formatMaterialStockQuantity } from '@/config/materialHubStockQuantities'
 import { MaterialHubMediaImage } from './MaterialHubMedia'
 
 type MaterialHubDetailsPanelProps = {
@@ -43,15 +43,17 @@ export function MaterialHubDetailsPanel({
         ) : null}
       </div>
 
-      <div className="mh-hub-panel__image">
-        <MaterialHubMediaImage
-          src={hub.imageUrl}
-          alt={hub.name}
-          className="w-full h-full object-cover"
-          wrapperClassName="w-full h-44 sm:h-52"
-          loading="eager"
-        />
-      </div>
+      {hub.imageUrl?.trim() ?
+        <div className="mh-hub-panel__image">
+          <MaterialHubMediaImage
+            src={hub.imageUrl}
+            alt={hub.name}
+            className="w-full h-full object-cover"
+            wrapperClassName="w-full h-44 sm:h-52"
+            loading="eager"
+          />
+        </div>
+      : null}
 
       <div className="mh-hub-panel__body">
         <p className="mh-hub-panel__desc">{detail.description}</p>
@@ -61,15 +63,17 @@ export function MaterialHubDetailsPanel({
             <Package className="w-4 h-4" aria-hidden />
             Available materials
           </h3>
-          {inventory?.materials.length ? (
+          {inventory?.materials.length ?
             <ul className="mh-hub-panel__list">
               {inventory.materials.map((m) => (
-                <li key={m.id}>{m.name}</li>
+                <li key={m.id}>
+                  {m.name}
+                  {' — '}
+                  {formatMaterialStockQuantity(m, hub.id)}
+                </li>
               ))}
             </ul>
-          ) : (
-            <p className="mh-hub-panel__muted">Material list available on the inventory page.</p>
-          )}
+          : <p className="mh-hub-panel__muted">Material list available on the inventory page.</p>}
         </section>
 
         <section>

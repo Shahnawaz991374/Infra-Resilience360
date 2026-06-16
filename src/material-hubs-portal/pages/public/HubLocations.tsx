@@ -48,7 +48,8 @@ export function HubLocations() {
               const hubTheme =
                 hub.id === 'gb1' ? 'mh-hub-tab--gilgit' :
                 hub.id === 'mzg1' ? 'mh-hub-tab--muzaffargarh' :
-                'mh-hub-tab--sukkur'
+                hub.id === 'sukkur1' ? 'mh-hub-tab--sukkur' :
+                'mh-hub-tab--jalozai'
               return (
               <button
                 key={hub.id}

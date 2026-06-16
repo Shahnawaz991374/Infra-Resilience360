@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { MapPin, Package, Shield, GraduationCap, Building2, AlertCircle } from "lucide-react";
+import { MapPin, Package, Shield, GraduationCap, Building2 } from "lucide-react";
 import { mockHubs } from '@/config/materialHubCatalog'
 
 export function HomePage() {
@@ -55,9 +55,9 @@ export function HomePage() {
           <div className="mh-stat-card mh-stat-card--blue p-6 md:col-span-2">
             <div className="mh-stat-row flex items-center justify-between mb-4">
               <MapPin className="h-10 w-10 shrink-0" />
-              <span className="mh-stat-number text-3xl shrink-0">3</span>
+              <span className="mh-stat-number text-3xl shrink-0">4</span>
             </div>
-            <p className="text-sm">Strategic hub regions (Gilgit, Muzaffargarh, Sukkur)</p>
+            <p className="text-sm">Strategic hub regions (Gilgit, Muzaffargarh, Sukkur, Jalozai)</p>
           </div>
           
           <div className="mh-stat-card mh-stat-card--orange p-6">
@@ -75,8 +75,7 @@ export function HomePage() {
         <div className="mh-cta-glass rounded-2xl p-8 md:p-12 text-center">
           <h2 className="text-3xl font-bold mb-4">National Hub Network Map</h2>
           <p className="text-lg max-w-2xl mx-auto mb-8">
-            View all three material hubs on an interactive Pakistan map with hub imagery, materials, and guidance
-            from S3 — no placeholder utilization dashboards.
+            View all material hubs on an interactive Pakistan map with hub imagery, materials, and guidance
           </p>
           <Link
             to="/locations"
@@ -102,8 +101,7 @@ export function HomePage() {
               </div>
               <h3 className="text-xl font-bold mb-3">Live Inventory Tracking</h3>
               <p className="mb-4">
-                Real-time visibility into material stocks across all hubs with automatic alerts 
-                when inventory falls below safety thresholds.
+                Current material stock levels across all national hubs with hub-level inventory visibility.
               </p>
               <Link to="/inventory" className="mh-action-link">
                 View Inventory →
@@ -130,7 +128,7 @@ export function HomePage() {
               </div>
               <h3 className="text-xl font-bold mb-3">Strategic Hub Locations</h3>
               <p className="mb-4">
-                Material hubs strategically positioned in Gilgit, Muzaffargarh, and Sukkur to 
+                Material hubs strategically positioned in Gilgit, Muzaffargarh, Sukkur, and Jalozai to 
                 ensure rapid response to disasters across regions.
               </p>
               <Link to="/locations" className="mh-btn-3d mh-btn-3d--teal inline-block mt-2">
@@ -158,23 +156,6 @@ export function HomePage() {
               >
                 View Live Inventory
               </Link>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Alert Section */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-16">
-        <div className="mh-glass-alert rounded-xl p-6">
-          <div className="flex items-start space-x-4">
-            <AlertCircle className="h-6 w-6 flex-shrink-0 mt-1" />
-            <div>
-              <h3 className="font-bold mb-2">Transparency Notice</h3>
-              <p className="text-sm">
-                All data on this portal is updated in real-time to ensure maximum transparency 
-                and accountability. Stock levels below 75% trigger automatic alerts to NDMA headquarters 
-                for replenishment as per the Issuance SOP.
-              </p>
             </div>
           </div>
         </div>

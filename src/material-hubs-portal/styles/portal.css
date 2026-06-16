@@ -680,6 +680,11 @@
   color: #ffffff !important;
 }
 
+.material-hubs-portal-root .mh-hub-tab--jalozai.mh-hub-tab--active {
+  background: linear-gradient(135deg, #dc2626, #ef4444) !important;
+  color: #ffffff !important;
+}
+
 .material-hubs-portal-root .mh-training-card {
   background: var(--mh-glass) !important;
   border: 1px solid var(--mh-glass-border) !important;
