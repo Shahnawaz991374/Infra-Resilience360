@@ -92,12 +92,14 @@
   .embedded-earthquake-page__bar {
     font-size: 0.88rem;
     line-height: 1.3;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .embedded-earthquake-page__intro {
     font-size: 0.84rem;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+    word-break: normal;
   }
 
   .embedded-earthquake-page__frame-wrap {

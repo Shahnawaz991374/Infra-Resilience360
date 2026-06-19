@@ -1158,7 +1158,11 @@ body,
   gap: 5px;
   min-width: 0;
   flex: 1 1 auto;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: normal;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
 }
 
 .hero-title {
@@ -1166,6 +1170,10 @@ body,
   letter-spacing: -0.02em;
   color: #d7ef62;
   line-height: 1.08;
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: normal;
+  writing-mode: horizontal-tb;
 }
 
 .hero-subtitle {
@@ -1174,6 +1182,10 @@ body,
   color: rgba(228, 241, 255, 0.92);
   font-weight: 500;
   line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: normal;
+  white-space: normal;
+  writing-mode: horizontal-tb;
 }
 
 .nav-controls {
@@ -3790,8 +3802,8 @@ h4 {
   color: #e4edf9;
   min-width: 0;
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .infra-model-card-points {
@@ -3806,8 +3818,8 @@ h4 {
 .infra-model-card-points span {
   min-width: 0;
   white-space: normal;
-  overflow-wrap: anywhere;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .infra-model-name-btn.is-active {
@@ -7773,8 +7785,9 @@ body {
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
 }
 
 h1,
@@ -8328,7 +8341,7 @@ embed {
     border-radius: 12px;
     white-space: normal;
     overflow: visible;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     word-break: normal;
     hyphens: auto;
     text-overflow: clip;
@@ -8550,8 +8563,11 @@ embed {
     width: 100%;
     max-width: 100%;
     text-align: start;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
     word-break: normal;
+    white-space: normal;
+    writing-mode: horizontal-tb;
+    text-orientation: mixed;
   }
 
   .navbar .hero-title {
@@ -8703,6 +8719,40 @@ embed {
   height: auto;
 }
 
+/* Disaster Dashboard: same typography guardrails as Material Hubs portal host. */
+.disaster-dashboard-page-host .disaster-dashboard-portal-root :where(
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  li,
+  label,
+  th,
+  td,
+  blockquote
+) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  white-space: normal;
+  hyphens: auto;
+  writing-mode: horizontal-tb;
+  text-orientation: mixed;
+}
+
+.disaster-dashboard-page-host .disaster-dashboard-portal-root span:not(.whitespace-nowrap) {
+  word-break: normal;
+  overflow-wrap: break-word;
+  white-space: normal;
+}
+
+.disaster-dashboard-page-host .disaster-dashboard-portal-root img,
+.disaster-dashboard-page-host .disaster-dashboard-portal-root video {
+  max-width: 100%;
+  height: auto;
+}
+
 /* Native Disaster Dashboard UX Flow host (full original layout inside app shell). */
 .disaster-dashboard-page-host {
   width: 100%;
@@ -8789,41 +8839,93 @@ embed {
 
 @media (max-width: 1023px) {
   .navbar--web-single-row {
-    gap: 0;
+    gap: 8px;
   }
 
+  /* Stack badge + menu on row 1; full-width brand card on row 2 (prevents per-letter crush). */
   .navbar--web-single-row .navbar-top-strip--web-unified {
-    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    grid-template-rows: auto auto !important;
     column-gap: clamp(6px, 2vw, 10px) !important;
-    padding: 4px 2px !important;
+    row-gap: 8px !important;
+    padding: 6px clamp(6px, 2vw, 10px) !important;
     margin-bottom: 0 !important;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    border-bottom: 1px solid rgba(165, 205, 255, 0.22);
+  }
+
+  .navbar--web-single-row .ndma-authority-badge-container--topbar {
+    grid-column: 1 !important;
+    grid-row: 1 !important;
+    justify-self: stretch !important;
+    align-self: center !important;
+    width: auto !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 clamp(4px, 1.5vw, 8px) !important;
+  }
+
+  .navbar--web-single-row .navbar-top-strip__menu {
+    grid-column: 2 !important;
+    grid-row: 1 !important;
+    justify-self: end !important;
+    align-self: center !important;
+  }
+
+  .navbar--web-single-row .navbar-top-strip__brand {
+    grid-column: 1 / -1 !important;
+    grid-row: 2 !important;
+    justify-self: stretch !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .navbar--web-single-row .navbar-top-strip__brand .navbar-start {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .navbar--web-single-row .navbar-top-strip__brand .brand,
+  .navbar--web-single-row .navbar-top-strip__brand .app-main-brand {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
   }
 
   .navbar--web-single-row .navbar-top-strip__brand .app-main-brand.app-brand-mark {
     display: flex;
     flex-direction: row;
     align-items: center;
-    width: auto;
-    max-width: 100%;
+    width: 100% !important;
+    max-width: 100% !important;
     padding: 2px 8px 2px 2px;
+    box-sizing: border-box;
   }
 
   .navbar--web-single-row .navbar-top-strip__brand .app-main-brand__icon {
     width: clamp(36px, 9vw, 44px);
     height: clamp(36px, 9vw, 44px);
+    flex-shrink: 0;
   }
 
   .navbar--web-single-row .navbar-top-strip__brand .hero-title-wrap {
-    padding: 6px 8px;
+    flex: 1 1 auto;
+    width: auto;
+    max-width: 100%;
     min-width: 0;
-  }
-
-  .navbar--web-single-row .ndma-authority-badge-container--topbar {
-    max-width: min(38vw, 14rem);
+    padding: clamp(8px, 2.5vw, 12px) clamp(10px, 3vw, 14px);
+    box-sizing: border-box;
   }
 
   .navbar--web-single-row .ndma-authority-badge-container--topbar .ndma-authority-badge {
     max-width: 100%;
+    width: 100%;
   }
 }
 

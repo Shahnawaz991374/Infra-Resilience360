@@ -119,6 +119,113 @@
     max-width: 100% !important;
     min-width: 0 !important;
   }
+
+  /* ------------------------------------------------------------------ */
+  /* Critical: prevent per-letter vertical text in narrow flex/grid      */
+  /* ------------------------------------------------------------------ */
+  .app-shell :where(
+    .hero-title-wrap,
+    .hero-title,
+    .hero-subtitle,
+    .app-main-brand,
+    .brand,
+    .home-card-title,
+    .section-card-title,
+    .panel-title,
+    h1,
+    h2,
+    h3,
+    h4,
+    p,
+    li,
+    label,
+    th,
+    td
+  ) {
+    writing-mode: horizontal-tb;
+    text-orientation: mixed;
+    white-space: normal;
+    word-break: normal;
+    overflow-wrap: break-word;
+  }
+
+  .app-shell .hero-title-wrap,
+  .app-shell .dynamic-content,
+  .app-shell .home-card,
+  .app-shell .section-card,
+  .app-shell .panel,
+  .app-shell .section-panel {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .app-shell .flex > *,
+  .app-shell .grid > *,
+  .app-shell [class*='-grid'] > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Web single-row header: badge + menu row, full-width brand below */
+  .navbar--web-single-row .navbar-top-strip__brand .hero-title,
+  .navbar--web-single-row .navbar-top-strip__brand .hero-subtitle {
+    width: 100%;
+    max-width: 100%;
+    overflow-wrap: break-word;
+    word-break: normal;
+  }
+
+  .disaster-dashboard-page-host .disaster-dashboard-portal-root :where(h1, h2, h3, h4, p, span, li, label, td, th) {
+    word-break: normal;
+    overflow-wrap: break-word;
+    white-space: normal;
+    writing-mode: horizontal-tb;
+  }
+
+  .disaster-dashboard-page-host .disaster-dashboard-portal-root .flex > *,
+  .disaster-dashboard-page-host .disaster-dashboard-portal-root .grid > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Tables: scroll inside panel, not page */
+  .section-panel .table-wrap,
+  .section-panel table {
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .section-panel table {
+    width: max-content;
+    min-width: 100%;
+  }
+
+  /* Forms and controls: full width, touch-friendly */
+  .section-panel input:not([type='checkbox']):not([type='radio']),
+  .section-panel select,
+  .section-panel textarea {
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+
+  .section-panel button,
+  .home-card,
+  .section-card,
+  .nav-toolbar-home-btn,
+  .r360-nav-menu-trigger {
+    min-height: 44px;
+  }
+
+  /* Modals on small screens */
+  .learn-video-modal-root,
+  [role='dialog'] {
+    max-width: 96vw;
+    box-sizing: border-box;
+  }
 }
 
 @media (max-width: 767px) {
